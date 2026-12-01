@@ -1,0 +1,82 @@
+# Opt-in runtime tuning; always layer over docker-compose.yml.
+# docker compose -f docker-compose.yml -f docker-compose.low-memory.yml up -d --no-build --wait --wait-timeout 600
+# Keep the same volumes, images, ports, feature flags and database instances.
+# Limits are ceilings, not reservations; see docker/LOW_MEMORY.md before sizing EC2.
+
+x-small-jvm-env: &small-jvm-env
+  # Keep native/metaspace headroom outside the heap. Do not cap metaspace or shrink stacks.
+  JAVA_TOOL_OPTIONS: ${WORKGO_SMALL_JAVA_OPTIONS:--Xms32m -Xmx192m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m}
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '4'
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: '60000'
+  SERVER_TOMCAT_THREADS_MIN_SPARE: '2'
+  SERVER_TOMCAT_THREADS_MAX: '24'
+  SERVER_TOMCAT_PROCESSOR_CACHE: '24'
+  SPRING_TASK_EXECUTION_POOL_CORE_SIZE: '2'
+  SPRING_TASK_EXECUTION_POOL_MAX_SIZE: '4'
+  SPRING_TASK_EXECUTION_POOL_QUEUE_CAPACITY: '100'
+  SPRING_TASK_EXECUTION_POOL_ALLOW_CORE_THREAD_TIMEOUT: 'true'
+  MALLOC_ARENA_MAX: '2'
+
+x-small-app: &small-app
+  mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+  environment: *small-jvm-env
+
+x-small-postgres: &small-postgres
+  mem_limit: 192m
+  # Applied at server startup, also for existing volumes. Durability stays enabled.
+  command:
+    - postgres
+    - -c
+    - shared_buffers=32MB
+    - -c
+    - work_mem=2MB
+    - -c
+    - maintenance_work_mem=32MB
+    - -c
+    - autovacuum_work_mem=16MB
+    - -c
+    - max_connections=30
+    - -c
+    - effective_cache_size=96MB
+
+services:
+  postgres-identity: *small-postgres
+  postgres-catalog: *small-postgres
+  postgres-order: *small-postgres
+  postgres-payment: *small-postgres
+  postgres-job: *small-postgres
+  postgres-trust: *small-postgres
+
+  mongodb-communication:
+    mem_limit: 512m
+    # WiredTiger's supported minimum is 0.256 GB. Keep rs0 for transactions.
+    command: [mongod, --replSet, rs0, --bind_ip_all, --wiredTigerCacheSizeGB, '0.256']
+
+  mongo-init:
+    mem_limit: 256m
+
+  identity-service: *small-app
+  catalog-service: *small-app
+  order-service: *small-app
+  payment-service: *small-app
+  job-service: *small-app
+  trust-service: *small-app
+
+  communication-service:
+    <<: *small-app
+    environment:
+      <<: *small-jvm-env
+      COMMUNICATION_MONGODB_URI: mongodb://mongodb-communication:27017/${COMMUNICATION_DB:-communication_db}?replicaSet=rs0&directConnection=true&maxPoolSize=10&minPoolSize=0&maxIdleTimeMS=60000
+
+  api-gateway:
+    mem_limit: ${WORKGO_SMALL_GATEWAY_MEMORY:-256m}
+    environment:
+      JAVA_TOOL_OPTIONS: ${WORKGO_SMALL_GATEWAY_JAVA_OPTIONS:--Xms32m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m}
+      MALLOC_ARENA_MAX: '2'
+
+  web:
+    mem_limit: ${WORKGO_SMALL_WEB_MEMORY:-320m}
+    environment:
+      NODE_OPTIONS: ${WORKGO_SMALL_NODE_OPTIONS:---max-old-space-size=192}
+      MALLOC_ARENA_MAX: '2'

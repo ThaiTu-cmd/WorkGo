@@ -148,13 +148,4 @@ __pycache__/
 # Consolidated local database scripts.
 /WorkGo.sql
 /android-frontend/dist-local-test/
-
-# Android tests are part of the app handoff.
-!/android-frontend/jest.config.js
-!/android-frontend/jest.setup.ts
-!/android-frontend/__tests__/
-!/android-frontend/__tests__/**
-!/android-frontend/src/**/__tests__/
-!/android-frontend/src/**/__tests__/**
-!/android-frontend/src/test-utils/
-!/android-frontend/src/test-utils/**
+/docker/LOW_MEMORY.md

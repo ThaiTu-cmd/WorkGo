@@ -21,6 +21,21 @@ Trên database mới, bootstrap mặc định tạo 4 dòng: 1 super admin trong
 
 Lần đầu tải dependency và build image nên cần mạng và thời gian. Compose có 17 service: 6 PostgreSQL, MongoDB, một job tạo Mongo indexes, 7 backend owner, Gateway và web. Khi thành công, 16 container chạy/healthy; `mongo-init` kết thúc với exit0 là bình thường. Cần đủ RAM Docker cho toàn bộ stack; máy kiểm chứng trước đây có khoảng8GB dành cho Docker.
 
+### Cấu hình cho máy ít RAM
+
+Có thể dùng thêm [docker-compose.low-memory.yml](../docker-compose.low-memory.yml)
+để giảm RAM runtime mà giữ nguyên toàn bộ service và volume:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.low-memory.yml up -d --no-build --wait --wait-timeout 600
+```
+
+Lệnh trên cần các image đã build sẵn. Xem [hướng dẫn ít RAM](LOW_MEMORY.md)
+về chuẩn bị image, thông số, số đo trước/sau, kiểm tra và quay lại cấu hình gốc.
+Đã đo giảm khoảng 26,7% ở tải nhẹ trên máy kiểm chứng; cần kiểm thử tải thực tế
+trước khi chốt EC2 4 GB. File override chỉ tối ưu tài nguyên, các yêu cầu triển
+khai AWS bên dưới vẫn áp dụng.
+
 ## Địa chỉ
 
 | Thành phần | Địa chỉ/cổng trên máy |

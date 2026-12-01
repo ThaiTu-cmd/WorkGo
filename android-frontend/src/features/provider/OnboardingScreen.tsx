@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
@@ -11,6 +12,8 @@ import { Badge, Button, Card, Chip, ErrorState, font, makeStyles, Screen, Skelet
 
 import { useCreateProviderProfile, useMyProviderProfile } from './hooks';
 import { verificationApi } from '@/api/verificationApi';
+import { providerApi } from '@/api/providerApi';
+import { qk } from '@/api/queryKeys';
 import { translate, useT } from '@/i18n';
 
 const STATUS_TEXT: Record<string, { label: string; hint: string; tone: 'warning' | 'success' | 'danger' }> = {
@@ -49,6 +52,7 @@ export function OnboardingScreen() {
   const signedIn = useRequireAuth();
   const router = useRouter();
   const { claims, refresh } = useAuth();
+  const queryClient = useQueryClient();
   const profile = useMyProviderProfile(signedIn);
   const create = useCreateProviderProfile();
   const [providerType, setProviderType] = React.useState<'INDIVIDUAL' | 'COMPANY'>('INDIVIDUAL');
@@ -57,6 +61,31 @@ export function OnboardingScreen() {
   const [cccdNumber, setCccdNumber] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
+  const [editName, setEditName] = React.useState('');
+  const [editBio, setEditBio] = React.useState('');
+  const [editAccepting, setEditAccepting] = React.useState(false);
+  const saveProfile = useMutation({
+    mutationFn: (body: Parameters<typeof providerApi.updateMyProfile>[0]) => providerApi.updateMyProfile(body),
+    onSuccess: (response) => {
+      queryClient.setQueryData(qk.providerMe(), response.result);
+      void queryClient.invalidateQueries({ queryKey: qk.services() });
+      void queryClient.invalidateQueries({ queryKey: ['service'] });
+      setEditing(false);
+      setError(null);
+    },
+    onError: (err) => setError(errorMessage(err)),
+  });
+  const verifications = useQuery({
+    queryKey: ['providerVerifications', claims?.userId],
+    enabled: signedIn && Boolean(profile.data),
+    queryFn: async () => (await verificationApi.getMy(0, 20)).result.data,
+  });
+  const submitVerification = useMutation({
+    mutationFn: (number: string) => verificationApi.submit({ verificationType: 'IDENTITY_CARD', documentType: `CCCD: ${number}` }),
+    onSuccess: () => { setCccdNumber(''); setError(null); void verifications.refetch(); },
+    onError: (err) => setError(errorMessage(err)),
+  });
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
   if (profile.isPending) {
@@ -83,12 +112,59 @@ export function OnboardingScreen() {
 
   if (profile.data) {
     const s = STATUS_TEXT[profile.data.verificationStatus ?? 'PENDING'] ?? STATUS_TEXT.PENDING;
+    const records = verifications.data ?? [];
+    const pending = records.some((row) => row.verificationStatus === 'PENDING');
+    const verified = profile.data.verificationStatus === 'VERIFIED' || records.some((row) => row.verificationStatus === 'VERIFIED');
+    const submitExisting = () => {
+      const number = cccdNumber.trim();
+      if (!/^\d{9,12}$/.test(number)) { setError(t('onboardingScreen.invalid_document_number')); return; }
+      setError(null);
+      void submitVerification.mutateAsync(number).catch(() => undefined);
+    };
+    const startEditing = () => {
+      setEditName(profile.data!.businessName ?? '');
+      setEditBio(profile.data!.bio ?? '');
+      setEditAccepting(profile.data!.acceptingOrders ?? profile.data!.isAcceptingOrders ?? false);
+      setEditing(true);
+      setError(null);
+    };
+    const saveEditing = () => {
+      if (editName.trim().length < 2 || editBio.trim().length < 20) {
+        setError(t('onboardingScreen.invalid_profile_edit'));
+        return;
+      }
+      void saveProfile.mutateAsync({ businessName: editName.trim(), bio: editBio.trim(), isAcceptingOrders: editAccepting }).catch(() => undefined);
+    };
     return (
       <Screen edges={['bottom']}>
         <Card>
           <Text style={styles.title}>{profile.data.businessName}</Text>
           <Badge label={s.label} tone={s.tone} />
           <Text style={styles.muted}>{s.hint}</Text>
+          {editing ? <>
+            <TextField label={t('onboardingScreen.edit_name')} value={editName} onChangeText={setEditName} />
+            <TextField label={t('onboardingScreen.edit_bio')} value={editBio} onChangeText={setEditBio} multiline style={styles.multiline} />
+            <Chip label={t('onboardingScreen.accepting_orders')} selected={editAccepting} onPress={() => setEditAccepting(true)} />
+            <Chip label={t('onboardingScreen.pause_orders')} selected={!editAccepting} onPress={() => setEditAccepting(false)} />
+            <Button title={t('onboardingScreen.save_profile')} loading={saveProfile.isPending} onPress={saveEditing} />
+            <Button title={t('onboardingScreen.cancel_edit')} variant="secondary" onPress={() => { setEditing(false); setError(null); }} />
+          </> : <Button title={t('onboardingScreen.edit_profile')} variant="secondary" onPress={startEditing} />}
+        </Card>
+        <Card>
+          <Text style={styles.title}>{t('onboardingScreen.verification_history')}</Text>
+          {verifications.isPending ? <Text>{t('onboardingScreen.loading_verifications')}</Text> : null}
+          {verifications.isError ? <Button title={t('onboardingScreen.retry_verifications')} onPress={() => void verifications.refetch()} /> : null}
+          {records.map((row) => (
+            <View key={row.providerVerificationId} style={styles.record}>
+              <Text>{row.documentType?.split(':')[0] || 'CCCD'} · {STATUS_TEXT[row.verificationStatus]?.label ?? row.verificationStatus}</Text>
+              {row.submittedAt ? <Text style={styles.muted}>{row.submittedAt.slice(0, 10)}</Text> : null}
+            </View>
+          ))}
+          {verifications.isSuccess && !pending && !verified ? <>
+            <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
+            <Button title={t('onboardingScreen.submit_verification')} loading={submitVerification.isPending} onPress={submitExisting} />
+          </> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
         </Card>
         {hasRole(claims, 'PROVIDER') ? (
           <Button title={t('onboardingScreen.den_dich_vu_cua_toi')} onPress={() => router.replace('/provider/services')} />
@@ -103,11 +179,12 @@ export function OnboardingScreen() {
     setError(null);
     if (businessName.trim().length < 2) return setError(t('onboardingScreen.vui_long_nhap_ten_hien'));
     if (bio.trim().length < 20) return setError(t('onboardingScreen.gioi_thieu_toi_thieu_20'));
+    const cleanCccd = cccdNumber.trim();
+    if (cleanCccd && !/^\d{9,12}$/.test(cleanCccd)) return setError(t('onboardingScreen.invalid_document_number'));
     try {
       await create.mutateAsync({ providerType, businessName: businessName.trim(), bio: bio.trim() });
-      const cleanCccd = cccdNumber.trim();
       if (cleanCccd) {
-        await verificationApi.submit({ verificationType: 'IDENTITY_CARD', documentType: `CCCD: ${cleanCccd}` });
+        await submitVerification.mutateAsync(cleanCccd);
       }
     } catch (err) {
       setError(errorMessage(err as Error));
@@ -128,7 +205,7 @@ export function OnboardingScreen() {
       </View>
       <TextField label={t('onboardingScreen.ten_hien_thi')} value={businessName} onChangeText={setBusinessName} />
       <TextField label={t('onboardingScreen.gioi_thieu')} value={bio} onChangeText={setBio} multiline style={styles.multiline} />
-      <TextField label="Số CCCD / Hộ chiếu" value={cccdNumber} onChangeText={setCccdNumber} />
+      <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button title={t('onboardingScreen.gui_ho_so')} loading={create.isPending} onPress={() => void submit()} />
     </Screen>
@@ -140,5 +217,6 @@ const useStyles = makeStyles((colors) => ({
   muted: { fontSize: font.body, color: colors.muted },
   row: { flexDirection: 'row', gap: spacing.sm },
   multiline: { minHeight: 100, textAlignVertical: 'top', paddingTop: spacing.sm },
+  record: { gap: spacing.xs, paddingVertical: spacing.sm },
   error: { fontSize: font.body, color: colors.danger },
 }));

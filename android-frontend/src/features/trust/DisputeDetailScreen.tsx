@@ -4,9 +4,13 @@ import * as React from 'react';
 import { Text, View } from 'react-native';
 
 import { qk } from '@/api/queryKeys';
-import { trustApi } from '@/api/trustApi';
+import { trustApi, type PrivateEvidence } from '@/api/trustApi';
 import type { DisputeDto } from '@/api/types';
-import { Badge, Button, Card, font, makeStyles, Screen, spacing, useColors } from '@/ui';
+import { useAuth } from '@/auth/AuthProvider';
+import { errorMessage } from '@/api/errors';
+import { useT } from '@/i18n';
+import { saveSignedFile } from '@/lib/signedFile';
+import { Badge, Button, Card, ErrorState, font, makeStyles, Screen, spacing, useColors } from '@/ui';
 
 type Props = {
   disputeId: string;
@@ -18,9 +22,21 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   const styles = useStyles();
   const colors = useColors();
   const queryClient = useQueryClient();
+  const t = useT();
+  const { token } = useAuth();
+  const tokenRef = React.useRef(token);
+  const downloadController = React.useRef<AbortController | null>(null);
+  React.useEffect(() => {
+    tokenRef.current = token;
+    return () => { tokenRef.current = null; downloadController.current?.abort(); };
+  }, [token]);
+  const [downloading, setDownloading] = React.useState<string | null>(null);
+  const [downloadError, setDownloadError] = React.useState<string | null>(null);
+  const [savedFile, setSavedFile] = React.useState<string | null>(null);
 
   const [evidenceFile,setEvidenceFile]=React.useState<{uri:string;name:string;type:string}|null>(null);
   const progressQuery=useQuery({queryKey:['decisionProgress',disputeId],queryFn:async()=>(await trustApi.getDecisionProgress(disputeId)).result,retry:false});
+  const evidenceQuery = useQuery({ queryKey: ['privateEvidence', disputeId], queryFn: async () => (await trustApi.getEvidence(disputeId)).result });
   const [showSupplementForm, setShowSupplementForm] = React.useState(false);
   const [supplementError, setSupplementError] = React.useState<string | null>(null);
 
@@ -46,8 +62,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
         await trustApi.supplementEvidence(disputeId, evidenceFile ?? (()=>{throw new Error('Select an evidence file');})())
       ).result;
     },
-    onSuccess: (res) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.dispute(disputeId) });
+      void queryClient.invalidateQueries({ queryKey: ['privateEvidence', disputeId] });
       setShowSupplementForm(false);
       setEvidenceFile(null);
       setSupplementError(null);
@@ -66,10 +83,33 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
     supplementMutation.mutate();
   };
 
+  const downloadEvidence = (file: PrivateEvidence) => {
+    if (!token || downloading) return;
+    const controller = new AbortController();
+    downloadController.current = controller;
+    setDownloading(file.id);
+    setDownloadError(null);
+    setSavedFile(null);
+    void (async () => {
+      try {
+        const { result } = await trustApi.getEvidenceDownloadUrl(file.id);
+        const saved = await saveSignedFile({
+          path: result.url, expectedPath: `/trust/evidence/${file.id}/content`,
+          fileName: file.originalName, mimeType: file.mimeType, token,
+          signal: controller.signal, isCurrent: () => tokenRef.current === token,
+        });
+        setSavedFile(saved);
+      } catch (error) {
+        if ((error as { code?: string })?.code !== 'ERR_PICKER_CANCELLED') setDownloadError(errorMessage(error));
+      } finally { downloadController.current = null; setDownloading(null); }
+    })();
+  };
+
   if (!dispute) {
     return (
       <Screen>
-        <Text style={styles.muted}>Đang tải chi tiết khiếu nại...</Text>
+        {disputeQuery.isError ? <ErrorState message={errorMessage(disputeQuery.error)} onRetry={() => void disputeQuery.refetch()} />
+          : <Text style={styles.muted}>Đang tải chi tiết khiếu nại...</Text>}
       </Screen>
     );
   }
@@ -133,6 +173,18 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
             <Text style={styles.linkText}>{dispute.evidenceUrl}</Text>
           </>
         ) : null}
+      </Card>
+
+      <Card>
+        <Text style={styles.cardTitle}>{t('dispute.private_evidence')}</Text>
+        {evidenceQuery.isError && <Button title={t('dispute.retry_evidence')} onPress={() => void evidenceQuery.refetch()} />}
+        {(evidenceQuery.data ?? []).map(file => <View key={file.id} style={styles.supplementItem}>
+          <Text style={styles.bodyText}>{file.originalName} · {file.createdAt?.slice(0, 10)}</Text>
+          <Button title={t('dispute.download_evidence')} variant="secondary" disabled={!!downloading}
+            loading={downloading === file.id} onPress={() => downloadEvidence(file)} />
+        </View>)}
+        {downloadError && <Text accessibilityRole="alert" style={styles.errorText}>{downloadError}</Text>}
+        {savedFile && <Text style={styles.bodyText}>{t('dispute.saved', { p0: savedFile })}</Text>}
       </Card>
 
       {/* 4-Step Timeline */}
@@ -294,7 +346,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
         <Card style={styles.formCard}>
           <Text style={styles.cardTitle}>Bổ sung chứng cứ theo yêu cầu Admin</Text>
 
-      <Button title={evidenceFile?.name??'Chọn file chứng cứ'} onPress={async()=>{const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(!result.canceled){const f=result.assets[0];setEvidenceFile({uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'});}}}/>
+      <Button title={evidenceFile?.name??'Chọn file chứng cứ'} onPress={async()=>{const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(!result.canceled){const f=result.assets[0];if(!f.size || f.size > 10 * 1024 * 1024){setSupplementError(t('dispute.evidence_size'));return;}setEvidenceFile({uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'});setSupplementError(null);}}}/>
 
           {supplementError ? <Text style={styles.errorText}>{supplementError}</Text> : null}
 

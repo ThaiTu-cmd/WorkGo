@@ -57,6 +57,24 @@ npm run typecheck
 npm run lint
 ```
 
+## Kiểm tích hợp local qua Gateway
+
+Chạy Compose đầy đủ từ thư mục gốc repository rồi chạy lần lượt hai smoke test. Hai script chỉ chấp nhận Gateway trên `127.0.0.1` hoặc `localhost` và tạo tài khoản/dữ liệu QA trong database local; không dùng với môi trường production.
+
+```powershell
+docker compose up -d --no-build --wait
+node --test android-frontend/verification/gateway-smoke.mjs
+node android-frontend/verification/gateway-provider-smoke.mjs
+```
+
+Script Provider hỏi mật khẩu `SUPER_ADMIN` trong terminal (hoặc nhận từ biến môi trường local `WORKGO_QA_ADMIN_PASSWORD`), không in hoặc lưu mật khẩu. Nó kiểm duyệt Provider, token cũ bị thu hồi sau đổi role, bật nhận đơn, tạo dịch vụ/package/add-on, upload ảnh bìa, công bố dịch vụ, tải lại và quyền 403. `gateway-smoke.mjs` kiểm Client/Provider profile, verification, ví, chat retry cùng `clientMessageId`, tệp đính kèm và quyền tải file. Đây là kiểm API qua Gateway; vẫn cần kiểm UI và thao tác trên emulator.
+
+**Phụ thuộc backend còn mở:**
+
+- `GET /api/v1/catalog/services?keyword=` chưa tìm không dấu hoặc theo tên Provider/category như bộ lọc hiện tại trên web/Android. Giữ lọc phía client cho đến khi catalog-service có cùng ngữ nghĩa và test contract.
+- `DELETE /api/v1/identity/provider-verifications/{id}` hiện chỉ đánh dấu `isDeleted`, nhưng truy vấn danh sách và kiểm hồ sơ `PENDING` của identity-service chưa lọc bản ghi đã xóa. Sau khi rút, hồ sơ vẫn hiện và nộp lại trả lỗi `1027`. Android chỉ hiển thị lịch sử, chưa đưa nút rút hồ sơ; bổ sung khi backend sửa truy vấn và có test rút → tải lại → nộp lại qua Gateway.
+- Thanh toán VNPay/MoMo thật cần IPN backend có URL công khai và cấu hình merchant; backend local chỉ kiểm được cổng `MOCK` khi profile dev bật.
+
 ## Build APK release
 
 ### Tạo keystore (một lần)

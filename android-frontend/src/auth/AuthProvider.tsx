@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { authApi, type AuthTokens } from '@/api/authApi';
 import { configureClient } from '@/api/client';
 import { ApiError } from '@/api/errors';
+import { clearPendingChatMessages } from '@/lib/pendingChatMessage';
 
 import { decodeToken, isExpired, needsRefresh, type JwtClaims } from './jwt';
 import { clearToken, readSession, writeSession } from './tokenStore';
@@ -58,7 +59,10 @@ export function AuthProvider({ children, queryClient }: { children: React.ReactN
     setStatus('guest');
     // Cached orders/addresses/profile belong to the user who just left.
     queryClient?.clear();
-    storageWork.current = storageWork.current.catch(() => {}).then(() => clearToken());
+    storageWork.current = storageWork.current.catch(() => {}).then(async () => {
+      await clearToken();
+      await clearPendingChatMessages().catch(() => undefined);
+    });
   }, [queryClient]);
 
   // Rotation is one-use. Share the flight within this session generation.

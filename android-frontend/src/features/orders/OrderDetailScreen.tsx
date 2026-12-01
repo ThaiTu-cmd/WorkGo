@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { errorMessage, orderErrorMessage } from '@/api/errors';
 import { orderApi } from '@/api/orderApi';
 import { paymentApi } from '@/api/paymentApi';
+import { providerApi } from '@/api/providerApi';
 import { qk } from '@/api/queryKeys';
 import type { ExecutionDto, OrderRole } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
@@ -44,6 +45,11 @@ export function OrderDetailScreen({
   const role: OrderRole = roleParam === 'PROVIDER' ? 'PROVIDER' : 'CLIENT';
   const detail = useOrderDetail(id, signedIn);
   const { order, history, execution, cancellation } = detail;
+  const providerUser = useQuery({
+    queryKey: ['providerChatUser', order.data?.providerId],
+    enabled: signedIn && role === 'CLIENT' && Boolean(order.data?.providerId),
+    queryFn: async () => (await providerApi.getProvider(order.data!.providerId!)).result.userId,
+  });
   const onsite = execution.data?.onsite;
   const scheduled = order.data?.orderStatus === 'CONFIRMED' && onsite?.status === 'SCHEDULED';
   const [code, setCode] = useState('');
@@ -121,6 +127,7 @@ export function OrderDetailScreen({
           ) : null}
           <Button
             title={t('chat.nhan_tin')}
+            disabled={role === 'CLIENT' ? !providerUser.data : !o.clientId}
             variant={awaitingPayment && role === 'CLIENT' ? 'secondary' : 'primary'}
             style={awaitingPayment && role === 'CLIENT' ? styles.flexBtn : undefined}
             onPress={() =>
@@ -129,7 +136,7 @@ export function OrderDetailScreen({
                 params: {
                   contextType: 'ORDER',
                   contextId: o.orderId,
-                  participantId: (role === 'CLIENT' ? o.providerId : o.clientId) ?? undefined,
+                  participantId: (role === 'CLIENT' ? providerUser.data : o.clientId) ?? undefined,
                   participantName: o.title,
                 },
               })

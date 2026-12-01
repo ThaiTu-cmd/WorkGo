@@ -55,13 +55,16 @@ export function AccountScreen() {
         <MenuItem icon="person-outline" label={t('accountScreen.thong_tin_ca_nhan')} href="/account/profile" />
         <MenuItem icon="location-outline" label={t('accountScreen.so_dia_chi')} href="/account/addresses" />
         <MenuItem icon="wallet-outline" label="Ví & Ký quỹ" href="/payment/wallet" />
+        <MenuItem icon="shield-checkmark-outline" label={t('trust.disputes')} href="/trust/disputes" />
       </Card>
 
       <Card style={styles.menu}>
         {isProvider ? (
           <>
+            <MenuItem icon="person-circle-outline" label={t('onboardingScreen.provider_profile')} href="/provider/onboarding" />
             <MenuItem icon="briefcase-outline" label={t('accountScreen.dich_vu_cua_toi')} href="/provider/services" />
             <MenuItem icon="receipt-outline" label={t('accountScreen.don_khach_dat')} href="/orders?role=PROVIDER" />
+            <MenuItem icon="ribbon-outline" label={t('trust.reputation')} href="/provider/reputation" />
           </>
         ) : (
           <MenuItem icon="ribbon-outline" label={t('accountScreen.tro_thanh_chuyen_gia')} href="/provider/onboarding" />

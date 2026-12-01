@@ -15,6 +15,14 @@ export const communicationApi = {
   sendMessage: (conversationId: string, body: MessageSendReq) =>
     http.post<ApiResponse<MessageDto>>(`/communication/conversations/${conversationId}/messages`, body),
 
+  uploadAttachment: (conversationId: string, body: FormData) =>
+    http.post<ApiResponse<{ id: string; fileUrl: string; fileName: string; mime: string; size: number; status: string }>>(
+      `/communication/conversations/${encodeURIComponent(conversationId)}/attachments`, body),
+
+  getAttachmentDownloadUrl: (conversationId: string, attachmentId: string) =>
+    http.get<ApiResponse<{ url: string; expiresAt: string }>>(
+      `/communication/conversations/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(attachmentId)}/download-url`),
+
   markMessageRead: (messageId: string) =>
     http.post<ApiResponse<MessageDto>>(`/communication/messages/${messageId}/read`),
 };

@@ -1,9 +1,14 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
 
 import { catalogErrorMessage, errorMessage } from '@/api/errors';
+import { pageItems, type Media } from '@/api/adapters';
+import { catalogApi, type AddonBody } from '@/api/catalogApi';
+import { qk } from '@/api/queryKeys';
+import type { AddonDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { useCategories, useServiceDetail } from '@/features/catalog/hooks';
@@ -98,7 +103,7 @@ export function ServiceFormScreen() {
             }))
           : [EMPTY_PACKAGE]
       }
-      existingImages={d?.mediaList.map((m) => m.url) ?? []}
+      existingImages={d?.mediaList ?? []}
     />
   );
 }
@@ -114,13 +119,14 @@ function ServiceForm({
   currentSlug?: string;
   initialInfo: ServiceInfo;
   initialPackages: PackageDraft[];
-  existingImages: string[];
+  existingImages: Media[];
 }) {
   const t = useT();
   const styles = useStyles();
   const router = useRouter();
   const categories = useCategories();
   const save = useSaveService();
+  const queryClient = useQueryClient();
   const once = useSingleFlight();
   // Survives a failed save so "Đăng dịch vụ" again continues where it stopped.
   const progress = React.useRef<SaveProgress>(newSaveProgress());
@@ -128,7 +134,20 @@ function ServiceForm({
   const [info, setInfo] = React.useState<ServiceInfo>(initialInfo);
   const [packages, setPackages] = React.useState<PackageDraft[]>(initialPackages);
   const [images, setImages] = React.useState<string[]>([]);
+  const [savedImages, setSavedImages] = React.useState(existingImages);
+  const [deletingPackageId, setDeletingPackageId] = React.useState<string | null>(null);
+  const [deletingMediaId, setDeletingMediaId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const removePackage = useMutation({
+    mutationFn: (id: string) => catalogApi.deletePackage(id),
+    onSuccess: (_, id) => { setPackages((list) => list.filter((p) => p.id !== id)); setDeletingPackageId(null); if (serviceId) void queryClient.invalidateQueries({ queryKey: qk.service(serviceId) }); },
+    onError: (err) => setError(catalogErrorMessage(err)),
+  });
+  const removeMedia = useMutation({
+    mutationFn: (id: string) => catalogApi.deleteMedia(id),
+    onSuccess: (_, id) => { setSavedImages((list) => list.filter((m) => m.id !== id)); setDeletingMediaId(null); if (serviceId) void queryClient.invalidateQueries({ queryKey: qk.service(serviceId) }); },
+    onError: (err) => setError(catalogErrorMessage(err)),
+  });
 
   const firstIssue = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message ?? null;
 
@@ -166,7 +185,7 @@ function ServiceForm({
             info,
             packages: packages.map(toPackageInput),
             images,
-            hasCover: existingImages.length > 0,
+            hasCover: savedImages.length > 0,
           },
           progress: progress.current,
         })
@@ -232,12 +251,14 @@ function ServiceForm({
                 </View>
               </View>
               <TextField label={t('serviceFormScreen.so_lan_chinh_sua')} keyboardType="number-pad" value={p.revisionLimit} onChangeText={(revisionLimit) => setPkg(i, { revisionLimit })} />
-              {!p.id && packages.length > 1 ? (
-                <Button title={t('serviceFormScreen.bo_goi_nay')} variant="secondary" onPress={() => setPackages((list) => list.filter((_, j) => j !== i))} />
-              ) : null}
+              {packages.length > 1 ? p.id ? <>
+                <Button title={t('serviceFormScreen.delete_package', { p0: p.name })} variant="secondary" onPress={() => setDeletingPackageId(p.id!)} />
+                {deletingPackageId === p.id ? <Button title={t('serviceFormScreen.confirm_delete_package', { p0: p.name })} loading={removePackage.isPending} onPress={() => void removePackage.mutateAsync(p.id!).catch(() => undefined)} /> : null}
+              </> : <Button title={t('serviceFormScreen.bo_goi_nay')} variant="secondary" onPress={() => setPackages((list) => list.filter((_, j) => j !== i))} /> : null}
             </View>
           ))}
           {packages.length < 3 ? <Button title={t('serviceFormScreen.them_goi')} variant="secondary" onPress={() => setPackages((l) => [...l, EMPTY_PACKAGE])} /> : null}
+          {serviceId ? <ServiceAddonEditor serviceId={serviceId} /> : null}
         </>
       ) : null}
 
@@ -245,17 +266,16 @@ function ServiceForm({
         <>
           <Text style={styles.muted}>{t('serviceFormScreen.toi_da_anh_moi_anh', { p0: MAX_SERVICE_IMAGES })}</Text>
           <View style={styles.wrap}>
-            {[...existingImages, ...images].map((uri, i) => (
-              <Pressable
-                key={`${i}-${uri.length}`}
-                accessibilityLabel={i < existingImages.length ? t('serviceFormScreen.anh_da_co') : t('serviceFormScreen.bo_anh_nay')}
-                disabled={i < existingImages.length}
-                onPress={() => setImages((list) => list.filter((_, j) => j !== i - existingImages.length))}>
-                <Image source={{ uri }} style={styles.thumb} contentFit="cover" />
-              </Pressable>
-            ))}
+            {savedImages.map((media) => <View key={media.id} style={styles.imageCell}>
+              <Image source={{ uri: media.url }} style={styles.thumb} contentFit="cover" />
+              <Button title={t('serviceFormScreen.delete_image')} variant="secondary" onPress={() => setDeletingMediaId(media.id)} />
+              {deletingMediaId === media.id ? <Button title={t('serviceFormScreen.confirm_delete_image')} loading={removeMedia.isPending} onPress={() => void removeMedia.mutateAsync(media.id).catch(() => undefined)} /> : null}
+            </View>)}
+            {images.map((uri, i) => <Pressable key={`${i}-${uri.length}`} accessibilityLabel={t('serviceFormScreen.bo_anh_nay')} onPress={() => setImages((list) => list.filter((_, j) => j !== i))}>
+              <Image source={{ uri }} style={styles.thumb} contentFit="cover" />
+            </Pressable>)}
           </View>
-          {images.length < MAX_SERVICE_IMAGES ? (
+          {savedImages.length + images.length < MAX_SERVICE_IMAGES ? (
             <View style={styles.row}>
               <Button title={t('serviceFormScreen.chup_anh')} variant="secondary" style={styles.flex} onPress={() => void addImage('camera')} />
               <Button title={t('serviceFormScreen.chon_anh')} variant="secondary" style={styles.flex} onPress={() => void addImage('library')} />
@@ -277,6 +297,66 @@ function ServiceForm({
   );
 }
 
+function ServiceAddonEditor({ serviceId }: { serviceId: string }) {
+  const t = useT();
+  const styles = useStyles();
+  const client = useQueryClient();
+  const key = ['serviceAddons', serviceId];
+  const addons = useInfiniteQuery({
+    queryKey: key,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => catalogApi.getAddons(serviceId, pageParam, 20),
+    getNextPageParam: (last, pages) => {
+      const total = last.result?.totalPages;
+      return total !== undefined
+        ? (pages.length < total ? pages.length : undefined)
+        : (pageItems<AddonDto>(last).length === 20 ? pages.length : undefined);
+    },
+  });
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const [name, setName] = React.useState('');
+  const [description, setDescription] = React.useState('');
+  const [price, setPrice] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: key });
+    void client.invalidateQueries({ queryKey: qk.service(serviceId) });
+    void client.invalidateQueries({ queryKey: qk.services() });
+  };
+  const reset = () => { setEditingId(null); setName(''); setDescription(''); setPrice(''); setError(null); };
+  const save = useMutation({
+    mutationFn: (body: AddonBody) => editingId ? catalogApi.updateAddon(editingId, body) : catalogApi.createAddon(serviceId, body),
+    onSuccess: () => { reset(); invalidate(); },
+    onError: (err) => setError(catalogErrorMessage(err)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => catalogApi.deleteAddon(id),
+    onSuccess: () => { setDeletingId(null); reset(); invalidate(); },
+    onError: (err) => setError(catalogErrorMessage(err)),
+  });
+  const amount = Number(price.trim());
+  const valid = name.trim().length > 0 && /^\d+$/.test(price.trim()) && Number.isSafeInteger(amount) && amount > 0;
+  return <View style={styles.pkg}>
+    <Text style={styles.label}>{t('serviceFormScreen.addons')}</Text>
+    {addons.isError ? <ErrorState message={catalogErrorMessage(addons.error)} onRetry={() => void addons.refetch()} /> : null}
+    {(addons.data?.pages.flatMap((page) => pageItems<AddonDto>(page)) ?? []).map((addon) => <View key={addon.addOnId ?? addon.name} style={styles.pkg}>
+      <Text>{addon.name} · {addon.price} VND</Text>
+      {addon.addOnId ? <View style={styles.row}>
+        <Button title={t('serviceFormScreen.edit_addon', { p0: addon.name })} variant="secondary" onPress={() => { setEditingId(addon.addOnId); setName(addon.name); setDescription(addon.description ?? ''); setPrice(String(addon.price)); setError(null); }} />
+        <Button title={t('serviceFormScreen.delete_addon', { p0: addon.name })} variant="secondary" onPress={() => setDeletingId(addon.addOnId)} />
+      </View> : null}
+      {deletingId === addon.addOnId && addon.addOnId ? <Button title={t('serviceFormScreen.confirm_delete_addon', { p0: addon.name })} loading={remove.isPending} onPress={() => void remove.mutateAsync(addon.addOnId!).catch(() => undefined)} /> : null}
+    </View>)}
+    {addons.hasNextPage ? <Button title={t('serviceFormScreen.load_more_addons')} variant="secondary" loading={addons.isFetchingNextPage} onPress={() => void addons.fetchNextPage()} /> : null}
+    <TextField label={t('serviceFormScreen.addon_name')} value={name} onChangeText={setName} />
+    <TextField label={t('serviceFormScreen.addon_price')} keyboardType="number-pad" value={price} onChangeText={setPrice} />
+    <TextField label={t('serviceFormScreen.addon_description')} value={description} onChangeText={setDescription} />
+    <Button title={t(editingId ? 'serviceFormScreen.save_addon' : 'serviceFormScreen.add_addon')} disabled={!valid} loading={save.isPending} onPress={() => void save.mutateAsync({ name: name.trim(), description: description.trim(), price: amount, currency: 'VND' }).catch(() => undefined)} />
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+  </View>;
+}
+
 const useStyles = makeStyles((colors) => ({
   stepper: { flexDirection: 'row', gap: spacing.xs },
   step: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.border, alignItems: 'center' },
@@ -291,5 +371,6 @@ const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   thumb: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.border },
+  imageCell: { gap: spacing.xs },
   error: { fontSize: font.body, color: colors.danger },
 }));

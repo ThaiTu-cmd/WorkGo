@@ -36,6 +36,8 @@ function Inbox({ userId }: { userId: string }) {
       void client.invalidateQueries({ queryKey: key });
       if (item?.referenceType === 'ORDER' && item.referenceId) router.push({ pathname: '/orders/[id]', params: { id: item.referenceId } });
       if (item?.referenceType === 'SERVICE' && item.referenceId) router.push({ pathname: '/service/[id]', params: { id: item.referenceId } });
+      if ((item?.referenceType === 'POST' || item?.referenceType === 'JOB') && item.referenceId) router.push({ pathname: '/jobs/[id]', params: { id: item.referenceId } });
+      if (item?.referenceType === 'DISPUTE' && item.referenceId) router.push({ pathname: '/trust/disputes/[id]', params: { id: item.referenceId } });
     },
   });
   const items = list.data?.pages.flatMap(page => pageItems<NotificationDto>(page)) ?? [];

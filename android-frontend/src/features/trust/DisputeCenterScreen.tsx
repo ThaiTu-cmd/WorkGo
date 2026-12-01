@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { DisputeCreateReq, DisputeDto, DisputeKind, DisputeStatus, ReportReq, ReportTargetType } from '@/api/types';
 import { Badge, Button, Card, Chip, font, makeStyles, Screen, spacing, TextField } from '@/ui';
+import { useT } from '@/i18n';
 
 type Props = {
   onSelectDispute?: (dispute: DisputeDto) => void;
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props) {
+  const t = useT();
   const styles = useStyles();
   const queryClient = useQueryClient();
 
@@ -27,12 +29,15 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
   const [evidenceUrl, setEvidenceUrl] = React.useState('');
   const [formError, setFormError] = React.useState<string | null>(null);
 
-  const disputesQuery = useQuery({
-    queryKey: qk.disputes(filter),
-    queryFn: async () => {
-      const res = await trustApi.getMyDisputes(filter);
-      return res?.result?.data ?? [];
-    },
+  const disputesQuery = useInfiniteQuery({
+    queryKey: qk.disputes(filter), initialPageParam: 0,
+    queryFn: async ({ pageParam }) => (await trustApi.getMyDisputes(filter, pageParam)).result,
+    getNextPageParam: (last) => last.currentPage !== undefined && last.totalPages !== undefined && last.currentPage + 1 < last.totalPages ? last.currentPage + 1 : undefined,
+  });
+  const reportsQuery = useInfiniteQuery({
+    queryKey: ['myReports'], initialPageParam: 0,
+    queryFn: async ({ pageParam }) => (await trustApi.getMyReports(pageParam)).result,
+    getNextPageParam: (last) => last.currentPage !== undefined && last.totalPages !== undefined && last.currentPage + 1 < last.totalPages ? last.currentPage + 1 : undefined,
   });
 
   const createMutation = useMutation({
@@ -58,6 +63,7 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['disputes'] });
+      void queryClient.invalidateQueries({ queryKey: ['myReports'] });
       setShowForm(false);
       setOrderId('');
       setTargetId('');
@@ -92,10 +98,10 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
     createMutation.mutate();
   };
 
-  const disputesList = disputesQuery.data ?? [];
+  const disputesList = disputesQuery.data?.pages.flatMap(page => page.data ?? []) ?? [];
 
   return (
-    <Screen refreshing={disputesQuery.isRefetching} onRefresh={() => void disputesQuery.refetch()}>
+    <Screen refreshing={disputesQuery.isRefetching || reportsQuery.isRefetching} onRefresh={() => { void disputesQuery.refetch(); void reportsQuery.refetch(); }}>
       <View style={styles.header}>
         <Text style={styles.title}>Trung tâm khiếu nại & Báo cáo</Text>
         <Text style={styles.subtitle}>
@@ -223,6 +229,8 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
       <View style={styles.list}>
         {disputesQuery.isLoading ? (
           <Text style={styles.muted}>Đang tải danh sách khiếu nại...</Text>
+        ) : disputesQuery.isError ? (
+          <Button title={t('disputeCenter.reload_disputes')} onPress={() => void disputesQuery.refetch()} />
         ) : disputesList.length === 0 ? (
           <Card>
             <Text style={styles.emptyText}>Chưa có phiếu khiếu nại nào ở trạng thái này.</Text>
@@ -266,6 +274,17 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
           ))
         )}
       </View>
+      {disputesQuery.hasNextPage ? <Button title={t('disputeCenter.more_disputes')} loading={disputesQuery.isFetchingNextPage}
+        onPress={() => void disputesQuery.fetchNextPage()} /> : null}
+      <Text style={styles.title}>{t('disputeCenter.my_reports')}</Text>
+      {reportsQuery.isError ? <Button title={t('disputeCenter.reload_reports')} onPress={() => void reportsQuery.refetch()} /> : null}
+      {(reportsQuery.data?.pages.flatMap((page) => page.data) ?? []).map((report) => <Card key={report.reportId}>
+        <Text style={styles.ticketId}>{report.reportId}</Text>
+        <Text style={styles.orderText}>{report.targetType} · {report.targetId} · {report.status}</Text>
+        <Text style={styles.reasonText}>{report.reason}</Text>
+        {report.createdAt ? <Text style={styles.dateText}>{report.createdAt.slice(0, 10)}</Text> : null}
+      </Card>)}
+      {reportsQuery.hasNextPage ? <Button title={t('disputeCenter.more_reports')} loading={reportsQuery.isFetchingNextPage} onPress={() => void reportsQuery.fetchNextPage()} /> : null}
     </Screen>
   );
 }

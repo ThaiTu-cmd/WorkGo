@@ -50,6 +50,10 @@ export default function RootLayout() {
               <Stack.Screen name="account/addresses/[id]" options={{ title: t('stack.dia_chi') }} />
               <Stack.Screen name="account/settings" options={{ title: t('stack.cai_dat') }} />
               <Stack.Screen name="provider/onboarding" options={{ title: t('stack.tro_thanh_chuyen_gia') }} />
+              <Stack.Screen name="provider/reputation" options={{ title: t('trust.reputation') }} />
+              <Stack.Screen name="provider/[id]" options={{ title: t('onboardingScreen.provider_profile') }} />
+              <Stack.Screen name="trust/disputes/index" options={{ title: t('trust.disputes') }} />
+              <Stack.Screen name="trust/disputes/[id]" options={{ title: t('trust.dispute_detail') }} />
               <Stack.Screen name="provider/services/index" options={{ title: t('stack.dich_vu_cua_toi') }} />
               <Stack.Screen name="provider/services/new" options={{ title: t('stack.tao_dich_vu') }} />
               <Stack.Screen name="provider/services/[id]/edit" options={{ title: t('stack.sua_dich_vu') }} />

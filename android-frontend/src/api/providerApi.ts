@@ -13,4 +13,7 @@ export const providerApi = {
   // gets the PROVIDER role (picked up by refreshing the token).
   createProfile: (body: { providerType: 'INDIVIDUAL' | 'COMPANY'; businessName: string; bio: string }) =>
     http.post<ApiResponse<ProviderProfileDto>>('/identity/providers', body),
+
+  updateMyProfile: (body: { businessName: string; bio: string; isAcceptingOrders: boolean }) =>
+    http.put<ApiResponse<ProviderProfileDto>>('/identity/providers/myProfile', body),
 };

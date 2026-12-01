@@ -23,6 +23,8 @@ export type ProviderSanction = {
   id: string; providerId: string; scope: 'PROVIDER' | 'ACCOUNT' | 'SECURITY';
   reason: string; reference: string; effectiveAt: string; expiresAt?: string | null; revokedAt?: string | null;
 };
+export type SanctionAppeal = { id: string; sanctionId: string; status: string; submittedAt: string; reviewedAt?: string | null; decisionReason?: string | null };
+export type PrivateEvidence = { id: string; disputeId: string; originalName: string; mimeType: string; sizeBytes: number; status: string; createdAt: string };
 
 function reputationResult(response: ApiResponse<ReputationResponse>, providerId: string) {
   const result = response?.result;
@@ -65,13 +67,20 @@ export const trustApi = {
     const res=await http.post<ApiResponse<{id:string;status:string;createdAt:string}>>(`/trust/disputes/${encodeURIComponent(disputeId)}/evidence`,body);
     if(!res?.result?.id||res.result.status!=='READY')throw new Error('Invalid evidence receipt');return res;
   },
-  getEvidence: (id:string) => http.get<ApiResponse<{id:string;originalName:string;createdAt:string}[]>>(`/trust/disputes/${encodeURIComponent(id)}/evidence`),
+  getEvidence: (id:string) => http.get<ApiResponse<PrivateEvidence[]>>(`/trust/disputes/${encodeURIComponent(id)}/evidence`),
+  getEvidenceDownloadUrl: (id: string) => http.get<ApiResponse<{ url: string; expiresAt: string }>>(`/trust/evidence/${encodeURIComponent(id)}/download-url`),
   getDecisionProgress: (id:string) => http.get<ApiResponse<{decisionId:string;paymentStatus:string;orderStatus:string;timerStatus:string;executionStatus:string}>>(`/trust/disputes/${encodeURIComponent(id)}/decision`),
   getReputationLedger: () => http.get<ApiResponse<{content:{id:string;createdAt:string;kind:string;requestedDelta:number;appliedDelta:number;afterScore:number;orderId:string;reason:string}[]}>>('/trust/reputation/me/ledger'),
 
   // Reports
   submitReport: (body: ReportReq) =>
     http.post<ApiResponse<ReportDto>>('/trust/reports', body),
+
+  getMyReports: (page = 0, size = 20) =>
+    http.get<ApiResponse<PageResponse<ReportDto>>>('/trust/reports/my-reports', { params: { page, size } }),
+
+  getMyAppeals: () =>
+    http.get<ApiResponse<SanctionAppeal[]>>('/identity/sanction-appeals/me'),
 
   // Reputation & Appeals
   getProviderScoreReviews: async (providerId: string) => {

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { getDocumentAsync, type DocumentPickerAsset } from 'expo-document-picker';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import {
@@ -15,13 +16,21 @@ import {
 import { communicationApi } from '@/api/communicationApi';
 import { pageItems } from '@/api/adapters';
 import { qk } from '@/api/queryKeys';
-import type { ContextType, ConversationDto, MessageDto, ParticipantDto } from '@/api/types';
+import type { ContextType, ConversationDto, MessageDto, MessageSendReq, ParticipantDto } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
+import { errorMessage } from '@/api/errors';
 import { formatDateTime } from '@/lib/format';
+import { saveSignedFile } from '@/lib/signedFile';
+import { forgetPendingChatMessage, reservePendingChatMessage } from '@/lib/pendingChatMessage';
 import { Button, ErrorState, font, makeStyles, radius, spacing, useColors } from '@/ui';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useT } from '@/i18n';
+
 import { useConversationEvents } from './CommunicationProvider';
+
+const CHAT_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4'];
+class PendingMessageChoice extends Error {}
+type SendMode = 'normal' | 'retry' | 'new';
 
 function randomId(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -50,14 +59,21 @@ function ChatSession({
   conversationId: initialConversationId,
   participantId,
   participantName,
+  contextType,
   contextId,
 }: ChatScreenProps) {
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
   const queryClient = useQueryClient();
-  const { claims } = useAuth();
+  const { claims, token } = useAuth();
   const currentUserId = claims?.userId;
+  const tokenRef = React.useRef(token);
+  const downloadController = React.useRef<AbortController | null>(null);
+  React.useEffect(() => {
+    tokenRef.current = token;
+    return () => { tokenRef.current = null; downloadController.current?.abort(); };
+  }, [token]);
 
   const [activeConvId, setActiveConvId] = React.useState<string | undefined>(initialConversationId);
   const watched = React.useMemo(() => activeConvId ? [activeConvId] : [], [activeConvId]);
@@ -65,7 +81,14 @@ function ChatSession({
   const [inputText, setInputText] = React.useState<string>('');
   const [openError, setOpenError] = React.useState(false);
   const [openAttempt, setOpenAttempt] = React.useState(0);
-  const outgoing = React.useRef<{ content: string; clientMessageId: string } | null>(null);
+  const [selectedFile, setSelectedFile] = React.useState<DocumentPickerAsset | null>(null);
+  const [fileError, setFileError] = React.useState<string | null>(null);
+  const [downloading, setDownloading] = React.useState<string | null>(null);
+  const [savedFile, setSavedFile] = React.useState<string | null>(null);
+  const [pendingChoice, setPendingChoice] = React.useState(false);
+  const uploaded = React.useRef<{ uri: string; attachment: NonNullable<MessageSendReq['attachments']>[number] } | null>(null);
+  const sending = React.useRef(false);
+  const lastAttemptBody = React.useRef<string | null>(null);
   const readMessages = React.useRef(new Set<string>());
 
   // If conversationId wasn't passed directly, find or create it
@@ -73,13 +96,15 @@ function ChatSession({
     let cancelled = false;
     if (activeConvId || !participantId) return;
 
+    const type = contextType && contextId ? contextType : 'GENERAL';
+    const id = type === 'GENERAL' ? null : contextId!;
     (async () => {
       try {
         const listRes = await communicationApi.getConversations(0, 50);
         const conversations = pageItems<ConversationDto>(listRes);
         const found = conversations.find(
           (c: ConversationDto) =>
-            c.contextType === 'GENERAL' &&
+            c.contextType === type && (c.contextId ?? null) === id &&
             c.participants?.some((p: ParticipantDto) => p.userId === participantId)
         );
         if (cancelled) return;
@@ -88,8 +113,8 @@ function ChatSession({
         } else {
           const created = await communicationApi.createConversation({
             participantId,
-            contextType: 'GENERAL',
-            contextId: null,
+            contextType: type,
+            contextId: id,
           });
           if (!cancelled && created?.result?.id) {
             setActiveConvId(created.result.id);
@@ -103,7 +128,7 @@ function ChatSession({
     return () => {
       cancelled = true;
     };
-  }, [activeConvId, participantId, openAttempt]);
+  }, [activeConvId, participantId, contextType, contextId, openAttempt]);
 
   const messagesQuery = useInfiniteQuery({
     queryKey: [...qk.messages(activeConvId ?? 'pending'), currentUserId],
@@ -118,22 +143,91 @@ function ChatSession({
   });
 
   const sendMutation = useMutation({
-    mutationFn: async (content: string) => {
-      if (!activeConvId) throw new Error(t('chat.khong_the_gui_tin_nhan'));
-      if (outgoing.current?.content !== content) outgoing.current = { content, clientMessageId: randomId() };
-      return communicationApi.sendMessage(activeConvId, outgoing.current);
+    mutationFn: async ({ content, file, mode }: { content: string; file: DocumentPickerAsset | null; mode: SendMode }) => {
+      if (!activeConvId || !currentUserId || !token || tokenRef.current !== token) throw new Error(t('chat.khong_the_gui_tin_nhan'));
+      const body: Omit<MessageSendReq, 'clientMessageId'> = { content };
+      if (file) {
+        if (uploaded.current?.uri !== file.uri) {
+          const body = new FormData();
+          if (file.file) body.append('file', file.file, file.name);
+          else body.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+          const { result } = await communicationApi.uploadAttachment(activeConvId, body);
+          if (!result?.id || !result.fileUrl || result.status !== 'READY' || result.size <= 0) throw new Error(t('chat.upload_failed'));
+          uploaded.current = { uri: file.uri, attachment: { fileUrl: result.fileUrl, fileName: result.fileName, mimeType: result.mime, sizeBytes: result.size } };
+        }
+        body.attachments = [uploaded.current.attachment];
+        body.messageType = 'FILE';
+      }
+      if (tokenRef.current !== token) throw new Error(t('chat.khong_the_gui_tin_nhan'));
+      const bodyKey = JSON.stringify(body);
+      const { request, reused } = await reservePendingChatMessage(currentUserId, activeConvId, body, randomId, mode === 'new');
+      if (reused && mode === 'normal' && lastAttemptBody.current !== bodyKey) {
+        setPendingChoice(true);
+        throw new PendingMessageChoice();
+      }
+      if (tokenRef.current !== token) throw new Error(t('chat.khong_the_gui_tin_nhan'));
+      lastAttemptBody.current = bodyKey;
+      const response = await communicationApi.sendMessage(activeConvId, request);
+      await forgetPendingChatMessage(currentUserId, activeConvId, request.clientMessageId).catch(() => undefined);
+      return response;
     },
     onSuccess: () => {
+      setPendingChoice(false);
+      lastAttemptBody.current = null;
       setInputText('');
-      outgoing.current = null;
+      setSelectedFile(null);
+      uploaded.current = null;
       void queryClient.invalidateQueries({ queryKey: qk.messages(activeConvId!) });
     },
+    onSettled: () => { sending.current = false; },
   });
 
-  const handleSend = () => {
+  const handleSend = (mode: SendMode = 'normal') => {
     const text = inputText.trim();
-    if (!text || sendMutation.isPending) return;
-    sendMutation.mutate(text);
+    if ((!text && !selectedFile) || sendMutation.isPending || sending.current) return;
+    sending.current = true;
+    if (mode !== 'normal') setPendingChoice(false);
+    sendMutation.mutate({ content: text, file: selectedFile, mode });
+  };
+
+  const chooseFile = async () => {
+    setFileError(null);
+    try {
+      const result = await getDocumentAsync({ type: CHAT_FILE_TYPES, copyToCacheDirectory: true, multiple: false });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      if (!asset.size || asset.size > 20 * 1024 * 1024) { setFileError(t('chat.file_too_large')); return; }
+      if (!asset.mimeType || !CHAT_FILE_TYPES.includes(asset.mimeType.toLowerCase())) {
+        setFileError(t('chat.unsupported_file')); return;
+      }
+      setSelectedFile(asset);
+      uploaded.current = null;
+    } catch (error) { setFileError(errorMessage(error)); }
+  };
+
+  const downloadFile = (attachment: NonNullable<MessageDto['attachments']>[number]) => {
+    if (!activeConvId || !token || downloading) return;
+    const match = /\/attachments\/([0-9a-f-]{36})\/content(?:\?|$)/i.exec(attachment.fileUrl);
+    if (!match) { setFileError(t('chat.download_failed')); return; }
+    const id = match[1];
+    const controller = new AbortController();
+    downloadController.current = controller;
+    setDownloading(id);
+    setFileError(null);
+    setSavedFile(null);
+    void (async () => {
+      try {
+        const { result } = await communicationApi.getAttachmentDownloadUrl(activeConvId, id);
+        const saved = await saveSignedFile({
+          path: result.url, expectedPath: `/communication/attachments/${id}/content`,
+          fileName: attachment.fileName ?? t('chat.attachment'), mimeType: attachment.mimeType,
+          token, signal: controller.signal, isCurrent: () => tokenRef.current === token,
+        });
+        setSavedFile(saved);
+      } catch (error) {
+        if ((error as { code?: string })?.code !== 'ERR_PICKER_CANCELLED') setFileError(errorMessage(error));
+      } finally { downloadController.current = null; setDownloading(null); }
+    })();
   };
 
   const messages = React.useMemo(() => {
@@ -158,7 +252,7 @@ function ChatSession({
       style={styles.container}>
       {openError && <ErrorState message={t('chat.khong_the_gui_tin_nhan')} onRetry={() => { setOpenError(false); setOpenAttempt(v => v + 1); }} />}
       {messagesQuery.isError && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void messagesQuery.refetch()} />}
-      {sendMutation.isError && <Text accessibilityRole="alert">{t('chat.khong_the_gui_tin_nhan')}</Text>}
+      {sendMutation.isError && !(sendMutation.error instanceof PendingMessageChoice) && <Text accessibilityRole="alert">{t('chat.khong_the_gui_tin_nhan')}</Text>}
       {messagesQuery.hasNextPage && <Button title={t('chat.older')} disabled={messagesQuery.isFetchingNextPage} onPress={() => void messagesQuery.fetchNextPage()} />}
       {participantName ? (
         <View style={styles.headerBar}>
@@ -189,6 +283,10 @@ function ChatSession({
                   <Text style={[styles.bubbleText, isMine ? styles.myBubbleText : styles.theirBubbleText]}>
                     {item.content}
                   </Text>
+                  {item.attachments?.map((attachment, index) => <Button key={`${item.id}:${index}`}
+                    title={attachment.fileName ?? t('chat.attachment')} variant="secondary"
+                    loading={!!downloading && attachment.fileUrl.includes(downloading)}
+                    disabled={!!downloading} onPress={() => downloadFile(attachment)} />)}
                   <Text style={[styles.timeText, isMine ? styles.myTimeText : styles.theirTimeText]}>
                     {formatDateTime(item.sentAt)}
                   </Text>
@@ -199,11 +297,23 @@ function ChatSession({
         />
       )}
 
+      {fileError && <Text accessibilityRole="alert">{fileError}</Text>}
+      {savedFile && <Text>{t('chat.saved', { p0: savedFile })}</Text>}
+      {pendingChoice && <View>
+        <Text>{t('chat.pending_may_have_sent')}</Text>
+        <Button title={t('chat.retry_send')} onPress={() => handleSend('retry')} />
+        <Button title={t('chat.send_as_new')} onPress={() => handleSend('new')} />
+      </View>}
+      {selectedFile && <Pressable accessibilityRole="button" onPress={() => { setSelectedFile(null); uploaded.current = null; }}><Text>{selectedFile.name} ×</Text></Pressable>}
+
       <View style={styles.inputBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach')} disabled={!activeConvId || sendMutation.isPending} onPress={() => void chooseFile()}>
+          <Ionicons name="attach" size={24} color={colors.primary} />
+        </Pressable>
         <TextInput
           style={styles.input}
           value={inputText}
-          onChangeText={setInputText}
+          onChangeText={value => { setInputText(value); setPendingChoice(false); }}
           placeholder={t('chat.nhap_tin_nhan')}
           placeholderTextColor={colors.muted}
           multiline
@@ -212,11 +322,11 @@ function ChatSession({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('chat.gui')}
-          disabled={!activeConvId || !inputText.trim() || sendMutation.isPending}
-          onPress={handleSend}
+          disabled={!activeConvId || (!inputText.trim() && !selectedFile) || sendMutation.isPending || pendingChoice}
+          onPress={() => handleSend()}
           style={({ pressed }) => [
             styles.sendButton,
-            (!inputText.trim() || sendMutation.isPending) && styles.sendButtonDisabled,
+            ((!inputText.trim() && !selectedFile) || sendMutation.isPending) && styles.sendButtonDisabled,
             pressed && styles.pressed,
           ]}>
           {sendMutation.isPending ? (

@@ -33,6 +33,7 @@ export type Media = { id: string; url: string; isCover: boolean };
 
 export type Provider = {
   providerId: string | null;
+  userId: string | null;
   name: string;
   isVerified: boolean;
   bio: string;
@@ -108,6 +109,7 @@ export function toMediaList(medias: MediaDto[] = []): Media[] {
 export function toProvider(profile: ProviderProfileDto | null | undefined): Provider {
   return {
     providerId: profile?.providerProfileId ?? null,
+    userId: profile?.userId ?? null,
     name: profile?.businessName || translate('adapters.nha_cung_cap'),
     isVerified: profile?.verificationStatus === 'VERIFIED',
     bio: profile?.bio || '',

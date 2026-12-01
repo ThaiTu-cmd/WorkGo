@@ -85,20 +85,24 @@ export function ServiceDetailScreen() {
               title={t('chat.nhan_tin')}
               variant="secondary"
               style={styles.chatButton}
+              disabled={status === 'signedIn' && !service.provider.userId}
               onPress={() =>
-                router.push({
-                  pathname: '/chat/[id]',
-                  params: {
-                    participantId: service.provider.providerId ?? service.providerId,
-                    participantName: service.provider.name,
-                    contextType: 'SERVICE',
-                    contextId: service.serviceId,
-                  },
-                })
+                status !== 'signedIn' ? router.push({ pathname: '/auth/login', params: { redirect: `/service/${service.serviceId}` } })
+                  : router.push({
+                    pathname: '/chat/[id]',
+                    params: {
+                      participantId: service.provider.userId!,
+                      participantName: service.provider.name,
+                      contextType: 'SERVICE',
+                      contextId: service.serviceId,
+                    },
+                  })
               }
             />
           </View>
           {service.provider.bio ? <Text style={styles.text}>{service.provider.bio}</Text> : null}
+          {service.provider.providerId ? <Button title={t('providerProfile.view_profile')} variant="secondary"
+            onPress={() => router.push({ pathname: '/provider/[id]', params: { id: service.provider.providerId! } })} /> : null}
         </Card>
 
         {service.description ? (

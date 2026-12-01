@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { AppealReq, ReputationLedgerEntry } from '@/api/types';
 import { Badge, Button, Card, font, makeStyles, Screen, spacing, TextField, useColors } from '@/ui';
+import { useT } from '@/i18n';
 
 type Props = {
   providerId?: string;
@@ -15,6 +16,8 @@ type Props = {
 };
 
 export function ReputationScreen({ providerId: requestedProviderId, onBack }: Props) {
+  const t = useT();
+  const queryClient = useQueryClient();
   const {claims,status}=useAuth();
   const profile=useQuery({queryKey:['ownProvider',claims?.userId],enabled:status==='signedIn',queryFn:async()=>(await providerApi.getMyProfile()).result});
   const providerId=requestedProviderId??profile.data?.providerProfileId??'';
@@ -44,6 +47,7 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
       return (await trustApi.submitAppeal(body)).result;
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['mySanctionAppeals', claims?.userId] });
       setAppealSuccess(true);
       setShowAppeal(false);
       setAppealRefId('');
@@ -68,6 +72,8 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
   const ledgerQuery=useQuery({queryKey:['reputationLedger',claims?.userId],enabled:status==='signedIn'&&Boolean(profile.data?.providerProfileId)&&providerId===profile.data?.providerProfileId,queryFn:async()=>(await trustApi.getReputationLedger()).result});
   const isOwner = status === 'signedIn' && Boolean(providerId) && providerId === profile.data?.providerProfileId;
+  const appeals = useQuery({ queryKey: ['mySanctionAppeals', claims?.userId], enabled: isOwner,
+    queryFn: async () => (await trustApi.getMyAppeals()).result });
   const scoreReviews = useQuery({queryKey:['providerScoreReviews',claims?.userId,providerId],enabled:isOwner,queryFn:async()=>(await trustApi.getProviderScoreReviews(providerId)).result});
   const sanctionQuery = useQuery({queryKey:['providerSanctions',claims?.userId,providerId],enabled:isOwner,queryFn:async()=>(await trustApi.getProviderSanctions(providerId)).result});
   const [now, setNow] = React.useState(() => Date.now());
@@ -176,6 +182,12 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
           <Badge label={sanctionQuery.isPending || sanctionQuery.error ? 'Chưa xác minh chế tài' : activeSanctions.length ? 'Có chế tài đang hiệu lực' : 'Không có chế tài đang hiệu lực'} tone={sanctionQuery.isPending || sanctionQuery.error ? 'neutral' : activeSanctions.length ? 'danger' : 'success'} />
         </View>
         {sanctionQuery.error && <Text accessibilityRole="alert">{sanctionQuery.error.message}</Text>}
+        <Text style={styles.sectionTitle}>{t('reputation.my_appeals')}</Text>
+        {appeals.isError ? <Button title={t('reputation.reload_appeals')} onPress={() => void appeals.refetch()} /> : null}
+        {appeals.data?.map((appeal) => <View key={appeal.id}>
+          <Text>{appeal.sanctionId} · {appeal.status}</Text>
+          {appeal.decisionReason ? <Text>{appeal.decisionReason}</Text> : null}
+        </View>)}
         {sanctionQuery.data?.map(row => <View key={row.id}>
           <Text>{row.scope} · {row.reason}</Text><Text>Hồ sơ: {row.reference} · Hiệu lực: {row.effectiveAt}</Text>
           <Text>{row.revokedAt ? `Đã gỡ: ${row.revokedAt}` : row.expiresAt ? `Hết hạn: ${row.expiresAt}` : 'Không có ngày hết hạn'}</Text>

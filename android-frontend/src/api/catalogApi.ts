@@ -23,6 +23,8 @@ export type PackageBody = {
   revisionLimit?: number | null;
 };
 
+export type AddonBody = { name: string; description: string; price: number; currency: string };
+
 // catalog-service via gateway: /api/v1/catalog/**. GETs are public, writes need a provider token.
 export const catalogApi = {
   getRootCategories: (page = 0, size = 50) =>
@@ -65,11 +67,20 @@ export const catalogApi = {
 
   updatePackage: (packageId: string, body: PackageBody) => http.put<ApiResponse<PackageDto>>(`/catalog/packages/${packageId}`, body),
 
+  deletePackage: (packageId: string) => http.delete<ApiResponse<void>>(`/catalog/packages/${packageId}`),
+
+  createAddon: (serviceId: string, body: AddonBody) => http.post<ApiResponse<AddonDto>>(`/catalog/addons/service/${serviceId}`, body),
+
+  updateAddon: (addonId: string, body: AddonBody) => http.put<ApiResponse<AddonDto>>(`/catalog/addons/${addonId}`, body),
+
+  deleteAddon: (addonId: string) => http.delete<ApiResponse<void>>(`/catalog/addons/${addonId}`),
+
   uploadImage: async (serviceId: string, uri: string, cover: boolean) => {
     const body = await imageFormData(uri);
-    body.append('cover', String(cover));
-    return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body);
+    return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover } });
   },
+
+  deleteMedia: (mediaId: string) => http.delete<ApiResponse<void>>(`/catalog/medias/${mediaId}`),
 
   getPackages: (serviceId: string, page = 0, size = 20) =>
     http.get<Paged<PackageDto>>(`/catalog/packages/services/${serviceId}`, { params: { page, size } }),

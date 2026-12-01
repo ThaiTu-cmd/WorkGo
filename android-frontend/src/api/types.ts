@@ -100,6 +100,8 @@ export type ProviderProfileDto = {
   verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | string | null;
   joinedAt?: string | null;
   userId?: string;
+  isAcceptingOrders?: boolean;
+  acceptingOrders?: boolean;
 };
 
 export type AddressDto = {
@@ -464,7 +466,7 @@ export type ReviewSubmitReq = {
 
 // ---- communication-service ----
 export type ConversationType = 'DIRECT_MESSAGE' | 'ORDER_DISCUSSION' | 'SERVICE_INQUIRY' | 'SUPPORT';
-export type ContextType = 'GENERAL' | 'ORDER' | 'SERVICE' | 'DISPUTE';
+export type ContextType = 'GENERAL' | 'ORDER' | 'SERVICE' | 'DISPUTE' | 'POST' | 'JOB';
 export type MessageType = 'TEXT' | 'IMAGE' | 'FILE' | 'SYSTEM';
 
 export type ParticipantDto = {
@@ -489,6 +491,7 @@ export type ConversationDto = {
 export type MessageAttachment = {
   fileUrl: string;
   fileName?: string;
+  mimeType?: string;
   sizeBytes?: number;
 };
 

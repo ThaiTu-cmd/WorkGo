@@ -66,9 +66,12 @@ function ProposalReviewContent({
         if (pollingTimersRef.current[proposalId]) {
           clearTimeout(pollingTimersRef.current[proposalId]);
         }
+        // Bounded backoff; timers are cleared on unmount, and manual retry
+        // restarts from attempt 1 against the same proposal identity.
+        const delayMs = Math.min(8000, 1000 * 2 ** (attempt - 1));
         pollingTimersRef.current[proposalId] = setTimeout(() => {
           syncRef.current(proposalId, attempt + 1);
-        }, 2000);
+        }, delayMs);
       }
     } catch {
       // Non-blocking
@@ -250,12 +253,29 @@ function ProposalReviewContent({
     setProcessingId(id);
 
     try {
-      const q=rewardQuotes[id];
-      if(!q||Date.parse(q.expiresAt)<=Date.now()){
-        const receipt=await jobApi.getProposalRewardQuote(id);const next=receipt?.result;
-        if(!next?.reference||!Number.isInteger(next.points))throw new Error('Invalid reward quote receipt');
-        setRewardQuotes(old=>({...old,[id]:next}));return;
+      const shownQuote = rewardQuotes[id];
+      const quoteIsFresh = Boolean(shownQuote && Number.isFinite(Date.parse(shownQuote.expiresAt)) && Date.parse(shownQuote.expiresAt) > Date.now());
+      if (!quoteIsFresh) {
+        // First click only reveals the server quote; no mutation of proposal state.
+        const receipt = await jobApi.getProposalRewardQuote(id);
+        const next = receipt?.result;
+        if (!next?.reference || !Number.isInteger(next.points) || !(Date.parse(next.expiresAt) > Date.now())) {
+          throw new Error('Invalid or expired reward quote receipt');
+        }
+        setRewardQuotes(old => ({ ...old, [id]: next }));
+        return;
       }
+
+      // The proposal/job may have changed since the quote was displayed. Always
+      // re-read the server quote immediately before accepting so a stale quote
+      // can never be used to create an Order.
+      const receipt = await jobApi.getProposalRewardQuote(id);
+      const fresh = receipt?.result;
+      if (!fresh?.reference || !Number.isInteger(fresh.points) || !(Date.parse(fresh.expiresAt) > Date.now())) {
+        throw new Error('Invalid or expired reward quote receipt');
+      }
+      setRewardQuotes(old => ({ ...old, [id]: fresh }));
+
       const res = await jobApi.acceptProposal(id);
       const resResult = (res as { result?: { orderSyncStatus?: OrderSyncStatus; status?: OrderSyncStatus; orderId?: string } })?.result;
       const initialStatus: OrderSyncStatus = resResult?.orderSyncStatus || resResult?.status || "PENDING";

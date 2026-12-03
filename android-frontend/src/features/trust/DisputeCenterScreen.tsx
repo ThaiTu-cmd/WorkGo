@@ -26,7 +26,6 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
   const [targetId, setTargetId] = React.useState('');
   const [reason, setReason] = React.useState('');
   const [description, setDescription] = React.useState('');
-  const [evidenceUrl, setEvidenceUrl] = React.useState('');
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const disputesQuery = useInfiniteQuery({
@@ -47,7 +46,6 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
           orderId: orderId.trim(),
           reason: reason.trim(),
           description: description.trim() || undefined,
-          evidenceUrl: evidenceUrl.trim() || undefined,
         };
         return (await trustApi.createDispute(body)).result;
       } else {
@@ -56,7 +54,6 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
           targetId: targetId.trim(),
           reason: reason.trim(),
           description: description.trim() || undefined,
-          evidenceUrl: evidenceUrl.trim() || undefined,
         };
         return (await trustApi.submitReport(body)).result;
       }
@@ -69,7 +66,6 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
       setTargetId('');
       setReason('');
       setDescription('');
-      setEvidenceUrl('');
       setFormError(null);
     },
     onError: (err: Error) => {
@@ -88,10 +84,6 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
     }
     if (reason.trim().length < 20) {
       setFormError('Vui lòng nhập lý do chi tiết từ 20 ký tự trở lên!');
-      return;
-    }
-    if (evidenceUrl.trim() && !evidenceUrl.trim().startsWith('http://') && !evidenceUrl.trim().startsWith('https://')) {
-      setFormError('Link minh chứng chưa đúng định dạng URL!');
       return;
     }
     setFormError(null);
@@ -187,13 +179,9 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
             numberOfLines={3}
           />
 
-          <TextField
-            label="Link minh chứng đính kèm (URL)"
-            placeholder="https://..."
-            value={evidenceUrl}
-            onChangeText={setEvidenceUrl}
-            autoCapitalize="none"
-          />
+          <Text style={styles.muted}>
+            Sau khi hồ sơ được tạo, hãy mở chi tiết để đính kèm chứng cứ (tệp thật, tải lên máy chủ).
+          </Text>
 
           {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
 

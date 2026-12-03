@@ -51,6 +51,17 @@ function sanitizeText(s: unknown): string {
   return stripHtml(s).replace(/\s+/g, " ").trim();
 }
 
+// Only server-issued http(s) links may be rendered as evidence. Legacy data
+// URLs from the old local-storage demo are never treated as business evidence.
+function isSafeHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export const QUOTA_ERROR_MESSAGE = "Bộ nhớ trình duyệt bị đầy hoặc bị chặn — thay đổi chỉ được giữ trong phiên này.";
 
 export default function DisputeCenterPage(props:PageProps){const token=useAuthToken();return <DisputeCenterContent key={String(decodeToken(token)?.userId??'guest')} {...props}/>;}
@@ -110,9 +121,6 @@ function DisputeCenterContent({
   const [description, setDescription] = useState("");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [supplementFile, setSupplementFile] = useState<File | null>(null);
-  const [evidenceUrl, setEvidenceUrl] = useState("");
-  const [evidencePreview, setEvidencePreview] = useState("");
-  const [uploadingEvidence] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -274,8 +282,8 @@ function DisputeCenterContent({
     };
   }, [token, providerId]);
 
-  const handleEvidenceFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file=e.target.files?.[0] ?? null; setEvidenceFile(file); setEvidenceUrl(''); setEvidencePreview('');
+  const handleEvidenceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEvidenceFile(e.target.files?.[0] ?? null);
   };
   const handleSupplementFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file=e.target.files?.[0] ?? null; setSupplementFile(file); setSupplementUrl(file?.name ?? '');
@@ -287,7 +295,6 @@ function DisputeCenterContent({
     const cleanTargetId = sanitizeText(targetId);
     const cleanReason = sanitizeText(reason);
     const cleanDesc = sanitizeText(description);
-    const cleanEvidence = sanitizeText(evidenceUrl);
 
     if (!token) {
       setError("Vui lòng đăng nhập để gửi khiếu nại.");
@@ -310,17 +317,6 @@ function DisputeCenterContent({
       return;
     }
 
-    // Validate URL if not empty and not data URL
-    if (cleanEvidence !== "" && !cleanEvidence.startsWith("data:")) {
-      try {
-        const u = new URL(cleanEvidence);
-        if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("bad");
-      } catch {
-        setError(tr("m1402")); // "Link minh chứng chưa đúng định dạng URL!"
-        return;
-      }
-    }
-
     setError("");
     setSubmitting(true);
 
@@ -331,7 +327,6 @@ function DisputeCenterContent({
           orderId: cleanOrder,
           reason: cleanReason,
           description: cleanDesc || cleanReason,
-          evidenceUrl: cleanEvidence || undefined,
         });
         newId = res?.result?.disputeId ?? "";
       } else {
@@ -340,7 +335,6 @@ function DisputeCenterContent({
           targetId: cleanTargetId,
           reason: cleanReason,
           description: cleanDesc || cleanReason,
-          evidenceUrl: cleanEvidence || undefined,
         });
         newId = res?.result?.reportId ?? "";
       }
@@ -356,23 +350,38 @@ function DisputeCenterContent({
         openedByRole: "CLIENT",
         reason: cleanReason,
         description: cleanDesc,
-        evidenceUrl: cleanEvidence || undefined,
         status: "OPEN",
         createdAt: new Date().toISOString().slice(0, 10),
       };
 
       setItems(prev => [newDispute, ...prev]);
+
+      // The case exists only after the server returns its ID. Evidence is then
+      // uploaded as a real multipart file to the private evidence endpoint;
+      // a failure here must never be reported as a successful submission.
+      let evidenceError = "";
       if (evidenceFile && kind === "DISPUTE") {
-        try { await trustApi.supplementEvidence(newId,evidenceFile); setEvidenceFile(null); }
-        catch (err) { setShowCreateForm(false);setExpanded(newId);throw new Error(`Case ${newId} đã tạo; chứng cứ chưa tải lên: ${(err as Error).message}. Bổ sung file vào case này.`); }
+        try {
+          await trustApi.supplementEvidence(newId, evidenceFile);
+        } catch (err) {
+          evidenceError = (err as Error)?.message || "Không tải được chứng cứ lên máy chủ.";
+        }
       }
+
+      setEvidenceFile(null);
       setOrderId("");
       setTargetId("");
       setReason("");
       setDescription("");
-      setEvidenceUrl("");
-      setEvidencePreview("");
       setShowCreateForm(false);
+      setExpanded(newId);
+
+      if (evidenceError) {
+        const msg = `Hồ sơ ${newId} đã được tạo nhưng chứng cứ chưa tải lên: ${evidenceError}. Vui lòng bổ sung chứng cứ trong chi tiết hồ sơ.`;
+        setError(msg);
+        onShowToast(msg);
+        return;
+      }
       onShowToast(tr("m1403")); // "Đã gửi phiếu hỗ trợ, WorkGo sẽ phản hồi sớm!"
     } catch (err: unknown) {
       const msg = (err as Error)?.message || tr("m1140");
@@ -654,23 +663,18 @@ function DisputeCenterContent({
                   <span>{tr("m1418")}</span>
                   <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                     <input
-                      value={evidenceUrl.startsWith("data:") ? "[Đã đính kèm ảnh chụp/tài liệu]" : evidenceUrl}
-                      onChange={e => {
-                        setEvidenceUrl(e.target.value);
-                        setEvidencePreview("");
-                      }}
-                      placeholder="https://..."
-                      inputMode="url"
-                      readOnly={evidenceUrl.startsWith("data:")}
+                      value={evidenceFile?.name ?? "Chưa chọn tệp chứng cứ"}
+                      readOnly
+                      aria-label="Tên tệp chứng cứ đã chọn"
                     />
                     <button
                       type="button"
                       className={styles.uploadBtn}
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadingEvidence || kind!=="DISPUTE"}
+                      disabled={submitting || kind !== "DISPUTE"}
                     >
                       <Upload size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 4 }} />
-                      {uploadingEvidence ? "Đang xử lý..." : "Chọn file ảnh"}
+                      Chọn file chứng cứ
                     </button>
                     <input
                       ref={fileInputRef}
@@ -680,11 +684,8 @@ function DisputeCenterContent({
                       onChange={handleEvidenceFile}
                     />
                   </div>
+                  <small>Chứng cứ được tải lên máy chủ sau khi hồ sơ được tạo; không dùng link hay ảnh nhúng làm bằng chứng.</small>
                 </label>
-                {evidencePreview && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={evidencePreview} alt="Minh chứng đính kèm" className={styles.previewThumb} />
-                )}
               </div>
 
               {error ? <em className={styles.error}>{error}</em> : null}
@@ -748,17 +749,12 @@ function DisputeCenterContent({
                       <p className={styles.reason}>{t.reason}</p>
                       {t.description && <p className={styles.description}>{t.description}</p>}
 
-                      {t.evidenceUrl && (
+                      {t.evidenceUrl && isSafeHttpUrl(t.evidenceUrl) && (
                         <div className={styles.evidenceSection}>
                           <strong>Minh chứng ban đầu: </strong>
-                          {t.evidenceUrl.startsWith("data:") ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img src={t.evidenceUrl} alt="Minh chứng" className={styles.previewThumb} style={{ display: "block", marginTop: 6 }} />
-                          ) : (
-                            <a href={t.evidenceUrl} target="_blank" rel="noreferrer" className={styles.evidenceLink}>
-                              {t.evidenceUrl}
-                            </a>
-                          )}
+                          <a href={t.evidenceUrl} target="_blank" rel="noreferrer" className={styles.evidenceLink}>
+                            {t.evidenceUrl}
+                          </a>
                         </div>
                       )}
 
@@ -772,14 +768,6 @@ function DisputeCenterContent({
                               <li key={idx} style={{ marginBottom: 6 }}>
                                 <span>[{ev.submittedAt}] </span>{ev.fileId && <button type="button" onClick={async()=>{try{const blob=await trustApi.downloadEvidence(ev.fileId);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=ev.note??'evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(err){onShowToast((err as Error).message);}}}>Tải chứng cứ</button>}
                                 <em>{ev.note || "Bổ sung ảnh/tài liệu đối chiếu"}</em>
-                                {ev.evidenceUrl && ev.evidenceUrl.startsWith("data:") ? (
-                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img src={ev.evidenceUrl} alt="Bổ sung" className={styles.previewThumb} style={{ display: "block", marginTop: 4 }} />
-                                ) : ev.evidenceUrl ? (
-                                  <a href={ev.evidenceUrl} target="_blank" rel="noreferrer" className={styles.evidenceLink} style={{ marginLeft: 6 }}>
-                                    Xem link
-                                  </a>
-                                ) : null}
                               </li>
                             ))}
                           </ul>

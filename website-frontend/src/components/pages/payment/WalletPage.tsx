@@ -246,7 +246,7 @@ export default function WalletPage({
           <section className={`${styles.balance} ${styles.balanceHeld}`} aria-label={tr("m1290")}>
             <span className={styles.balanceLabel}>{tr("m1296")}</span>
             <strong className={`${styles.balanceValue} ${styles.balanceValueHeld}`}>
-              —
+              {loaded ? wallet.held.toLocaleString("vi-VN") + ' ₫' : '—'}
             </strong>
             <span className={styles.balanceDesc}>
               {historyTr('escrowDetails')}

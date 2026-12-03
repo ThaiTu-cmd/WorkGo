@@ -1,6 +1,5 @@
 .trustedSection {
-  background-color: var(--wg-surface-alt);
-  border-bottom: 1px solid var(--wg-border-light);
+  background-color: var(--wg-bg);
   padding: 22px 0;
 }
 

@@ -1,31 +1,24 @@
 .wrap {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 32px;
-  overflow-x: clip;
+  width: 100%;
 }
 
 .card {
-  max-width: 480px;
+  max-width: 420px;
   margin: 0 auto;
-  background: var(--wg-surface);
-  border: 1px solid var(--wg-border);
-  border-radius: 16px;
-  padding: 28px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
 }
 
 .title {
-  font-size: 1.4rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: var(--wg-text);
   overflow-wrap: break-word;
 }
 
 .sub {
-  margin-top: 6px;
+  margin-top: 10px;
   color: var(--wg-text-secondary);
-  font-size: 0.92rem;
+  font-size: 0.96rem;
+  line-height: 1.55;
   overflow-wrap: break-word;
 }
 
@@ -76,13 +69,13 @@
 }
 
 .field input {
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid var(--wg-border);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px 14px;
   font-size: 1rem;
   font-weight: 400;
-  background: var(--wg-surface);
+  background: var(--wg-bg);
   color: var(--wg-text);
   width: 100%;
   max-width: 100%;
@@ -102,8 +95,8 @@
 }
 
 .submit {
-  min-height: 44px;
-  border-radius: 10px;
+  min-height: 48px;
+  border-radius: 12px;
   background: var(--wg-primary);
   color: #ffffff;
   font-weight: 600;
@@ -163,13 +156,8 @@
 }
 
 @media (max-width: 768px) {
-  .wrap {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-
-  .card {
-    padding: 20px;
+  .title {
+    font-size: 1.55rem;
   }
 }
 

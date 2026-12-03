@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, User, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import styles from './AuthModal.module.css';
+import AuthSplitShell from '@/components/pages/auth/AuthSplitShell';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { authApi } from '../../../api/authApi';
 export default function AuthModal({
@@ -40,6 +41,10 @@ export default function AuthModal({
       ...formData,
       [e.target.name]: e.target.value
     });
+  };
+  const switchMode = () => {
+    setMode(current => current === 'login' ? 'register' : 'login');
+    setFeedback(null);
   };
   const handleSubmit = async e => {
     e.preventDefault();
@@ -101,12 +106,11 @@ export default function AuthModal({
   };
   return <div className={styles.modalBackdrop} onClick={onClose}>
       <div className={styles.modalBox} ref={trapRef} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={mode === 'login' ? tr("m16") : tr("m17")}>
-        {/* Close Button */}
         <button type="button" ref={closeBtnRef} className={styles.closeBtn} onClick={onClose} aria-label="Close modal">
           <X size={20} />
         </button>
-
-        {/* Modal Header */}
+        <AuthSplitShell mode={mode} onSwitch={switchMode} variant="modal">
+        <div className={styles.formContent}>
         <div className={styles.modalHeader}>
           <div className={styles.logoPill}>
             <span>W</span>
@@ -117,18 +121,6 @@ export default function AuthModal({
           <p className={styles.modalSubtitle}>
             {mode === 'login' ? tr("m18") : tr("m19")}
           </p>
-        </div>
-
-        {/* Tab switch */}
-        <div className={styles.tabToggle}>
-          <button type="button" className={`${styles.tabBtn} ${mode === 'login' ? styles.tabActive : ''}`} onClick={() => {
-          setMode('login');
-          setFeedback(null);
-        }}>{tr("m32")}</button>
-          <button type="button" className={`${styles.tabBtn} ${mode === 'register' ? styles.tabActive : ''}`} onClick={() => {
-          setMode('register');
-          setFeedback(null);
-        }}>{tr("m36")}</button>
         </div>
 
         {/* Notification feedback */}
@@ -185,14 +177,13 @@ export default function AuthModal({
         <div className={styles.modalFooter}>
           <span className={styles.helperText}>
             {mode === 'login' ? tr("m29") : tr("m30")}
-            <button type="button" className={styles.switchModeBtn} onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login');
-            setFeedback(null);
-          }}>
+            <button type="button" className={styles.switchModeBtn} onClick={switchMode}>
               {mode === 'login' ? tr("m31") : tr("m32")}
             </button>
           </span>
         </div>
+        </div>
+        </AuthSplitShell>
       </div>
     </div>;
 }

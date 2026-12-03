@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import SearchBar from "../../common/SearchBar/SearchBar";
 import { ShieldCheck, Award, Zap } from "lucide-react";
 import styles from "./HeroBanner.module.css";
@@ -7,6 +7,16 @@ export default function HeroBanner({
   onSearch
 }) {
   const tr = useTranslations("misc");
+  const [showVideo, setShowVideo] = useState(false);
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncVideo = () => setShowVideo(!reducedMotion.matches);
+
+    syncVideo();
+    reducedMotion.addEventListener("change", syncVideo);
+    return () => reducedMotion.removeEventListener("change", syncVideo);
+  }, []);
   const trendingTags = [{
     label: tr("m114"),
     query: tr("m114")
@@ -27,6 +37,17 @@ export default function HeroBanner({
     query: "Figma UI/UX"
   }];
   return <section className={styles.heroSection}>
+      {showVideo && <video
+        className={styles.heroVideo}
+        src="/hero-videos/workgo-pink-purple-waves.mp4"
+        poster="/hero-videos/workgo-pink-purple-waves.jpg"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="none"
+        aria-hidden="true"
+      />}
       <div className={`container ${styles.heroContainer}`}>
         <div className={styles.heroContent}>
           {/* Main Headline */}
@@ -36,7 +57,7 @@ export default function HeroBanner({
           <p className={styles.subtitle}>{tr("m120")}</p>
 
           {/* Central Search Component */}
-          <div className={styles.searchWrapper}>
+          <div id="hero-search" className={styles.searchWrapper}>
             <SearchBar onSearch={onSearch} />
           </div>
 

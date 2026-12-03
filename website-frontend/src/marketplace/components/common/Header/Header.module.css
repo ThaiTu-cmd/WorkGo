@@ -24,10 +24,19 @@
   opacity: 0.98;
 }
 
+:global([data-theme="light"]) .header {
+  color: var(--wg-text);
+}
+
+:global([data-theme="light"]) .header.headerScrolled {
+  background-color: var(--wg-bg);
+}
+
 /* Gutter-inset: scoped 0,2,0 beats global .container (0,1,0) regardless of
    stylesheet order (Vite vs Next inject order differs) → deterministic 24px. */
 .header .headerContainer {
   height: 100%;
+  max-width: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,6 +95,14 @@
   color: var(--wg-primary-text);
 }
 
+:global([data-theme="light"]) .header .logoWork {
+  color: var(--wg-text);
+}
+
+:global([data-theme="light"]) .header .logoGo {
+  color: var(--wg-primary-text);
+}
+
 .navSearch {
   display: none;
   align-items: center;
@@ -93,13 +110,11 @@
   border: 1px solid var(--wg-border);
   border-radius: var(--radius-full);
   padding: 4px 6px 4px 14px;
-  width: 280px;
+  width: clamp(180px, 18vw, 280px);
   box-shadow: var(--shadow-sm);
-  transition: width var(--transition-base);
 }
 
 .navSearch:focus-within {
-  width: 320px;
   border-color: var(--wg-primary);
 }
 
@@ -147,7 +162,7 @@
 }
 
 @media (min-width: 1240px) {
-  .navSearch {
+  .navSearchVisible {
     display: flex;
   }
 }
@@ -217,6 +232,11 @@
   color: var(--wg-primary-text);
 }
 
+:global([data-theme="light"]) .header .navLink:hover {
+  background-color: var(--wg-primary-light);
+  color: var(--wg-primary-text);
+}
+
 .navLink:focus-visible {
   outline: 2px solid var(--wg-primary);
   outline-offset: 2px;
@@ -252,7 +272,7 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 
 .signInBtn {
@@ -277,6 +297,11 @@
 }
 
 .headerScrolled .signInBtn:hover {
+  background-color: var(--wg-surface-alt);
+  color: var(--wg-primary-text);
+}
+
+:global([data-theme="light"]) .header .signInBtn:hover {
   background-color: var(--wg-surface-alt);
   color: var(--wg-primary-text);
 }
@@ -456,4 +481,34 @@
   padding-bottom: 14px;
   margin-bottom: 12px;
   border-bottom: 1px solid var(--wg-border);
+}
+
+@media (min-width: 1101px) and (max-width: 1340px) {
+  .leftSection {
+    flex-shrink: 0;
+  }
+
+  .navSearch {
+    width: 160px;
+    flex-shrink: 0;
+  }
+
+  .desktopNav {
+    gap: 4px;
+  }
+
+  .navLink {
+    gap: 6px;
+    padding: 8px 7px;
+    font-size: 0.88rem;
+  }
+
+  .actionButtons {
+    gap: 8px;
+  }
+
+  .signInBtn,
+  .joinBtn {
+    padding-inline: 14px;
+  }
 }

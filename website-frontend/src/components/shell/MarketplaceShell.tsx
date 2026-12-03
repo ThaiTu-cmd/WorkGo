@@ -24,6 +24,7 @@ import VerificationCenterPage from "@/marketplace/pages/VerificationCenter/Verif
 import { useRouter } from "next/navigation";
 import RegisterPage from "../pages/auth/RegisterPage";
 import LoginPage from "../pages/auth/LoginPage";
+import AuthSplitShell from "../pages/auth/AuthSplitShell";
 import ProfileSettingsPage from "../pages/profile/ProfileSettingsPage";
 import AddressBookPage from "../pages/profile/AddressBookPage";
 import ProviderOnboardingPage from "../pages/provider/ProviderOnboardingPage";
@@ -835,12 +836,18 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
       {/* Secondary feature pages sit under the fixed header; this wrapper reserves its height. */}
       {SECONDARY_PAGE_KEYS.has(currentPage) && (
       <div className={styles.secondaryPage}>
-      {currentPage === "register" && (
-        <RegisterPage onNavigate={handleNavigate} onShowToast={showToast} />
-      )}
-
-      {currentPage === "login" && (
-        <LoginPage onNavigate={handleNavigate} onShowToast={showToast} />
+      {(currentPage === "login" || currentPage === "register") && (
+        <AuthSplitShell
+          mode={currentPage}
+          variant="page"
+          onSwitch={() => handleNavigate(currentPage === "login" ? "register" : "login")}
+        >
+          {currentPage === "login" ? (
+            <LoginPage onNavigate={handleNavigate} onShowToast={showToast} />
+          ) : (
+            <RegisterPage onNavigate={handleNavigate} onShowToast={showToast} />
+          )}
+        </AuthSplitShell>
       )}
 
       {currentPage === "profile-settings" && (

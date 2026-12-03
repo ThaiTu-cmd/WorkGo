@@ -1,5 +1,5 @@
 .footer {
-  background-color: var(--wg-surface);
+  background-color: var(--wg-bg);
   border-top: 1px solid var(--wg-border);
   padding: 64px 0 28px 0;
   color: var(--wg-text);
@@ -120,7 +120,6 @@
 
 .bottomBar {
   padding-top: 24px;
-  border-top: 1px solid var(--wg-border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;

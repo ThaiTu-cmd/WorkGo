@@ -27,6 +27,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
   const t = useTranslations('header');
   const tMisc = useTranslations('misc');
   const [isScrolled, setIsScrolled] = useState(false);
+  const [showMiniSearch, setShowMiniSearch] = useState(activePage !== 'home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [miniSearchQuery, setMiniSearchQuery] = useState('');
   const drawerRef = useRef(null);
@@ -47,6 +48,26 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
     handleScroll();
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
+  }, [activePage]);
+
+  useEffect(() => {
+    if (activePage !== 'home') {
+      setShowMiniSearch(true);
+      return;
+    }
+
+    const heroSearch = document.getElementById('hero-search');
+    if (!heroSearch) {
+      setShowMiniSearch(true);
+      return;
+    }
+
+    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowMiniSearch(!entry.isIntersecting);
+    }, { rootMargin: `-${headerHeight}px 0px 0px 0px` });
+    observer.observe(heroSearch);
+    return () => observer.disconnect();
   }, [activePage]);
 
   // R3: Escape closes the mobile drawer; focus moves into it on open.
@@ -108,9 +129,8 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
             </span>
           </a>
 
-          {/* Compact search in navbar — always present on wide screens so the
-              bar never reflows when the scroll state changes. */}
-          <form onSubmit={handleMiniSearchSubmit} className={styles.navSearch}>
+          {/* Show the compact search once the main hero search leaves view. */}
+          <form onSubmit={handleMiniSearchSubmit} className={`${styles.navSearch} ${showMiniSearch ? styles.navSearchVisible : ''}`}>
               <Search size={16} className={styles.navSearchIcon} />
               <input
                 type="text"

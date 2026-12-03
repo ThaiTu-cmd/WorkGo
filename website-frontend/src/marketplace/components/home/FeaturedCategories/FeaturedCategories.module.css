@@ -74,16 +74,16 @@
   padding: 24px;
   display: flex;
   flex-direction: column;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.2s ease,
-              border-color 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.22s ease,
+              border-color 0.22s ease;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   position: relative;
 }
 
 .categoryCard:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-card-hover);
   border-color: var(--wg-primary);
 }
@@ -203,4 +203,16 @@
 
 .categoryCard:hover .arrowIcon {
   transform: translateX(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .categoryCard,
+  .arrowIcon {
+    transition: none;
+  }
+
+  .categoryCard:hover,
+  .categoryCard:hover .arrowIcon {
+    transform: none;
+  }
 }

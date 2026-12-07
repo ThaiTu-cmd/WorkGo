@@ -1,10 +1,10 @@
-package com.workgo.communication.service.storage;
+package com.workgo.order.service.storage;
 
-import com.workgo.communication.exception.AppException;
-import com.workgo.communication.exception.ErrorCode;
+import com.workgo.order.exception.AppException;
+import com.workgo.order.exception.ErrorCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -26,10 +26,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Locale;
 
-/** Private S3 storage adapter for Communication attachments with AWS SigV4 signing (D10 / DEV-07). */
+/** Private Cloudflare R2 storage adapter with AWS SigV4 signing for Order files. */
 @Component
-@ConditionalOnProperty(name = "app.storage.type", havingValue = "s3")
-public class S3FileStorage implements FileStorage {
+@ConditionalOnProperty(name = "app.storage.type", havingValue = "r2")
+public class R2FileStorage implements FileStorage {
 
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT);
     private static final DateTimeFormatter DATE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.ROOT);
@@ -44,23 +44,24 @@ public class S3FileStorage implements FileStorage {
     private final String keyPrefix;
     private final Clock clock;
 
-    public S3FileStorage(
-            @Value("${app.storage.s3.endpoint:https://s3.amazonaws.com}") String endpoint,
-            @Value("${app.storage.s3.bucket:}") String bucket,
-            @Value("${app.storage.s3.region:ap-southeast-1}") String region,
-            @Value("${app.storage.s3.access-key:}") String accessKey,
-            @Value("${app.storage.s3.secret-key:}") String secretKey,
-            @Value("${app.storage.s3.prefix:communication}") String keyPrefix) {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build(),
+    @Autowired
+    public R2FileStorage(
+            @Value("${app.storage.r2.endpoint:}") String endpoint,
+            @Value("${app.storage.r2.bucket:}") String bucket,
+            @Value("${app.storage.r2.region:auto}") String region,
+            @Value("${app.storage.r2.access-key:}") String accessKey,
+            @Value("${app.storage.r2.secret-key:}") String secretKey,
+            @Value("${app.storage.r2.prefix:order}") String keyPrefix) {
+        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build(),
                 endpoint, bucket, region, accessKey, secretKey, keyPrefix, Clock.systemUTC());
     }
 
-    public S3FileStorage(HttpClient httpClient, String endpoint, String bucket, String region,
+    public R2FileStorage(HttpClient httpClient, String endpoint, String bucket, String region,
                          String accessKey, String secretKey, String keyPrefix, Clock clock) {
         this.httpClient = httpClient;
-        this.endpoint = URI.create(endpoint.replaceAll("/+$", ""));
+        this.endpoint = parseAndValidateEndpoint(endpoint);
         this.bucket = bucket == null ? "" : bucket.trim();
-        this.region = region == null || region.isBlank() ? "ap-southeast-1" : region.trim();
+        this.region = region == null || region.isBlank() ? "auto" : region.trim();
         this.accessKey = accessKey == null ? "" : accessKey.trim();
         this.secretKey = secretKey == null ? "" : secretKey.trim();
         this.keyPrefix = keyPrefix == null ? "" : keyPrefix.trim().replaceAll("^/+|/+$", "");
@@ -68,13 +69,15 @@ public class S3FileStorage implements FileStorage {
     }
 
     @Override
-    public void put(String key, byte[] content) { put(key,content,"application/octet-stream"); }
+    public void put(String key, byte[] content) {
+        put(key, content, "application/octet-stream");
+    }
 
     @Override
     public void put(String key, byte[] content, String mime) {
         requireConfigured();
         if (content == null || content.length == 0) {
-            throw new AppException(ErrorCode.INVALID_ATTACHMENT_METADATA);
+            throw new AppException(ErrorCode.ORDER_FILE_EMPTY);
         }
         String objectPath = objectPath(key);
         String payloadSha = sha256Hex(content);
@@ -82,11 +85,11 @@ public class S3FileStorage implements FileStorage {
         try {
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new DataAccessResourceFailureException("S3 PUT failed with status " + response.statusCode());
+                throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
             }
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new DataAccessResourceFailureException("S3 PUT unavailable", e);
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
     }
 
@@ -97,13 +100,16 @@ public class S3FileStorage implements FileStorage {
         HttpRequest request = signedRequest("GET", objectPath, EMPTY_SHA256, HttpRequest.BodyPublishers.noBody());
         try {
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 404) {
+                throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
+            }
             if (response.statusCode() < 200 || response.statusCode() >= 300 || response.body() == null) {
-                throw new DataAccessResourceFailureException("S3 GET failed with status " + response.statusCode());
+                throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
             }
             return response.body();
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new DataAccessResourceFailureException("S3 GET unavailable", e);
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
     }
 
@@ -114,11 +120,13 @@ public class S3FileStorage implements FileStorage {
         try {
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() == 404) return false;
-            if (response.statusCode() < 200 || response.statusCode() >= 300) throw new DataAccessResourceFailureException("S3 storage unavailable");
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
+            }
             return true;
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new DataAccessResourceFailureException("S3 storage unavailable");
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
     }
 
@@ -128,49 +136,65 @@ public class S3FileStorage implements FileStorage {
         HttpRequest request = signedRequest("DELETE", objectPath(key), EMPTY_SHA256, HttpRequest.BodyPublishers.noBody());
         try {
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
-            if (response.statusCode() != 404 && (response.statusCode() < 200 || response.statusCode() >= 300)) throw new DataAccessResourceFailureException("S3 storage unavailable");
+            if (response.statusCode() != 404 && (response.statusCode() < 200 || response.statusCode() >= 300)) {
+                throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
+            }
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new DataAccessResourceFailureException("S3 storage unavailable");
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
     }
 
     private void requireConfigured() {
-        if (bucket.isBlank() || accessKey.isBlank() || secretKey.isBlank()) {
-            throw new DataAccessResourceFailureException("S3 storage is not configured");
+        if (endpoint == null || bucket.isBlank() || accessKey.isBlank() || secretKey.isBlank()) {
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
+    }
+
+    private static URI parseAndValidateEndpoint(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim().replaceAll("/+$", "");
+        URI uri = URI.create(trimmed);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        boolean validHttps = "https".equals(scheme) && !host.isBlank();
+        boolean validLocalHttp = "http".equals(scheme) && ("127.0.0.1".equals(host) || "localhost".equals(host));
+        if (!validHttps && !validLocalHttp) {
+            throw new IllegalArgumentException("R2 endpoint must use https (or http on localhost/127.0.0.1 for tests)");
+        }
+        return uri;
     }
 
     private String objectPath(String key) {
         if (key == null || key.isBlank() || key.indexOf('\0') >= 0 || key.contains("..")) {
-            throw new AppException(ErrorCode.INVALID_ATTACHMENT_METADATA);
+            throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
         }
         String clean = key.replace('\\', '/').replaceAll("^/+|/+$", "");
         if (clean.isBlank() || clean.contains("..")) {
-            throw new AppException(ErrorCode.INVALID_ATTACHMENT_METADATA);
+            throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
         }
         String fullKey = keyPrefix.isEmpty() ? clean : keyPrefix + "/" + clean;
-        StringBuilder path = new StringBuilder(awsEndpoint() ? "" : "/" + encodeSegment(bucket));
+        StringBuilder path = new StringBuilder("/" + encodeSegment(bucket));
         for (String segment : fullKey.split("/")) {
             if (segment.isBlank() || ".".equals(segment) || "..".equals(segment)) {
-                throw new AppException(ErrorCode.INVALID_ATTACHMENT_METADATA);
+                throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
             }
             path.append("/").append(encodeSegment(segment));
         }
         return path.toString();
     }
 
-    private boolean awsEndpoint() { return endpoint.getHost().endsWith(".amazonaws.com"); }
-    private URI requestEndpoint() { return awsEndpoint() ? URI.create("https://" + bucket + ".s3." + region + ".amazonaws.com") : endpoint; }
     private HttpRequest signedRequest(String method, String canonicalUri, String payloadHash, HttpRequest.BodyPublisher body) {
-        return signedRequest(method,canonicalUri,payloadHash,body,null);
+        return signedRequest(method, canonicalUri, payloadHash, body, null);
     }
+
     private HttpRequest signedRequest(String method, String canonicalUri, String payloadHash, HttpRequest.BodyPublisher body, String mime) {
         ZonedDateTime now = ZonedDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         String amzDate = AMZ_DATE.format(now);
         String dateStamp = DATE_STAMP.format(now);
-        URI target=requestEndpoint();
-        String hostHeader = target.getPort() > 0 ? target.getHost() + ":" + target.getPort() : target.getHost();
+        String hostHeader = endpoint.getPort() > 0 ? endpoint.getHost() + ":" + endpoint.getPort() : endpoint.getHost();
 
         String canonicalHeaders = "host:" + hostHeader + "\n"
                 + "x-amz-content-sha256:" + payloadHash + "\n"
@@ -179,19 +203,22 @@ public class S3FileStorage implements FileStorage {
         String canonicalRequest = method + "\n" + canonicalUri + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
 
         String credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
-        String stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + credentialScope + "\n" + sha256Hex(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+        String stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + credentialScope + "\n"
+                + sha256Hex(canonicalRequest.getBytes(StandardCharsets.UTF_8));
         byte[] signingKey = deriveSigningKey(secretKey, dateStamp, region, "s3");
         String signature = HexFormat.of().formatHex(hmacSha256(signingKey, stringToSign));
         String authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope
                 + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
 
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(target.toString() + canonicalUri))
-                .timeout(Duration.ofSeconds(10))
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(endpoint.toString() + canonicalUri))
+                .timeout(Duration.ofSeconds(30))
                 .method(method, body)
                 .header("x-amz-content-sha256", payloadHash)
                 .header("x-amz-date", amzDate)
                 .header("Authorization", authorization);
-        if (mime != null && mime.matches("[a-zA-Z0-9!#$&^_.+\\-]+/[a-zA-Z0-9!#$&^_.+\\-]+")) request.header("Content-Type",mime);
+        if (mime != null && mime.matches("[a-zA-Z0-9!#$&^_.+\\-]+/[a-zA-Z0-9!#$&^_.+\\-]+")) {
+            request.header("Content-Type", mime);
+        }
         return request.build();
     }
 

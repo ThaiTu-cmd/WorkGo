@@ -152,11 +152,11 @@ jobs:
             chmod 700 "$workgo_root/dc" "$workgo_root/shared/backup-r2.sh" "$workgo_root/shared/restore-r2.sh"
 
             # 3. Verify prerequisites created during initial VPS setup
-            if [[ ! -f "$workgo_root/shared/mongo.keyfile" ]]; then
+            if ! sudo test -f "$workgo_root/shared/mongo.keyfile"; then
               echo "ERROR: Missing $workgo_root/shared/mongo.keyfile. Follow Stage 5 in docs/deployment_guide/DEPLOYMENT_GUIDE.md." >&2
               exit 1
             fi
-            if [[ ! -f /etc/ssl/cloudflare/origin.pem || ! -f /etc/ssl/cloudflare/origin.key ]]; then
+            if ! sudo test -f /etc/ssl/cloudflare/origin.pem || ! sudo test -f /etc/ssl/cloudflare/origin.key; then
               echo "ERROR: Missing /etc/ssl/cloudflare/origin.pem or origin.key. Follow Stage 5 in docs/deployment_guide/DEPLOYMENT_GUIDE.md." >&2
               exit 1
             fi

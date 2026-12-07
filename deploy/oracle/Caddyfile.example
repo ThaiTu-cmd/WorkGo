@@ -1,0 +1,30 @@
+# Copy to /etc/caddy/Caddyfile on your Oracle Cloud Ubuntu ARM64 VPS
+# and replace the hostname below with your real domain.
+workgo.tenmiencuaban.vn {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    route {
+        # Defense in depth: internal owner endpoints and mock payments stay private.
+        @blocked path_regexp private_paths (?i)(^|/)(internal|dev)(/|$)
+        respond @blocked 404
+
+        @api path /api/v1 /api/v1/*
+        handle @api {
+            # Keep /api/v1: Gateway is responsible for StripPrefix=2.
+            reverse_proxy 127.0.0.1:8888
+        }
+
+        handle {
+            # /api/auth/* is the Next.js BFF, not a Gateway route.
+            reverse_proxy 127.0.0.1:3000
+        }
+    }
+    # Access logging is deliberately disabled: signed download URLs contain short-lived secrets.
+}

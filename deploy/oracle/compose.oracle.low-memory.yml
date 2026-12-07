@@ -1,0 +1,99 @@
+# Fallback low-memory runtime overlay for smaller Oracle ARM64 VPS (e.g. 6-8 GB RAM)
+# when 24 GB Always Free slots are unavailable.
+# Activated automatically by deploy/oracle/dc.sh when WORKGO_LOW_MEMORY=true.
+# Preserves MongoDB rs0 + keyFile auth, all 6 PostgreSQL DBs, and Cloudflare R2 wiring.
+
+x-oracle-small-jvm: &oracle-small-jvm
+  JAVA_TOOL_OPTIONS: ${WORKGO_SMALL_JAVA_OPTIONS:--Xms32m -Xmx192m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m}
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '4'
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: '60000'
+  SERVER_TOMCAT_THREADS_MIN_SPARE: '2'
+  SERVER_TOMCAT_THREADS_MAX: '24'
+  SERVER_TOMCAT_PROCESSOR_CACHE: '24'
+  SPRING_TASK_EXECUTION_POOL_CORE_SIZE: '2'
+  SPRING_TASK_EXECUTION_POOL_MAX_SIZE: '4'
+  SPRING_TASK_EXECUTION_POOL_QUEUE_CAPACITY: '100'
+  SPRING_TASK_EXECUTION_POOL_ALLOW_CORE_THREAD_TIMEOUT: 'true'
+  MALLOC_ARENA_MAX: '2'
+
+x-oracle-small-postgres: &oracle-small-postgres
+  mem_limit: 192m
+  command:
+    - postgres
+    - -c
+    - shared_buffers=32MB
+    - -c
+    - work_mem=2MB
+    - -c
+    - maintenance_work_mem=32MB
+    - -c
+    - autovacuum_work_mem=16MB
+    - -c
+    - max_connections=30
+    - -c
+    - effective_cache_size=96MB
+
+services:
+  postgres-identity: *oracle-small-postgres
+  postgres-catalog: *oracle-small-postgres
+  postgres-order: *oracle-small-postgres
+  postgres-payment: *oracle-small-postgres
+  postgres-job: *oracle-small-postgres
+  postgres-trust: *oracle-small-postgres
+
+  mongodb-communication:
+    mem_limit: 512m
+    # Keep --auth and --keyFile enabled while capping WiredTiger cache to minimum 256 MB.
+    command: !override [mongod, --replSet, rs0, --bind_ip_all, --auth, --keyFile, /etc/mongo/keyfile, --wiredTigerCacheSizeGB, '0.256']
+
+  mongo-init:
+    mem_limit: 256m
+
+  identity-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  catalog-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  order-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  payment-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  job-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  trust-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+
+  communication-service:
+    mem_limit: ${WORKGO_SMALL_APP_MEMORY:-384m}
+    environment:
+      <<: *oracle-small-jvm
+      COMMUNICATION_MONGODB_URI: mongodb://${MONGO_APP_USER:?Set MONGO_APP_USER}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD}@mongodb-communication:27017/${COMMUNICATION_DB:-communication_db}?authSource=${COMMUNICATION_DB:-communication_db}&replicaSet=rs0&directConnection=true&maxPoolSize=10&minPoolSize=0&maxIdleTimeMS=60000
+
+  api-gateway:
+    mem_limit: ${WORKGO_SMALL_GATEWAY_MEMORY:-256m}
+    environment:
+      JAVA_TOOL_OPTIONS: ${WORKGO_SMALL_GATEWAY_JAVA_OPTIONS:--Xms32m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m}
+      MALLOC_ARENA_MAX: '2'
+
+  web:
+    mem_limit: ${WORKGO_SMALL_WEB_MEMORY:-320m}
+    environment:
+      NODE_OPTIONS: ${WORKGO_SMALL_NODE_OPTIONS:---max-old-space-size=192}
+      MALLOC_ARENA_MAX: '2'

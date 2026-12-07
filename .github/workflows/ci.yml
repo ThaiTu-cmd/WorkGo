@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches-ignore:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api-gateway
+            tests: ''
+          - service: catalog-service
+            tests: ''
+          - service: order-service
+            tests: ''
+          - service: payment-service
+            tests: ''
+          - service: job-service
+            tests: ''
+          - service: trust-service
+            tests: ''
+          - service: identity-service
+            tests: IntrospectionScopeContractTest,R2StorageContractTest
+          - service: communication-service
+            tests: CommunicationDtoTest,CommunicationMapperTest,TokenUtilsTest,SendRateLimiterTest,InternalApiKeyFilterTest,IdentityTokenIntrospectorTest,RestTokenVerificationTest,WebSocketAuthorizationTest,GlobalExceptionHandlerTest,TransactionAvailabilityTest,MongoTransactionRetryTest,R2StorageContractTest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run Maven tests
+        env:
+          SERVICE: ${{ matrix.service }}
+          TESTS: ${{ matrix.tests }}
+          DB_PASSWORD: test-only-password
+          JWT_SIGNER_KEY: test-only-signing-key-which-is-at-least-sixty-four-bytes-long-for-hs512
+        run: |
+          args=(-B -f "$SERVICE/pom.xml")
+          if [[ -n "$TESTS" ]]; then
+            args+=("-Dtest=$TESTS")
+          fi
+          mvn "${args[@]}" test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/surefire-reports/
+
+  frontend-checks:
+    name: Frontend (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website-frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: website-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint and typecheck
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Run R2 & media optimization unit tests
+        run: node --test tests/r2-media-frontend.test.mjs
+
+      - name: Verify production Next.js build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          API_GATEWAY_URL: http://127.0.0.1:8888
+        run: npm run build
+
+  deploy-config-lint:
+    name: Deploy & Script Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check bash syntax of deploy/oracle scripts
+        run: bash -n deploy/oracle/dc.sh deploy/oracle/init-mongo-auth.sh deploy/oracle/backup-r2.sh deploy/oracle/restore-r2.sh
+
+      - name: Validate Oracle Compose configs (standard & low-memory)
+        run: |
+          tmp_env="$(mktemp)"
+          sed -E 's/^([A-Z0-9_]+)=$/\1=ci_dummy_value_1234567890/' deploy/oracle/env.oracle.example > "$tmp_env"
+          docker compose --env-file "$tmp_env" -f docker-compose.yml -f deploy/oracle/compose.oracle.yml config --quiet
+          docker compose --env-file "$tmp_env" -f docker-compose.yml -f deploy/oracle/compose.oracle.yml -f deploy/oracle/compose.oracle.low-memory.yml config --quiet
+          rm -f "$tmp_env"

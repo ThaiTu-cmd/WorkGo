@@ -1,0 +1,254 @@
+name: CD
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: oracle-production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      build_mode: ${{ steps.vars_check.outputs.build_mode }}
+      repo_lower: ${{ steps.vars_check.outputs.repo_lower }}
+    steps:
+      - name: Validate required Variables, Secrets, and build mode
+        id: vars_check
+        env:
+          BUILD_MODE: ${{ vars.BUILD_MODE || 'vps' }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          ENV_ORACLE_SECRETS: ${{ secrets.ENV_ORACLE_SECRETS }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_MODE" != "vps" && "$BUILD_MODE" != "ghcr" ]]; then
+            echo "ERROR: vars.BUILD_MODE must be 'vps' or 'ghcr' (got '$BUILD_MODE')." >&2
+            exit 1
+          fi
+          for name in DOMAIN_NAME R2_PUBLIC_BASE_URL DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY ENV_ORACLE_SECRETS; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "ERROR: Missing required GitHub Actions Variable/Secret: $name" >&2
+              exit 1
+            fi
+          done
+          echo "build_mode=$BUILD_MODE" >> "$GITHUB_OUTPUT"
+          echo "repo_lower=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+  build-ghcr:
+    needs: prepare
+    if: needs.prepare.outputs.build_mode == 'ghcr'
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: identity-service
+            dockerfile: docker/backend.Dockerfile
+          - service: catalog-service
+            dockerfile: docker/backend.Dockerfile
+          - service: order-service
+            dockerfile: docker/backend.Dockerfile
+          - service: payment-service
+            dockerfile: docker/backend.Dockerfile
+          - service: job-service
+            dockerfile: docker/backend.Dockerfile
+          - service: communication-service
+            dockerfile: docker/backend.Dockerfile
+          - service: trust-service
+            dockerfile: docker/backend.Dockerfile
+          - service: api-gateway
+            dockerfile: docker/backend.Dockerfile
+          - service: web
+            dockerfile: docker/web.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ARM64 image (${{ matrix.service }})
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          push: true
+          build-args: |
+            SERVICE=${{ matrix.service }}
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.repo_lower }}/workgo-${{ matrix.service }}:latest
+            ghcr.io/${{ needs.prepare.outputs.repo_lower }}/workgo-${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: [prepare, build-ghcr]
+    if: always() && needs.prepare.result == 'success' && (needs.build-ghcr.result == 'success' || needs.build-ghcr.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Encode ENV_ORACLE_SECRETS safely
+        id: encode_env
+        env:
+          ENV_ORACLE_SECRETS: ${{ secrets.ENV_ORACLE_SECRETS }}
+        run: |
+          set -euo pipefail
+          b64="$(printf '%s\n' "$ENV_ORACLE_SECRETS" | tr -d '\r' | base64 -w0)"
+          echo "::add-mask::$b64"
+          echo "b64=$b64" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy WorkGo to Oracle ARM64 VPS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+          command_timeout: 30m
+          envs: ENV_SECRETS_B64,GITHUB_TOKEN,GITHUB_ACTOR,BUILD_MODE,REPO_LOWER,REPO_FULL,DOMAIN_NAME,R2_PUBLIC_BASE_URL,R2_PUBLIC_BUCKET,R2_PRIVATE_BUCKET,R2_BACKUP_BUCKET,R2_PUBLIC_CACHE_CONTROL,WORKGO_LOW_MEMORY,ADMIN_BOOTSTRAP_ENABLED,ADMIN_BOOTSTRAP_USERNAME,IMAGE_TAG
+          script: |
+            set -euo pipefail
+            umask 077
+
+            workgo_root="$HOME/workgo"
+            mkdir -p "$workgo_root/shared" "$workgo_root/logs"
+
+            # 1. Sync source code from main (clone automatically if fresh VPS directory)
+            repo_url="https://github.com/${REPO_FULL}.git"
+            if [[ ! -d "$workgo_root/current/.git" ]]; then
+              git clone --branch main --single-branch "$repo_url" "$workgo_root/current"
+            else
+              cd "$workgo_root/current"
+              git remote set-url origin "$repo_url"
+              git fetch origin main
+              git checkout main
+              git reset --hard origin/main
+            fi
+            cd "$workgo_root/current"
+
+            # 2. Sync operational files without touching mongo.keyfile
+            cp deploy/oracle/compose.oracle.yml "$workgo_root/shared/compose.oracle.yml"
+            cp deploy/oracle/compose.oracle.low-memory.yml "$workgo_root/shared/compose.oracle.low-memory.yml"
+            cp deploy/oracle/dc.sh "$workgo_root/dc"
+            cp deploy/oracle/backup-r2.sh "$workgo_root/shared/backup-r2.sh"
+            cp deploy/oracle/restore-r2.sh "$workgo_root/shared/restore-r2.sh"
+            chmod 700 "$workgo_root/dc" "$workgo_root/shared/backup-r2.sh" "$workgo_root/shared/restore-r2.sh"
+
+            # 3. Verify prerequisites created during initial VPS setup
+            if [[ ! -f "$workgo_root/shared/mongo.keyfile" ]]; then
+              echo "ERROR: Missing $workgo_root/shared/mongo.keyfile. Follow Stage 5 in docs/deployment_guide/DEPLOYMENT_GUIDE.md." >&2
+              exit 1
+            fi
+            if [[ ! -f /etc/ssl/cloudflare/origin.pem || ! -f /etc/ssl/cloudflare/origin.key ]]; then
+              echo "ERROR: Missing /etc/ssl/cloudflare/origin.pem or origin.key. Follow Stage 5 in docs/deployment_guide/DEPLOYMENT_GUIDE.md." >&2
+              exit 1
+            fi
+
+            # 4. Assemble .env.oracle from GitHub Variables + Secrets
+            domain_clean="${DOMAIN_NAME#https://}"
+            domain_clean="${domain_clean#http://}"
+            domain_clean="${domain_clean%%/*}"
+
+            if [[ "$BUILD_MODE" == "ghcr" ]]; then
+              image_registry="ghcr.io/${REPO_LOWER}/"
+              image_tag="$IMAGE_TAG"
+            else
+              image_registry=""
+              image_tag="latest"
+            fi
+
+            {
+              echo "# Auto-generated by GitHub Actions cd.yml"
+              echo "PUBLIC_ORIGIN=https://${domain_clean}"
+              echo "WORKGO_LOW_MEMORY=${WORKGO_LOW_MEMORY}"
+              echo "WORKGO_IMAGE_REGISTRY=${image_registry}"
+              echo "WORKGO_IMAGE_TAG=${image_tag}"
+              echo "DB_USERNAME=postgres"
+              echo "WORKGO_MONGO_KEYFILE=${workgo_root}/shared/mongo.keyfile"
+              echo "ADMIN_BOOTSTRAP_ENABLED=${ADMIN_BOOTSTRAP_ENABLED}"
+              echo "ADMIN_BOOTSTRAP_USERNAME=${ADMIN_BOOTSTRAP_USERNAME}"
+              echo "R2_REGION=auto"
+              echo "R2_PUBLIC_BUCKET=${R2_PUBLIC_BUCKET}"
+              echo "R2_PUBLIC_BASE_URL=${R2_PUBLIC_BASE_URL}"
+              echo "R2_PUBLIC_CACHE_CONTROL=\"${R2_PUBLIC_CACHE_CONTROL}\""
+              echo "R2_PRIVATE_BUCKET=${R2_PRIVATE_BUCKET}"
+              echo "R2_BACKUP_BUCKET=${R2_BACKUP_BUCKET}"
+              echo ""
+              printf '%s\n' "$ENV_SECRETS_B64" | base64 -d | tr -d '\r'
+              echo ""
+            } > "$workgo_root/shared/.env.oracle.tmp"
+            chmod 600 "$workgo_root/shared/.env.oracle.tmp"
+            mv "$workgo_root/shared/.env.oracle.tmp" "$workgo_root/shared/.env.oracle"
+
+            # 5. Validate resolved Compose configuration
+            "$workgo_root/dc" config > /dev/null
+
+            # 6. Build sequentially on VPS (default) or pull prebuilt ARM64 images from GHCR (fallback)
+            if [[ "$BUILD_MODE" == "ghcr" ]]; then
+              echo "$GITHUB_TOKEN" | sudo docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+              "$workgo_root/dc" pull
+            else
+              export DOCKER_BUILDKIT=1
+              for svc in identity-service catalog-service order-service payment-service job-service communication-service trust-service api-gateway web; do
+                echo "=== Building $svc (linux/arm64) ==="
+                "$workgo_root/dc" build "$svc"
+              done
+            fi
+
+            # 7. Backup existing databases to R2 before rollout (skipped on very first deploy)
+            if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
+              "$workgo_root/shared/backup-r2.sh"
+            else
+              echo "First-time deploy detected (database containers not yet running) — skipping pre-deploy backup."
+            fi
+
+            # 8. Start/rolling-update containers and wait for all healthchecks
+            "$workgo_root/dc" up -d --wait --wait-timeout 360
+            "$workgo_root/dc" ps
+
+            # 9. Render and reload Nginx (Cloudflare Origin SSL + block direct IPv4)
+            sudo mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled
+            sudo rm -f /etc/nginx/sites-enabled/default
+            sudo sed "s/__DOMAIN_NAME__/${domain_clean}/g" deploy/oracle/nginx/workgo.conf.template \
+              | sudo tee /etc/nginx/sites-available/workgo.conf > /dev/null
+            sudo ln -sfn /etc/nginx/sites-available/workgo.conf /etc/nginx/sites-enabled/workgo.conf
+            sudo nginx -t
+            sudo systemctl enable --now nginx
+            sudo systemctl reload nginx
+
+            # 10. Clean up dangling images to protect Oracle Block Volume space
+            sudo docker image prune -f
+        env:
+          ENV_SECRETS_B64: ${{ steps.encode_env.outputs.b64 }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          BUILD_MODE: ${{ needs.prepare.outputs.build_mode }}
+          REPO_LOWER: ${{ needs.prepare.outputs.repo_lower }}
+          REPO_FULL: ${{ github.repository }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+          R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET || 'workgo-public' }}
+          R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET || 'workgo-private' }}
+          R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET || 'workgo-db-backups' }}
+          R2_PUBLIC_CACHE_CONTROL: ${{ vars.R2_PUBLIC_CACHE_CONTROL || 'public, max-age=31536000, immutable' }}
+          WORKGO_LOW_MEMORY: ${{ vars.WORKGO_LOW_MEMORY || 'false' }}
+          ADMIN_BOOTSTRAP_ENABLED: ${{ vars.ADMIN_BOOTSTRAP_ENABLED || 'false' }}
+          ADMIN_BOOTSTRAP_USERNAME: ${{ vars.ADMIN_BOOTSTRAP_USERNAME || 'workgo_root' }}
+          IMAGE_TAG: ${{ github.sha }}

@@ -1,8 +1,9 @@
-# Production overlay for Oracle Cloud VPS (Ampere A1 ARM64 — 4 OCPU / 24 GB RAM) + Cloudflare R2.
+# Production overlay for Oracle Cloud VPS (Ampere A1 ARM64) + Cloudflare R2 + Nginx.
 # Merge AFTER root docker-compose.yml via deploy/oracle/dc.sh (Docker Compose >= 2.24.4).
 # - All 6 PostgreSQL instances and MongoDB (rs0 + keyFile auth) stay private on the Docker network.
 # - Public catalog media goes to Cloudflare R2 Public Bucket + Custom Domain CDN.
 # - Private files (KYC, order, trust, job, chat) go to Cloudflare R2 Private Bucket.
+# - Optional WORKGO_IMAGE_REGISTRY (e.g. ghcr.io/<owner>/<repo-lowercase>/) enables pulling prebuilt ARM64 images.
 x-runtime: &runtime
   DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME}
   DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
@@ -96,6 +97,7 @@ services:
           create_host_path: false
 
   identity-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-identity-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -113,6 +115,7 @@ services:
       IDENTITY_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
 
   catalog-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-catalog-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -129,6 +132,7 @@ services:
       CATALOG_R2_SECRET_KEY: ${R2_PUBLIC_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PUBLIC_SECRET_KEY or R2_SECRET_KEY}}
 
   job-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-job-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -144,6 +148,7 @@ services:
       JOB_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
 
   order-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-order-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -166,6 +171,7 @@ services:
       ORDER_MEET_POLL_MS: ${ORDER_MEET_POLL_MS:-60000}
 
   payment-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-payment-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -185,6 +191,7 @@ services:
       PAYOUT_MERCHANT: ${PAYOUT_MERCHANT:-}
 
   communication-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-communication-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -201,6 +208,7 @@ services:
       COMMUNICATION_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
 
   trust-service:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-trust-service:${WORKGO_IMAGE_TAG:-latest}
     ports: !reset []
     mem_limit: 1024m
     logging: *logging
@@ -217,6 +225,7 @@ services:
       TRUST_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
 
   api-gateway:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-api-gateway:${WORKGO_IMAGE_TAG:-latest}
     ports: !override ['127.0.0.1:8888:8888']
     mem_limit: 1024m
     logging: *logging
@@ -224,6 +233,7 @@ services:
       <<: *runtime
 
   web:
+    image: ${WORKGO_IMAGE_REGISTRY:-}workgo-web:${WORKGO_IMAGE_TAG:-latest}
     ports: !override ['127.0.0.1:3000:3000']
     mem_limit: 1024m
     logging: *logging

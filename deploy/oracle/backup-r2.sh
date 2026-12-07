@@ -21,10 +21,27 @@ if [[ ! -x "$dc" ]]; then
   exit 1
 fi
 
-set -a
-# shellcheck source=/dev/null
-source "$env_file"
-set +a
+load_env_file() {
+  local file="$1" line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+      val="${BASH_REMATCH[1]}"
+    elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+      val="${BASH_REMATCH[1]}"
+    fi
+    export "$key=$val"
+  done < "$file"
+}
+
+load_env_file "$env_file"
 
 r2_access_key="${R2_BACKUP_ACCESS_KEY:-${R2_ACCESS_KEY:-}}"
 r2_secret_key="${R2_BACKUP_SECRET_KEY:-${R2_SECRET_KEY:-}}"

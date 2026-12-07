@@ -35,10 +35,27 @@ if [[ ! -x "$dc" ]]; then
   exit 1
 fi
 
-set -a
-# shellcheck source=/dev/null
-source "$env_file"
-set +a
+load_env_file() {
+  local file="$1" line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+      val="${BASH_REMATCH[1]}"
+    elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+      val="${BASH_REMATCH[1]}"
+    fi
+    export "$key=$val"
+  done < "$file"
+}
+
+load_env_file "$env_file"
 
 r2_access_key="${R2_BACKUP_ACCESS_KEY:-${R2_ACCESS_KEY:-}}"
 r2_secret_key="${R2_BACKUP_SECRET_KEY:-${R2_SECRET_KEY:-}}"
@@ -107,12 +124,13 @@ for owner in identity catalog order payment job trust; do
     < "$bundle_dir/$owner.dump"
 done
 
-echo "Restoring MongoDB (rs0 with auth)..."
+echo "Restoring MongoDB (${COMMUNICATION_DB:-communication_db} only, preserving admin users)..."
 "$dc" exec -T \
   -e MONGO_ROOT_USER="$MONGO_ROOT_USER" \
   -e MONGO_ROOT_PASSWORD="$MONGO_ROOT_PASSWORD" \
+  -e COMMUNICATION_DB="${COMMUNICATION_DB:-communication_db}" \
   mongodb-communication sh -c \
-  'mongorestore --username="$MONGO_ROOT_USER" --password="$MONGO_ROOT_PASSWORD" --authenticationDatabase=admin --archive --gzip --drop' \
+  'mongorestore --username="$MONGO_ROOT_USER" --password="$MONGO_ROOT_PASSWORD" --authenticationDatabase=admin --archive --gzip --drop --oplogReplay --nsInclude="$COMMUNICATION_DB.*"' \
   < "$bundle_dir/mongo.archive.gz"
 
 echo "Starting application services..."

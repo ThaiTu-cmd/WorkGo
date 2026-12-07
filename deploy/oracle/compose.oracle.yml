@@ -1,6 +1,6 @@
 # Production overlay for Oracle Cloud VPS (Ampere A1 ARM64) + Cloudflare R2 + Nginx.
 # Merge AFTER root docker-compose.yml via deploy/oracle/dc.sh (Docker Compose >= 2.24.4).
-# - All 6 PostgreSQL instances and MongoDB (rs0 + keyFile auth) stay private on the Docker network.
+# - All 6 PostgreSQL instances and MongoDB (rs0 + keyFile auth) bind strictly to 127.0.0.1 (loopback-only for SSH tunnels like DBeaver/Compass, unreachable from the Internet).
 # - Public catalog media goes to Cloudflare R2 Public Bucket + Custom Domain CDN.
 # - Private files (KYC, order, trust, job, chat) go to Cloudflare R2 Private Bucket.
 # - Optional WORKGO_IMAGE_REGISTRY (e.g. ghcr.io/<owner>/<repo-lowercase>/) enables pulling prebuilt ARM64 images.
@@ -19,37 +19,37 @@ x-logging: &logging
 
 services:
   postgres-identity:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5433:5432']
     mem_limit: 512m
     logging: *logging
 
   postgres-catalog:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5434:5432']
     mem_limit: 512m
     logging: *logging
 
   postgres-order:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5435:5432']
     mem_limit: 512m
     logging: *logging
 
   postgres-payment:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5436:5432']
     mem_limit: 512m
     logging: *logging
 
   postgres-job:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5437:5432']
     mem_limit: 512m
     logging: *logging
 
   postgres-trust:
-    ports: !reset []
+    ports: !override ['127.0.0.1:5438:5432']
     mem_limit: 512m
     logging: *logging
 
   mongodb-communication:
-    ports: !reset []
+    ports: !override ['127.0.0.1:27017:27017']
     mem_limit: 1024m
     logging: *logging
     command: !override [mongod, --replSet, rs0, --bind_ip_all, --auth, --keyFile, /etc/mongo/keyfile]

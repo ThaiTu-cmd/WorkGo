@@ -87,13 +87,18 @@ export function planAddonChanges(originalIds = [], addons = []) {
   };
 }
 
+const isStoredMedia = (m) => Boolean(m?.stored || m?.sha256 || m?.sizeBytes || (typeof m?.url === 'string' && /^\/medias\/[^/]+\/content$/.test(m.url)));
+
 // ServiceMediaResponse[] → { cover, gallery, video }, each with the server id.
 // The cover is the media flagged cover (else the first image).
 export function mediasToForm(medias = []) {
   const images = medias.filter((m) => m.url && (!m.mediaType || m.mediaType === 'IMAGE'));
   const coverMedia = images.find((m) => m.cover) || images[0] || null;
   const videoMedia = medias.find((m) => m.url && m.mediaType === 'VIDEO') || null;
-  const pick = (m) => (m ? { id: m.serviceMediaId, url: m.url } : null);
+  const pick = (m) => {
+    if (!m) return null;
+    return isStoredMedia(m) ? { id: m.serviceMediaId, url: m.url, stored: true } : { id: m.serviceMediaId, url: m.url };
+  };
   return {
     cover: pick(coverMedia),
     gallery: images.filter((m) => m !== coverMedia).map(pick),
@@ -112,7 +117,7 @@ export function planMediaChanges(original, { coverImage, coverFile, gallery = []
     const next = clean(url);
     if (file) ops.push({ op: 'upload', file, replaceId: prev?.id, body: { mediaType, cover } });
     else if (prev && !next) ops.push({ op: 'delete', id: prev.id });
-    else if (prev?.url.startsWith('/medias/') && next !== prev.url) ops.push({ op: 'create', replaceId: prev.id, body: { url: next, mediaType, cover } });
+    else if ((prev?.stored || prev?.url?.startsWith('/medias/')) && next !== prev.url) ops.push({ op: 'create', replaceId: prev.id, body: { url: next, mediaType, cover } });
     else if (prev && next !== prev.url) ops.push({ op: 'update', id: prev.id, body: { url: next, mediaType, cover } });
     else if (!prev && next) ops.push({ op: 'create', body: { url: next, mediaType, cover } });
   };
@@ -143,7 +148,7 @@ export function applyMediaOp(state, step, newId = null) {
     };
   }
   const id = step.op === 'update' ? step.id : newId;
-  const item = { id, url: step.body.url };
+  const item = step.stored ? { id, url: step.body.url, stored: true } : { id, url: step.body.url };
   if (step.body.mediaType === 'VIDEO') return { ...s, video: item };
   if (step.body.cover) return { ...s, cover: item };
   return { ...s, gallery: [...s.gallery, item] };

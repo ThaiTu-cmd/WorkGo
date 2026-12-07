@@ -1,4 +1,5 @@
 import axiosClient, { FORBIDDEN_CODES } from './axiosClient.js';
+import { optimizeImageFile } from './imageOptimize.js';
 
 // catalog-service via gateway: /api/v1/catalog/** (requires a Bearer token).
 export const catalogApi = {
@@ -55,9 +56,10 @@ export const catalogApi = {
   deleteAddon: (addonId) => axiosClient.delete(`/catalog/addons/${addonId}`),
 
   // Service Media
-  uploadMedia: (serviceId, file, cover = false) => {
+  uploadMedia: async (serviceId, file, cover = false) => {
+    const prepared = await optimizeImageFile(file);
     const body = new FormData();
-    body.append('file', file);
+    body.append('file', prepared);
     return axiosClient.post(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover } });
   },
   createMedia: (serviceId, body) => axiosClient.post(`/catalog/medias/services/${serviceId}`, body),
@@ -89,7 +91,8 @@ const CATALOG_MESSAGES = {
 export const catalogErrorMessage = (err) =>
   (err?.code !== undefined && CATALOG_MESSAGES[err.code]) || err?.message || 'Không lưu được thay đổi. Vui lòng thử lại.';
 
-export const isStoredCatalogMedia = (url) => /^\/medias\/[^/]+\/content$/.test(url);
+export const isStoredCatalogMedia = (url) => typeof url === 'string' && /^\/medias\/[^/]+\/content$/.test(url);
+export const isStoredMediaRecord = (media) => Boolean(media?.sha256 || media?.sizeBytes || isStoredCatalogMedia(media?.url));
 export const catalogMediaUrl = (url) => isStoredCatalogMedia(url) ? `/api/v1/catalog${url}` : url;
 
 // 403 also means "not the owner of this service" (1025); only a missing

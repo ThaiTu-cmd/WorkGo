@@ -14,7 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-//chi dung cho dev/QA, moi truong that thay bang S3 adapter (D10)
+//chi dung cho dev/QA, moi truong that thay bang Cloudflare R2 adapter (D10)
 @Component
 @Primary
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "local", matchIfMissing = true)

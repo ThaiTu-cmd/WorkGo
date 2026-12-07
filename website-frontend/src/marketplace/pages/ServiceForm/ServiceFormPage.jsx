@@ -39,9 +39,11 @@ export default function ServiceFormPage({
     // Add-ons: { id (server addOnId, absent until saved), name, desc, price }.
     addons: [],
     coverImage: '',
+    coverStored: false,
     // Extra images: { id (server serviceMediaId, absent until saved), url }.
     gallery: [],
-    videoUrl: ''
+    videoUrl: '',
+    videoStored: false
   };
   const [formData, setFormData] = useState(defaultFormData);
   const [currentStep, setCurrentStep] = useState(1);
@@ -99,8 +101,10 @@ export default function ServiceFormPage({
           },
           addons,
           coverImage: media.cover?.url || '',
+          coverStored: Boolean(media.cover?.stored),
           gallery: media.gallery,
-          videoUrl: media.video?.url || ''
+          videoUrl: media.video?.url || '',
+          videoStored: Boolean(media.video?.stored)
         });
       } catch (err) {
         if (!cancelled && onShowToast) onShowToast(tr("m1117", {
@@ -250,10 +254,11 @@ export default function ServiceFormPage({
             : await catalogApi.createMedia(id, step.body);
           const saved = res?.result;
           if (!saved?.serviceMediaId || !saved.url) throw new Error(tr("m1124"));
-          media = applyMediaOp(media, { op: 'create', body: { ...step.body, url: saved.url } }, saved.serviceMediaId);
-          if (step.body.cover) mediaForm = { ...mediaForm, coverImage: saved.url, coverFile: null };
-          else if (step.body.mediaType === 'VIDEO') mediaForm = { ...mediaForm, videoUrl: saved.url, videoFile: null };
-          else if (step.file) mediaForm = { ...mediaForm, gallery: mediaForm.gallery.map(item => item.file === step.file ? { id: saved.serviceMediaId, url: saved.url } : item) };
+          const isUploaded = step.op === 'upload' || Boolean(saved.sha256 || saved.sizeBytes);
+          media = applyMediaOp(media, { op: 'create', stored: isUploaded, body: { ...step.body, url: saved.url } }, saved.serviceMediaId);
+          if (step.body.cover) mediaForm = { ...mediaForm, coverImage: saved.url, coverStored: isUploaded, coverFile: null };
+          else if (step.body.mediaType === 'VIDEO') mediaForm = { ...mediaForm, videoUrl: saved.url, videoStored: isUploaded, videoFile: null };
+          else if (step.file) mediaForm = { ...mediaForm, gallery: mediaForm.gallery.map(item => item.file === step.file ? { id: saved.serviceMediaId, url: saved.url, ...(isUploaded ? { stored: true } : {}) } : item) };
           mediaToDelete = step.replaceId;
           if (mediaToDelete) {
             await catalogApi.deleteMedia(mediaToDelete);
@@ -286,8 +291,10 @@ export default function ServiceFormPage({
             id: addons[i].id
           }),
           coverImage: mediaForm.coverImage,
+          coverStored: Boolean(mediaForm.coverStored),
           coverFile: mediaForm.coverFile,
           videoUrl: mediaForm.videoUrl,
+          videoStored: Boolean(mediaForm.videoStored),
           videoFile: mediaForm.videoFile,
           gallery: attachGalleryIds(mediaForm.gallery, media)
         }));

@@ -158,6 +158,11 @@ public class ServiceMediaService {
                 throw new AppException(ErrorCode.FILE_STORAGE_ERROR);
             }
 
+            String resolvedPublicUrl = fileStorage.publicUrl(storageKey).orElse(null);
+            if (resolvedPublicUrl != null && resolvedPublicUrl.length() > 255) {
+                throw new AppException(ErrorCode.MEDIA_URL_INVALID);
+            }
+
             ServiceMedia serviceMedia = serviceMediaRepository.save(ServiceMedia.builder()
                     .mediaType(mediaType)
                     .cover(cover)
@@ -169,7 +174,9 @@ public class ServiceMediaService {
                     .service(service)
                     .build());
 
-            serviceMedia.setUrl("/medias/" + serviceMedia.getServiceMediaId() + "/content");
+            serviceMedia.setUrl(resolvedPublicUrl != null
+                    ? resolvedPublicUrl
+                    : "/medias/" + serviceMedia.getServiceMediaId() + "/content");
 
             return serviceMediaMapper.toServiceMediaResponse(serviceMediaRepository.save(serviceMedia));
         } catch (RuntimeException ex) {

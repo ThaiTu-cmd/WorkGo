@@ -1,0 +1,232 @@
+# Production overlay for Oracle Cloud VPS (Ampere A1 ARM64 — 4 OCPU / 24 GB RAM) + Cloudflare R2.
+# Merge AFTER root docker-compose.yml via deploy/oracle/dc.sh (Docker Compose >= 2.24.4).
+# - All 6 PostgreSQL instances and MongoDB (rs0 + keyFile auth) stay private on the Docker network.
+# - Public catalog media goes to Cloudflare R2 Public Bucket + Custom Domain CDN.
+# - Private files (KYC, order, trust, job, chat) go to Cloudflare R2 Private Bucket.
+x-runtime: &runtime
+  DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+  JWT_SIGNER_KEY: ${JWT_SIGNER_KEY:?Set JWT_SIGNER_KEY}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY}
+  SPRING_PROFILES_ACTIVE: prod
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  postgres-identity:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  postgres-catalog:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  postgres-order:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  postgres-payment:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  postgres-job:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  postgres-trust:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *logging
+
+  mongodb-communication:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    command: !override [mongod, --replSet, rs0, --bind_ip_all, --auth, --keyFile, /etc/mongo/keyfile]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?Set MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}
+    volumes:
+      - communication_mongodata:/data/db
+      - type: bind
+        source: ${WORKGO_MONGO_KEYFILE:-/home/ubuntu/workgo/shared/mongo.keyfile}
+        target: /etc/mongo/keyfile
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host localhost:27017
+          -u "$$MONGO_INITDB_ROOT_USERNAME"
+          -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
+          --eval "try { rs.status(); } catch (e) { if (e.code !== 94) throw e; rs.initiate({_id:'rs0', members:[{_id:0, host:'localhost:27017'}]}); } if (!db.hello().isWritablePrimary) quit(1);"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  mongo-init:
+    logging: *logging
+    entrypoint: !override [sh, /workgo/init-mongo-auth.sh]
+    environment:
+      COMMUNICATION_DB: ${COMMUNICATION_DB:-communication_db}
+      MONGO_ROOT_USER: ${MONGO_ROOT_USER:?Set MONGO_ROOT_USER}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}
+      MONGO_APP_USER: ${MONGO_APP_USER:?Set MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD}
+    volumes:
+      - ./deploy/oracle/init-mongo-auth.sh:/workgo/init-mongo-auth.sh:ro
+      - type: bind
+        source: ./docker/mongo-indexes.js
+        target: /workgo/mongo-indexes.js
+        read_only: true
+        bind:
+          create_host_path: false
+
+  identity-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      ADMIN_BOOTSTRAP_ENABLED: ${ADMIN_BOOTSTRAP_ENABLED:-false}
+      ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:?Set ADMIN_BOOTSTRAP_USERNAME}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      IDENTITY_STORAGE_TYPE: r2
+      IDENTITY_STORAGE_SIGNING_KEY: ${IDENTITY_STORAGE_SIGNING_KEY:?Set IDENTITY_STORAGE_SIGNING_KEY}
+      IDENTITY_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      IDENTITY_R2_REGION: ${R2_REGION:-auto}
+      IDENTITY_R2_BUCKET: ${R2_PRIVATE_BUCKET:?Set R2_PRIVATE_BUCKET}
+      IDENTITY_R2_ACCESS_KEY: ${R2_PRIVATE_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PRIVATE_ACCESS_KEY or R2_ACCESS_KEY}}
+      IDENTITY_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
+
+  catalog-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      CATALOG_STORAGE_TYPE: r2
+      CATALOG_STORAGE_SIGNING_KEY: ${CATALOG_STORAGE_SIGNING_KEY:?Set CATALOG_STORAGE_SIGNING_KEY}
+      CATALOG_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      CATALOG_R2_REGION: ${R2_REGION:-auto}
+      CATALOG_R2_BUCKET: ${R2_PUBLIC_BUCKET:?Set R2_PUBLIC_BUCKET}
+      CATALOG_R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:?Set R2_PUBLIC_BASE_URL}
+      CATALOG_R2_CACHE_CONTROL: ${R2_PUBLIC_CACHE_CONTROL:-public, max-age=31536000, immutable}
+      CATALOG_R2_ACCESS_KEY: ${R2_PUBLIC_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PUBLIC_ACCESS_KEY or R2_ACCESS_KEY}}
+      CATALOG_R2_SECRET_KEY: ${R2_PUBLIC_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PUBLIC_SECRET_KEY or R2_SECRET_KEY}}
+
+  job-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      JOB_PROPOSAL_ACCEPT_ENABLED: 'false'
+      JOB_STORAGE_TYPE: r2
+      JOB_STORAGE_SIGNING_KEY: ${JOB_STORAGE_SIGNING_KEY:?Set JOB_STORAGE_SIGNING_KEY}
+      JOB_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      JOB_R2_REGION: ${R2_REGION:-auto}
+      JOB_R2_BUCKET: ${R2_PRIVATE_BUCKET:?Set R2_PRIVATE_BUCKET}
+      JOB_R2_ACCESS_KEY: ${R2_PRIVATE_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PRIVATE_ACCESS_KEY or R2_ACCESS_KEY}}
+      JOB_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
+
+  order-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      CHECKIN_CODE_SECRET: ${CHECKIN_CODE_SECRET:?Set CHECKIN_CODE_SECRET}
+      CHECKIN_CODE_SALT: ${CHECKIN_CODE_SALT:?Set CHECKIN_CODE_SALT}
+      ORDER_STORAGE_TYPE: r2
+      ORDER_STORAGE_SIGNING_KEY: ${ORDER_STORAGE_SIGNING_KEY:?Set ORDER_STORAGE_SIGNING_KEY}
+      ORDER_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      ORDER_R2_REGION: ${R2_REGION:-auto}
+      ORDER_R2_BUCKET: ${R2_PRIVATE_BUCKET:?Set R2_PRIVATE_BUCKET}
+      ORDER_R2_ACCESS_KEY: ${R2_PRIVATE_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PRIVATE_ACCESS_KEY or R2_ACCESS_KEY}}
+      ORDER_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
+      ORDER_MEET_CLIENT_ID: ${ORDER_MEET_CLIENT_ID:-}
+      ORDER_MEET_CLIENT_SECRET: ${ORDER_MEET_CLIENT_SECRET:-}
+      ORDER_MEET_REDIRECT_URI: ${ORDER_MEET_REDIRECT_URI:-}
+      ORDER_MEET_TOKEN_KEY: ${ORDER_MEET_TOKEN_KEY:-}
+      ORDER_MEET_TOKEN_SALT: ${ORDER_MEET_TOKEN_SALT:-}
+      ORDER_MEET_POLL_MS: ${ORDER_MEET_POLL_MS:-60000}
+
+  payment-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      PAYMENT_PUBLIC_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}/api/v1/payment
+      PAYMENT_RESULT_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}/vi/payment/result
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_RETURN_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}/api/v1/payment/gateway/vnpay/return
+      MOMO_PARTNER_CODE: ${MOMO_PARTNER_CODE:-}
+      MOMO_ACCESS_KEY: ${MOMO_ACCESS_KEY:-}
+      MOMO_SECRET_KEY: ${MOMO_SECRET_KEY:-}
+      MOMO_REDIRECT_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}/api/v1/payment/gateway/momo/return
+      MOMO_IPN_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}/api/v1/payment/gateway/momo/ipn
+      PAYOUT_VERIFICATION_SECRET: ${PAYOUT_VERIFICATION_SECRET:-}
+      PAYOUT_MERCHANT: ${PAYOUT_MERCHANT:-}
+
+  communication-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      COMMUNICATION_MONGODB_URI: mongodb://${MONGO_APP_USER:?Set MONGO_APP_USER}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD}@mongodb-communication:27017/${COMMUNICATION_DB:-communication_db}?authSource=${COMMUNICATION_DB:-communication_db}&replicaSet=rs0&directConnection=true
+      COMMUNICATION_WS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}
+      COMMUNICATION_STORAGE_TYPE: r2
+      COMMUNICATION_STORAGE_SIGNING_KEY: ${COMMUNICATION_STORAGE_SIGNING_KEY:?Set COMMUNICATION_STORAGE_SIGNING_KEY}
+      COMMUNICATION_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      COMMUNICATION_R2_REGION: ${R2_REGION:-auto}
+      COMMUNICATION_R2_BUCKET: ${R2_PRIVATE_BUCKET:?Set R2_PRIVATE_BUCKET}
+      COMMUNICATION_R2_ACCESS_KEY: ${R2_PRIVATE_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PRIVATE_ACCESS_KEY or R2_ACCESS_KEY}}
+      COMMUNICATION_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
+
+  trust-service:
+    ports: !reset []
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+      TRUST_DECISION_EXECUTION_ENABLED: 'false'
+      TRUST_STORAGE_TYPE: r2
+      TRUST_STORAGE_SIGNING_KEY: ${TRUST_STORAGE_SIGNING_KEY:?Set TRUST_STORAGE_SIGNING_KEY}
+      TRUST_STORAGE_PUBLIC_BASE_URL: /api/v1/trust
+      TRUST_R2_ENDPOINT: ${R2_ENDPOINT:?Set R2_ENDPOINT}
+      TRUST_R2_REGION: ${R2_REGION:-auto}
+      TRUST_R2_BUCKET: ${R2_PRIVATE_BUCKET:?Set R2_PRIVATE_BUCKET}
+      TRUST_R2_ACCESS_KEY: ${R2_PRIVATE_ACCESS_KEY:-${R2_ACCESS_KEY:?Set R2_PRIVATE_ACCESS_KEY or R2_ACCESS_KEY}}
+      TRUST_R2_SECRET_KEY: ${R2_PRIVATE_SECRET_KEY:-${R2_SECRET_KEY:?Set R2_PRIVATE_SECRET_KEY or R2_SECRET_KEY}}
+
+  api-gateway:
+    ports: !override ['127.0.0.1:8888:8888']
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      <<: *runtime
+
+  web:
+    ports: !override ['127.0.0.1:3000:3000']
+    mem_limit: 1024m
+    logging: *logging
+    environment:
+      API_GATEWAY_URL: http://api-gateway:8888
+      AUTH_WEB_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}

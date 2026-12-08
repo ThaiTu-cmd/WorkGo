@@ -70,6 +70,8 @@ export default function ProviderOnboardingPage({
   const [cccdNumber, setCccdNumber] = useState("");
   const [frontImage, setFrontImage] = useState("");
   const [backImage, setBackImage] = useState("");
+  const [frontFile, setFrontFile] = useState<File | null>(null);
+  const [backFile, setBackFile] = useState<File | null>(null);
   const [documentUrl, setDocumentUrl] = useState("");
 
   // Verifications list from verificationApi
@@ -138,10 +140,12 @@ export default function ProviderOnboardingPage({
   const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>, isFront: boolean) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      onShowToast("Dung lượng ảnh giấy tờ tối đa là 5MB");
+    if (file.size > 10 * 1024 * 1024) {
+      onShowToast("Dung lượng ảnh giấy tờ tối đa là 10MB");
       return;
     }
+    if (isFront) setFrontFile(file);
+    else setBackFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -184,13 +188,19 @@ export default function ProviderOnboardingPage({
       });
 
       // Submit KYC CCCD verification if provided
-      if (cleanCccd || frontImage || documentUrl) {
+      if (cleanCccd || frontFile || backFile || frontImage || documentUrl) {
         try {
           const docTypeStr = cleanCccd ? `${documentType}: ${cleanCccd}` : documentType;
-          await verificationApi.submit({
+          const verifRes = await verificationApi.submit({
             verificationType: "IDENTITY_CARD",
             documentType: docTypeStr
           });
+          const verificationId = (verifRes as { result?: { providerVerificationId?: string } })?.result?.providerVerificationId;
+          if (verificationId) {
+            for (const file of [frontFile, backFile]) {
+              if (file) await verificationApi.uploadDocument(verificationId, file);
+            }
+          }
         } catch {
           // Profile created; verification can be submitted directly next
         }
@@ -226,16 +236,31 @@ export default function ProviderOnboardingPage({
     setVerifSubmitting(true);
     try {
       const docTypeStr = `${documentType}: ${cleanCccd}`;
-      await verificationApi.submit({
+      const verifRes = await verificationApi.submit({
         verificationType: "IDENTITY_CARD",
         documentType: docTypeStr
       });
+      const verificationId = (verifRes as { result?: { providerVerificationId?: string } })?.result?.providerVerificationId;
+      let uploadWarning = "";
+      if (verificationId) {
+        for (const file of [frontFile, backFile]) {
+          if (!file) continue;
+          try {
+            await verificationApi.uploadDocument(verificationId, file);
+          } catch (uploadErr) {
+            uploadWarning = (uploadErr as Error)?.message || "Chưa tải lên được đủ ảnh giấy tờ.";
+            break;
+          }
+        }
+      }
       setCccdNumber("");
       setFrontImage("");
       setBackImage("");
+      setFrontFile(null);
+      setBackFile(null);
       setDocumentUrl("");
       await loadVerifications();
-      onShowToast("Đã gửi hồ sơ xác minh CCCD thành công!");
+      onShowToast(uploadWarning ? `Đã tạo hồ sơ xác minh (${uploadWarning})` : "Đã gửi hồ sơ xác minh CCCD thành công!");
     } catch (err) {
       onShowToast((err as Error)?.message || "Không thể gửi hồ sơ xác minh CCCD");
     } finally {
@@ -395,7 +420,7 @@ export default function ProviderOnboardingPage({
                         {frontImage ? (
                           <div className={styles.previewContainer}>
                             <Image src={frontImage} alt="Mặt trước CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
-                            <button type="button" className={styles.removeImgBtn} onClick={() => setFrontImage("")}>
+                            <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
                               <X size={14} />
                             </button>
                           </div>
@@ -409,7 +434,7 @@ export default function ProviderOnboardingPage({
                         {backImage ? (
                           <div className={styles.previewContainer}>
                             <Image src={backImage} alt="Mặt sau CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
-                            <button type="button" className={styles.removeImgBtn} onClick={() => setBackImage("")}>
+                            <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
                               <X size={14} />
                             </button>
                           </div>
@@ -516,7 +541,7 @@ export default function ProviderOnboardingPage({
                 {frontImage ? (
                   <div className={styles.previewContainer}>
                     <Image src={frontImage} alt="Mặt trước CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
-                    <button type="button" className={styles.removeImgBtn} onClick={() => setFrontImage("")}>
+                    <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
                       <X size={14} />
                     </button>
                   </div>
@@ -530,7 +555,7 @@ export default function ProviderOnboardingPage({
                 {backImage ? (
                   <div className={styles.previewContainer}>
                     <Image src={backImage} alt="Mặt sau CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
-                    <button type="button" className={styles.removeImgBtn} onClick={() => setBackImage("")}>
+                    <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
                       <X size={14} />
                     </button>
                   </div>

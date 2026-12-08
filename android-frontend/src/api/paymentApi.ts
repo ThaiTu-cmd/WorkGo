@@ -2,7 +2,6 @@ import { http } from './client';
 import type {
   ApiResponse,
   EscrowDto,
-  PaymentCreationRequest,
   PaymentDto,
   WalletDto,
   FeeAssessmentDto,
@@ -15,20 +14,11 @@ import type {
 
 // payment-service endpoints via gateway (/api/v1/payment/**).
 //
-// The client creates a payment for a PENDING_PAYMENT order; VNPay / MoMo answer
-// with a `paymentUrl`. Their IPN reaches payment-service, which confirms the
-// order. The browser redirect never reaches the app, so the app polls
-// GET /payments/{id} for the result.
+// Orders are paid directly from the WorkGo wallet via POST /payment/wallet/orders/{orderId}/pay.
+// Legacy gateway receipts remain readable via GET /payment/payments/*.
 export const paymentApi = {
   getCashReturn:(orderId:string)=>http.get<CashReturnDto>(`/payment/wallet/cash-returns/${orderId}`),
   confirmCashReturn:(decisionId:string,amount:number)=>http.post<CashReturnDto>(`/payment/wallet/cash-returns/${decisionId}/confirm`,{amount}),
-  // A still-valid PENDING payment of the same gateway is returned instead of a new one.
-  createPayment: ({ orderId, gateway, paymentMethod }: PaymentCreationRequest, idempotencyKey: string) =>
-    http.post<ApiResponse<PaymentDto>>(
-      '/payment/payments',
-      { orderId, gateway, ...(paymentMethod && { paymentMethod }) },
-      { headers: { 'Idempotency-Key': idempotencyKey } }
-    ),
 
   getPayment: (paymentId: string) => http.get<ApiResponse<PaymentDto>>(`/payment/payments/${paymentId}`),
 

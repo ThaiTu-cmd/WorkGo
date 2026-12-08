@@ -10,20 +10,6 @@ test('wallet order payment uses the order ID as its server idempotency scope', a
   expect(http.post).toHaveBeenCalledWith('/payment/wallet/orders/o1/pay');
 });
 
-test('createPayment posts the order and gateway with the Idempotency-Key header', async () => {
-  await paymentApi.createPayment({ orderId: 'o1', gateway: 'VNPAY', paymentMethod: 'QR' }, 'key-1');
-  expect(http.post).toHaveBeenCalledWith(
-    '/payment/payments',
-    { orderId: 'o1', gateway: 'VNPAY', paymentMethod: 'QR' },
-    { headers: { 'Idempotency-Key': 'key-1' } }
-  );
-});
-
-test('createPayment leaves paymentMethod out when the option has none (MOCK)', async () => {
-  await paymentApi.createPayment({ orderId: 'o1', gateway: 'MOCK' }, 'key-2');
-  expect((http.post as jest.Mock).mock.calls[0][1]).toEqual({ orderId: 'o1', gateway: 'MOCK' });
-});
-
 test('read endpoints', async () => {
   await paymentApi.getPayment('p1');
   await paymentApi.getPaymentsOfOrder('o1');

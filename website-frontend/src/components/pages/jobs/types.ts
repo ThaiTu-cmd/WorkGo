@@ -1,8 +1,8 @@
-export type JobType = "DIGITAL" | "ONSITE" | "DELIVERY" | "APPOINTMENT";
+export type JobType = "DIGITAL" | "ONSITE";
 
-export const JOB_TYPES: JobType[] = ["DIGITAL", "ONSITE", "DELIVERY", "APPOINTMENT"];
+export const JOB_TYPES: JobType[] = ["DIGITAL", "ONSITE"];
 
-export type JobStatus = "OPEN" | "CLOSED" | "CANCELLED" | "IN_PROGRESS" | "COMPLETED";
+export type JobStatus = "OPEN" | "PAUSED" | "CLOSED" | "CANCELLED" | "EXPIRED";
 
 export interface JobAttachment {
   attachmentId?: string;
@@ -13,8 +13,9 @@ export interface JobAttachment {
 
 export interface JobClientInfo {
   userId: string;
+  displayName?: string | null;
   fullName?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
 }
 
 export interface JobSummary {
@@ -53,7 +54,7 @@ export interface JobDetail {
   client?: JobClientInfo;
 }
 
-export type ProposalStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+export type ProposalStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "WITHDRAWN";
 
 export interface ProposalItem {
   proposalId: string;
@@ -71,7 +72,7 @@ export interface ProposalItem {
   expiresAt?: string;
 }
 
-export type OrderSyncStatus = "PENDING" | "SUCCESS" | "FAILED" | "RETRY";
+export type OrderSyncStatus = "PENDING" | "PROCESSING" | "RETRY" | "SUCCEEDED" | "FAILED";
 
 export interface ProposalAcceptance {
   proposal: ProposalItem;

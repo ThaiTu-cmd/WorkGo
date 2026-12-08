@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:moderation",
-    "test:moderation": "node --test verification/admin-moderation.mjs"
+    "test": "npm run test:moderation && npm run test:job-types",
+    "test:moderation": "node --test verification/admin-moderation.mjs",
+    "test:job-types": "node --test verification/job-post-execution-types.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

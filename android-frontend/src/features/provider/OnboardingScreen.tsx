@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { getDocumentAsync } from 'expo-document-picker';
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
@@ -59,6 +60,7 @@ export function OnboardingScreen() {
   const [businessName, setBusinessName] = React.useState('');
   const [bio, setBio] = React.useState('');
   const [cccdNumber, setCccdNumber] = React.useState('');
+  const [kycFiles, setKycFiles] = React.useState<Array<{ uri: string; name: string; type: string }>>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
@@ -82,10 +84,34 @@ export function OnboardingScreen() {
     queryFn: async () => (await verificationApi.getMy(0, 20)).result.data,
   });
   const submitVerification = useMutation({
-    mutationFn: (number: string) => verificationApi.submit({ verificationType: 'IDENTITY_CARD', documentType: `CCCD: ${number}` }),
-    onSuccess: () => { setCccdNumber(''); setError(null); void verifications.refetch(); },
+    mutationFn: async (number: string) => {
+      const created = await verificationApi.submit({ verificationType: 'IDENTITY_CARD', documentType: `CCCD: ${number}` });
+      const verificationId = created.result?.providerVerificationId;
+      if (verificationId && kycFiles.length > 0 && verificationApi.uploadDocument) {
+        for (const file of kycFiles) {
+          await verificationApi.uploadDocument(verificationId, file);
+        }
+      }
+      return created;
+    },
+    onSuccess: () => { setCccdNumber(''); setKycFiles([]); setError(null); void verifications.refetch(); },
     onError: (err) => setError(errorMessage(err)),
   });
+  const pickKycFiles = async () => {
+    try {
+      const sel = await getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] });
+      if (sel.canceled) return;
+      const assets = sel.assets.slice(0, 5).map((a) => ({ uri: a.uri, name: a.name, type: a.mimeType ?? 'image/jpeg' }));
+      if (sel.assets.some((a) => (a.size ?? 0) > 10 * 1024 * 1024)) {
+        setError('Mỗi tệp tài liệu xác minh tối đa 10 MB.');
+        return;
+      }
+      setKycFiles(assets);
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err as Error));
+    }
+  };
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
   if (profile.isPending) {
@@ -162,6 +188,8 @@ export function OnboardingScreen() {
           ))}
           {verifications.isSuccess && !pending && !verified ? <>
             <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
+            <Button title="Chọn ảnh/PDF giấy tờ (tuỳ chọn)" variant="secondary" onPress={() => void pickKycFiles()} />
+            {kycFiles.map((f, i) => <Text key={`${f.uri}-${i}`} style={styles.muted}>{f.name}</Text>)}
             <Button title={t('onboardingScreen.submit_verification')} loading={submitVerification.isPending} onPress={submitExisting} />
           </> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -206,6 +234,8 @@ export function OnboardingScreen() {
       <TextField label={t('onboardingScreen.ten_hien_thi')} value={businessName} onChangeText={setBusinessName} />
       <TextField label={t('onboardingScreen.gioi_thieu')} value={bio} onChangeText={setBio} multiline style={styles.multiline} />
       <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
+      <Button title="Chọn ảnh/PDF giấy tờ (tuỳ chọn)" variant="secondary" onPress={() => void pickKycFiles()} />
+      {kycFiles.map((f, i) => <Text key={`${f.uri}-${i}`} style={styles.muted}>{f.name}</Text>)}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button title={t('onboardingScreen.gui_ho_so')} loading={create.isPending} onPress={() => void submit()} />
     </Screen>

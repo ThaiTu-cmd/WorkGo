@@ -142,7 +142,7 @@ function WalletTopUpContent({
       const res = await paymentApi.createTopUp({
         amount: amt,
         gateway,
-        paymentMethod: gateway === "MOMO" ? "WALLET" : "QR"
+        paymentMethod: "QR"
       }, attempt.current.key);
 
       const data = (res as { result?: Record<string, unknown> })?.result ?? res ?? {};

@@ -61,8 +61,8 @@ function ProposalReviewContent({
         [proposalId]: { status, orderId }
       }));
 
-      // If pending and attempts < 6, poll again after 2 seconds
-      if (status === "PENDING" && attempt < 6) {
+      // Poll while order sync is in progress
+      if (["PENDING", "PROCESSING", "RETRY"].includes(status) && attempt < 6) {
         if (pollingTimersRef.current[proposalId]) {
           clearTimeout(pollingTimersRef.current[proposalId]);
         }
@@ -94,7 +94,7 @@ function ProposalReviewContent({
           try {
             const myRes = await jobApi.getMyJobs({ page: 0, size: 50 });
             const pageData = (myRes as { result?: { data?: unknown[] } })?.result?.data;
-            if (Array.isArray(pageData) && pageData.length > 0) {
+            if (Array.isArray(pageData)) {
               jobList = pageData.map(j => {
                 const item = j as Record<string, unknown>;
                 return {
@@ -112,29 +112,7 @@ function ProposalReviewContent({
               });
             }
           } catch {
-            // Non-client or error, fall through to public search
-          }
-        }
-
-        if (jobList.length === 0) {
-          const publicRes = await jobApi.searchJobs({ page: 0, size: 50 });
-          const publicData = (publicRes as { result?: { data?: unknown[] } })?.result?.data;
-          if (Array.isArray(publicData)) {
-            jobList = publicData.map(j => {
-              const item = j as Record<string, unknown>;
-              return {
-                jobId: String(item.jobId),
-                title: String(item.title ?? "Công việc"),
-                description: String(item.description ?? ""),
-                budgetMin: Number(item.budgetMin ?? 0),
-                budgetMax: Number(item.budgetMax ?? 0),
-                currency: String(item.currency ?? "VND"),
-                executionType: (item.executionType as JobSummary["executionType"]) || "DIGITAL",
-                status: String(item.status ?? "OPEN"),
-                applicationCount: Number(item.applicationCount ?? 0),
-                createdAt: String(item.createdAt ?? "").slice(0, 10)
-              };
-            });
+            jobList = [];
           }
         }
 
@@ -165,14 +143,42 @@ function ProposalReviewContent({
 
     const fetchProposals = async () => {
       try {
-        const res = await jobApi.getJobProposals(selectedJobId, { page: 0, size: 50 });
+        const [propResult, appsResult] = await Promise.allSettled([
+          jobApi.getJobProposals(selectedJobId, { page: 0, size: 50 }),
+          jobApi.getJobApplications(selectedJobId, { page: 0, size: 50 }),
+        ]);
         if (cancelled) return;
+        if (propResult.status !== "fulfilled") {
+          setProposals([]);
+          return;
+        }
+        const res = propResult.value;
+        const providerNameByProviderId = new Map<string, string>();
+        const providerNameByAppId = new Map<string, string>();
+        if (appsResult.status === "fulfilled") {
+          const appsData = (appsResult.value as { result?: { data?: Array<{
+            applicationId?: string;
+            providerId?: string;
+            provider?: { providerId?: string; displayName?: string };
+          }> } })?.result?.data;
+          if (Array.isArray(appsData)) {
+            for (const app of appsData) {
+              const displayName = app.provider?.displayName;
+              const pid = app.provider?.providerId || app.providerId;
+              if (displayName && pid) providerNameByProviderId.set(pid, displayName);
+              if (displayName && app.applicationId) providerNameByAppId.set(app.applicationId, displayName);
+            }
+          }
+        }
+
         const apiData = (res as { result?: { data?: unknown[] } | unknown[] })?.result;
         const rawList = (apiData && typeof apiData === "object" && "data" in apiData
           ? (apiData as { data?: unknown[] }).data
           : apiData ?? (Array.isArray(res) ? res : [])) as Array<{
           proposalId: string;
           jobId: string;
+          applicationId?: string;
+          providerId?: string;
           price?: number;
           currency?: string;
           estimatedDays?: number;
@@ -184,26 +190,33 @@ function ProposalReviewContent({
           provider?: {
             businessName?: string;
             providerProfileId?: string;
-            ratingAvg?: number;
-            ratingCount?: number;
           };
         }>;
 
         if (Array.isArray(rawList)) {
-          const mapped: ProposalItem[] = rawList.map(p => ({
-            proposalId: p.proposalId,
-            jobId: p.jobId,
-            providerId: p.provider?.providerProfileId,
-            providerName: p.provider?.businessName || tr("m1174"),
-            price: Number(p.price || 0),
-            currency: p.currency || "VND",
-            estimatedDays: Number(p.estimatedDays || 1),
-            message: p.message || "",
-            terms: p.terms || undefined,
-            status: (p.status as ProposalItem["status"]) || "PENDING",
-            createdAt: p.createdAt ? p.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-            expiresAt: p.expiresAt ? p.expiresAt.slice(0, 10) : undefined
-          }));
+          const mapped: ProposalItem[] = rawList.map(p => {
+            const pid = p.providerId || p.provider?.providerProfileId;
+            const resolvedName =
+              (p.applicationId && providerNameByAppId.get(p.applicationId)) ||
+              (pid && providerNameByProviderId.get(pid)) ||
+              p.provider?.businessName ||
+              tr("m1174");
+            return {
+              proposalId: p.proposalId,
+              jobId: p.jobId,
+              applicationId: p.applicationId,
+              providerId: pid,
+              providerName: resolvedName,
+              price: Number(p.price || 0),
+              currency: p.currency || "VND",
+              estimatedDays: Number(p.estimatedDays || 1),
+              message: p.message || "",
+              terms: p.terms || undefined,
+              status: (p.status as ProposalItem["status"]) || "PENDING",
+              createdAt: p.createdAt ? p.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              expiresAt: p.expiresAt ? p.expiresAt.slice(0, 10) : undefined
+            };
+          });
 
           setProposals(mapped);
 
@@ -474,14 +487,14 @@ function ProposalReviewContent({
                 {p.status === "ACCEPTED" && (
                   <div
                     className={`${styles.syncBanner} ${
-                      sync?.status === "SUCCESS"
+                      sync?.status === "SUCCEEDED"
                         ? styles.syncSuccess
                         : sync?.status === "FAILED"
                         ? styles.syncFailed
                         : styles.syncPending
                     }`}
                   >
-                    {sync?.status === "SUCCESS" ? (
+                    {sync?.status === "SUCCEEDED" ? (
                       <>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                           <CheckCircle2 size={18} />

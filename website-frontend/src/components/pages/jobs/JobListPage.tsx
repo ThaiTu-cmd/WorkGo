@@ -52,11 +52,11 @@ export default function JobListPage({
     let cancelled = false;
     catalogApi.getRootCategories().then((res: unknown) => {
       if (cancelled) return;
-      const r = res as { result?: unknown[] } | unknown[];
-      const list = (r && typeof r === "object" && "result" in r ? r.result : r) as Array<{
-        categoryId: string;
-        name: string;
-      }>;
+      const r = res as { result?: { data?: unknown[] } | unknown[] } | unknown[];
+      const payload = r && typeof r === "object" && "result" in r ? r.result : r;
+      const list = (payload && typeof payload === "object" && "data" in payload
+        ? (payload as { data?: unknown[] }).data
+        : payload) as Array<{ categoryId: string; name: string }>;
       if (Array.isArray(list)) {
         setCategories(list.map(c => ({ categoryId: c.categoryId, name: c.name })));
       }

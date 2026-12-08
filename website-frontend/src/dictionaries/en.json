@@ -4,7 +4,7 @@
     "faultType": "Fault type", "faultNONE": "No fault", "faultLATE": "Late DIGITAL delivery", "faultABANDONMENT": "Abandonment", "faultCAPABILITY": "Insufficient capability", "faultCORRECTION": "Correct an earlier decision", "lateCycles": "Late cycles (1–6)", "supersedesDecisionId": "Decision ID to correct", "faultRules": "Late penalties apply only to DIGITAL orders. Abandonment and capability require a Provider-fault refund. Corrections require a rejected dispute and the previous decision ID; the server checks the order and independent decision maker.",
     "jobs": "Job moderation", "reviews": "Review moderation", "reports": "Reports", "disputes": "Dispute cases",
     "item": "Case", "status": "Status", "createdAt": "Created", "actions": "Actions", "open": "View detail", "detail": "Detail", "loading": "Loading…", "retryLoad": "Reload", "id": "ID", "version": "Version", "client": "Client", "budget": "Budget", "order": "Order", "comment": "Comment", "target": "Target", "assigned": "Assigned admin", "evidenceRequest": "Evidence request", "evidence": "Evidence", "noEvidence": "No evidence yet.", "evidenceAssignedOnly": "Only the assigned admin can view private evidence.", "download": "Download evidence", "decision": "Decision and execution", "paymentStep": "Payment step", "orderStep": "Order step", "bytes": "bytes", "history": "Admin history", "historyAll": "Admin history is available under your current permissions.", "historyOwn": "Only actions by this admin account are shown.", "action": "Action", "actor": "Actor", "correlationId": "Trace ID", "reason": "Reason", "operation": "Decision", "faultParty": "At-fault party", "evidenceSummary": "Evidence summary", "confirm": "Confirm", "cancel": "Cancel", "saved": "Saved on the server.",
-    "hide": "Hide Job", "show": "Show Job", "APPROVED": "Approve review", "REJECTED": "Reject", "HIDDEN": "Hide review", "REVIEWING": "Reviewing", "RESOLVED": "Resolved", "takeOver": "Take over", "requestEvidence": "Request evidence", "resolve": "Resolve case", "retry": "Retry execution", "rejectCase": "Reject dispute", "release": "Release", "refund": "Refund"
+    "hide": "Hide Job", "show": "Show Job", "APPROVED": "Approve review", "REJECTED": "Reject", "HIDDEN": "Hide review", "REVIEWING": "Reviewing", "RESOLVED": "Resolved", "takeOver": "Take over", "requestEvidence": "Request evidence", "resolve": "Resolve case", "retry": "Retry execution", "rejectCase": "Reject dispute", "release": "Release", "refund": "Refund", "support": "Support"
   },
   "adminOperations": {
     "editUser": "Edit profile", "firstName": "First name", "lastName": "Last name", "email": "Email", "phone": "Phone number", "noChanges": "No changes to save.", "invalidProfile": "Enter a name and valid email; phone must be 10 digits starting with 0 if provided.",
@@ -2141,7 +2141,7 @@
     "m1221": "Chat with {p0}",
     "m1222": "Entering...",
     "m1223": "View services",
-    "m1224": "Order${ctx.label ?",
+    "m1224": "Review proposals",
     "m1225": "Services are being exchanged",
     "m1226": "Viewed",
     "m1227": "Sent",
@@ -2149,7 +2149,7 @@
     "m1229": "{typing ? \"Importing...\" : ROLE_LABEL[conversation.participantRole]}",
     "m1230": "{ctx.type === \"order\" ? \"View orders\" : \"View services\"}",
     "m1231": "{ctx.type === \"order\" ? `Order${ctx.label ? ` ${ctx.label}` : \"\"}` : \"Service in progress\"}",
-    "m1232": "Say hello to {conversation.participantName}. Communicate clearly about requirements before placing an order to help work go more smoothly.",
+    "m1232": "Select job",
     "m1233": "Conversation list",
     "m1234": "Search by name, service...",
     "m1235": "Find conversations",
@@ -2157,7 +2157,7 @@
     "m1237": "Haven't read yet",
     "m1238": "There have been no conversations yet. Message an expert from the service or order page.",
     "m1239": "No proper dialogue.",
-    "m1240": "${last.senderId === ME ? \"You: \" : \"\"}${last.text || (last.attachments?.length ? \"📎 Attachments\" : \"\")}",
+    "m1240": "Accept",
     "m1241": "Start a conversation",
     "m1242": "{p0} unread news",
     "m1243": "{u ? \"Unread\" : \"All\"}",

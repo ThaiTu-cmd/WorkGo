@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 // Chế độ Thử Nghiệm Sàn Việc Làm
 // Đăng việc làm mới - Create Job with DTO & Input Checklist
@@ -152,7 +152,7 @@ function JobPostContent({
     const isBudgetValid = Number.isFinite(minBudget) && minBudget >= PRICE_MIN && minBudget <= PRICE_MAX &&
       (!budgetMaxRaw || (Number.isFinite(maxBudget) && maxBudget >= minBudget && maxBudget <= PRICE_MAX));
     const isCategoryValid = Boolean(categoryId);
-    const isLocationValid = !(type === "ONSITE" || type === "DELIVERY") || sanitizeText(location).length >= 5;
+    const isLocationValid = !(type === "ONSITE") || sanitizeText(location).length >= 5;
     const isDeadlineValid = !deadline || !minDateStr || deadline >= minDateStr;
 
     return {
@@ -189,7 +189,7 @@ function JobPostContent({
       next.category = "Vui lòng chọn danh mục công việc.";
     }
 
-    if ((type === "ONSITE" || type === "DELIVERY") && sanitizeText(location).length < 5) {
+    if ((type === "ONSITE") && sanitizeText(location).length < 5) {
       next.location = "Vui lòng nhập địa chỉ / địa điểm thực hiện (tối thiểu 5 ký tự).";
     }
 
@@ -222,7 +222,7 @@ function JobPostContent({
         budgetMax: maxBudgetVal,
         currency: "VND",
         executionType: type,
-        locationSnapshot: (type === "ONSITE" || type === "DELIVERY") ? sanitizeText(location) : undefined,
+        locationSnapshot: (type === "ONSITE") ? sanitizeText(location) : undefined,
         deadlineAt: deadline ? new Date(deadline).toISOString() : undefined,
       };
       const identity=JSON.stringify({body,files:files.map(f=>({name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}))});
@@ -299,7 +299,7 @@ function JobPostContent({
               {checklist.budget ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
               <span>Ngân sách dự kiến hợp lệ (50.000 ₫ - 100.000.000 ₫)</span>
             </div>
-            {(type === "ONSITE" || type === "DELIVERY") && (
+            {(type === "ONSITE") && (
               <div className={`${styles.checkItem} ${checklist.location ? styles.checkItemValid : styles.checkItemInvalid}`}>
                 {checklist.location ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
                 <span>Địa điểm thực hiện cho việc {type === "ONSITE" ? "Tại chỗ" : "Giao nhận"}</span>
@@ -461,7 +461,7 @@ function JobPostContent({
             </em>
           )}
 
-          {(type === "ONSITE" || type === "DELIVERY") && (
+          {(type === "ONSITE") && (
             <label className={styles.field}>
               <span>Địa điểm thực hiện ({type === "ONSITE" ? "Tại nhà / cơ sở" : "Địa chỉ giao nhận"}) *</span>
               <input disabled={submitting}

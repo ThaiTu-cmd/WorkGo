@@ -29,7 +29,7 @@ export function JobDetailScreen({
   let currentUserId: string | undefined;
   try {
     const auth = useAuth();
-    currentUserId = auth?.claims?.sub;
+    currentUserId = auth?.claims?.userId ?? auth?.claims?.sub;
   } catch {
     currentUserId = undefined;
   }
@@ -127,12 +127,12 @@ export function JobDetailScreen({
               </View>
             ) : null}
 
-            {job.client?.fullName ? (
+            {(job.client?.displayName || job.client?.fullName) ? (
               <View style={styles.section}>
                 <Text style={styles.sectionHeading}>Khách hàng đăng tin</Text>
                 <View style={styles.inlineInfo}>
                   <Ionicons name="person-circle-outline" size={20} color={colors.muted} />
-                  <Text style={styles.infoText}>{job.client.fullName}</Text>
+                  <Text style={styles.infoText}>{job.client.displayName || job.client.fullName}</Text>
                 </View>
               </View>
             ) : null}

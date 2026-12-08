@@ -1,9 +1,9 @@
 import { http } from './client';
 import type { ApiResponse, Paged, RewardQuoteDto } from './types';
 
-export type JobExecutionType = 'DIGITAL' | 'ONSITE' | 'DELIVERY' | 'APPOINTMENT';
+export type JobExecutionType = 'DIGITAL' | 'ONSITE';
 
-export type JobStatus = 'OPEN' | 'CLOSED' | 'CANCELLED' | 'IN_PROGRESS' | 'COMPLETED';
+export type JobStatus = 'OPEN' | 'PAUSED' | 'CLOSED' | 'CANCELLED' | 'EXPIRED';
 
 export type JobAttachmentDto = {
   id?: string;
@@ -49,8 +49,9 @@ export type JobDetailDto = {
   attachments?: JobAttachmentDto[];
   client?: {
     userId: string;
+    displayName?: string | null;
     fullName?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
   };
 };
 
@@ -67,6 +68,12 @@ export type JobCreateRequest = {
   attachments?: JobAttachmentDto[];
 };
 
+export type JobUpdateReq = {
+  status?: JobStatus;
+  title?: string;
+  description?: string;
+};
+
 export type ApplicationDto = {
   applicationId: string;
   jobId: string;
@@ -74,9 +81,17 @@ export type ApplicationDto = {
   status: string;
   message?: string;
   createdAt: string;
+  updatedAt?: string;
+  provider?: {
+    providerId?: string;
+    displayName?: string;
+    avatarUrl?: string | null;
+    ratingAvg?: number;
+    ratingCount?: number;
+  } | null;
 };
 
-export type ProposalStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
+export type ProposalStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'WITHDRAWN';
 
 export type ProposalDto = {
   proposalId: string;
@@ -108,12 +123,12 @@ export type ProposalSubmitRequest = {
   expiresAt?: string;
 };
 
-export type OrderSyncStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'RETRY';
+export type OrderSyncStatus = 'PENDING' | 'PROCESSING' | 'RETRY' | 'SUCCEEDED' | 'FAILED';
 
 export type ProposalAcceptanceDto = {
   proposal: ProposalDto;
-  status: OrderSyncStatus;
-  orderSyncStatus?: OrderSyncStatus;
+  status?: OrderSyncStatus;
+  orderSyncStatus: OrderSyncStatus;
   orderId?: string;
 };
 
@@ -156,7 +171,7 @@ export const jobApi = {
   uploadAttachment: (id:string,body:FormData,signal?:AbortSignal) => http.post<ApiResponse<JobAttachmentDto>>(`/job/jobs/${encodeURIComponent(id)}/attachments`,body,{signal}),
   publishJob: (id:string) => http.put<ApiResponse<JobDetailDto>>(`/job/jobs/${encodeURIComponent(id)}`,{status:'OPEN'}),
 
-  updateJob: (jobId: string, body: Partial<JobCreateRequest>) => http.put<ApiResponse<JobDetailDto>>(`/job/jobs/${jobId}`, body),
+  updateJob: (jobId: string, body: JobUpdateReq) => http.put<ApiResponse<JobDetailDto>>(`/job/jobs/${jobId}`, body),
 
   applyJob: (jobId: string, body: { message?: string } = {}) =>
     http.post<ApiResponse<ApplicationDto>>(`/job/jobs/${jobId}/applications`, body),

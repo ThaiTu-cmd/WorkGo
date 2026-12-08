@@ -36,7 +36,7 @@ test('EXPO_PUBLIC_ENABLE_MOCK_PAYMENT overrides the build type', () => {
 test('options mirror the web client; MOCK is listed first only when enabled', () => {
   expect(paymentOptions(false).map((o) => o.id)).toEqual(['vnpay-qr', 'vnpay-card', 'momo']);
   expect(paymentOptions(true).map((o) => o.id)).toEqual(['mock', 'vnpay-qr', 'vnpay-card', 'momo']);
-  expect(findPaymentOption('momo', false)).toMatchObject({ gateway: 'MOMO', paymentMethod: 'WALLET' });
+  expect(findPaymentOption('momo', false)).toMatchObject({ gateway: 'MOMO', paymentMethod: 'QR' });
   expect(findPaymentOption('vnpay-card', false)).toMatchObject({ gateway: 'VNPAY', paymentMethod: 'INTL_CARD' });
   expect(findPaymentOption('mock', true).gateway).toBe('MOCK');
   expect(findPaymentOption('mock', true).paymentMethod).toBeUndefined();

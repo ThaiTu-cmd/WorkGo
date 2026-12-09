@@ -29,6 +29,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
   const [isScrolled, setIsScrolled] = useState(false);
   const [showMiniSearch, setShowMiniSearch] = useState(activePage !== 'home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showMoreAccount, setShowMoreAccount] = useState(false);
   const [miniSearchQuery, setMiniSearchQuery] = useState('');
   const drawerRef = useRef(null);
   const token = useAuthToken();
@@ -264,27 +265,37 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
 
             {isLoggedIn ? (
               <>
-                {accountGroupsFor(token, tMisc).map((group) => (
-                  <div key={group.title} className={styles.mobileGroup}>
-                    <p className={styles.mobileGroupTitle}>{group.title}</p>
-                    {/* "Đơn hàng của tôi" is already listed above in the drawer. */}
-                    {group.items.filter((item) => item.key !== 'orders').map((item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        className={styles.mobileNavLink}
-                        aria-current={item.key === activePage ? 'page' : undefined}
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          openAccountItem(item, onNavigate);
-                        }}
-                      >
-                        <item.icon size={18} aria-hidden="true" />
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
+                {accountGroupsFor(token, tMisc)
+                  .filter((group) => !group.optional || showMoreAccount)
+                  .map((group) => (
+                    <div key={group.title} className={styles.mobileGroup}>
+                      <p className={styles.mobileGroupTitle}>{group.title}</p>
+                      {/* "Đơn hàng của tôi" is already listed above in the drawer. */}
+                      {group.items.filter((item) => item.key !== 'orders').map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          className={styles.mobileNavLink}
+                          aria-current={item.key === activePage ? 'page' : undefined}
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            openAccountItem(item, onNavigate);
+                          }}
+                        >
+                          <item.icon size={18} aria-hidden="true" />
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                <button
+                  type="button"
+                  className={styles.mobileMoreBtn}
+                  aria-expanded={showMoreAccount}
+                  onClick={() => setShowMoreAccount((value) => !value)}
+                >
+                  {showMoreAccount ? tMisc('accountShowLess') : tMisc('accountShowMore')}
+                </button>
                 <div className={styles.mobileActions}>
                   <button
                     type="button"

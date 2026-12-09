@@ -8,9 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:moderation && npm run test:job-types",
+    "test": "npm run test:moderation && npm run test:job-types && npm run test:auth && npm run test:category && npm run test:ui",
     "test:moderation": "node --test verification/admin-moderation.mjs",
-    "test:job-types": "node --test verification/job-post-execution-types.mjs"
+    "test:job-types": "node --test verification/job-post-execution-types.mjs",
+    "test:auth": "node --test verification/auth-validation.mjs",
+    "test:category": "node --test verification/category-placement.mjs",
+    "test:ui": "node --test verification/upload-sidebar-ui.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

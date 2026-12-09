@@ -1,73 +1,172 @@
 import { useTranslations } from "next-intl";
-import React, { useState } from 'react';
-import { Sparkles, Plus, X } from 'lucide-react';
-import { isHttpUrl } from '../../formValidation';
+import React, { useEffect, useRef, useState } from 'react';
+import { CloudUpload, Film, ImagePlus, Sparkles, X } from 'lucide-react';
 import { initialAvatar, placeholderCover } from '../../../../api/adapters';
-import { catalogMediaUrl, isStoredCatalogMedia } from '../../../../api/catalogApi';
+import { catalogMediaUrl } from '../../../../api/catalogApi';
 import { useMyDisplayName } from '../../../../hooks/useMyDisplayName';
 import styles from './Step3Media.module.css';
-export default function Step3Media({
-  formData,
-  onChange,
-  errors = {}
-}) {
+
+// Local file previews use object URLs, revoked when the file changes. Stored
+// media coming back from the server keeps its /medias/... URL but is never
+// rendered as a raw, copyable URL in this UI.
+function useObjectUrl(file) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!file) {
+      setUrl('');
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url;
+}
+
+function UploadZone({ id, title, hint, dropLabel, accept, maxMb, multiple = false, icon: Icon, onFiles, children }) {
+  const inputRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
+
+  const handleInput = (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (files.length) onFiles(files);
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    setDragging(false);
+    const files = Array.from(event.dataTransfer?.files || []);
+    if (files.length) onFiles(files);
+  };
+
+  return (
+    <div
+      className={`${styles.uploadZone} ${dragging ? styles.uploadZoneDragging : ''}`}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
+      onDrop={handleDrop}
+    >
+      <input
+        ref={inputRef}
+        id={id}
+        className={styles.visuallyHidden}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleInput}
+      />
+      <button type="button" className={styles.uploadBtn} onClick={() => inputRef.current?.click()}>
+        <Icon size={17} aria-hidden="true" />
+        {title}
+      </button>
+      <span className={styles.uploadHint}>{hint}</span>
+      {dragging && <span className={styles.dropHint}>{dropLabel}</span>}
+      {children}
+    </div>
+  );
+}
+
+function GalleryThumb({ item, removeLabel, onRemove }) {
+  const objectUrl = useObjectUrl(item.file);
+  const shown = objectUrl || catalogMediaUrl(item.url);
+  return (
+    <div className={styles.gallerySlot}>
+      {shown ? <img src={shown} alt={removeLabel} /> : <span>{item.file?.name}</span>}
+      <button type="button" className={styles.galleryRemove} onClick={onRemove} aria-label={removeLabel}>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+export default function Step3Media({ formData, onChange, errors = {} }) {
   const tr = useTranslations("misc");
   const mediaTr = useTranslations("catalogUpload");
   // The preview shows the signed-in provider, not a sample person.
   const providerName = useMyDisplayName() || tr("m86");
   const gallery = formData.gallery || [];
-  const [newImageUrl, setNewImageUrl] = useState('');
-  const [galleryError, setGalleryError] = useState('');
   const [fileError, setFileError] = useState('');
-  const selectFile = (event, maxMb, save) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.size || file.size > maxMb * 1024 * 1024) {
-      setFileError(mediaTr('fileSize', { p0: maxMb }));
-      return;
+  const coverPreview = useObjectUrl(formData.coverFile);
+  const videoPreview = useObjectUrl(formData.videoFile);
+
+  const takeFiles = (files, maxMb, multiple) => {
+    const valid = [];
+    for (const file of files) {
+      if (!file.size || file.size > maxMb * 1024 * 1024) {
+        setFileError(mediaTr('fileSize', { p0: maxMb }));
+        return null;
+      }
+      valid.push(file);
     }
     setFileError('');
-    save(file);
+    return multiple ? valid : valid[0];
   };
 
-  // catalog rejects a second media with the same URL on one service (MEDIA_EXISTED).
-  const addImage = () => {
-    const url = newImageUrl.trim();
-    if (!isHttpUrl(url)) {
-      setGalleryError(tr("m1096"));
-      return;
-    }
-    if (url === formData.coverImage?.trim() || gallery.some(g => g.url === url)) {
-      setGalleryError(tr("m1097"));
-      return;
-    }
-    onChange('gallery', [...gallery, {
-      url
-    }]);
-    setNewImageUrl('');
+  const onCoverFiles = (files) => {
+    const file = takeFiles(files, 5, false);
+    if (file) onChange('coverFile', file);
   };
-  const removeImage = idx => onChange('gallery', gallery.filter((_, i) => i !== idx));
-  const coverUrl = catalogMediaUrl(formData.coverImage) || placeholderCover(formData.title);
+  const onGalleryFiles = (files) => {
+    const picked = takeFiles(files, 5, true);
+    if (picked?.length) onChange('gallery', [...gallery, ...picked.map((file) => ({ file }))]);
+  };
+  const onVideoFiles = (files) => {
+    const file = takeFiles(files, 50, false);
+    if (file) onChange('videoFile', file);
+  };
+
+  const removeCover = () => {
+    onChange('coverFile', null);
+    onChange('coverStored', false);
+    onChange('coverImage', '');
+  };
+  const removeGallery = (index) => onChange('gallery', gallery.filter((_, i) => i !== index));
+  const removeVideo = () => {
+    onChange('videoFile', null);
+    onChange('videoStored', false);
+    onChange('videoUrl', '');
+  };
+
+  const coverUrl = coverPreview || catalogMediaUrl(formData.coverImage) || placeholderCover(formData.title);
+  const coverSelected = formData.coverFile?.name || (formData.coverImage ? mediaTr('existingCover') : '');
+  const videoSelected = formData.videoFile?.name || (formData.videoUrl ? mediaTr('existingVideo') : '');
+  const videoUrl = videoPreview || catalogMediaUrl(formData.videoUrl);
   const basePrice = formData.packages?.basic?.price || 2500000;
   const formattedPrice = new Intl.NumberFormat('vi-VN').format(basePrice) + ' ₫';
-  return <div className={styles.card}>
+
+  return (
+    <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={styles.heading}>{tr("m1104")}</h2>
         <p className={styles.desc}>{tr("m1105")}</p>
       </div>
 
       <div className={styles.layoutGrid}>
-        {/* Left: Media inputs */}
+        {/* Left: upload-only media inputs, no URL fields */}
         <div>
-          {/* Cover Image URL */}
           <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="coverUrlInput">{tr("m1106")}<span className={styles.required}>*</span>
-            </label>
-            <input type="url" id="coverUrlInput" className={styles.input} placeholder="https://images.unsplash.com/photo-..." value={(formData.coverStored || isStoredCatalogMedia(formData.coverImage)) ? '' : formData.coverImage || ''} onChange={e => { onChange('coverFile', null); onChange('coverStored', false); onChange('coverImage', e.target.value); }} />
-            <label className={styles.label} htmlFor="catalog-cover-file">{mediaTr('cover')}</label>
-            <input id="catalog-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => selectFile(e, 5, file => onChange('coverFile', file))} />
-            {formData.coverFile && <p>{formData.coverFile.name}</p>}
+            <div className={styles.labelRow}>
+              <span className={styles.label}>{tr("m1106")}<span className={styles.required}>*</span></span>
+            </div>
+            <UploadZone
+              id="catalog-cover-file"
+              title={mediaTr('coverTitle')}
+              hint={mediaTr('coverHint')}
+              dropLabel={mediaTr('dropLabel')}
+              accept="image/jpeg,image/png,image/webp"
+              icon={ImagePlus}
+              onFiles={onCoverFiles}
+            >
+              {coverSelected && <p className={styles.fileNameText}>{mediaTr('selected', { p0: coverSelected })}</p>}
+              {coverSelected && (
+                <button type="button" className={styles.removeFileBtn} onClick={removeCover}>
+                  <X size={14} aria-hidden="true" />{mediaTr('remove')}
+                </button>
+              )}
+            </UploadZone>
             {errors.coverImage && <p className={styles.errorMsg}>{errors.coverImage}</p>}
 
             <div className={styles.coverPreviewBox}>
@@ -76,55 +175,56 @@ export default function Step3Media({
             </div>
           </div>
 
-          {/* Gallery Thumbnails */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>{tr("m1108")}</label>
-            <p className={styles.desc} style={{
-            fontSize: '0.78rem',
-            marginBottom: '0.5rem'
-          }}>{tr("m1109")}</p>
-            {gallery.length > 0 && <div className={styles.galleryGrid}>
-                {gallery.map((item, idx) => <div key={item.id || item.url || idx} className={styles.gallerySlot}>
-                    {item.url ? <img src={catalogMediaUrl(item.url)} alt={tr("m1099", {
-                p0: idx + 1
-              })} /> : <span>{item.file?.name}</span>}
-                    <button type="button" className={styles.galleryRemove} onClick={() => removeImage(idx)} aria-label={tr("m1100", {
-                p0: idx + 1
-              })}>
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  </div>)}
-              </div>}
-            <div className={styles.galleryAddRow}>
-              <input type="url" className={styles.input} placeholder={tr("m1101")} aria-label={tr("m1102")} value={newImageUrl} onChange={e => {
-              setNewImageUrl(e.target.value);
-              setGalleryError('');
-            }} onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addImage();
-              }
-            }} />
-              <button type="button" className={styles.galleryAddBtn} onClick={addImage}>
-                <Plus size={16} aria-hidden="true" />{tr("m1110")}</button>
-            </div>
-            <label className={styles.label} htmlFor="catalog-gallery-file">{mediaTr('gallery')}</label>
-            <input id="catalog-gallery-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => selectFile(e, 5, file => onChange('gallery', [...gallery, { file }]))} />
-            {galleryError && <p className={styles.errorMsg}>{galleryError}</p>}
+            <span className={styles.label}>{tr("m1108")}</span>
+            <p className={styles.desc}>{tr("m1109")}</p>
+            <UploadZone
+              id="catalog-gallery-file"
+              title={mediaTr('galleryTitle')}
+              hint={mediaTr('galleryHint')}
+              dropLabel={mediaTr('dropLabel')}
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              icon={ImagePlus}
+              onFiles={onGalleryFiles}
+            />
+            {gallery.length > 0 && (
+              <div className={styles.galleryGrid}>
+                {gallery.map((item, index) => (
+                  <GalleryThumb
+                    key={item.id || item.url || index}
+                    item={item}
+                    removeLabel={tr("m1100", { p0: index + 1 })}
+                    onRemove={() => removeGallery(index)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Video URL */}
           <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="videoUrlInput">{tr("m1111")}</label>
-            <input type="url" id="videoUrlInput" className={styles.input} placeholder="https://youtube.com/watch?v=..." value={(formData.videoStored || isStoredCatalogMedia(formData.videoUrl)) ? '' : formData.videoUrl || ''} onChange={e => { onChange('videoFile', null); onChange('videoStored', false); onChange('videoUrl', e.target.value); }} />
-            <label className={styles.label} htmlFor="catalog-video-file">{mediaTr('video')}</label>
-            <input id="catalog-video-file" type="file" accept="video/mp4" onChange={e => selectFile(e, 50, file => onChange('videoFile', file))} />
-            {formData.videoFile && <p>{formData.videoFile.name}</p>}
-            {(formData.videoStored || isStoredCatalogMedia(formData.videoUrl)) && <a href={catalogMediaUrl(formData.videoUrl)} target="_blank" rel="noopener noreferrer">{mediaTr('openVideo')}</a>}
-            {(formData.videoFile || formData.videoStored || isStoredCatalogMedia(formData.videoUrl)) && <button type="button" onClick={() => { onChange('videoFile', null); onChange('videoStored', false); onChange('videoUrl', ''); }}>{mediaTr('removeVideo')}</button>}
+            <span className={styles.label}>{tr("m1111")}</span>
+            <UploadZone
+              id="catalog-video-file"
+              title={mediaTr('videoTitle')}
+              hint={mediaTr('videoHint')}
+              dropLabel={mediaTr('dropLabel')}
+              accept="video/mp4"
+              icon={Film}
+              onFiles={onVideoFiles}
+            >
+              {videoSelected && <p className={styles.fileNameText}>{mediaTr('selected', { p0: videoSelected })}</p>}
+              {videoSelected && (
+                <button type="button" className={styles.removeFileBtn} onClick={removeVideo}>
+                  <X size={14} aria-hidden="true" />{mediaTr('removeVideo')}
+                </button>
+              )}
+            </UploadZone>
+            {videoUrl && <video className={styles.videoPreview} src={videoUrl} controls playsInline preload="metadata" />}
             {errors.videoUrl && <p className={styles.errorMsg}>{errors.videoUrl}</p>}
           </div>
-          {fileError && <p role="alert">{fileError}</p>}
+
+          {fileError && <p role="alert" className={styles.errorMsg}>{fileError}</p>}
         </div>
 
         {/* Right: Live Marketplace Card Preview */}
@@ -133,10 +233,7 @@ export default function Step3Media({
             <div className={styles.previewHeader}>
               <span className={styles.liveBadge}>
                 <Sparkles size={12} />{tr("m1112")}</span>
-              <span style={{
-              fontSize: '0.75rem',
-              color: 'var(--wg-text-muted)'
-            }}>{tr("m1113")}</span>
+              <span className={styles.previewNote}>{tr("m1113")}</span>
             </div>
 
             <div className={styles.mockCard}>
@@ -159,5 +256,6 @@ export default function Step3Media({
           </div>
         </div>
       </div>
-    </div>;
+    </div>
+  );
 }

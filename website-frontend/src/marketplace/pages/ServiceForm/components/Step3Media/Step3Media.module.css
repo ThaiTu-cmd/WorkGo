@@ -47,6 +47,94 @@
   color: var(--danger);
 }
 
+/* Upload-only media controls: the button is the visible affordance, the native
+   input stays in the DOM for accessibility/tools but out of the visual flow. */
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.uploadZone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px dashed var(--wg-border);
+  border-radius: 12px;
+  background: var(--wg-surface-alt);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.uploadZoneDragging {
+  border-color: var(--wg-primary);
+  background: var(--wg-primary-light);
+}
+
+.uploadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 1.5px solid var(--wg-primary);
+  border-radius: 10px;
+  background: var(--wg-surface);
+  color: var(--wg-primary-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.uploadBtn:hover {
+  background: var(--wg-primary-light);
+}
+
+.uploadBtn:focus-visible,
+.removeFileBtn:focus-visible,
+.galleryRemove:focus-visible {
+  outline: 2px solid var(--wg-primary);
+  outline-offset: 2px;
+}
+
+.uploadHint,
+.dropHint {
+  font-size: 0.78rem;
+  color: var(--wg-text-muted);
+}
+
+.dropHint {
+  color: var(--wg-primary-text);
+  font-weight: 600;
+}
+
+.videoPreview {
+  width: 100%;
+  max-height: 260px;
+  margin-top: 0.75rem;
+  border: 1px solid var(--wg-border);
+  border-radius: 10px;
+  background: #0f172a;
+}
+
+.previewNote {
+  font-size: 0.75rem;
+  color: var(--wg-text-muted);
+}
+
 .input {
   width: 100%;
   padding: 0.75rem 1rem;

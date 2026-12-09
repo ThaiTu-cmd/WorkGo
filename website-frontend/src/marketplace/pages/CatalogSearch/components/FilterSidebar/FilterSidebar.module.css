@@ -85,6 +85,86 @@
   opacity: 0.9;
 }
 
+/* Chosen filters stay visible and removable without hunting through sections. */
+.activeChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 16px;
+}
+
+.activeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--wg-primary);
+  border-radius: var(--radius-full);
+  background-color: var(--wg-primary-light);
+  color: var(--wg-primary-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.activeChipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.activeChipRemove:hover,
+.activeChipRemove:focus-visible {
+  background: var(--wg-primary);
+  color: #ffffff;
+  outline: none;
+}
+
+/* Compact choice chips replace long radio lists. */
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--wg-border);
+  border-radius: var(--radius-full);
+  background-color: var(--wg-surface);
+  color: var(--wg-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--wg-primary);
+  color: var(--wg-primary-text);
+}
+
+.chipActive {
+  border-color: var(--wg-primary);
+  background-color: var(--wg-primary);
+  color: #ffffff;
+}
+
+.chipActive:hover {
+  color: #ffffff;
+}
+
 /* Filter Group Accordion */
 .filterGroup {
   margin-bottom: 20px;

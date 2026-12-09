@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, User, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import styles from './AuthModal.module.css';
 import AuthSplitShell from '@/components/pages/auth/AuthSplitShell';
+import PasswordInput from '@/components/pages/auth/PasswordInput';
+import { validateRegisterPasswords } from '@/components/pages/auth/authValidation';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { authApi } from '../../../api/authApi';
 export default function AuthModal({
@@ -11,10 +13,13 @@ export default function AuthModal({
   onLoginSuccess
 }) {
   const tr = useTranslations("misc");
+  const authTr = useTranslations("authUi");
   const [mode, setMode] = useState(initialMode);
+  const [resetNonce, setResetNonce] = useState(0);
   const [formData, setFormData] = useState({
     userName: '',
     password: '',
+    confirmPassword: '',
     firstName: '',
     lastName: '',
     email: '',
@@ -44,6 +49,11 @@ export default function AuthModal({
   };
   const switchMode = () => {
     setMode(current => current === 'login' ? 'register' : 'login');
+    setFormData(current => ({
+      ...current,
+      confirmPassword: ''
+    }));
+    setResetNonce(current => current + 1);
     setFeedback(null);
   };
   const handleSubmit = async e => {
@@ -79,6 +89,15 @@ export default function AuthModal({
         });
       }
     } else {
+      const pwErr = validateRegisterPasswords(formData.password, formData.confirmPassword);
+      if (pwErr) {
+        setFeedback({
+          type: 'error',
+          message: pwErr
+        });
+        setLoading(false);
+        return;
+      }
       try {
         // identity-service has no role field on registration (see BACKEND_GAPS.md).
         await authApi.register({
@@ -92,7 +111,14 @@ export default function AuthModal({
           type: 'success',
           message: tr("m14")
         });
-        setTimeout(() => setMode('login'), 1000);
+        setTimeout(() => {
+          setFormData(current => ({
+            ...current,
+            confirmPassword: ''
+          }));
+          setResetNonce(current => current + 1);
+          setMode('login');
+        }, 1000);
       } catch (err) {
         setFeedback({
           type: 'error',
@@ -161,12 +187,40 @@ export default function AuthModal({
             </div>}
 
           <div className={styles.inputGroup}>
-            <label className={styles.inputLabel}>{tr("m41")}</label>
-            <div className={styles.fieldWithIcon}>
-              <Lock size={18} className={styles.fieldIcon} />
-              <input type="password" name="password" required placeholder="••••••••" value={formData.password} onChange={handleChange} className={styles.inputField} />
-            </div>
+            <label className={styles.inputLabel} htmlFor="auth-modal-password">{tr("m41")}</label>
+            <PasswordInput
+              id="auth-modal-password"
+              name="password"
+              key={`pw-${mode}-${resetNonce}`}
+              required
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              placeholder="••••••••"
+              value={formData.password}
+              onChange={handleChange}
+              leftIcon={<Lock size={18} />}
+              inputClassName={`${styles.inputField} ${styles.passwordField}`}
+              showLabel={authTr("showPassword")}
+              hideLabel={authTr("hidePassword")}
+            />
           </div>
+
+          {mode === 'register' && <div className={styles.inputGroup}>
+              <label className={styles.inputLabel} htmlFor="auth-modal-confirm-password">{authTr("confirmPasswordLabel")}</label>
+              <PasswordInput
+                id="auth-modal-confirm-password"
+                name="confirmPassword"
+                key={`cpw-${mode}-${resetNonce}`}
+                required
+                autoComplete="new-password"
+                placeholder={authTr("confirmPasswordPlaceholder")}
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                leftIcon={<Lock size={18} />}
+                inputClassName={`${styles.inputField} ${styles.passwordField}`}
+                showLabel={authTr("showPassword")}
+                hideLabel={authTr("hidePassword")}
+              />
+            </div>}
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
             {loading ? tr("m26") : mode === 'login' ? tr("m27") : tr("m28")}

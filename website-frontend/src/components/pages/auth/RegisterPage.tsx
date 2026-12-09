@@ -6,6 +6,7 @@ import { UserPlus } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { authApi, splitFullName, useAuthToken } from "../../shell/backend";
 import { registerSchema } from "./authValidation";
+import PasswordInput from "./PasswordInput";
 import styles from "./RegisterPage.module.css";
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -16,13 +17,15 @@ export default function RegisterPage({
   onShowToast
 }: PageProps) {
   const tr = useTranslations("misc");
+  const authTr = useTranslations("authUi");
   const token = useAuthToken();
   const [name, setName] = useState("");
   const [userName, setUserName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<Partial<Record<"name" | "userName" | "email" | "phone" | "password" | "form", string>>>({});
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errors, setErrors] = useState<Partial<Record<"name" | "userName" | "email" | "phone" | "password" | "confirmPassword" | "form", string>>>({});
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -32,7 +35,8 @@ export default function RegisterPage({
       userName,
       email,
       phone,
-      password
+      password,
+      confirmPassword
     });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -41,20 +45,20 @@ export default function RegisterPage({
         userName: flat.userName?.[0],
         email: flat.email?.[0],
         phone: flat.phone?.[0],
-        password: flat.password?.[0]
+        password: flat.password?.[0],
+        confirmPassword: flat.confirmPassword?.[0]
       });
       return;
     }
     setErrors({});
     setSubmitting(true);
     try {
-      const {
-        name: fullName,
-        ...rest
-      } = parsed.data;
       await authApi.register({
-        ...splitFullName(fullName),
-        ...rest
+        ...splitFullName(parsed.data.name),
+        userName: parsed.data.userName,
+        email: parsed.data.email,
+        phone: parsed.data.phone,
+        password: parsed.data.password
       });
     } catch (err) {
       setErrors({
@@ -118,8 +122,29 @@ export default function RegisterPage({
           </label>
           <label className={styles.field}>
             <span>{tr("m41")}</span>
-            <input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={tr("m1142")} aria-invalid={errors.password ? true : undefined} />
+            <PasswordInput
+              autoComplete="new-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder={tr("m1142")}
+              aria-invalid={errors.password ? true : undefined}
+              showLabel={authTr("showPassword")}
+              hideLabel={authTr("hidePassword")}
+            />
             {errors.password ? <em className={styles.error}>{errors.password}</em> : null}
+          </label>
+          <label className={styles.field}>
+            <span>{authTr("confirmPasswordLabel")}</span>
+            <PasswordInput
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              placeholder={authTr("confirmPasswordPlaceholder")}
+              aria-invalid={errors.confirmPassword ? true : undefined}
+              showLabel={authTr("showPassword")}
+              hideLabel={authTr("hidePassword")}
+            />
+            {errors.confirmPassword ? <em className={styles.error}>{errors.confirmPassword}</em> : null}
           </label>
           {errors.form ? <em className={styles.error} role="alert">
               {errors.form}

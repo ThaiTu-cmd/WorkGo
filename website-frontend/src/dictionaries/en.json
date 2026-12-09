@@ -2713,5 +2713,13 @@
     "retry": "Reload",
     "pending": "The checklist has not been agreed; work has not started.",
     "stored": "Submitted client inputs"
+  },
+  "authUi": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "confirmPasswordLabel": "Confirm password",
+    "confirmPasswordPlaceholder": "Re-enter password",
+    "confirmPasswordRequired": "Please confirm your password.",
+    "passwordMismatch": "Confirmation password does not match."
   }
 }

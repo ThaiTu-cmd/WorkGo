@@ -175,6 +175,11 @@
   padding-left: 38px;
 }
 
+.passwordField {
+  padding-left: 38px;
+  padding-right: 46px;
+}
+
 .inputField:focus {
   border-color: var(--wg-primary);
   box-shadow: 0 0 0 3px rgba(29, 191, 115, 0.15);

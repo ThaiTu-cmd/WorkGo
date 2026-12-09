@@ -2713,5 +2713,13 @@
     "retry": "Tải lại",
     "pending": "Chưa chốt checklist; chưa bắt đầu công việc.",
     "stored": "Đầu vào CLIENT đã gửi"
+  },
+  "authUi": {
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
+    "confirmPasswordLabel": "Xác nhận mật khẩu",
+    "confirmPasswordPlaceholder": "Nhập lại mật khẩu",
+    "confirmPasswordRequired": "Vui lòng xác nhận lại mật khẩu.",
+    "passwordMismatch": "Mật khẩu xác nhận không khớp."
   }
 }

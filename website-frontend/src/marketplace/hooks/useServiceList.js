@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { catalogApi } from '../api/catalogApi';
-import { providerApi } from '../api/providerApi';
-import { pageItems, toServiceCard } from '../api/adapters';
-import { countByRootCategory, listPublishedServices } from '../api/catalogListing';
+import { catalogApi } from '../api/catalogApi.js';
+import { providerApi } from '../api/providerApi.js';
+import { pageItems, toServiceCard } from '../api/adapters.js';
+import { countByRootCategory, listPublishedServices } from '../api/catalogListing.js';
 
 // Every PUBLISHED service as ServiceCard items, plus the root category id of
 // each (for per-category counts).
@@ -31,7 +31,8 @@ async function fetchServiceCards() {
         packages: packageLists[i],
         medias: mediaLists[i],
       }),
-      rootCategoryId: category?.parent ?? s.categoryId,
+      rootCategoryId: category?.rootCategoryId ?? category?.parent ?? s.categoryId,
+      rootCategorySlug: category?.rootCategorySlug ?? category?.slug ?? null,
     };
   });
 }
@@ -50,6 +51,13 @@ function loadShared(force = false) {
     if (shared?.promise === promise) shared = null;
   });
   return promise;
+}
+
+export function invalidateServiceListCache() {
+  shared = null;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('workgo-catalog-changed'));
+  }
 }
 
 // status: 'loading' | 'ready' | 'needs-login' | 'error'
@@ -73,14 +81,17 @@ export function useServiceList() {
         }
       }
     };
-    // Signing in or out can change what the backend returns: load again.
+    // Signing in/out or service mutations can change what the backend returns: load again.
     const onAuthChanged = () => load(true);
+    const onCatalogChanged = () => load(true);
 
     load();
     window.addEventListener('workgo-auth-changed', onAuthChanged);
+    window.addEventListener('workgo-catalog-changed', onCatalogChanged);
     return () => {
       cancelled = true;
       window.removeEventListener('workgo-auth-changed', onAuthChanged);
+      window.removeEventListener('workgo-catalog-changed', onCatalogChanged);
     };
   }, []);
 

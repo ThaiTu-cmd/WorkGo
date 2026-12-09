@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { catalogApi, isNotProvider } from '../api/catalogApi';
-import { getAccessToken } from '../api/axiosClient';
-import { pageItems, toMyServiceRow, toRowStatus, toServiceStatus } from '../api/adapters';
+import { catalogApi, isNotProvider } from '../api/catalogApi.js';
+import { getAccessToken } from '../api/axiosClient.js';
+import { pageItems, toMyServiceRow, toRowStatus, toServiceStatus } from '../api/adapters.js';
+import { buildCategoryLookup, resolveCategoryNode } from '../utils/categoryTree.js';
 
 // The signed-in provider's services (GET /catalog/services/my-services),
 // each joined with its packages (price range) and category name.
@@ -14,19 +15,27 @@ export function useMyServices() {
     setState((s) => ({ ...s, status: 'loading' }));
     try {
       const services = pageItems(await catalogApi.getMyServices());
-      const categoryIds = [...new Set(services.map((s) => s.categoryId).filter(Boolean))];
       const optional = (p) => p.catch(() => null);
-      const [packageLists, categories] = await Promise.all([
+      const [packageLists, rootsRes] = await Promise.all([
         Promise.all(services.map((s) => optional(catalogApi.getPackages(s.serviceId)))),
-        Promise.all(categoryIds.map((id) => optional(catalogApi.getCategoryById(id)))),
+        optional(catalogApi.getRootCategories()),
       ]);
-      const categoryById = Object.fromEntries(
-        categories.filter((c) => c?.result).map((c) => [c.result.categoryId, c.result])
+      const { byId: lookupById } = buildCategoryLookup(pageItems(rootsRes));
+      const missingIds = [...new Set(services.map((s) => s.categoryId).filter((id) => id && !lookupById[id]))];
+      const fetchedMissing = missingIds.length > 0
+        ? await Promise.all(missingIds.map((id) => optional(catalogApi.getCategoryById(id))))
+        : [];
+      const fallbackById = Object.fromEntries(
+        fetchedMissing.filter((c) => c?.result).map((c) => [c.result.categoryId, c.result])
       );
       setState({
         status: 'ready',
         services: services.map((s, i) =>
-          toMyServiceRow(s, pageItems(packageLists[i]), categoryById[s.categoryId] ?? null)
+          toMyServiceRow(
+            s,
+            pageItems(packageLists[i]),
+            resolveCategoryNode(lookupById, s.categoryId, fallbackById[s.categoryId] ?? null)
+          )
         ),
       });
     } catch (err) {

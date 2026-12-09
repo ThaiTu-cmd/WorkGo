@@ -1,6 +1,8 @@
 import { useTranslations } from "next-intl";
 import React from 'react';
 import { Search, Plus, Filter } from 'lucide-react';
+import { useCatalogCategories } from '../../../../hooks/useCatalogCategories';
+import { flattenCategoryTree } from '../../../../utils/categoryTree';
 import styles from './ServicesToolbar.module.css';
 export default function ServicesToolbar({
   activeTab,
@@ -13,6 +15,8 @@ export default function ServicesToolbar({
   onOpenCreateModal
 }) {
   const tr = useTranslations("misc");
+  const { categories: roots } = useCatalogCategories();
+  const categories = flattenCategoryTree(roots);
   const tabs = [{
     key: 'ALL',
     label: tr("m142"),
@@ -57,10 +61,9 @@ export default function ServicesToolbar({
           <Filter size={15} className={styles.filterIcon} />
           <select value={selectedCategory} onChange={e => onCategoryChange(e.target.value)} className={styles.categorySelect}>
             <option value="ALL">{tr("m102")}</option>
-            <option value="lap-trinh-cong-nghe">{tr("m562")}</option>
-            <option value="thiet-ke-do-hoa">{tr("m563")}</option>
-            <option value="sua-chua-dien-nuoc">{tr("m564")}</option>
-            <option value="ve-sinh-don-dep">{tr("m565")}</option>
+            {categories.map(cat => <option key={cat.categoryId} value={cat.slug}>
+                {cat.displayName}
+              </option>)}
           </select>
         </div>
 

@@ -158,7 +158,7 @@ export default function ServiceDetailPage({
             <button type="button" className={styles.bcLink} onClick={onGoHome}>{tr("m242")}</button>
             <span className={styles.bcSep}>/</span>
             <button type="button" className={styles.bcLink} onClick={() => onSelectCategory && onSelectCategory({
-            slug: service.categorySlug,
+            slug: service.categorySlug || service.rootCategorySlug || 'ALL',
             name: service.categoryName
           })}>
               {service.categoryName}

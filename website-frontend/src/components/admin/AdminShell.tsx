@@ -10,6 +10,7 @@ import { canAccessAdminPath } from "./adminPolicy";
 import { ADMIN_NAV, adminHref } from "./adminNav";
 import { cx, errorMessage } from "./ui";
 import ThemeToggle from "@/components/common/ThemeToggle";
+import PasswordInput from "@/components/pages/auth/PasswordInput";
 import styles from "./admin.module.css";
 
 const noopSubscribe = () => () => {};
@@ -119,6 +120,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 }
 
 function AdminLogin({ locale }: { locale: string }) {
+  const authTr = useTranslations("authUi");
   const [userName, setUserName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -151,12 +153,13 @@ function AdminLogin({ locale }: { locale: string }) {
           </label>
           <label className={styles.field}>
             Mật khẩu
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               required
+              showLabel={authTr("showPassword")}
+              hideLabel={authTr("hidePassword")}
             />
           </label>
           {error && <p className={styles.stateError}>{error}</p>}

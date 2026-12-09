@@ -41,6 +41,28 @@ export function ProposalReviewScreen({
     enabled: Boolean(activeJobId),
   });
 
+  const applicationsQuery = useQuery({
+    queryKey: ['jobApplications', activeJobId],
+    queryFn: async () => {
+      try {
+        const res = await jobApi.getJobApplications(activeJobId, { page: 0, size: 50 });
+        return res.result?.data ?? [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: Boolean(activeJobId),
+  });
+
+  const providerNameByProviderId = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const app of applicationsQuery.data ?? []) {
+      const pid = app.provider?.providerId || app.providerId;
+      if (pid && app.provider?.displayName) map.set(pid, app.provider.displayName);
+    }
+    return map;
+  }, [applicationsQuery.data]);
+
   const proposals: ProposalDto[] = proposalsQuery.data ?? [];
   const hasAccepted = proposals.some((p) => p.status === 'ACCEPTED');
 
@@ -126,7 +148,7 @@ export function ProposalReviewScreen({
         ...prev,
         [proposalId]: { status, orderId: r.orderId },
       }));
-      if (status === 'PENDING' && attempts < 5) {
+      if (['PENDING', 'PROCESSING', 'RETRY'].includes(status) && attempts < 5) {
         setTimeout(() => {
           void pollSync(proposalId, attempts + 1);
         }, 2000);
@@ -194,7 +216,7 @@ export function ProposalReviewScreen({
                 <View style={styles.cardHeader}>
                   <View>
                     <Text style={styles.providerName}>
-                      {item.provider?.businessName || 'Chuyên gia WorkGo'}
+                      {(item.providerId && providerNameByProviderId.get(item.providerId)) || item.provider?.businessName || 'Chuyên gia WorkGo'}
                     </Text>
                     <Text style={styles.dateText}>Gửi ngày: {formatDate(item.createdAt)}</Text>
                   </View>
@@ -233,7 +255,7 @@ export function ProposalReviewScreen({
                 {/* Order Outbox Sync State Banner */}
                 {item.status === 'ACCEPTED' ? (
                   <View style={styles.syncBanner}>
-                    {sync?.status === 'SUCCESS' ? (
+                    {sync?.status === 'SUCCEEDED' ? (
                       <View style={styles.syncSuccessRow}>
                         <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                         <Text style={styles.syncSuccessText}>

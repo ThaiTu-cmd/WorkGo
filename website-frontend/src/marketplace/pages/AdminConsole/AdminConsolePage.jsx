@@ -27,13 +27,13 @@ export default function AdminConsolePage({
   const [loading, setLoading] = useState(true);
   const [actionLoadingProviderId, setActionLoadingProviderId] = useState(null);
 
-  // Modal / Prompt duyệt
-  const [reviewNote, setReviewNote] = useState('');
+  // Modal duyệt & danh sách tài liệu KYC
   const [selectedVerifId, setSelectedVerifId] = useState(null);
   const [actionType, setActionType] = useState(null); // 'VERIFIED' | 'REJECTED'
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [verifDocs, setVerifDocs] = useState({});
   const token = getAccessToken();
-  const isAdmin = hasRole(token, 'ADMIN') || decodeToken(token)?.scope?.includes('ROLE_ADMIN') || false;
+  const isAdmin = hasRole(token, 'SUPER_ADMIN') || decodeToken(token)?.scope?.includes('ROLE_SUPER_ADMIN') || false;
   const loadProviders = async (status = providerFilter) => {
     try {
       if (status === 'ALL') {
@@ -141,7 +141,30 @@ export default function AdminConsolePage({
   const handleReview = (id, status) => {
     setSelectedVerifId(id);
     setActionType(status);
-    setReviewNote(status === 'VERIFIED' ? tr("m213") : tr("m214"));
+  };
+  const handleLoadVerifDocs = async (verificationId) => {
+    try {
+      const res = await adminApi.listVerificationDocuments(verificationId);
+      const docs = Array.isArray(res?.result) ? res.result : [];
+      setVerifDocs(prev => ({ ...prev, [verificationId]: docs }));
+      if (docs.length === 0 && onShowToast) onShowToast('Hồ sơ này chưa có tệp đính kèm.');
+    } catch (err) {
+      if (onShowToast) onShowToast(err?.message || 'Không tải được danh sách tài liệu.');
+    }
+  };
+  const handleDownloadVerifDoc = async (verificationId, doc) => {
+    const docId = doc.verificationDocumentId || doc.id;
+    try {
+      const blob = await adminApi.downloadVerificationDocument(verificationId, docId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.originalName || `kyc-${docId}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      if (onShowToast) onShowToast(err?.message || 'Không tải được tệp tài liệu.');
+    }
   };
   const confirmReview = async () => {
     if (!selectedVerifId || !actionType || reviewSubmitting) return;
@@ -168,31 +191,29 @@ export default function AdminConsolePage({
       setReviewSubmitting(false);
       setSelectedVerifId(null);
       setActionType(null);
-      setReviewNote('');
     }
   };
-  const handleToggleUserStatus = async (userId, currentStatus) => {
+  const handleLockUser = async (userObj) => {
+    const userId = userObj.userId || userObj.id;
+    if ((userObj.status || 'ACTIVE') !== 'ACTIVE') return;
+    const reason = typeof window !== 'undefined' ? window.prompt('Nhập lý do khóa tài khoản (bắt buộc):', '') : '';
+    if (!reason || !reason.trim()) return;
+    if (userObj.version == null) {
+      if (onShowToast) onShowToast('Thiếu version tài khoản, vui lòng tải lại danh sách.');
+      return;
+    }
     try {
-      if (currentStatus === 'ACTIVE') {
-        await adminApi.deleteUser(userId);
-        await loadData();
-        if (onShowToast) {
-          onShowToast(tr("m217", {
-            p0: 'DISABLE'
-          }));
-        }
-      } else {
-        if (onShowToast) {
-          onShowToast(tr("m217", {
-            p0: 'ACTIVE'
-          }));
-        }
+      await adminApi.deleteUser(userId, { reason: reason.trim(), version: userObj.version });
+      await loadData();
+      if (onShowToast) {
+        onShowToast(tr("m217", { p0: 'DISABLE' }));
       }
     } catch (err) {
       if (onShowToast) {
-        onShowToast(tr("m218", {
-          p0: err?.message || tr("m1470")
-        }));
+        const msg = err?.code === 1034
+          ? 'Phiên đăng nhập đã quá 5 phút, vui lòng đăng nhập lại trước khi khóa tài khoản.'
+          : err?.message || tr("m1470");
+        onShowToast(tr("m218", { p0: msg }));
       }
     }
   };
@@ -324,17 +345,30 @@ export default function AdminConsolePage({
                         <td><code className={styles.codeBadge}>{String(id).slice(0, 8)}</code></td>
                         <td>
                           <div className={styles.userCell}>
-                            <strong>{v.userName || v.providerProfileId || tr("m60")}</strong>
-                            <span className={styles.userEmail}>{v.userEmail || ''}</span>
+                            <strong>{v.providerProfileId ? String(v.providerProfileId).slice(0, 8) : tr("m60")}</strong>
+                            <span className={styles.userEmail}>{v.providerProfileId || ''}</span>
                           </div>
                         </td>
                         <td>
                           <span className={styles.docInfo}>
-                            {v.verificationType} • {v.documentType}: {v.documentNumber || id.slice(0, 8)}
+                            {v.verificationType} • {v.documentType || id.slice(0, 8)}
                           </span>
-                          {v.documentUrl && <div className={styles.linkWrap}>
-                              <a href={v.documentUrl} target="_blank" rel="noreferrer noopener" className={styles.docLink}>{tr("m262")}</a>
-                            </div>}
+                          <div className={styles.linkWrap}>
+                            <button type="button" onClick={() => handleLoadVerifDocs(id)} className={styles.docLink}>
+                              {tr("m262")}
+                            </button>
+                            {Array.isArray(verifDocs[id]) && verifDocs[id].map(doc => (
+                              <button
+                                key={doc.verificationDocumentId || doc.id}
+                                type="button"
+                                onClick={() => handleDownloadVerifDoc(id, doc)}
+                                className={styles.docLink}
+                                style={{ display: 'block', marginTop: '4px' }}
+                              >
+                                {doc.originalName || String(doc.verificationDocumentId || doc.id).slice(0, 8)}
+                              </button>
+                            ))}
+                          </div>
                         </td>
                         <td>{submitted ? new Date(submitted).toLocaleDateString('vi-VN') : '—'}</td>
                         <td>
@@ -423,8 +457,8 @@ export default function AdminConsolePage({
                           <strong>{p.businessName || tr("m224")}</strong>
                         </td>
                         <td>
-                          <span className={p.providerType === 'BUSINESS' ? styles.badgeBusiness : styles.badgeIndividual}>
-                            {p.providerType === 'BUSINESS' ? tr("m225") : tr("m226")}
+                          <span className={p.providerType === 'COMPANY' ? styles.badgeBusiness : styles.badgeIndividual}>
+                            {p.providerType === 'COMPANY' ? tr("m225") : tr("m226")}
                           </span>
                         </td>
                         <td style={{
@@ -515,7 +549,9 @@ export default function AdminConsolePage({
                         </td>
                         <td>
                           <span className={styles.roleTag}>
-                            {c.parent ? c.parent.name || String(c.parent.categoryId || c.parent).slice(0, 8) : tr("m229")}
+                            {c.parent
+                              ? categories.find(x => (x.categoryId || x.id) === c.parent)?.name || String(c.parent).slice(0, 8)
+                              : tr("m229")}
                           </span>
                         </td>
                         <td>
@@ -587,9 +623,11 @@ export default function AdminConsolePage({
                         </span>
                       </td>
                       <td>
-                        {!roles.includes('ADMIN') && <button type="button" onClick={() => handleToggleUserStatus(uid, uStatus)} className={uStatus === 'ACTIVE' ? styles.btnSuspend : styles.btnActivate}>
-                            {uStatus === 'ACTIVE' ? tr("m232") : tr("m233")}
-                          </button>}
+                        {!roles.includes('ADMIN') && uStatus === 'ACTIVE' && (
+                          <button type="button" onClick={() => handleLockUser(u)} className={styles.btnSuspend}>
+                            {tr("m232")}
+                          </button>
+                        )}
                       </td>
                     </tr>;
             })}
@@ -604,7 +642,6 @@ export default function AdminConsolePage({
             <h3 className={styles.modalTitle}>{tr("m880")}{actionType === 'VERIFIED' ? tr("m234") : tr("m235")}{tr("m1479")}{String(selectedVerifId).slice(0, 8)}
             </h3>
             <p className={styles.modalDesc}>{tr("m300")}</p>
-            <textarea rows={3} className={styles.modalTextarea} value={reviewNote} onChange={e => setReviewNote(e.target.value)} />
             <div className={styles.modalActions}>
               <button type="button" disabled={reviewSubmitting} onClick={() => {
             setSelectedVerifId(null);

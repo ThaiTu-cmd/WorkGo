@@ -54,8 +54,9 @@ export default function ReviewFormPage({
         const list = Array.isArray(data) ? data : [];
         const ids = list
           .map((o: unknown) => {
-            const order = (o as { order?: { orderId?: string; status?: string } })?.order ?? (o as { orderId?: string; status?: string });
-            const status = String(order?.status ?? "").toUpperCase();
+            const order = (o as { order?: { orderId?: string; orderStatus?: string; status?: string } })?.order
+              ?? (o as { orderId?: string; orderStatus?: string; status?: string });
+            const status = String(order?.orderStatus ?? order?.status ?? "").toUpperCase();
             const id = String(order?.orderId ?? "");
             return status === "COMPLETED" ? id : "";
           })
@@ -84,10 +85,10 @@ export default function ReviewFormPage({
       }
       try {
         const res = (await trustApi.getOrderReviewStatus(cleanOrder)) as {
-          result?: { clientReviewed?: boolean; providerReviewed?: boolean; canReview?: boolean };
+          result?: { myReviewSubmitted?: boolean; otherPartyReviewed?: boolean; isPublished?: boolean; clientReviewed?: boolean };
         };
         if (!cancelled) {
-          setAlreadyReviewed(Boolean(res?.result?.clientReviewed));
+          setAlreadyReviewed(Boolean(res?.result?.myReviewSubmitted ?? res?.result?.clientReviewed));
         }
       } catch {
         if (!cancelled) setAlreadyReviewed(false);

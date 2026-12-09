@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import React, { useMemo, useState } from "react";
 import { useServiceList } from "../../../hooks/useServiceList";
 import ServiceCard from "../../common/ServiceCard/ServiceCard";
-import { ChevronLeft, ChevronRight, Flame, Globe, House, Truck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flame, Globe, House } from "lucide-react";
 import styles from "./PopularServices.module.css";
 const POPULAR_LIMIT = 8;
 export default function PopularServices({
@@ -26,10 +26,6 @@ export default function PopularServices({
     key: "ONSITE",
     icon: House,
     label: tr("m82")
-  }, {
-    key: "DELIVERY",
-    icon: Truck,
-    label: tr("m76")
   }];
 
   // Filter first by selected tab, then sort by highest orderCount
@@ -39,8 +35,6 @@ export default function PopularServices({
       list = services.filter(s => s.executionType === "DIGITAL");
     } else if (activeTab === "ONSITE") {
       list = services.filter(s => s.executionType === "ONSITE");
-    } else if (activeTab === "DELIVERY") {
-      list = services.filter(s => s.executionType === "DELIVERY" || s.categorySlug === "van-chuyen-giao-hang");
     }
     return [...list].sort((a, b) => b.orderCount - a.orderCount).slice(0, POPULAR_LIMIT);
   }, [services, activeTab]);

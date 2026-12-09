@@ -54,7 +54,19 @@ export function SubmitProposalScreen({
   });
 
   const profile = profileQuery.data;
-  const isSanctionBlocked = Boolean(profile && profile.verificationStatus === 'SUSPENDED');
+  const acceptingOrders = profile ? (profile.acceptingOrders ?? profile.isAcceptingOrders) : undefined;
+  const sanctionBlockReason = !profile
+    ? null
+    : profile.verificationStatus === 'SUSPENDED'
+      ? 'Hồ sơ chuyên gia đang ở trạng thái tạm ngừng (SUSPENDED). Bạn không thể gửi đề xuất nhận việc trong thời gian này.'
+      : profile.verificationStatus === 'REJECTED'
+        ? 'Hồ sơ chuyên gia đã bị từ chối xác thực. Bạn chưa thể gửi đề xuất.'
+        : profile.verificationStatus === 'PENDING'
+          ? 'Hồ sơ chuyên gia đang chờ duyệt xác thực. Bạn chưa thể gửi đề xuất.'
+          : acceptingOrders === false
+            ? 'Hồ sơ chuyên gia hiện đang tạm ngưng nhận đơn hàng mới.'
+            : null;
+  const isSanctionBlocked = Boolean(sanctionBlockReason);
 
   // Submit Mutation
   const submitMutation = useMutation({
@@ -136,7 +148,7 @@ export function SubmitProposalScreen({
       return;
     }
     if (isSanctionBlocked) {
-      Alert.alert('Tài khoản bị giới hạn', 'Tài khoản chuyên gia đang bị chế tài (SUSPENDED). Vui lòng liên hệ hỗ trợ.');
+      Alert.alert('Tài khoản bị giới hạn', sanctionBlockReason ?? 'Hồ sơ chuyên gia chưa đủ điều kiện gửi đề xuất.');
       return;
     }
     if (!isFormValid) {
@@ -174,7 +186,7 @@ export function SubmitProposalScreen({
                 <Text style={styles.sanctionTitle}>Tài khoản đang bị chế tài</Text>
               </View>
               <Text style={styles.bannerDesc}>
-                Hồ sơ chuyên gia đang ở trạng thái tạm ngừng (SUSPENDED). Bạn không thể gửi đề xuất nhận việc trong thời gian này.
+                {sanctionBlockReason}
               </Text>
             </Card>
           ) : null}

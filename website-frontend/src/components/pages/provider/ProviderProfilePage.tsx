@@ -51,7 +51,7 @@ export default function ProviderProfilePage({
     provider: Provider | null;
   } | null>(null);
 
-  const state: LoadState = !token ? "needs-login" : result?.key === requestKey ? result.state : "loading";
+  const state: LoadState = isOwnProfile && !token ? "needs-login" : result?.key === requestKey ? result.state : "loading";
   const provider = result?.key === requestKey ? result.provider : null;
 
   // KYC verification info
@@ -65,7 +65,7 @@ export default function ProviderProfilePage({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (isOwnProfile && !token) return undefined;
     let cancelled = false;
 
     const done = (next: LoadState, p: Provider | null = null) => {
@@ -151,13 +151,15 @@ export default function ProviderProfilePage({
 
   useEffect(() => {
     const pid = provider?.providerId;
-    if (!pid || !token) return undefined;
+    if (!pid) return undefined;
     let cancelled = false;
     catalogApi
       .listServices({ page: 0, size: 100 })
       .then((res: unknown) => {
         if (cancelled) return;
-        const data = (res as { result?: { data?: unknown[] } })?.result?.data;
+        const data =
+          (res as { result?: { reviews?: { data?: unknown[] }; data?: unknown[] } })?.result?.reviews?.data ??
+          (res as { result?: { data?: unknown[] } })?.result?.data;
         const list = Array.isArray(data) ? data : [];
         const filtered = list
           .filter((s: unknown) => String((s as { providerId?: string })?.providerId ?? "") === String(pid))
@@ -176,7 +178,9 @@ export default function ProviderProfilePage({
       .getProviderReviews(pid, { page: 0, size: 10 })
       .then((res: unknown) => {
         if (cancelled) return;
-        const data = (res as { result?: { data?: unknown[] } })?.result?.data;
+        const data =
+          (res as { result?: { reviews?: { data?: unknown[] }; data?: unknown[] } })?.result?.reviews?.data ??
+          (res as { result?: { data?: unknown[] } })?.result?.data;
         const list = Array.isArray(data) ? data : [];
         setProviderReviews(
           list.map((r: unknown) => ({

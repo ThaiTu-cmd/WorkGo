@@ -30,12 +30,13 @@ type Entry = Record<string, unknown> & {
   assignedAdminId?: string;
   evidenceRequest?: string;
   decisionId?: string;
+  caseType?: string;
   decision?: Decision;
 };
 type Evidence = { id: string; mimeType: string; sizeBytes: number; createdAt: string; uploaderId: string };
 type Decision = { decisionId: string; version: number; operation: string; faultType: string; lateCycles: number; supersedesDecisionId?: string; executionStatus: string; paymentStatus: string; orderStatus: string; lastError?: string; terminalConflict?: boolean };
 type Detail = { id: string; userId?: string; entry: Entry; evidence: Evidence[]; decision?: Decision | null };
-type History = { id: string; actorId: string; action: string; createdAt: string; correlationId?: string };
+type History = { id?: string; adminActionLogId?: string; actorId: string; action: string; createdAt: string; correlationId?: string };
 
 const listApi = {
   jobs: adminApi.listModerationJobs,
@@ -81,6 +82,10 @@ export default function AdminModeration({ section }: { section: Section }) {
   const [faultType, setFaultType] = useState("NONE");
   const [lateCycles, setLateCycles] = useState(1);
   const [supersedesDecisionId, setSupersedesDecisionId] = useState("");
+  const [cashEnabled, setCashEnabled] = useState(false);
+  const [workAccepted, setWorkAccepted] = useState(false);
+  const [paymentReceived, setPaymentReceived] = useState(false);
+  const [actualReceivedAmount, setActualReceivedAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -115,8 +120,15 @@ export default function AdminModeration({ section }: { section: Section }) {
   const current = moderationDetailVisible(loaded.detail, selectedId, userId) && loaded.key === requestKey ? loaded.detail : null;
   const entry = current?.entry;
   const actions = moderationActions(section, entry ? { ...entry, decision: current?.decision } : null, roles, userId);
+  const cashPayload = cashEnabled
+    ? {
+        workAccepted,
+        paymentReceived,
+        actualReceivedAmount: actualReceivedAmount.trim() === "" ? NaN : Number(actualReceivedAmount),
+      }
+    : undefined;
   const decisionBody = entry?.version == null ? null : disputeDecisionBody({ reason, evidenceSummary, expectedVersion: entry.version,
-    operation, branch, faultType, lateCycles, supersedesDecisionId });
+    operation, branch, faultType, lateCycles, supersedesDecisionId, cash: cashPayload });
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -207,17 +219,25 @@ export default function AdminModeration({ section }: { section: Section }) {
         <h3>{t("history")}</h3>
         <p>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
         <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
-          {history.items.map(row => <tr key={row.id}>
+          {history.items.map(row => <tr key={row.adminActionLogId || row.id}>
             <td>{formatDate(row.createdAt, locale)}</td><td>{row.action}</td><td>{row.actorId}</td><td>{row.correlationId || "—"}</td>
           </tr>)}
         </AdminTable>
-        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} onClick={() => { setPending(action); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setNotice(null); }}>{t(action)}</button>)}</div>}
+        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} onClick={() => { setPending(action); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setCashEnabled(false); setWorkAccepted(false); setPaymentReceived(false); setActualReceivedAmount(""); setNotice(null); }}>{t(action)}</button>)}</div>}
         {pending && <form className={styles.form} onSubmit={event => void submit(event)}>
           <h3>{t(pending)}</h3>
           <label className={styles.field}>{t("reason")}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required /></label>
           {pending === "resolve" && <>
-            <label className={styles.field}>{t("operation")}<select value={operation} onChange={event => setOperation(event.target.value)}><option value="REJECT">{t("rejectCase")}</option><option value="RELEASE">{t("release")}</option><option value="REFUND">{t("refund")}</option></select></label>
-            {operation === "REFUND" && <label className={styles.field}>{t("faultParty")}<select value={branch} onChange={event => setBranch(event.target.value)}><option value="CLIENT">CLIENT</option><option value="PROVIDER">PROVIDER</option></select></label>}
+            <label className={styles.field}>{t("operation")}<select value={operation} onChange={event => setOperation(event.target.value)}>{(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "") ? ["REJECT", "SUPPORT"] : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]).map(op => (
+              <option key={op} value={op}>{op === "REJECT" ? t("rejectCase") : op === "RELEASE" ? t("release") : op === "REFUND" ? t("refund") : t("support")}</option>
+            ))}</select></label>
+            {(operation === "REFUND" || operation === "SUPPORT") && <label className={styles.field}>{t("faultParty")}<select value={branch} onChange={event => setBranch(event.target.value)}>{operation === "SUPPORT" && <option value="NONE">NONE</option>}<option value="CLIENT">CLIENT</option><option value="PROVIDER">PROVIDER</option></select></label>}
+            <label className={styles.field}><input type="checkbox" checked={cashEnabled} onChange={event => setCashEnabled(event.target.checked)} /> ONSITE CASH</label>
+            {cashEnabled && <>
+              <label className={styles.field}><input type="checkbox" checked={workAccepted} onChange={event => setWorkAccepted(event.target.checked)} /> Đã nghiệm thu</label>
+              <label className={styles.field}><input type="checkbox" checked={paymentReceived} onChange={event => setPaymentReceived(event.target.checked)} /> Đã nhận tiền mặt</label>
+              <label className={styles.field}>Số tiền thực nhận (VND)<input inputMode="numeric" value={actualReceivedAmount} onChange={event => setActualReceivedAmount(event.target.value)} /></label>
+            </>}
             <label className={styles.field}>{t("faultType")}<select value={faultType} onChange={event => setFaultType(event.target.value)}>
               {(["NONE", "LATE", "ABANDONMENT", "CAPABILITY", "CORRECTION"] as const).map(value => <option key={value} value={value}>{t(`fault${value}`)}</option>)}
             </select></label>

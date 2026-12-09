@@ -240,6 +240,10 @@ const topics = new Map(); // conversationId → STOMP subscription
 function wsUrl() {
   const override = process.env.NEXT_PUBLIC_COMMUNICATION_WS_URL;
   if (override) return override;
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (apiBase && /^https?:\/\//i.test(apiBase)) {
+    return `${apiBase.replace(/^http/i, 'ws').replace(/\/+$/, '')}/api/v1/communication/ws`;
+  }
   const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
   return `${proto}://${window.location.host}/api/v1/communication/ws`;
 }

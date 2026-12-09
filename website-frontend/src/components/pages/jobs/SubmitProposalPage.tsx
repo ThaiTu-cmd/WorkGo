@@ -108,8 +108,8 @@ export default function SubmitProposalPage({
       const r = res as { result?: Record<string, unknown> } & Record<string, unknown>;
       const profile = r?.result ?? r ?? {};
       const verificationStatus = String(profile.verificationStatus ?? "");
-      const isAcceptingOrders = profile.isAcceptingOrders !== false;
-      const userStatus = String(profile.userStatus ?? "ACTIVE");
+      const acceptingRaw = profile.acceptingOrders ?? profile.isAcceptingOrders;
+      const isAcceptingOrders = acceptingRaw !== false;
 
       if (verificationStatus === "SUSPENDED") {
         setIsSanctionBlocked(true);
@@ -117,12 +117,12 @@ export default function SubmitProposalPage({
       } else if (verificationStatus === "REJECTED") {
         setIsSanctionBlocked(true);
         setSanctionReason("Hồ sơ Chuyên gia bị từ chối xác thực. Bạn chưa thể nhận việc mới.");
+      } else if (verificationStatus === "PENDING") {
+        setIsSanctionBlocked(true);
+        setSanctionReason("Hồ sơ Chuyên gia đang chờ duyệt xác thực. Bạn chưa thể nhận việc mới.");
       } else if (!isAcceptingOrders) {
         setIsSanctionBlocked(true);
         setSanctionReason("Trạng thái Chuyên gia đang cài đặt: Tạm ngừng nhận đơn hàng / việc mới.");
-      } else if (userStatus !== "ACTIVE" && userStatus !== "") {
-        setIsSanctionBlocked(true);
-        setSanctionReason(`Tài khoản đang ở trạng thái ${userStatus}, không thể gửi đề xuất.`);
       } else {
         setIsSanctionBlocked(false);
         setSanctionReason("");

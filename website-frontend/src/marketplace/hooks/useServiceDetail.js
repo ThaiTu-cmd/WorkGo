@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { catalogApi } from '../api/catalogApi';
-import { providerApi } from '../api/providerApi';
-import { pageItems, toServiceDetail } from '../api/adapters';
+import { catalogApi } from '../api/catalogApi.js';
+import { providerApi } from '../api/providerApi.js';
+import { pageItems, toServiceDetail } from '../api/adapters.js';
+import { buildCategoryLookup, resolveCategoryNode } from '../utils/categoryTree.js';
 
 // One service from catalog-service plus its packages / add-ons / media,
 // the category name and the provider profile (identity-service).
@@ -22,14 +23,16 @@ export function useServiceDetail(serviceId) {
 
         // Side data is optional: a failure there should not hide the service.
         const optional = (p) => p.catch(() => null);
-        const [packages, addons, medias, category, provider] = await Promise.all([
+        const [packages, addons, medias, rootsRes, category, provider] = await Promise.all([
           catalogApi.getPackages(serviceId),
           optional(catalogApi.getAddons(serviceId)),
           optional(catalogApi.getMedias(serviceId)),
+          service.categoryId ? optional(catalogApi.getRootCategories()) : null,
           service.categoryId ? optional(catalogApi.getCategoryById(service.categoryId)) : null,
           service.providerId ? optional(providerApi.getProvider(service.providerId)) : null,
         ]);
         if (cancelled) return;
+        const { byId: categoryById } = buildCategoryLookup(pageItems(rootsRes));
         setState({
           status: 'ready',
           service: toServiceDetail({
@@ -37,7 +40,7 @@ export function useServiceDetail(serviceId) {
             packages: pageItems(packages),
             addons: pageItems(addons),
             medias: pageItems(medias),
-            category: category?.result ?? null,
+            category: resolveCategoryNode(categoryById, service.categoryId, category?.result ?? null),
             provider: provider?.result ?? null,
           }),
         });

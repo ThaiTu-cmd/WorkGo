@@ -431,6 +431,25 @@
   color: var(--wg-text-muted);
 }
 
+.mobileMoreBtn {
+  min-height: 40px;
+  margin-top: 10px;
+  border: 1px dashed var(--wg-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--wg-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobileMoreBtn:hover,
+.mobileMoreBtn:focus-visible {
+  border-color: var(--wg-primary);
+  color: var(--wg-primary-text);
+  outline: none;
+}
+
 .mobileActions {
   display: flex;
   flex-direction: column;

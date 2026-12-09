@@ -23,8 +23,7 @@ export default function VerificationCenterPage({
   const [verificationType, setVerificationType] = useState('IDENTITY_CARD');
   const [documentType, setDocumentType] = useState('CCCD');
   const [documentNumber, setDocumentNumber] = useState('');
-  const [documentUrl, setDocumentUrl] = useState('');
-  const [note, setNote] = useState('');
+  const [kycFiles, setKycFiles] = useState([]);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -45,10 +44,7 @@ export default function VerificationCenterPage({
           name: tr("m224")
         });
       }
-      const res = await verificationApi.getMy({
-        page: 0,
-        size: 50
-      });
+      const res = await verificationApi.getMy(0, 50);
       const data = res?.result?.data || (Array.isArray(res?.result) ? res.result : []);
       setVerifications(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -86,31 +82,39 @@ export default function VerificationCenterPage({
       setError(tr("m320"));
       return;
     }
-    if (documentUrl.trim() && !/^https?:\/\/.+/i.test(documentUrl.trim())) {
-      setError(tr("m321"));
+    if (kycFiles.length > 5) {
+      setError('Tối đa 5 tệp tài liệu xác minh.');
       return;
     }
-    if (note.length > 500) {
-      setError(tr("m322"));
+    if (kycFiles.some(file => file.size > 10 * 1024 * 1024)) {
+      setError('Mỗi tệp xác minh tối đa 10 MB.');
       return;
     }
     setIsSubmitting(true);
     try {
-      await verificationApi.submit({
+      const created = await verificationApi.submit({
         verificationType,
-        documentType,
-        documentNumber: cleanNum,
-        documentUrl: documentUrl.trim() || undefined,
-        note: note.trim() || undefined
+        documentType: `${documentType}: ${cleanNum}`
       });
+      const verificationId = created?.result?.providerVerificationId;
+      let uploadWarning = '';
+      if (verificationId && kycFiles.length > 0) {
+        for (const file of kycFiles) {
+          try {
+            await verificationApi.uploadDocument(verificationId, file);
+          } catch (uploadErr) {
+            uploadWarning = uploadErr?.message || 'Một số tệp chưa tải lên được.';
+            break;
+          }
+        }
+      }
 
       // Reset form
       setDocumentNumber('');
-      setDocumentUrl('');
-      setNote('');
+      setKycFiles([]);
       await loadData();
       if (onShowToast) {
-        onShowToast(tr("m323"));
+        onShowToast(uploadWarning ? `${tr("m323")} (${uploadWarning})` : tr("m323"));
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('workgo-verification-changed'));
@@ -222,15 +226,16 @@ export default function VerificationCenterPage({
               </div>
 
               <div className={styles.formGroup}>
-                <label htmlFor="doc-url" className={styles.label}>{tr("m365")}</label>
-                <input id="doc-url" type="url" className={styles.input} placeholder="https://example.com/anh-giay-to.jpg" value={documentUrl} onChange={e => setDocumentUrl(e.target.value)} />
-                <span className={styles.helpText}>{tr("m366")}</span>
-              </div>
-
-              <div className={styles.formGroup}>
-                <label htmlFor="doc-note" className={styles.label}>{tr("m367")}</label>
-                <textarea id="doc-note" rows={3} className={styles.textarea} placeholder={tr("m328")} value={note} onChange={e => setNote(e.target.value)} maxLength={500} />
-                <span className={styles.charCount}>{note.length}{tr("m1483")}</span>
+                <label htmlFor="doc-files" className={styles.label}>Tệp giấy tờ xác minh (Ảnh/PDF, tối đa 5 tệp, 10MB/tệp)</label>
+                <input
+                  id="doc-files"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className={styles.input}
+                  onChange={e => setKycFiles(Array.from(e.target.files || []))}
+                />
+                {kycFiles.length > 0 && <span className={styles.helpText}>{kycFiles.map(f => f.name).join(', ')}</span>}
               </div>
 
               <button type="submit" disabled={isSubmitting || hasPending} className={styles.btnPrimary} style={hasPending ? {
@@ -273,7 +278,7 @@ export default function VerificationCenterPage({
                             {item.verificationType === 'IDENTITY_CARD' ? tr("m226") : item.verificationType === 'BUSINESS_LICENSE' ? tr("m225") : item.verificationType === 'TAX_CODE' ? tr("m332") : tr("m333")}
                           </span>
                           <strong className={styles.verifDocTitle}>
-                            {item.documentType}: {item.documentNumber || id.slice(0, 8)}
+                            {item.documentType || id.slice(0, 8)}
                           </strong>
                         </div>
 
@@ -299,9 +304,9 @@ export default function VerificationCenterPage({
                               {new Date(item.verifiedAt).toLocaleString('vi-VN')}
                             </span>
                           </div>}
-                        {item.reviewerNote && <div className={styles.timelineRow}>
+                        {item.verifiedBy && <div className={styles.timelineRow}>
                             <span className={styles.timelineLabel}>{tr("m380")}</span>
-                            <span className={styles.reviewerNote}>{item.reviewerNote}</span>
+                            <span className={styles.reviewerNote}>{String(item.verifiedBy).slice(0, 8)}</span>
                           </div>}
                       </div>
 

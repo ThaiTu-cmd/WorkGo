@@ -125,6 +125,29 @@
   color: var(--wg-text-secondary);
 }
 
+.moreBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  border: 1px dashed var(--wg-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--wg-text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.moreBtn:hover,
+.moreBtn:focus-visible {
+  border-color: var(--wg-primary);
+  color: var(--wg-primary-text);
+  outline: none;
+}
+
 @media (max-width: 480px) {
   .triggerLabel {
     display: none;

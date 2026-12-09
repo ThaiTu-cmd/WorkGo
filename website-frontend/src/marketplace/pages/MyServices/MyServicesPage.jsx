@@ -1,6 +1,8 @@
 import { useTranslations } from "next-intl";
 import React, { useState } from 'react';
 import { useMyServices } from '../../hooks/useMyServices';
+import { invalidateServiceListCache } from '../../hooks/useServiceList';
+import { matchesCategorySlug } from '../../utils/categoryTree';
 import { NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
 import { catalogErrorMessage } from '../../api/catalogApi';
 import ServicesToolbar from './components/ServicesToolbar/ServicesToolbar';
@@ -61,7 +63,7 @@ export default function MyServicesPage({
       const matchCat = (service.categoryName || '').toLowerCase().includes(q);
       if (!matchTitle && !matchCat) return false;
     }
-    if (selectedCategory !== 'ALL' && service.categorySlug !== selectedCategory) {
+    if (!matchesCategorySlug(service, selectedCategory)) {
       return false;
     }
     return true;
@@ -82,6 +84,7 @@ export default function MyServicesPage({
     const next = s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
     try {
       await setStatus(serviceId, next);
+      invalidateServiceListCache();
       if (onShowToast) {
         onShowToast(next === 'ACTIVE' ? tr("m587", {
           p0: s.title
@@ -105,6 +108,9 @@ export default function MyServicesPage({
     const ids = [...selectedIds];
     const results = await Promise.allSettled(ids.map(id => setStatus(id, rowStatus)));
     const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed < ids.length) {
+      invalidateServiceListCache();
+    }
     if (onShowToast) {
       onShowToast(failed ? tr("m591", {
         p0: verb,
@@ -123,6 +129,9 @@ export default function MyServicesPage({
   const removeMany = async ids => {
     const results = await Promise.allSettled(ids.map(id => deleteService(id)));
     const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed < ids.length) {
+      invalidateServiceListCache();
+    }
     setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
     return failed;
   };

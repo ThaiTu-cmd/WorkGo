@@ -23,15 +23,6 @@ export const availabilityApi = {
     axiosClient.get(`/catalog/slots/services/${serviceId}`, {
       params: { page, size, ...(from && { from }), ...(to && { to }) },
     }),
-
-  holdSlot: (slotId, orderId) =>
-    axiosClient.post(`/catalog/slots/${slotId}/hold`, { orderId }),
-
-  confirmSlot: (slotId, orderId) =>
-    axiosClient.post(`/catalog/slots/${slotId}/confirm`, { orderId }),
-
-  releaseSlot: (slotId, orderId) =>
-    axiosClient.post(`/catalog/slots/${slotId}/release`, { orderId }),
 };
 
 // Rules store a time-of-day as an Instant on 1970-01-01, written in the

@@ -93,7 +93,11 @@ const AUTH_GUARD_PATHS = [
   '/identity/provider-verifications',
 ];
 
+const PUBLIC_PROVIDER_DETAIL_PATH =
+  /^\/identity\/providers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:$|\?)/i;
+
 export function isAuthGuarded(url) {
+  if (PUBLIC_PROVIDER_DETAIL_PATH.test(url)) return false;
   return AUTH_GUARD_PATHS.some((path) => url.startsWith(path));
 }
 

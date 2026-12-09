@@ -1,6 +1,10 @@
 import { useTranslations } from "next-intl";
 import React, { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, BriefcaseBusiness, Calendar, ChevronDown, ClipboardCheck, Contact, CreditCard, FilePlus2, Landmark, LogOut, MapPin, MessageSquare, Package, ShieldAlert, ShieldCheck, UserCog, UserRound, Wallet } from 'lucide-react';
+import {
+  BadgeCheck, BriefcaseBusiness, Calendar, ChevronDown, ClipboardCheck, Contact,
+  CreditCard, FilePlus2, Landmark, LogOut, MapPin, MessageSquare, Package,
+  ShieldAlert, ShieldCheck, Sparkles, UserCog, UserRound, Wallet,
+} from 'lucide-react';
 import { authApi } from '../../../api/authApi';
 import { useAuthToken } from '../../../hooks/useAuthToken';
 import { useMessages } from '../../../hooks/useMessages';
@@ -9,82 +13,42 @@ import { hasRole } from '../../../utils/jwt';
 import styles from './AccountMenu.module.css';
 import { useMyDisplayName } from '../../../hooks/useMyDisplayName';
 
-// Signed-in destinations that used to live in the secondary sub-nav. Pages that
-// need an id (submit-proposal, review-form) are opened from their parent page.
-// Labels/titles are localized via the passed translator (misc namespace).
-export const buildAccountGroups = tr => [{
-  title: tr("m46"),
-  items: [{
-    key: 'profile-settings',
-    icon: UserCog,
-    label: tr("m47")
-  }, {
-    key: 'address-book',
-    icon: MapPin,
-    label: tr("m48")
-  }, {
-    key: 'orders',
-    icon: Package,
-    label: tr("m49")
-  }, {
-    key: 'messages',
-    icon: MessageSquare,
-    label: tr("m50")
-  }]
-}, {
-  title: tr("m51"),
-  items: [{
-    key: 'wallet',
-    icon: Wallet,
-    label: tr("m52")
-  }, {
-    key: 'payment-gateway',
-    icon: CreditCard,
-    label: tr("m53")
-  }, {
-    key: 'payout-settings',
-    icon: Landmark,
-    label: tr("m54")
-  }]
-}, {
-  title: tr("m55"),
-  items: [{
-    key: 'job-list',
-    icon: BriefcaseBusiness,
-    label: tr("m56")
-  }, {
-    key: 'job-post',
-    icon: FilePlus2,
-    label: tr("m57")
-  }, {
-    key: 'proposal-review',
-    icon: ClipboardCheck,
-    label: tr("m58")
-  }, {
-    key: 'dispute-center',
-    icon: ShieldAlert,
-    label: tr("m59")
-  }]
-}, {
-  title: tr("m60"),
-  items: [{
-    key: 'provider-onboarding',
-    icon: BadgeCheck,
-    label: tr("m61")
-  }, {
-    key: 'provider-profile',
-    icon: Contact,
-    label: tr("m62")
-  }, {
-    key: 'booking-slots',
-    icon: Calendar,
-    label: tr("m63")
-  }, {
-    key: 'verification-center',
-    icon: ShieldCheck,
-    label: tr("m64")
-  }]
-}];
+// Compact navigation: the two groups people use daily stay visible, the rest
+// (jobs, provider tools, top-up) live behind "Xem thêm" so nothing is lost.
+export const buildAccountGroups = tr => [
+  {
+    title: tr("m46"),
+    items: [
+      { key: 'profile-settings', icon: UserCog, label: tr("m47") },
+      { key: 'orders', icon: Package, label: tr("m49") },
+      { key: 'messages', icon: MessageSquare, label: tr("m50") },
+      { key: 'address-book', icon: MapPin, label: tr("m48") },
+      { key: 'wallet', icon: Wallet, label: tr("m52") },
+    ],
+  },
+  {
+    title: tr("accountGroupWork"),
+    items: [
+      { key: 'my-services', icon: Sparkles, label: tr("m176") },
+      { key: 'booking-slots', icon: Calendar, label: tr("m63") },
+      { key: 'verification-center', icon: ShieldCheck, label: tr("m64") },
+    ],
+  },
+  {
+    title: tr("accountGroupMore"),
+    optional: true,
+    items: [
+      { key: 'job-list', icon: BriefcaseBusiness, label: tr("m56") },
+      { key: 'job-post', icon: FilePlus2, label: tr("m57") },
+      { key: 'proposal-review', icon: ClipboardCheck, label: tr("m58") },
+      { key: 'dispute-center', icon: ShieldAlert, label: tr("m59") },
+      { key: 'provider-onboarding', icon: BadgeCheck, label: tr("m61") },
+      { key: 'provider-profile', icon: Contact, label: tr("m62") },
+      { key: 'payment-gateway', icon: CreditCard, label: tr("m53") },
+      { key: 'payout-settings', icon: Landmark, label: tr("m54") },
+    ],
+  },
+];
 
 // Admin area is its own route (/[locale]/admin), not a shell page key, so it is
 // opened with a full navigation instead of onNavigate.
@@ -99,7 +63,9 @@ export const buildAdminGroup = tr => ({
 });
 
 // Groups visible to the signed-in token (admin group for either admin role).
-export const accountGroupsFor = (token, tr) => hasRole(token, 'ADMIN') || hasRole(token, 'SUPER_ADMIN') ? [...buildAccountGroups(tr), buildAdminGroup(tr)] : buildAccountGroups(tr);
+export const accountGroupsFor = (token, tr) => hasRole(token, 'ADMIN') || hasRole(token, 'SUPER_ADMIN')
+  ? [...buildAccountGroups(tr), buildAdminGroup(tr)]
+  : buildAccountGroups(tr);
 
 // Shell page keys go through onNavigate; items with `href` are separate routes.
 // The three wallet destinations open the Finance hub on the matching tab (Ví /
@@ -117,23 +83,22 @@ export const openAccountItem = (item, onNavigate) => {
   }
   const financeTab = FINANCE_ITEM_TABS[item.key];
   if (financeTab && onNavigate) {
-    onNavigate('finance', {
-      tab: financeTab
-    });
+    onNavigate('finance', { tab: financeTab });
     return;
   }
   if (onNavigate) onNavigate(item.key);
 };
-export default function AccountMenu({
-  onNavigate,
-  activePage
-}) {
+
+export default function AccountMenu({ onNavigate, activePage }) {
   const tr = useTranslations("misc");
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const token = useAuthToken();
   const groups = accountGroupsFor(token, tr);
+  const visibleGroups = groups.filter(group => !group.optional || showAll);
+  const hasOptional = groups.some(group => group.optional);
   const unread = totalUnread(useMessages());
   // Trigger shows who is signed in: "Nguyễn Văn A" (myInfo) with the login id
   // as fallback while the profile is unavailable.
@@ -158,14 +123,23 @@ export default function AccountMenu({
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
   const go = item => {
     setOpen(false);
     openAccountItem(item, onNavigate);
   };
-  return <div className={styles.root} ref={rootRef}>
-      <button type="button" ref={triggerRef} className={styles.trigger} aria-haspopup="menu" aria-expanded={open} aria-label={unread > 0 ? tr("m67", {
-      p0: unread
-    }) : undefined} onClick={() => setOpen(v => !v)}>
+
+  return (
+    <div className={styles.root} ref={rootRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={styles.trigger}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={unread > 0 ? tr("m67", { p0: unread }) : undefined}
+        onClick={() => setOpen(v => !v)}
+      >
         <span className={styles.triggerIcon}>
           <UserRound size={18} />
           {unread > 0 && <span className={styles.dot} aria-hidden="true" />}
@@ -176,24 +150,44 @@ export default function AccountMenu({
         <ChevronDown size={16} className={open ? styles.chevronOpen : styles.chevron} />
       </button>
 
-      {open && <div className={styles.panel} role="menu" aria-label={tr("m68")}>
-          {groups.map(group => <div key={group.title} className={styles.group} role="group" aria-label={group.title}>
+      {open && (
+        <div className={styles.panel} role="menu" aria-label={tr("m68")}>
+          {visibleGroups.map(group => (
+            <div key={group.title} className={styles.group} role="group" aria-label={group.title}>
               <p className={styles.groupTitle}>{group.title}</p>
-              {group.items.map(item => <button key={item.key} type="button" role="menuitem" className={item.key === activePage ? `${styles.item} ${styles.itemActive}` : styles.item} aria-current={item.key === activePage ? 'page' : undefined} onClick={() => go(item)}>
+              {group.items.map(item => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  className={item.key === activePage ? `${styles.item} ${styles.itemActive}` : styles.item}
+                  aria-current={item.key === activePage ? 'page' : undefined}
+                  onClick={() => go(item)}
+                >
                   <item.icon size={16} className={styles.itemIcon} aria-hidden="true" />
                   {item.label}
-                  {item.key === 'messages' && unread > 0 && <span className={styles.count} aria-label={tr("m69", {
-            p0: unread
-          })}>
+                  {item.key === 'messages' && unread > 0 && (
+                    <span className={styles.count} aria-label={tr("m69", { p0: unread })}>
                       {unread > 9 ? '9+' : unread}
-                    </span>}
-                </button>)}
-            </div>)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+          {hasOptional && (
+            <button type="button" className={styles.moreBtn} aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
+              {showAll ? tr("accountShowLess") : tr("accountShowMore")}
+            </button>
+          )}
           <button type="button" role="menuitem" className={`${styles.item} ${styles.logout}`} onClick={() => {
-        setOpen(false);
-        authApi.logout();
-      }}>
-            <LogOut size={16} />{tr("m71")}</button>
-        </div>}
-    </div>;
+            setOpen(false);
+            authApi.logout();
+          }}>
+            <LogOut size={16} />{tr("m71")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

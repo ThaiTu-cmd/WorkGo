@@ -1,22 +1,19 @@
 import { catalogApi } from './catalogApi.js';
 import { pageItems } from './adapters.js';
+import { flattenCategoryTree } from '../utils/categoryTree.js';
 
 export const EXECUTION_TYPES = ['DIGITAL', 'ONSITE'];
 const PAGE_SIZE = 100;
 
 // Root categories plus their direct children.
-export const flattenCategories = (roots = []) =>
-  roots.flatMap((root) => [
-    root,
-    ...[...(root.children || [])].map((child) => ({ ...child, parent: root.categoryId })),
-  ]);
+export { flattenCategoryTree as flattenCategories };
 
 // Every PUBLISHED service (deduplicated), optionally only some execution types.
 // Returns { services: ServiceResponse[], categories } — categories is the
 // flattened list the services were read from, for name/slug lookups.
 export async function listPublishedServices({ executionTypes = EXECUTION_TYPES, api = catalogApi } = {}) {
   const roots = pageItems(await api.getRootCategories());
-  const categories = flattenCategories(roots);
+  const categories = flattenCategoryTree(roots);
 
   // GET /catalog/services with no filters, page by page; merged by id in case
   // a service moves between pages while reading.

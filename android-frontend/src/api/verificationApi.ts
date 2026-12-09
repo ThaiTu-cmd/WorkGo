@@ -14,9 +14,31 @@ export type VerificationDto = {
   submittedAt?: string | null;
 };
 
+export type VerificationDocumentDto = {
+  verificationDocumentId: string;
+  id?: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: string;
+  createdAt: string;
+};
+
 export const verificationApi = {
   submit: (body: VerificationSubmitBody) =>
     http.post<ApiResponse<VerificationDto>>('/identity/provider-verifications', body),
+
+  listDocuments: (verificationId: string) =>
+    http.get<ApiResponse<VerificationDocumentDto[]>>(`/identity/provider-verifications/${encodeURIComponent(verificationId)}/documents`),
+
+  uploadDocument: (verificationId: string, file: { uri: string; name: string; type: string }) => {
+    const body = new FormData();
+    body.append('file', file as unknown as Blob);
+    return http.post<ApiResponse<VerificationDocumentDto>>(
+      `/identity/provider-verifications/${encodeURIComponent(verificationId)}/documents`,
+      body
+    );
+  },
 
   getMy: (page = 0, size = 10) =>
     http.get<ApiResponse<PageResponse<VerificationDto>>>(`/identity/provider-verifications/my?page=${page}&size=${size}`),

@@ -6,6 +6,7 @@ import { LogIn } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { authApi, useAuthToken } from "../../shell/backend";
 import { loginSchema } from "./authValidation";
+import PasswordInput from "./PasswordInput";
 import styles from "./LoginPage.module.css";
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -16,6 +17,7 @@ export default function LoginPage({
   onShowToast
 }: PageProps) {
   const tr = useTranslations("misc");
+  const authTr = useTranslations("authUi");
   const locale=useLocale();
   const token = useAuthToken();
   const [userName, setUserName] = useState("");
@@ -109,7 +111,15 @@ export default function LoginPage({
           </label>
           <label className={styles.field}>
             <span>{tr("m41")}</span>
-            <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={tr("m1142")} aria-invalid={errors.password ? true : undefined} />
+            <PasswordInput
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder={tr("m1142")}
+              aria-invalid={errors.password ? true : undefined}
+              showLabel={authTr("showPassword")}
+              hideLabel={authTr("hidePassword")}
+            />
             {errors.password ? <em className={styles.error}>{errors.password}</em> : null}
           </label>
           {errors.form ? <em className={styles.error} role="alert">

@@ -171,7 +171,7 @@ export default function PaymentGatewayPage({
 
     try {
       const gateway = tab === "STRIPE" ? "VNPAY" : tab;
-      const paymentMethod = tab === "MOMO" ? "WALLET" : "QR";
+      const paymentMethod = "QR";
       if (attempt.current?.amount !== amount || attempt.current.gateway !== gateway) {
         attempt.current = { amount, gateway, key: newIdempotencyKey() };
       }

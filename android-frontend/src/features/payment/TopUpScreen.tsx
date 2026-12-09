@@ -114,7 +114,7 @@ function TopUpSession() {
         {
           amount: amt,
           gateway,
-          paymentMethod: gateway === 'MOMO' ? 'WALLET' : 'QR',
+          paymentMethod: 'QR',
         },
         attempt.current.key
       );

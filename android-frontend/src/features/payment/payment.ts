@@ -51,7 +51,7 @@ const REAL_OPTIONS: PaymentOption[] = [
   {
     id: 'momo',
     gateway: 'MOMO',
-    paymentMethod: 'WALLET',
+    paymentMethod: 'QR',
     get name() {
       return translate('payment.vi_momo');
     },

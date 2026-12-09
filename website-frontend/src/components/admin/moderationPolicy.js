@@ -28,19 +28,29 @@ export function disputeDecisionBody(form) {
   const reason = form.reason?.trim();
   const evidenceSummary = form.evidenceSummary?.trim();
   const operation = form.operation;
-  const branch = operation === 'REFUND' ? form.branch : 'NONE';
+  const branch = ['REFUND', 'SUPPORT'].includes(operation) ? form.branch : 'NONE';
   const faultType = form.faultType || 'NONE';
   const lateCycles = faultType === 'LATE' ? Number(form.lateCycles) : 0;
   const supersedesDecisionId = form.supersedesDecisionId?.trim();
+  const cash = form.cash;
+  const cashValid =
+    !cash ||
+    (typeof cash.workAccepted === 'boolean' &&
+      typeof cash.paymentReceived === 'boolean' &&
+      Number.isSafeInteger(Number(cash.actualReceivedAmount)) &&
+      Number(cash.actualReceivedAmount) >= 0);
   if (!reason || reason.length > 1000 || !evidenceSummary || evidenceSummary.length > 2000
     || !Number.isInteger(form.expectedVersion) || form.expectedVersion < 0
-    || !['REJECT', 'RELEASE', 'REFUND'].includes(operation)
+    || !['REJECT', 'RELEASE', 'REFUND', 'SUPPORT'].includes(operation)
     || operation === 'REFUND' && !['CLIENT', 'PROVIDER'].includes(branch)
+    || operation === 'SUPPORT' && !['NONE', 'CLIENT', 'PROVIDER'].includes(branch)
     || !['NONE', 'LATE', 'ABANDONMENT', 'CAPABILITY', 'CORRECTION'].includes(faultType)
     || faultType === 'LATE' && (!Number.isInteger(lateCycles) || lateCycles < 1 || lateCycles > 6)
-    || ['ABANDONMENT', 'CAPABILITY'].includes(faultType) && (operation !== 'REFUND' || branch !== 'PROVIDER')
-    || faultType === 'CORRECTION' && (operation !== 'REJECT' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(supersedesDecisionId || '')))
+    || ['ABANDONMENT', 'CAPABILITY'].includes(faultType) && (!['REFUND', 'SUPPORT'].includes(operation) || branch !== 'PROVIDER')
+    || faultType === 'CORRECTION' && (operation !== 'REJECT' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(supersedesDecisionId || ''))
+    || !cashValid)
     return null;
   return { reason, evidenceSummary, expectedVersion: form.expectedVersion, operation, branch, faultType, lateCycles,
-    ...(faultType === 'CORRECTION' ? { supersedesDecisionId } : {}) };
+    ...(faultType === 'CORRECTION' ? { supersedesDecisionId } : {}),
+    ...(cash ? { cash: { workAccepted: cash.workAccepted, paymentReceived: cash.paymentReceived, actualReceivedAmount: Number(cash.actualReceivedAmount) } } : {}) };
 }

@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { catalogApi, catalogErrorMessage, isNotProvider, isStoredCatalogMedia } from '../../api/catalogApi';
 import { NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
 import { pageItems, toPackages } from '../../api/adapters';
+import { invalidateServiceListCache } from '../../hooks/useServiceList';
+import { flattenCategoryTree } from '../../utils/categoryTree';
 import { addonsToForm, applyMediaOp, attachGalleryIds, defaultPackages, mediasToForm, planAddonChanges, planMediaChanges, toAddonBody, toPackageBody, toServiceBody } from './serviceFormSync';
 const TIER_KEYS = {
   BASIC: 'basic',
@@ -66,9 +68,16 @@ export default function ServiceFormPage({
     let cancelled = false;
     (async () => {
       try {
-        const [serviceRes, packagesRes, mediasRes, addonsRes] = await Promise.all([catalogApi.getService(serviceId), catalogApi.getPackages(serviceId).catch(() => null), catalogApi.getMedias(serviceId, 0, 50).catch(() => null), catalogApi.getAddons(serviceId, 0, 50).catch(() => null)]);
+        const [serviceRes, packagesRes, mediasRes, addonsRes, rootsRes] = await Promise.all([catalogApi.getService(serviceId), catalogApi.getPackages(serviceId).catch(() => null), catalogApi.getMedias(serviceId, 0, 50).catch(() => null), catalogApi.getAddons(serviceId, 0, 50).catch(() => null), catalogApi.getRootCategories().catch(() => null)]);
         const existing = serviceRes?.result;
         if (cancelled || !existing) return;
+        const categories = flattenCategoryTree(pageItems(rootsRes));
+        let matchedCategory = categories.find(c => c.categoryId === existing.categoryId) || null;
+        if (!matchedCategory && existing.categoryId) {
+          const catRes = await catalogApi.getCategoryById(existing.categoryId).catch(() => null);
+          if (cancelled) return;
+          matchedCategory = catRes?.result || null;
+        }
         const pkgs = toPackages(pageItems(packagesRes));
         const byTier = Object.fromEntries(pkgs.map(p => [TIER_KEYS[p.tier], p]));
         const media = mediasToForm(pageItems(mediasRes));
@@ -92,6 +101,8 @@ export default function ServiceFormPage({
           ...defaultFormData,
           title: existing.title || '',
           categoryId: existing.categoryId || '',
+          categorySlug: matchedCategory?.slug || '',
+          categoryName: matchedCategory?.displayName || matchedCategory?.name || '',
           executionType: existing.executionType || 'DIGITAL',
           description: existing.description || '',
           packages: {
@@ -273,6 +284,7 @@ export default function ServiceFormPage({
       if (!isEdit && targetStatus === 'PUBLISHED') {
         await catalogApi.setServiceStatus(id, 'PUBLISHED');
       }
+      invalidateServiceListCache();
       if (onSaveSuccess) onSaveSuccess({
         serviceId: id,
         title: serviceBody.title

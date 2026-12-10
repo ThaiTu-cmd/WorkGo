@@ -17,5 +17,6 @@ export default async function LocaleRootPage({
   await params;
   const sp = await searchParams;
   const pageParam = typeof sp?.page === "string" ? sp.page : undefined;
-  return <MarketplaceShell initialPage={pageParam} />;
+  const serviceId = typeof sp?.serviceId === "string" ? sp.serviceId : undefined;
+  return <MarketplaceShell initialPage={pageParam} initialServiceId={serviceId} />;
 }

@@ -5,6 +5,7 @@ import { useCatalogCategories } from '../../../../hooks/useCatalogCategories';
 import { flattenCategoryTree } from '../../../../utils/categoryTree';
 import styles from './ServicesToolbar.module.css';
 export default function ServicesToolbar({
+  createServiceLabel,
   activeTab,
   onSelectTab,
   tabCounts,
@@ -69,7 +70,7 @@ export default function ServicesToolbar({
 
         <button type="button" className={styles.createBtn} onClick={onOpenCreateModal}>
           <Plus size={18} />
-          <span>{tr("m542")}</span>
+          <span>{createServiceLabel || tr("m542")}</span>
         </button>
       </div>
     </div>;

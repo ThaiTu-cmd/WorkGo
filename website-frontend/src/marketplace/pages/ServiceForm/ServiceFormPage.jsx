@@ -19,6 +19,7 @@ import { ArrowLeft, Check, FilePlus2, PencilLine, Save } from 'lucide-react';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import styles from './ServiceFormPage.module.css';
 import { validateTitle, validateDescription, validatePackagePrices, validateAddons, isHttpUrl } from './formValidation';
+import { ServiceSetupContent } from './ServiceSetupPage';
 import PostingRequirements from '@/components/common/PostingRequirements';
 import { usePostingEligibility } from '../../hooks/usePostingEligibility';
 import { useAuthToken } from '../../hooks/useAuthToken';
@@ -43,6 +44,9 @@ function ServiceFormContent({
   const posting = usePostingEligibility(true);
   const [saveError, setSaveError] = useState('');
   const isEdit = mode === 'edit' && serviceId;
+  const canWork = isEdit
+    ? posting.status === 'ready' && posting.data?.personal?.profileComplete === true && Boolean(posting.data?.provider)
+    : posting.canCreate;
   const defaultFormData = {
     title: '',
     categoryId: '',
@@ -209,7 +213,7 @@ function ServiceFormContent({
   // follow-up status update. Only PUBLISHED services can be ordered.
   const handleSave = async (targetStatus = 'PUBLISHED') => {
     if (saving) return;
-    if (!posting.canCreate) return;
+    if (!canWork) return;
     if (!validateStep(1) || !validateStep(currentStep)) {
       if (onShowToast) onShowToast(tr("m1123"));
       return;
@@ -235,8 +239,8 @@ function ServiceFormContent({
     let publishing = false;
     try {
       const eligibility = await posting.reload();
-      if (!mayCreatePost(eligibility, true)) {
-        setSaveError(postingTr('incomplete'));
+      if (isEdit ? !(eligibility?.personal?.profileComplete && eligibility?.provider) : !mayCreatePost(eligibility, true)) {
+        setSaveError(postingTr(eligibility?.personal?.profileComplete ? 'restricted' : 'incomplete'));
         return;
       }
       if (!isEdit && targetStatus === 'PUBLISHED' && !mayPublishService(eligibility)) {
@@ -356,6 +360,8 @@ function ServiceFormContent({
       setSaving(false);
     }
   };
+  if (!isEdit && !posting.canCreate) return <ServiceSetupContent posting={posting} onBack={onCancel} message={saveError} />;
+
   return <div className={styles.pageContainer}>
       {/* Top Header Bar */}
       <div className={styles.topBar}>
@@ -381,7 +387,7 @@ function ServiceFormContent({
 
       {/* Stepper Indicator */}
       <FormStepper currentStep={currentStep} onSelectStep={s => {
-      if (!posting.canCreate) return;
+      if (!canWork) return;
       if (s < currentStep || validateStep(currentStep)) {
         setCurrentStep(s);
       }
@@ -391,11 +397,11 @@ function ServiceFormContent({
       <main className={styles.contentContainer}>
         <PostingRequirements key={posting.data?.personal?.userId ?? 'loading'} posting={posting} asProvider />
         {saveError && <p role="alert">{saveError}</p>}
-        {posting.canCreate && currentStep === 1 && <Step1Info formData={formData} onChange={handleFieldChange} errors={errors} />}
+        {canWork && currentStep === 1 && <Step1Info formData={formData} onChange={handleFieldChange} errors={errors} />}
 
-        {posting.canCreate && currentStep === 2 && <Step2Pricing formData={formData} onChange={handleFieldChange} errors={errors} />}
+        {canWork && currentStep === 2 && <Step2Pricing formData={formData} onChange={handleFieldChange} errors={errors} />}
 
-        {posting.canCreate && currentStep === 3 && <Step3Media formData={formData} onChange={handleFieldChange} errors={errors} />}
+        {canWork && currentStep === 3 && <Step3Media formData={formData} onChange={handleFieldChange} errors={errors} />}
       </main>
 
       {/* Sticky Bottom Action Bar */}
@@ -406,10 +412,10 @@ function ServiceFormContent({
           </div>
 
           <div className={styles.actionRight}>
-            {!isEdit && <button type="button" className={styles.btnSaveDraft} onClick={() => handleSave('DRAFT')} disabled={saving || !posting.canCreate}>
+            {!isEdit && <button type="button" className={styles.btnSaveDraft} onClick={() => handleSave('DRAFT')} disabled={saving || !canWork}>
                 <Save size={16} />{tr("m1137")}</button>}
 
-            {currentStep < 3 ? <button type="button" className={styles.btnNext} onClick={handleNext} disabled={!posting.canCreate}>{tr("m1138")}</button> : <button type="button" className={styles.btnPublish} onClick={() => handleSave('PUBLISHED')} disabled={saving || !posting.canCreate || (!isEdit && !posting.canPublish)}>
+            {currentStep < 3 ? <button type="button" className={styles.btnNext} onClick={handleNext} disabled={!canWork}>{tr("m1138")}</button> : <button type="button" className={styles.btnPublish} onClick={() => handleSave('PUBLISHED')} disabled={saving || !canWork || (!isEdit && !posting.canPublish)}>
                 <Check size={18} strokeWidth={2.5} />
                 {saving ? tr("m1130") : isEdit ? tr("m1131") : tr("m1132")}
               </button>}

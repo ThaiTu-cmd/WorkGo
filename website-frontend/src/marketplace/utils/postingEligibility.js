@@ -6,7 +6,11 @@ export function validatePostingProfile(fullName, phone) {
 }
 
 export const mayCreatePost = (eligibility, asProvider = false) =>
-  eligibility?.personal?.profileComplete === true && (!asProvider || Boolean(eligibility.provider));
+  eligibility?.personal?.profileComplete === true && (!asProvider || mayPublishService(eligibility));
 
 export const mayPublishService = eligibility =>
-  mayCreatePost(eligibility, true) && eligibility.provider.mayReceiveNewOrders === true && !eligibility.financiallyRestricted;
+  eligibility?.personal?.profileComplete === true && eligibility.provider?.mayReceiveNewOrders === true && !eligibility.financiallyRestricted;
+
+// Every new-service entry must pass setup, including direct links and history navigation.
+export const serviceEntryPage = (page, serviceId = '') =>
+  page === 'service-form' && !serviceId ? 'service-setup' : page;

@@ -14,6 +14,8 @@ import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
 import CatalogSearchPage from "@/marketplace/pages/CatalogSearch/CatalogSearchPage";
 import ServiceDetailPage from "@/marketplace/pages/ServiceDetail/ServiceDetailPage";
 import MyServicesPage from "@/marketplace/pages/MyServices/MyServicesPage";
+import ServiceSetupPage from "@/marketplace/pages/ServiceForm/ServiceSetupPage";
+import { serviceEntryPage } from "@/marketplace/utils/postingEligibility";
 import ServiceFormPage from "@/marketplace/pages/ServiceForm/ServiceFormPage";
 import AvailabilityPage from "@/marketplace/pages/Availability/AvailabilityPage";
 import CheckoutPage from "@/marketplace/pages/Checkout/CheckoutPage";
@@ -78,6 +80,7 @@ export type PageKey =
   | "catalog"
   | "detail"
   | "my-services"
+  | "service-setup"
   | "service-form"
   | "availability"
   | "checkout"
@@ -143,6 +146,7 @@ const CORE_PAGE_KEYS = new Set<string>([
   "catalog",
   "detail",
   "my-services",
+  "service-setup",
   "service-form",
   "availability",
   "checkout",
@@ -200,7 +204,7 @@ export function parseUrlParams(search: string = typeof window !== "undefined" ? 
     tab: searchParams.get("tab") || "wallet",
   };
 
-  return { page: targetPage, params };
+  return { page: serviceEntryPage(targetPage, params.serviceId) as PageKey, params };
 }
 
 // Explicit "home" visits while signed in: one-shot override for R7 redirect.
@@ -249,16 +253,18 @@ function AdminRedirect() {
   return null;
 }
 
-export default function MarketplaceShell({ initialPage }: { initialPage?: string } = {}) {
+type InitialRoute = { initialPage?: string; initialServiceId?: string };
+
+export default function MarketplaceShell({ initialPage, initialServiceId }: InitialRoute = {}) {
   const sessionToken = useAuthToken();
   const claims = decodeToken(sessionToken);
-  return <SessionShell key={claims?.userId || claims?.sub || sessionToken || "guest"} initialPage={initialPage} />;
+  return <SessionShell key={claims?.userId || claims?.sub || sessionToken || "guest"} initialPage={initialPage} initialServiceId={initialServiceId} />;
 }
 
-function SessionShell({ initialPage }: { initialPage?: string }) {
+function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const [currentPage, setCurrentPage] = useState<PageKey>(() => {
     if (typeof window !== "undefined") return parseUrlParams(window.location.search).page;
-    if (initialPage && KNOWN_PAGE_KEYS.has(initialPage)) return initialPage as PageKey;
+    if (initialPage && KNOWN_PAGE_KEYS.has(initialPage)) return serviceEntryPage(initialPage, initialServiceId) as PageKey;
     return "home";
   }); // 'home' | 'catalog' | 'detail' | 'my-services' | 'service-form' | 'availability' | 'checkout' | 'orders' + secondary feature pages
   const [previousPage, setPreviousPage] = useState<PageKey>("home");
@@ -386,6 +392,11 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
       }
 
       setCurrentPage(targetPage);
+      if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
+      if (targetPage === "service-form" && parsedParams.serviceId) {
+        setServiceFormMode("edit");
+        setEditServiceId(parsedParams.serviceId);
+      }
       if (targetPage === "catalog") {
         setCatalogFilters({
           category: parsedParams.category || "ALL",
@@ -426,6 +437,11 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
     const onPopState = () => {
       const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
       setCurrentPage(targetPage);
+      if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
+      if (targetPage === "service-form" && parsedParams.serviceId) {
+        setServiceFormMode("edit");
+        setEditServiceId(parsedParams.serviceId);
+      }
       if (targetPage === "catalog") {
         setCatalogFilters({
           category: parsedParams.category || "ALL",
@@ -481,6 +497,7 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
 
   // Navigate handler from Header or links
   const handleNavigate = (page: PageKey, params: CatalogFilterParams = {}) => {
+    page = serviceEntryPage(page, params.serviceId) as PageKey;
     // Conversations belong to an account: ask for sign-in first.
     if (page === "messages" && !getAccessToken()) {
       showToast("Vui lòng đăng nhập để nhắn tin.");
@@ -623,6 +640,14 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
   const handleSelectService = (service: ServiceSelection) => {
     handleNavigate("detail", { serviceId: service.serviceId });
   };
+
+  const handleServiceSetupComplete = useCallback(() => {
+    setServiceFormMode("create");
+    setEditServiceId(null);
+    setPreviousPage("service-setup");
+    setCurrentPage("service-form");
+    window.history.replaceState(null, "", buildTargetUrl("service-form"));
+  }, []);
 
   const handleOpenCreateForm = () => {
     setServiceFormMode("create");
@@ -799,6 +824,12 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
         />
       )}
 
+      {currentPage === "service-setup" && <ServiceSetupPage
+        onBack={() => handleNavigate("my-services")}
+        onContinue={handleServiceSetupComplete}
+        onLogin={() => handleNavigate("login")}
+      />}
+
       {currentPage === "service-form" && (
         /* Provider Multi-step Service Form Wizard */
         <ServiceFormPage
@@ -807,7 +838,7 @@ function SessionShell({ initialPage }: { initialPage?: string }) {
           // it accepts a string (used in .find for edit prefill, as App.jsx does).
           serviceId={editServiceId as unknown as null}
           onCancel={() => {
-            setCurrentPage("my-services");
+            handleNavigate("my-services");
             window.scrollTo({ top: 0, left: 0, behavior: "auto" });
           }}
           onSaveSuccess={handleServiceFormSuccess}

@@ -8,7 +8,7 @@ import { getAccessToken } from '@/marketplace/api/axiosClient';
 import { validatePostingProfile } from '@/marketplace/utils/postingEligibility';
 import styles from './PostingRequirements.module.css';
 
-export default function PostingRequirements({ posting, asProvider = false }) {
+export default function PostingRequirements({ posting, asProvider = false, serviceSetup = false }) {
   const tr = useTranslations('posting');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -55,8 +55,8 @@ export default function PostingRequirements({ posting, asProvider = false }) {
       <button type="button" onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>
     </>}
     {posting.status === 'ready' && <>
-      {data.personal.profileComplete ? <p className={styles.ready}>{tr('ready')}</p> : <>
-        <p>{tr('incomplete')}</p>
+      {data.personal.profileComplete ? <p className={styles.ready}>{tr(serviceSetup ? 'personalReady' : 'ready')}</p> : <>
+        <p>{tr(serviceSetup ? 'setupIncomplete' : 'incomplete')}</p>
         <form onSubmit={save} noValidate className={styles.form}>
           <div className={styles.field}>
             <label htmlFor="posting-full-name">{tr('fullName')}</label>
@@ -78,7 +78,7 @@ export default function PostingRequirements({ posting, asProvider = false }) {
         )}
         {data.financiallyRestricted && <p>{tr('FINANCIAL_RESTRICTION')}</p>}
         {data.personal.profileComplete && data.provider.reasons?.includes('NOT_ACCEPTING_ORDERS') &&
-          <button type="button" disabled={saving} onClick={enableOrders}>{saving ? tr('saving') : tr('enableOrders')}</button>}
+          <button type="button" disabled={saving} onClick={enableOrders}>{saving ? tr('saving') : tr(serviceSetup ? 'enableToCreate' : 'enableOrders')}</button>}
         {data.personal.profileComplete && !posting.canPublish &&
           <button type="button" disabled={saving} onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>}
         {!posting.canPublish && <p><a href="?page=provider-profile" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}

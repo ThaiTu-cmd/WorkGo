@@ -4,6 +4,7 @@ import StatusBadge from '../StatusBadge/StatusBadge';
 import { Eye, Edit3, Copy, Trash2, ExternalLink, Star, ShoppingBag, Laptop, MapPin, Truck, MoreVertical, AlertCircle, RotateCcw, Plus } from 'lucide-react';
 import styles from './ServicesTable.module.css';
 export default function ServicesTable({
+  createServiceLabel,
   services = [],
   selectedIds = [],
   onToggleSelect,
@@ -68,7 +69,7 @@ export default function ServicesTable({
             </button>}
           {onCreateService && <button type="button" className={styles.emptySecondaryBtn} onClick={onCreateService}>
               <Plus size={16} />
-              <span>{tr("m542")}</span>
+              <span>{createServiceLabel || tr("m542")}</span>
             </button>}
         </div>
       </div>;

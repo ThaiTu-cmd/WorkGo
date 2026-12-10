@@ -65,6 +65,7 @@ public class ProviderRestrictionService {
         if (personal == null || !userId.equals(personal.path("userId").asText()))
             throw new AppException(ErrorCode.PROVIDER_ELIGIBILITY_UNAVAILABLE);
         if (!personal.path("profileComplete").asBoolean()) throw new AppException(ErrorCode.POSTING_PROFILE_INCOMPLETE);
+        assertMayPublish(providerId);
     }
 
     public void assertMayPublish(UUID providerId) {

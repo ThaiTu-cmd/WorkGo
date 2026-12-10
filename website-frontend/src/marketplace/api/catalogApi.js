@@ -78,6 +78,9 @@ export const catalogApi = {
 
 // catalog-service codes for rules, slots, service status and ownership.
 const CATALOG_MESSAGES = {
+  2901: 'Chưa kiểm tra được điều kiện xuất bản. Nội dung vẫn được giữ lại; vui lòng thử lại.',
+  2902: 'Provider chưa đủ điều kiện nhận việc mới. Kiểm tra trạng thái nhận đơn, xác minh và uy tín trong hồ sơ Provider.',
+  2903: 'Vui lòng bổ sung họ tên và số điện thoại trước khi đăng bài.',
   1017: 'Giờ kết thúc phải sau giờ bắt đầu.',
   1021: 'Khung giờ này không còn trống. Vui lòng chọn khung giờ khác.',
   1022: 'Khung giờ này đã qua.',

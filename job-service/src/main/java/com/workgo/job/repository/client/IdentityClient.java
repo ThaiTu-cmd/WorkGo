@@ -10,6 +10,8 @@ import java.util.UUID;
 @FeignClient(name = "identity-service", contextId = "jobIdentityClient", url = "${app.services.identity}",
         configuration = {JobFeignConfiguration.class, InternalKeyFeignConfiguration.class})
 public interface IdentityClient {
+    record PostingEligibility(UUID userId, boolean profileComplete, java.util.List<String> missingFields) {}
+    @GetMapping("/internal/users/{id}/posting-eligibility") PostingEligibility postingEligibility(@PathVariable UUID id);
     record Admission(UUID providerId,boolean mayReceiveNewOrders,boolean payoutAllowed,long sourceVersion,UUID recoveryGrantId){}
     @GetMapping("/internal/providers/{id}/admission") Admission admission(@PathVariable UUID id);
     @GetMapping("/internal/providers/by-user/{id}")

@@ -1,0 +1,32 @@
+.panel {
+  padding: 20px;
+  margin-bottom: 24px;
+  border: 1px solid var(--wg-border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--wg-surface);
+  color: var(--wg-text);
+  overflow-wrap: anywhere;
+}
+.panel h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; }
+.panel p { margin: 8px 0; line-height: 1.6; }
+.panel a { color: var(--wg-primary-text); text-decoration: underline; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.form label { font-weight: 600; }
+.form input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--wg-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--wg-bg);
+  color: var(--wg-text);
+}
+.panel button { min-height: 44px; margin: 4px 8px 4px 0; padding: 10px 16px; border-radius: var(--radius-sm, 6px); background: var(--wg-primary); color: var(--wg-on-primary, #fff); font-weight: 600; }
+.panel button:disabled { opacity: .6; cursor: wait; }
+.panel button:focus-visible, .form input:focus-visible { outline: 2px solid var(--wg-primary-text); outline-offset: 3px; }
+.form button { grid-column: 1 / -1; justify-self: start; }
+.ready { color: var(--wg-primary-text); }
+.error { color: var(--wg-danger, #c33); font-size: .9rem; }
+@media (max-width: 600px) { .form { grid-template-columns: 1fr; } }

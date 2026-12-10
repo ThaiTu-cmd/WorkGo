@@ -6,7 +6,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { FilePlus2, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
-import { jobApi, catalogApi, pageItems, useAuthToken, decodeToken } from "../../shell/backend";
+import { jobApi, catalogApi, pageItems, useAuthToken, decodeToken, usePostingEligibility, mayCreatePost } from "../../shell/backend";
+import PostingRequirements from "../../common/PostingRequirements";
 import { JOB_TYPES, type JobType } from "./types";
 import styles from "./JobPostPage.module.css";
 
@@ -70,6 +71,8 @@ function JobPostContent({
   onShowToast
 }: PageProps) {
   const tr = useTranslations("misc");
+  const postingTr = useTranslations('posting');
+  const posting = usePostingEligibility();
   const token = useAuthToken();
   const storageKey=`workgo-job-create:${decodeToken(token)?.userId??'guest'}`;
   const command=useRef<JobCommand|null>(null);
@@ -207,10 +210,17 @@ function JobPostContent({
       return;
     }
 
+    if (!posting.canCreate) return;
+
     setSubmitting(true);
     setErrors(prev => ({ ...prev, form: undefined }));
 
     try {
+      const eligibility = await posting.reload();
+      if (!mayCreatePost(eligibility)) {
+        setErrors(prev => ({ ...prev, form: postingTr('incomplete') }));
+        return;
+      }
       const cleanTitle = sanitizeText(title);
       const cleanDesc = sanitizeText(description);
 
@@ -260,7 +270,9 @@ function JobPostContent({
       onNavigate("job-list");
     } catch (err: unknown) {
       if(!mounted.current)return;
-      const msg = ((err as Error)?.message || tr("m1140"))+(draft.current?` — Draft ${draft.current} remains paused; retry uploads to this draft.`:"");
+      const incomplete = Number((err as {code?: number})?.code) === 3026;
+      if (incomplete) posting.reload().catch(() => {});
+      const msg = (incomplete ? postingTr('incomplete') : (err as Error)?.message || tr("m1140"))+(draft.current?` — Draft ${draft.current} remains paused; retry uploads to this draft.`:"");
       onShowToast(msg);
       setErrors(prev => ({ ...prev, form: msg }));
     } finally {
@@ -276,6 +288,8 @@ function JobPostContent({
           {tr("m1182")}
         </h1>
         <p className={styles.sub}>{tr("m1183")}</p>
+
+        <PostingRequirements key={posting.data?.personal?.userId ?? 'loading'} posting={posting} />
 
         {/* Input Checklist Widget */}
         <div className={styles.checklist} aria-label="Danh sách kiểm tra tiêu chuẩn đăng việc">
@@ -504,7 +518,7 @@ function JobPostContent({
           <button
             type="submit"
             className={styles.submit}
-            disabled={submitting}
+            disabled={submitting || !posting.canCreate}
           >
             {submitting ? tr("m1143") : tr("m57")}
           </button>

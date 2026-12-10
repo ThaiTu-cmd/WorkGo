@@ -69,6 +69,8 @@ public class ServiceService {
 
         UUID providerId = tokenUtils.getCurrentProviderId();
 
+        providerRestrictionService.assertMayCreate(providerId);
+
         Service service = Service.builder()
                 .providerId(providerId)
                 .category(category)

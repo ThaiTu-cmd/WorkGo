@@ -6,7 +6,8 @@ import Pagination from './components/Pagination/Pagination';
 import ServiceCard from '../../components/common/ServiceCard/ServiceCard';
 import SkeletonServiceCard from '../../components/common/Skeleton/SkeletonServiceCard';
 import { useCatalogCategories } from '../../hooks/useCatalogCategories';
-import { useServiceList, countByRootCategory } from '../../hooks/useServiceList';
+import { useServiceList } from '../../hooks/useServiceList';
+import { buildCategoryFilterOptions, matchesCategorySlug } from '../../utils/categoryTree';
 import { SearchX, RotateCcw, X } from 'lucide-react';
 import styles from './CatalogSearchPage.module.css';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -36,7 +37,7 @@ export default function CatalogSearchPage({
   const [isFiltering, setIsFiltering] = useState(false);
   const pageSize = 6;
   const {
-    categories,
+    categories: roots,
     status: categoriesStatus
   } = useCatalogCategories();
   // All PUBLISHED services; category / type / price / rating / keyword filters
@@ -47,14 +48,10 @@ export default function CatalogSearchPage({
     status: servicesStatus
   } = useServiceList();
   // Sidebar counts come from the services actually listed (no number until loaded).
-  const categoriesWithCounts = useMemo(() => {
-    if (servicesStatus !== 'ready') return categories;
-    const counts = countByRootCategory(listedServices);
-    return categories.map(c => ({
-      ...c,
-      serviceCount: counts[c.categoryId] ?? 0
-    }));
-  }, [categories, listedServices, servicesStatus]);
+  const categoriesWithCounts = useMemo(() => buildCategoryFilterOptions(
+    roots, servicesStatus === 'ready' ? listedServices : null
+  ), [roots, listedServices, servicesStatus]);
+  const categories = categoriesWithCounts;
   useEffect(() => {
     setIsFiltering(true);
     const t = setTimeout(() => setIsFiltering(false), 250);
@@ -92,7 +89,7 @@ export default function CatalogSearchPage({
   const filteredServices = useMemo(() => {
     return listedServices.filter(service => {
       // 1. Category filter
-      if (selectedCategory !== 'ALL' && service.categorySlug !== selectedCategory) {
+      if (!matchesCategorySlug(service, selectedCategory)) {
         return false;
       }
 

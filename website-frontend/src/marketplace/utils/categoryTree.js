@@ -76,6 +76,14 @@ export function matchesCategorySlug(item, selectedSlug) {
   return item.categorySlug === selectedSlug || item.rootCategorySlug === selectedSlug;
 }
 
+// Keep sidebar counts consistent with the same parent/child matching used by results.
+export function buildCategoryFilterOptions(roots = [], services = null) {
+  return flattenCategoryTree(roots).map(category => ({
+    ...category,
+    serviceCount: services === null ? undefined : services.filter(service => matchesCategorySlug(service, category.slug)).length,
+  }));
+}
+
 /**
  * Matches a service/job against a selected category ID, treating parent root
  * selections as matching all items placed in its child categories.

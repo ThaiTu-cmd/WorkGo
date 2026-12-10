@@ -1,0 +1,89 @@
+"use client";
+
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { authApi, splitFullName, joinFullName } from '@/marketplace/api/authApi';
+import { providerApi } from '@/marketplace/api/providerApi';
+import { getAccessToken } from '@/marketplace/api/axiosClient';
+import { validatePostingProfile } from '@/marketplace/utils/postingEligibility';
+import styles from './PostingRequirements.module.css';
+
+export default function PostingRequirements({ posting, asProvider = false }) {
+  const tr = useTranslations('posting');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [fields, setFields] = useState({});
+  const data = posting.data;
+
+  const save = async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const fullName = String(form.get('fullName') ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    const phone = String(form.get('phone') ?? '').trim();
+    const errors = validatePostingProfile(fullName, phone);
+    setFields(errors);
+    if (Object.keys(errors).length) return;
+    setSaving(true);
+    setError('');
+    const capturedToken = getAccessToken();
+    try {
+      await authApi.updateMyInfo({ ...splitFullName(fullName), phone });
+      if (capturedToken !== getAccessToken()) return;
+      const fresh = await posting.reload();
+      if (fresh && !fresh.personal.profileComplete) setError(tr('incomplete'));
+    } catch { if (capturedToken === getAccessToken()) setError(tr('saveFailed')); }
+    finally { setSaving(false); }
+  };
+
+  const enableOrders = async () => {
+    setSaving(true);
+    setError('');
+    const capturedToken = getAccessToken();
+    try {
+      await providerApi.updateMyProfile({ isAcceptingOrders: true });
+      if (capturedToken === getAccessToken()) await posting.reload();
+    } catch { if (capturedToken === getAccessToken()) setError(tr('saveFailed')); }
+    finally { setSaving(false); }
+  };
+
+  return <section id="posting-requirements" className={styles.panel} aria-label={tr('title')}>
+    <h2>{tr('title')}</h2>
+    {posting.status === 'loading' && <p role="status">{tr('loading')}</p>}
+    {posting.status === 'login' && <p>{tr('login')}</p>}
+    {posting.status === 'error' && <>
+      <p role="alert">{tr('unavailable')}</p>
+      <button type="button" onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>
+    </>}
+    {posting.status === 'ready' && <>
+      {data.personal.profileComplete ? <p className={styles.ready}>{tr('ready')}</p> : <>
+        <p>{tr('incomplete')}</p>
+        <form onSubmit={save} noValidate className={styles.form}>
+          <div className={styles.field}>
+            <label htmlFor="posting-full-name">{tr('fullName')}</label>
+            <input id="posting-full-name" name="fullName" autoComplete="name" defaultValue={joinFullName(data)} required disabled={saving} aria-invalid={Boolean(fields.fullName)} aria-describedby={fields.fullName ? 'posting-name-error' : undefined} />
+            {fields.fullName && <span id="posting-name-error" className={styles.error}>{tr(fields.fullName)}</span>}
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="posting-phone">{tr('phone')}</label>
+            <input id="posting-phone" name="phone" type="tel" autoComplete="tel" defaultValue={data.phone ?? ''} required disabled={saving} aria-invalid={Boolean(fields.phone)} aria-describedby={fields.phone ? 'posting-phone-error' : undefined} />
+            {fields.phone && <span id="posting-phone-error" className={styles.error}>{tr(fields.phone)}</span>}
+          </div>
+          <button type="submit" disabled={saving}>{saving ? tr('saving') : tr('save')}</button>
+        </form>
+      </>}
+      {asProvider && !data.provider && <p>{tr('providerRequired')} <a href="?page=provider-onboarding" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
+      {asProvider && data.provider && <>
+        {(data.provider.reasons ?? []).filter(reason => reason !== 'PROFILE_INCOMPLETE' || data.personal.profileComplete).map(reason =>
+          <p key={reason}>{tr.has(reason) ? tr(reason) : tr('restricted')}</p>
+        )}
+        {data.financiallyRestricted && <p>{tr('FINANCIAL_RESTRICTION')}</p>}
+        {data.personal.profileComplete && data.provider.reasons?.includes('NOT_ACCEPTING_ORDERS') &&
+          <button type="button" disabled={saving} onClick={enableOrders}>{saving ? tr('saving') : tr('enableOrders')}</button>}
+        {data.personal.profileComplete && !posting.canPublish &&
+          <button type="button" disabled={saving} onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>}
+        {!posting.canPublish && <p><a href="?page=provider-profile" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
+      </>}
+    </>}
+    {error && <p className={styles.error} role="alert">{error}</p>}
+  </section>;
+}

@@ -9,4 +9,5 @@ public interface ContextIdentityClient {
     @GetMapping("/internal/providers/{id}") JsonNode provider(@PathVariable UUID id);
     @GetMapping("/internal/users/{id}/active") boolean active(@PathVariable UUID id);
     @GetMapping("/internal/providers/{id}/admission") JsonNode admission(@PathVariable UUID id);
+    @GetMapping("/internal/users/{id}/posting-eligibility") JsonNode postingEligibility(@PathVariable UUID id);
 }

@@ -19,7 +19,18 @@ import { ArrowLeft, Check, FilePlus2, PencilLine, Save } from 'lucide-react';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import styles from './ServiceFormPage.module.css';
 import { validateTitle, validateDescription, validatePackagePrices, validateAddons, isHttpUrl } from './formValidation';
-export default function ServiceFormPage({
+import PostingRequirements from '@/components/common/PostingRequirements';
+import { usePostingEligibility } from '../../hooks/usePostingEligibility';
+import { useAuthToken } from '../../hooks/useAuthToken';
+import { decodeToken } from '../../utils/jwt';
+import { mayCreatePost, mayPublishService } from '../../utils/postingEligibility';
+
+export default function ServiceFormPage(props) {
+  const token = useAuthToken();
+  return <ServiceFormContent key={`${decodeToken(token)?.userId ?? 'guest'}:${props.serviceId ?? 'new'}`} {...props} />;
+}
+
+function ServiceFormContent({
   mode = 'create',
   serviceId = null,
   onCancel,
@@ -28,6 +39,9 @@ export default function ServiceFormPage({
 }) {
   const tr = useTranslations("misc");
   const walletTr = useTranslations("orderWallet");
+  const postingTr = useTranslations('posting');
+  const posting = usePostingEligibility(true);
+  const [saveError, setSaveError] = useState('');
   const isEdit = mode === 'edit' && serviceId;
   const defaultFormData = {
     title: '',
@@ -195,6 +209,7 @@ export default function ServiceFormPage({
   // follow-up status update. Only PUBLISHED services can be ordered.
   const handleSave = async (targetStatus = 'PUBLISHED') => {
     if (saving) return;
+    if (!posting.canCreate) return;
     if (!validateStep(1) || !validateStep(currentStep)) {
       if (onShowToast) onShowToast(tr("m1123"));
       return;
@@ -203,6 +218,7 @@ export default function ServiceFormPage({
     // F1: save sanitized values only (slug from the sanitized title).
     const serviceBody = toServiceBody(formData);
     setSaving(true);
+    setSaveError('');
 
     // What the server holds as this save advances. On failure it is written
     // back to state, so the next save updates what was already created instead
@@ -216,7 +232,17 @@ export default function ServiceFormPage({
     let media = id ? originalMedia : null;
     let mediaForm = formData;
     let mediaToDelete = pendingMediaDelete;
+    let publishing = false;
     try {
+      const eligibility = await posting.reload();
+      if (!mayCreatePost(eligibility, true)) {
+        setSaveError(postingTr('incomplete'));
+        return;
+      }
+      if (!isEdit && targetStatus === 'PUBLISHED' && !mayPublishService(eligibility)) {
+        setSaveError(postingTr('restricted'));
+        return;
+      }
       if (id) {
         await catalogApi.updateService(id, serviceBody);
       } else {
@@ -282,6 +308,7 @@ export default function ServiceFormPage({
         }
       }
       if (!isEdit && targetStatus === 'PUBLISHED') {
+        publishing = true;
         await catalogApi.setServiceStatus(id, 'PUBLISHED');
       }
       invalidateServiceListCache();
@@ -290,6 +317,7 @@ export default function ServiceFormPage({
         title: serviceBody.title
       }, isEdit);
     } catch (err) {
+      if ([2901, 2902, 2903, 1058].includes(Number(err?.code))) posting.reload().catch(() => {});
       if (id) {
         setPackageIds(pkgIds);
         setOriginalAddonIds(addonIdsOnServer);
@@ -313,10 +341,15 @@ export default function ServiceFormPage({
       }
       if (onShowToast) {
         if (isNotProvider(err)) onShowToast(NOT_PROVIDER_MESSAGE);else {
-          onShowToast(tr("m1459", {
-            p0: Number(err?.code) === 1058 ? walletTr("publishRestricted") : catalogErrorMessage(err)
-          }));
-          if (!isEdit && id) onShowToast(tr("m1570"));
+          const reason = Number(err?.code) === 1058 ? walletTr("publishRestricted") : catalogErrorMessage(err);
+          if (publishing && id) {
+            const message = postingTr('draftPublishFailed', { reason });
+            setSaveError(message);
+            onShowToast(message);
+          } else {
+            onShowToast(tr("m1459", { p0: reason }));
+            if (!isEdit && id) onShowToast(tr("m1570"));
+          }
         }
       }
     } finally {
@@ -348,6 +381,7 @@ export default function ServiceFormPage({
 
       {/* Stepper Indicator */}
       <FormStepper currentStep={currentStep} onSelectStep={s => {
+      if (!posting.canCreate) return;
       if (s < currentStep || validateStep(currentStep)) {
         setCurrentStep(s);
       }
@@ -355,11 +389,13 @@ export default function ServiceFormPage({
 
       {/* Main Step Panels */}
       <main className={styles.contentContainer}>
-        {currentStep === 1 && <Step1Info formData={formData} onChange={handleFieldChange} errors={errors} />}
+        <PostingRequirements key={posting.data?.personal?.userId ?? 'loading'} posting={posting} asProvider />
+        {saveError && <p role="alert">{saveError}</p>}
+        {posting.canCreate && currentStep === 1 && <Step1Info formData={formData} onChange={handleFieldChange} errors={errors} />}
 
-        {currentStep === 2 && <Step2Pricing formData={formData} onChange={handleFieldChange} errors={errors} />}
+        {posting.canCreate && currentStep === 2 && <Step2Pricing formData={formData} onChange={handleFieldChange} errors={errors} />}
 
-        {currentStep === 3 && <Step3Media formData={formData} onChange={handleFieldChange} errors={errors} />}
+        {posting.canCreate && currentStep === 3 && <Step3Media formData={formData} onChange={handleFieldChange} errors={errors} />}
       </main>
 
       {/* Sticky Bottom Action Bar */}
@@ -370,10 +406,10 @@ export default function ServiceFormPage({
           </div>
 
           <div className={styles.actionRight}>
-            {!isEdit && <button type="button" className={styles.btnSaveDraft} onClick={() => handleSave('DRAFT')} disabled={saving}>
+            {!isEdit && <button type="button" className={styles.btnSaveDraft} onClick={() => handleSave('DRAFT')} disabled={saving || !posting.canCreate}>
                 <Save size={16} />{tr("m1137")}</button>}
 
-            {currentStep < 3 ? <button type="button" className={styles.btnNext} onClick={handleNext}>{tr("m1138")}</button> : <button type="button" className={styles.btnPublish} onClick={() => handleSave('PUBLISHED')} disabled={saving}>
+            {currentStep < 3 ? <button type="button" className={styles.btnNext} onClick={handleNext} disabled={!posting.canCreate}>{tr("m1138")}</button> : <button type="button" className={styles.btnPublish} onClick={() => handleSave('PUBLISHED')} disabled={saving || !posting.canCreate || (!isEdit && !posting.canPublish)}>
                 <Check size={18} strokeWidth={2.5} />
                 {saving ? tr("m1130") : isEdit ? tr("m1131") : tr("m1132")}
               </button>}

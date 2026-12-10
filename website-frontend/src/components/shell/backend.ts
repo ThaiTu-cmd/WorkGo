@@ -11,6 +11,8 @@ export { evidenceApi, EVIDENCE_PHASES, phaseOf, evidenceErrorMessage } from "@/m
 export { fromAddressForm, pageItems, toAddress, toProvider, toPackages, toAddons, toMediaList, toServiceCard, toServiceDetail, toMyServiceRow, toRowStatus, toServiceStatus } from "@/marketplace/api/adapters";
 export { NOT_PROVIDER_MESSAGE, getAccessToken, setAccessToken, buildApiErrorMessage } from "@/marketplace/api/axiosClient";
 export { useAuthToken } from "@/marketplace/hooks/useAuthToken";
+export { usePostingEligibility } from "@/marketplace/hooks/usePostingEligibility";
+export { mayCreatePost } from "@/marketplace/utils/postingEligibility";
 export { adminApi } from "@/marketplace/api/adminApi";
 export { ApiError } from "@/marketplace/api/axiosClient";
 export { decodeToken, hasRole } from "@/marketplace/utils/jwt";

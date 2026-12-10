@@ -32,6 +32,7 @@ export const authApi = {
   },
 
   getMyInfo: () => axiosClient.get('/identity/users/myInfo'),
+  getPostingEligibility: (provider = false) => axiosClient.get('/identity/users/myInfo/posting-eligibility', { params: { provider } }),
 
   // Partial update of the signed-in user (user taken from the token):
   // body { firstName, lastName, email, phone, avatarUrl } — null fields are left as is.

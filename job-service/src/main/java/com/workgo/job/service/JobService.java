@@ -32,6 +32,7 @@ public class JobService {
     private final JobAttachmentMapper attachmentMapper;
     private final JobAccess access;
     private final TokenUtils token;
+    private final PostingProfileGuard postingProfile;
     private static final Set<String> SORTS = Set.of("createdAt", "deadlineAt", "budgetMin", "budgetMax", "title");
 
     public PageResponse<JobSummaryDto> search(String keyword, UUID categoryId, ExecutionType type,
@@ -61,6 +62,7 @@ public class JobService {
     @Transactional
     public JobDetailDto create(JobCreateReq req) {
         access.role("ROLE_CLIENT");
+        postingProfile.assertComplete(token.getCurrentUserId());
         budget(req.budgetMin(), req.budgetMax());
         if (req.deadlineAt() != null && !req.deadlineAt().isAfter(Instant.now())) throw new AppException(ErrorCode.JOB_DEADLINE_PASSED);
         if ((req.executionType() == ExecutionType.ONSITE || req.executionType() == ExecutionType.DELIVERY)
@@ -114,7 +116,10 @@ public class JobService {
                 throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             if (target != JobStatus.CLOSED && job.getDeadlineAt() != null && !job.getDeadlineAt().isAfter(Instant.now()))
                 throw new AppException(ErrorCode.JOB_DEADLINE_PASSED);
-            if (target == JobStatus.OPEN) assertAttachmentsReady(id);
+            if (target == JobStatus.OPEN) {
+                postingProfile.assertComplete(job.getClientId());
+                assertAttachmentsReady(id);
+            }
             job.setStatus(target);
         }
         jobs.flush();

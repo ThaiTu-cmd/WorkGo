@@ -227,7 +227,7 @@ export default function FilterSidebar({
             className={`${styles.catItem} ${selectedCategory === cat.slug ? styles.catItemActive : ''}`}
             onClick={() => onSelectCategory(cat.slug)}
           >
-            <span className={styles.catName}>{cat.name}</span>
+            <span className={styles.catName}>{cat.displayName || cat.name}</span>
             {cat.serviceCount != null && <span className={styles.catCount}>{cat.serviceCount}</span>}
           </button>
         ))}

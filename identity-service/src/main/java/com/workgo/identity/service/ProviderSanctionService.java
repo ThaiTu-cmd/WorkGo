@@ -23,8 +23,9 @@ public class ProviderSanctionService {
     private final ProviderReputationSnapshotRepository reputation;
     private final ProviderRecoveryGrantRepository recoveries;
     private final SanctionProjectionService projections;
+    private final PostingEligibilityService postingEligibility;
     public record Create(String scope,String reason,String reference,Instant effectiveAt,Instant expiresAt) {}
-    public record Admission(UUID providerId,boolean mayReceiveNewOrders,boolean payoutAllowed,long sourceVersion,UUID recoveryGrantId) {}
+    public record Admission(UUID providerId,boolean mayReceiveNewOrders,boolean payoutAllowed,long sourceVersion,UUID recoveryGrantId,List<String> reasons) {}
     public UUID actor(){var auth=SecurityContextHolder.getContext().getAuthentication();if(auth==null||!(auth.getPrincipal() instanceof Jwt jwt)||jwt.getClaimAsString("userId")==null)throw new AppException(ErrorCode.UNAUTHENTICATED);return UUID.fromString(jwt.getClaimAsString("userId"));}
     @Transactional @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ProviderSanction create(UUID provider,Create req) {
@@ -70,9 +71,16 @@ public class ProviderSanctionService {
         var score=reputation.findById(provider).orElse(null);
         var recovery=recoveries.findTopByProviderIdOrderByApprovedAtDesc(provider).orElse(null);
         UUID grant=score!=null&&score.getScore()>=5&&score.getScore()<20&&recovery!=null&&recovery.getExpiresAt().isAfter(Instant.now())&&recovery.getReputationVersion()==score.getSourceVersion()?recovery.getId():null;
-        if(score==null||score.getScore()<20&&grant==null)blocked=true;
+        var reasons = new ArrayList<String>();
+        if (!active) reasons.add("ACCOUNT_INACTIVE");
+        if (blocked) reasons.add("SANCTION_ACTIVE");
+        if (score == null) reasons.add("REPUTATION_PENDING");
+        else if (score.getScore() < 20 && grant == null) reasons.add("LOW_REPUTATION");
+        if (!p.acceptingOrders()) reasons.add("NOT_ACCEPTING_ORDERS");
+        if (p.verificationStatus() != com.workgo.identity.enumeration.VerificationStatus.VERIFIED) reasons.add("PROVIDER_NOT_VERIFIED");
+        if (active && !postingEligibility.personal(p.userId()).profileComplete()) reasons.add("PROFILE_INCOMPLETE");
         boolean payout=sanctions.active(p.userId(),Set.of("ACCOUNT","SECURITY"),Instant.now())==0;
-        return new Admission(provider,active&&!blocked&&p.acceptingOrders()&&p.verificationStatus()==com.workgo.identity.enumeration.VerificationStatus.VERIFIED,active&&payout,sanctions.revision(provider)+(score==null?0:score.getSourceVersion()),grant);
+        return new Admission(provider,reasons.isEmpty(),active&&payout,sanctions.revision(provider)+(score==null?0:score.getSourceVersion()),grant,List.copyOf(reasons));
     }
     public boolean payoutAllowed(UUID user){return users.findById(user).isPresent() && sanctions.active(user,Set.of("ACCOUNT","SECURITY"),Instant.now())==0;}
     public List<ProviderSanction> list(UUID provider){

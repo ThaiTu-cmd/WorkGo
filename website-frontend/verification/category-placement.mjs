@@ -9,6 +9,7 @@ import {
   resolveCategoryNode,
   matchesCategorySlug,
   matchesCategoryId,
+  buildCategoryFilterOptions,
 } from '../src/marketplace/utils/categoryTree.js';
 import { flattenCategories, listPublishedServices } from '../src/marketplace/api/catalogListing.js';
 import { toServiceCard, toMyServiceRow, toServiceDetail } from '../src/marketplace/api/adapters.js';
@@ -36,6 +37,28 @@ const ROOTS = [
     children: [],
   },
 ];
+
+test('catalog filters show every root and child, with counts matching parent and child selections', () => {
+  const services = [
+    { categorySlug: 'thiet-ke-logo', rootCategorySlug: 'thiet-ke-do-hoa' },
+    { categorySlug: 'thiet-ke-ui-ux', rootCategorySlug: 'thiet-ke-do-hoa' },
+    { categorySlug: 'thiet-ke-do-hoa', rootCategorySlug: 'thiet-ke-do-hoa' },
+  ];
+  const options = buildCategoryFilterOptions(ROOTS, services);
+  assert.deepEqual(options.map(c => [c.slug, c.serviceCount]), [
+    ['thiet-ke-do-hoa', 3],
+    ['thiet-ke-logo', 1],
+    ['thiet-ke-ui-ux', 1],
+    ['lap-trinh-it', 0],
+  ]);
+  assert.equal(options[1].displayName, 'Thiết kế đồ họa › Thiết kế Logo');
+  for (const category of options) {
+    assert.equal(services.filter(s => matchesCategorySlug(s, category.slug)).length, category.serviceCount);
+  }
+  assert.ok(buildCategoryFilterOptions(ROOTS).every(c => c.serviceCount === undefined));
+  assert.ok(buildCategoryFilterOptions(ROOTS, []).every(c => c.serviceCount === 0));
+  assert.deepEqual(buildCategoryFilterOptions([], services), []);
+});
 
 test('buildCategoryLookup resolves root and child category placement accurately', () => {
   const { list, byId, bySlug } = buildCategoryLookup(ROOTS);

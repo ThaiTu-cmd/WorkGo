@@ -50,12 +50,34 @@ public class ProviderRestrictionService {
         providerFinancialRestrictionRepository.save(restriction);
     }
 
+    public void assertMayCreate(UUID providerId) {
+        com.fasterxml.jackson.databind.JsonNode personal;
+        String userId;
+        try {
+            var provider = identity.provider(providerId);
+            if (provider == null || !providerId.toString().equals(provider.path("providerProfileId").asText()))
+                throw new IllegalStateException("Invalid provider identity");
+            userId = provider.path("userId").asText();
+            personal = identity.postingEligibility(UUID.fromString(userId));
+        } catch (RuntimeException unavailable) {
+            throw new AppException(ErrorCode.PROVIDER_ELIGIBILITY_UNAVAILABLE);
+        }
+        if (personal == null || !userId.equals(personal.path("userId").asText()))
+            throw new AppException(ErrorCode.PROVIDER_ELIGIBILITY_UNAVAILABLE);
+        if (!personal.path("profileComplete").asBoolean()) throw new AppException(ErrorCode.POSTING_PROFILE_INCOMPLETE);
+    }
+
     public void assertMayPublish(UUID providerId) {
 
         com.fasterxml.jackson.databind.JsonNode eligibility;
         try{eligibility=identity.admission(providerId);}catch(RuntimeException e){throw new AppException(ErrorCode.PROVIDER_ELIGIBILITY_UNAVAILABLE);}
         if(eligibility==null||!providerId.toString().equals(eligibility.path("providerId").asText()))throw new AppException(ErrorCode.PROVIDER_ELIGIBILITY_UNAVAILABLE);
-        if(!eligibility.path("mayReceiveNewOrders").asBoolean())throw new AppException(ErrorCode.PROVIDER_RECEIVING_RESTRICTED);
+        if(!eligibility.path("mayReceiveNewOrders").asBoolean()) {
+            for (var reason : eligibility.path("reasons")) {
+                if ("PROFILE_INCOMPLETE".equals(reason.asText())) throw new AppException(ErrorCode.POSTING_PROFILE_INCOMPLETE);
+            }
+            throw new AppException(ErrorCode.PROVIDER_RECEIVING_RESTRICTED);
+        }
 
         if (providerFinancialRestrictionRepository.existsByProviderIdAndRestrictedTrue(providerId) || restrictions.existsByProviderIdAndBlockedTrueAndSourceNot(providerId,"REPUTATION")) {
             throw new AppException(ErrorCode.PROVIDER_FINANCIALLY_RESTRICTED);

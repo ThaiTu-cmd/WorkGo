@@ -88,8 +88,16 @@ export const paymentApi = {
     ),
 
   getPayouts: () => axiosClient.get('/payment/wallet/payouts'),
+  getPayout: (payoutId) => axiosClient.get(`/payment/wallet/payouts/${encodeURIComponent(payoutId)}`),
+  cancelPayout: (payoutId) => axiosClient.post(`/payment/wallet/payouts/${encodeURIComponent(payoutId)}/cancel`),
   getPayoutReceipt: (key) => axiosClient.get('/payment/wallet/payouts/receipt', { params: { key } }),
   getBeneficiaries: () => axiosClient.get('/payment/wallet/beneficiaries'),
+  createBeneficiary: ({ verifiedBeneficiaryId, bankCode, accountName, accountNumber, beneficiaryEvidence }) => {
+    if (!verifiedBeneficiaryId || !beneficiaryEvidence?.signature) throw new Error('Verified bank evidence is required');
+    return axiosClient.post('/payment/wallet/beneficiaries', {
+      verifiedBeneficiaryId, bankCode, accountName, accountNumber, beneficiaryEvidence,
+    });
+  },
   getCashReturn: (orderId) => axiosClient.get(`/payment/wallet/cash-returns/${encodeURIComponent(orderId)}`),
   confirmCashReturn: (decisionId,amount) => axiosClient.post(`/payment/wallet/cash-returns/${encodeURIComponent(decisionId)}/confirm`,{amount}),
 };

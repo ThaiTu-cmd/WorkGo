@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouter } from 'expo-router';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { joinFullName } from '@/api/adapters';
@@ -9,7 +10,8 @@ import { useMe } from '@/features/account/hooks';
 import { buildHomeRails } from '@/features/catalog/homeRails';
 import { useCategories, useServices } from '@/features/catalog/hooks';
 import { useActiveOrder } from '@/features/orders/hooks';
-import { ErrorState, makeStyles, Skeleton, spacing } from '@/ui';
+import { Button, Card, ErrorState, makeStyles, Skeleton, spacing } from '@/ui';
+import { useT } from '@/i18n';
 
 import { ActiveOrderCard } from './ActiveOrderCard';
 import { CategoryGrid } from './CategoryGrid';
@@ -19,6 +21,8 @@ import { ServiceRail } from './ServiceRail';
 
 export function HomeScreen() {
   const styles = useStyles();
+  const router = useRouter();
+  const t = useT();
   const { status, claims } = useAuth();
   const signedIn = status === 'signedIn';
   const services = useServices();
@@ -41,6 +45,8 @@ export function HomeScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={services.isRefetching} onRefresh={refresh} />}>
       <HomeHeader name={name} />
+
+      <View style={styles.section}><Card><Button title={t('jobs.browse')} onPress={() => router.push('/jobs')} /><Button title={t('jobs.post')} variant="secondary" onPress={() => router.push('/jobs/new')} /></Card></View>
 
       <View style={styles.section}>
         {categories.isPending ? <Skeleton height={150} /> : <CategoryGrid categories={categories.data?.roots ?? []} />}

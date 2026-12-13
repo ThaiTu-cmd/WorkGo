@@ -2,14 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { jobApi, type OrderSyncStatus, type ProposalDto } from '@/api/jobApi';
 import type {RewardQuoteDto} from '@/api/types';
 import { qk } from '@/api/queryKeys';
+import { useAuth } from '@/auth/AuthProvider';
+import { LoginRequired } from '@/auth/LoginRequired';
+import { useT } from '@/i18n';
 import { formatDate, formatVnd } from '@/lib/format';
-import { Badge, Button, Card, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
 
 export function ProposalReviewScreen({
   jobId: propJobId,
@@ -18,12 +21,21 @@ export function ProposalReviewScreen({
   jobId?: string;
   onNavigateToOrder?: (orderId: string) => void;
 } = {}) {
+  const { status, claims } = useAuth();
+  if (status === 'loading') return null;
+  if (status !== 'signedIn') return <LoginRequired edges={['top']} />;
+  return <ProposalReviewContent key={claims?.userId ?? ''} jobId={propJobId} onNavigateToOrder={onNavigateToOrder} />;
+}
+
+function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?: string; onNavigateToOrder?: (orderId: string) => void }) {
   const styles = useStyles();
+  const t = useT();
   const colors = useColors();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string }>();
   const activeJobId = propJobId || params.id || '';
+  const [section, setSection] = React.useState<'proposals' | 'applications'>('proposals');
 
   // Concurrency Lock
   const [rewardQuotes,setRewardQuotes]=React.useState<Record<string,RewardQuoteDto>>({});
@@ -44,12 +56,8 @@ export function ProposalReviewScreen({
   const applicationsQuery = useQuery({
     queryKey: ['jobApplications', activeJobId],
     queryFn: async () => {
-      try {
-        const res = await jobApi.getJobApplications(activeJobId, { page: 0, size: 50 });
-        return res.result?.data ?? [];
-      } catch {
-        return [];
-      }
+      const res = await jobApi.getJobApplications(activeJobId, { page: 0, size: 50 });
+      return res.result?.data ?? [];
     },
     enabled: Boolean(activeJobId),
   });
@@ -65,6 +73,18 @@ export function ProposalReviewScreen({
 
   const proposals: ProposalDto[] = proposalsQuery.data ?? [];
   const hasAccepted = proposals.some((p) => p.status === 'ACCEPTED');
+  const acceptedIds = proposals.filter(p => p.status === 'ACCEPTED').map(p => p.proposalId).join(',');
+  React.useEffect(() => {
+    let active = true;
+    for (const id of acceptedIds.split(',').filter(Boolean)) {
+      jobApi.orderSync(id).then(response => {
+        if (!active) return;
+        const value = response.result;
+        setSyncStates(previous => ({ ...previous, [id]: { status: value.orderSyncStatus || value.status || 'PENDING', orderId: value.orderId } }));
+      }).catch(() => { /* Status can be retried from the proposal card. */ });
+    }
+    return () => { active = false; };
+  }, [acceptedIds]);
 
   const preview=useMutation({mutationFn:async(id:string)=>({id,quote:(await jobApi.getProposalRewardQuote(id)).result}),
     onSuccess:({id,quote})=>{if(!quote?.reference||!Number.isInteger(quote.points)){Alert.alert('Lỗi','Invalid reward quote');return;}setRewardQuotes(old=>({...old,[id]:quote}));},
@@ -90,7 +110,7 @@ export function ProposalReviewScreen({
       pollSync(proposalId);
     },
     onError: (err: any) => {
-      Alert.alert('Lỗi', err?.message || 'Không thể chấp nhận đề xuất.');
+      Alert.alert('Lỗi', err?.code === 3020 ? t('jobs.acceptanceDisabled') : err?.message || 'Không thể chấp nhận đề xuất.');
     },
     onSettled: () => {
       setProcessingId(null);
@@ -179,9 +199,20 @@ export function ProposalReviewScreen({
       <View style={styles.header}>
         <Text style={styles.title}>Đề Xuất & Báo Giá Nhận Được</Text>
         <Text style={styles.subTitle}>Xem xét năng lực và chấp thuận chuyên gia phù hợp.</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip label={t('jobLifecycle.proposals')} selected={section === 'proposals'} onPress={() => setSection('proposals')} />
+          <Chip label={t('jobLifecycle.applications')} selected={section === 'applications'} onPress={() => setSection('applications')} />
+        </View>
       </View>
 
-      {proposalsQuery.isPending ? (
+      {section === 'applications' ? applicationsQuery.isPending ? <SkeletonList count={3} />
+        : applicationsQuery.isError ? <ErrorState message={t('jobLifecycle.applicationsFailed')} onRetry={() => void applicationsQuery.refetch()} />
+        : <ScrollView contentContainerStyle={styles.list}>
+          {(applicationsQuery.data ?? []).length ? (applicationsQuery.data ?? []).map(application => <Card key={application.applicationId} style={styles.proposalCard}>
+            <Text style={styles.providerName}>{application.provider?.displayName || application.providerId}</Text>
+            <Text style={styles.messageText}>{application.message}</Text><Text>{application.status}</Text>
+          </Card>) : <EmptyState title={t('jobLifecycle.noApplications')} />}
+        </ScrollView> : proposalsQuery.isPending ? (
         <View style={styles.content}>
           <SkeletonList count={3} />
         </View>

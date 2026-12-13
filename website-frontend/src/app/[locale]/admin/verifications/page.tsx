@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { adminApi } from "@/components/shell/backend";
@@ -65,6 +65,20 @@ export default function AdminVerificationsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [providerNames, setProviderNames] = useState<Record<string, string>>({});
+  const providerIds = list.items.map(v => v.providerProfileId).filter((id): id is string => Boolean(id));
+  const providerKey = providerIds.join(",");
+
+  useEffect(() => {
+    if (!providerKey) return;
+    let active = true;
+    Promise.allSettled(providerKey.split(",").map(async id => {
+      const provider = (await adminApi.getProvider(id)).result as { businessName?: string; userId?: string };
+      const user = provider.userId ? (await adminApi.getUser(provider.userId)).result as { firstName?: string; lastName?: string } : null;
+      return [id, [provider.businessName, [user?.firstName, user?.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · ")] as const;
+    })).then(rows => { if (active) setProviderNames(Object.fromEntries(rows.filter((row): row is PromiseFulfilledResult<readonly [string, string]> => row.status === "fulfilled").map(row => row.value))); });
+    return () => { active = false; };
+  }, [providerKey]);
 
   const confirm = async () => {
     if (!pending) return;
@@ -123,6 +137,7 @@ export default function AdminVerificationsPage() {
                         {v.documentType && <div className={styles.cellSub}>{v.documentType}</div>}
                       </td>
                       <td>
+                        {v.providerProfileId && providerNames[v.providerProfileId] && <div className={styles.cellMain}>{providerNames[v.providerProfileId]}</div>}
                         <span className={styles.mono} title={v.providerProfileId}>
                           {shortId(v.providerProfileId)}
                         </span>
@@ -195,6 +210,22 @@ function VerificationDocuments({ verificationId, onClose }: { verificationId: st
   const list = useAdminArray<VerificationDocument>(() => adminApi.listVerificationDocuments(verificationId), verificationId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+
+  async function view(file: VerificationDocument) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await adminApi.downloadVerificationDocument(verificationId, file.verificationDocumentId);
+      if (!(blob instanceof Blob)) throw new Error(t("downloadFailed"));
+      if (!blob.type.startsWith("image/") && blob.type !== "application/pdf") throw new Error(t("downloadFailed"));
+      setPreview({ name: file.originalName, url: URL.createObjectURL(blob) });
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setBusy(false); }
+  }
 
   async function download(file: VerificationDocument) {
     if (busy) return;
@@ -223,10 +254,11 @@ function VerificationDocuments({ verificationId, onClose }: { verificationId: st
           <tr key={file.verificationDocumentId}>
             <td>{file.originalName}<div className={styles.cellSub}>{file.mimeType}</div></td>
             <td>{formatDate(file.createdAt)}</td>
-            <td><button type="button" className={styles.btn} disabled={busy} onClick={() => void download(file)}>{t("download")}</button></td>
+            <td><div className={styles.actions}><button type="button" className={styles.btn} disabled={busy} onClick={() => void view(file)}>{t("preview")}</button><button type="button" className={styles.btn} disabled={busy} onClick={() => void download(file)}>{t("download")}</button></div></td>
           </tr>
         ))}
       </AdminTable>
+      {preview && <div className={styles.stack}><div className={styles.actions}><strong>{preview.name}</strong><button type="button" className={styles.btn} onClick={() => setPreview(null)}>{t("close")}</button></div><iframe src={preview.url} title={preview.name} style={{ width: "100%", height: 480, border: 0 }} /></div>}
     </section>
   );
 }

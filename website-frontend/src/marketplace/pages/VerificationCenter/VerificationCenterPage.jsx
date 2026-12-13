@@ -15,6 +15,7 @@ export default function VerificationCenterPage({
   onShowToast
 }) {
   const tr = useTranslations("misc");
+  const kyc = useTranslations("kyc");
   const [currentUser, setCurrentUser] = useState(null);
   const [verifications, setVerifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,6 +28,9 @@ export default function VerificationCenterPage({
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [documentsById, setDocumentsById] = useState({});
+  const [retryById, setRetryById] = useState({});
+  const [downloadingId, setDownloadingId] = useState(null);
   const hasPending = verifications.some(v => (v.verificationStatus || v.status) === 'PENDING');
   const loadData = async () => {
     const token = getAccessToken();
@@ -46,7 +50,14 @@ export default function VerificationCenterPage({
       }
       const res = await verificationApi.getMy(0, 50);
       const data = res?.result?.data || (Array.isArray(res?.result) ? res.result : []);
-      setVerifications(Array.isArray(data) ? data : []);
+      const rows = Array.isArray(data) ? data : [];
+      setVerifications(rows);
+      const documents = await Promise.all(rows.map(async row => {
+        const id = row.providerVerificationId || row.id;
+        try { return [id, (await verificationApi.listDocuments(id))?.result || []]; }
+        catch { return [id, []]; }
+      }));
+      setDocumentsById(Object.fromEntries(documents));
     } catch (err) {
       // 403/401 handling
       setVerifications([]);
@@ -70,6 +81,40 @@ export default function VerificationCenterPage({
       }
     };
   }, []);
+  const uploadFiles = async (verificationId, files) => {
+    if ((documentsById[verificationId]?.length || 0) + files.length > 5) throw new Error(kyc('limit'));
+    if (files.some(file => file.size > 10 * 1024 * 1024)) throw new Error(kyc('fileTooLarge'));
+    const failed = [];
+    for (const file of files) {
+      try { await verificationApi.uploadDocument(verificationId, file); }
+      catch { failed.push(file); }
+    }
+    setRetryById(prev => ({ ...prev, [verificationId]: failed }));
+    await loadData();
+    if (failed.length) setError(kyc('uploadFailed'));
+    return failed;
+  };
+  const handlePendingUpload = async (verificationId, files) => {
+    setError('');
+    setActionLoadingId(verificationId);
+    try { await uploadFiles(verificationId, files); }
+    catch (err) { setError(err?.message || kyc('uploadFailed')); }
+    finally { setActionLoadingId(null); }
+  };
+  const downloadDocument = async (verificationId, doc) => {
+    const documentId = doc.verificationDocumentId || doc.id;
+    setDownloadingId(documentId);
+    try {
+      const blob = await verificationApi.downloadDocument(verificationId, documentId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = doc.originalName || 'document';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setError(kyc('downloadFailed')); }
+    finally { setDownloadingId(null); }
+  };
   const handleSubmit = async e => {
     e.preventDefault();
     setError('');
@@ -83,11 +128,11 @@ export default function VerificationCenterPage({
       return;
     }
     if (kycFiles.length > 5) {
-      setError('Tối đa 5 tệp tài liệu xác minh.');
+      setError(kyc('limit'));
       return;
     }
     if (kycFiles.some(file => file.size > 10 * 1024 * 1024)) {
-      setError('Mỗi tệp xác minh tối đa 10 MB.');
+      setError(kyc('fileTooLarge'));
       return;
     }
     setIsSubmitting(true);
@@ -97,24 +142,15 @@ export default function VerificationCenterPage({
         documentType: `${documentType}: ${cleanNum}`
       });
       const verificationId = created?.result?.providerVerificationId;
-      let uploadWarning = '';
-      if (verificationId && kycFiles.length > 0) {
-        for (const file of kycFiles) {
-          try {
-            await verificationApi.uploadDocument(verificationId, file);
-          } catch (uploadErr) {
-            uploadWarning = uploadErr?.message || 'Một số tệp chưa tải lên được.';
-            break;
-          }
-        }
-      }
+      if (!verificationId) throw new Error(tr('m324'));
+      const failed = kycFiles.length ? await uploadFiles(verificationId, kycFiles) : [];
 
       // Reset form
       setDocumentNumber('');
-      setKycFiles([]);
+      setKycFiles(failed);
       await loadData();
       if (onShowToast) {
-        onShowToast(uploadWarning ? `${tr("m323")} (${uploadWarning})` : tr("m323"));
+        onShowToast(failed.length ? kyc('uploadFailed') : tr("m323"));
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('workgo-verification-changed'));
@@ -310,8 +346,26 @@ export default function VerificationCenterPage({
                           </div>}
                       </div>
 
+                      <div className={styles.timeline}>
+                        <strong>{kyc('documents')}</strong>
+                        {(documentsById[id] || []).map(doc => (
+                          <button key={doc.verificationDocumentId || doc.id} type="button"
+                            disabled={downloadingId === (doc.verificationDocumentId || doc.id)}
+                            onClick={() => downloadDocument(id, doc)} className={styles.btnWithdraw}>
+                            {kyc('download')}: {doc.originalName}
+                          </button>
+                        ))}
+                      </div>
+
                       {/* Nút hành động cho hồ sơ PENDING */}
                       {vStatus === 'PENDING' && <div className={styles.itemActions}>
+                          <label className={styles.label}>{kyc('selectFiles')}
+                            <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"
+                              disabled={isWithdrawing}
+                              onChange={e => { const files = Array.from(e.target.files || []); if (files.length) void handlePendingUpload(id, files); e.target.value = ''; }} />
+                          </label>
+                          {(retryById[id]?.length || 0) > 0 && <button type="button" disabled={isWithdrawing}
+                            onClick={() => handlePendingUpload(id, retryById[id])} className={styles.btnWithdraw}>{kyc('retry')}</button>}
                           <button type="button" disabled={isWithdrawing} onClick={() => handleWithdraw(id)} className={styles.btnWithdraw}>
                             {isWithdrawing ? tr("m337") : tr("m338")}
                           </button>

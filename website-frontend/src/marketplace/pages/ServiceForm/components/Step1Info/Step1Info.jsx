@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
-import React, { useState } from 'react';
-import { Info, Laptop, MapPin, X } from 'lucide-react';
+import React from 'react';
+import { Info, Laptop, MapPin } from 'lucide-react';
 import styles from './Step1Info.module.css';
 import { useCatalogCategories } from '../../../../hooks/useCatalogCategories';
 import { TITLE_MAX } from '../../formValidation';
@@ -10,7 +10,6 @@ export default function Step1Info({
   errors = {}
 }) {
   const tr = useTranslations("misc");
-  const [tagInput, setTagInput] = useState('');
 
   // catalog-service root categories + their direct children, flattened for the select.
   const {
@@ -40,21 +39,6 @@ export default function Step1Info({
   };
   const handleExecTypeChange = type => {
     onChange('executionType', type);
-  };
-  const handleAddTag = e => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      const val = tagInput.trim().replace(/^#/, '').replace(/[<>"']/g, '');
-      const currentTags = formData.tags || [];
-      if (val && !currentTags.includes(val) && currentTags.length < 5) {
-        onChange('tags', [...currentTags, val]);
-        setTagInput('');
-      }
-    }
-  };
-  const handleRemoveTag = indexToRemove => {
-    const currentTags = formData.tags || [];
-    onChange('tags', currentTags.filter((_, idx) => idx !== indexToRemove));
   };
   const titleLength = (formData.title || '').length;
   return <div className={styles.card}>
@@ -139,23 +123,5 @@ export default function Step1Info({
         {errors.description && <p className={styles.errorText}>{errors.description}</p>}
       </div>
 
-      {/* Search Tags */}
-      <div className={styles.formGroup}>
-        <div className={styles.labelRow}>
-          <label className={styles.label}>{tr("m1037")}</label>
-          <span className={styles.charCounter}>{tr("m1038")}</span>
-        </div>
-        <div className={styles.tagsContainer}>
-          {(formData.tags || []).map((tag, idx) => <span key={idx} className={styles.tagChip}>
-              #{tag}
-              <button type="button" className={styles.tagRemove} onClick={() => handleRemoveTag(idx)} aria-label={tr("m1458", {
-            p0: tag
-          })}>
-                <X size={14} />
-              </button>
-            </span>)}
-          <input type="text" className={styles.tagInput} placeholder={tr("m1557")} value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={handleAddTag} />
-        </div>
-      </div>
     </div>;
 }

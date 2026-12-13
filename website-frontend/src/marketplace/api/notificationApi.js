@@ -6,6 +6,16 @@ export function notificationTarget(item) {
   switch (item.referenceType) {
     case 'ORDER': return { page: 'orders', params: { orderId: item.referenceId } };
     case 'SERVICE': return { page: 'detail', params: { serviceId: item.referenceId } };
+    case 'POST':
+    case 'JOB': return { page: 'job-detail', params: { jobId: item.referenceId } };
+    case 'APPLICATION':
+    case 'PROPOSAL': return { page: 'job-list', params: {} };
+    case 'DISPUTE':
+    case 'REPORT': return { page: 'dispute-center', params: {} };
+    case 'PAYMENT': return { page: 'finance', params: { tab: 'deposit' } };
+    case 'PAYOUT': return { page: 'payout-settings', params: {} };
+    case 'REVIEW': return { page: 'orders', params: {} };
+    case 'SANCTION': return { page: 'provider-profile', params: {} };
     default: return null;
   }
 }

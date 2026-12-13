@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { BadgeCheck, FileCheck2, Hourglass, Users, type LucideIcon } from "lucide-react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { canAccessAdminPath } from "@/components/admin/adminPolicy";
@@ -13,6 +14,10 @@ import styles from "@/components/admin/admin.module.css";
 type Stat = { key: string; label: string; hint: string; icon: LucideIcon; path: string; status?: string; load: () => Promise<{ result?: { totalElements?: number } }> };
 
 const STATS: Stat[] = [
+  { key: "inputSupport", label: "Đầu vào cần hỗ trợ", hint: "Đơn chờ đầu vào quá hạn", icon: Hourglass,
+    path: "order-support", load: () => adminApi.listInputSupport(0) },
+  { key: "revisionSupport", label: "Sửa bài cần hỗ trợ", hint: "Yêu cầu sửa bài bế tắc", icon: FileCheck2,
+    path: "order-support", load: () => adminApi.listRevisionSupport(0) },
   {
     key: "pendingProviders",
     label: "Provider chờ duyệt",
@@ -50,6 +55,7 @@ const STATS: Stat[] = [
 ];
 
 export default function AdminDashboardPage() {
+  const t = useTranslations("adminOperations");
   const token = useAuthToken();
   const stats = useMemo(() => STATS.filter(item => canAccessAdminPath(token, item.path)), [token]);
   const { locale = "vi" } = useParams<{ locale: string }>() ?? {};
@@ -83,10 +89,10 @@ export default function AdminDashboardPage() {
           return (
             <Link key={s.key} href={`${adminHref(locale, s.path)}${s.status ? `?status=${s.status}` : ""}`} className={`${styles.card} ${styles.stat}`}>
               <span className={styles.statLabel}>
-                <s.icon size={16} aria-hidden="true" /> {s.label}
+                <s.icon size={16} aria-hidden="true" /> {s.key === "inputSupport" ? t("inputSupportStat") : s.key === "revisionSupport" ? t("revisionSupportStat") : s.label}
               </span>
               <span className={styles.statValue}>{v === undefined ? "…" : v === null ? "—" : v}</span>
-              <span className={styles.statHint}>{s.hint}</span>
+              <span className={styles.statHint}>{s.key === "inputSupport" ? t("inputSupportHint") : s.key === "revisionSupport" ? t("revisionSupportHint") : s.hint}</span>
             </Link>
           );
         })}

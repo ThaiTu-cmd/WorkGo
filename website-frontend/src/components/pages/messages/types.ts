@@ -3,7 +3,7 @@
 export type ParticipantRole = "CLIENT" | "PROVIDER";
 
 export type ConversationContext = {
-  type: "service" | "order";
+  type: "service" | "order" | "job";
   id: string | null;
   title: string;
   label?: string;
@@ -22,6 +22,15 @@ export type Conversation = {
   // False until the first message; lastMessageAt is then the creation time.
   hasMessages: boolean;
   unreadCount: number;
+  status: "ACTIVE" | "READ_ONLY" | "ARCHIVED" | "CLOSED";
+};
+
+export type ChatAttachment = {
+  id: string;
+  fileUrl: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
 };
 
 export type ChatMessage = {
@@ -29,7 +38,7 @@ export type ChatMessage = {
   conversationId: string;
   senderId: string;
   text: string;
-  attachments?: string[];
+  attachments?: ChatAttachment[];
   createdAt: string;
   read: boolean;
   seen?: boolean;
@@ -45,6 +54,7 @@ export type MessageState = {
   conversations: Conversation[];
   messages: ChatMessage[];
   hasOlder: Record<string, boolean>;
+  hasMoreConversations: boolean;
 };
 
 // Who to open a thread with, handed to the shell's "messages" navigation.

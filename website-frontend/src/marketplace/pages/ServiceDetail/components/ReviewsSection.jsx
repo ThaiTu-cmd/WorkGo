@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import React, { useState } from 'react';
-import { Star, CheckCircle, ThumbsUp } from 'lucide-react';
+import { Star, CheckCircle } from 'lucide-react';
 import styles from './ReviewsSection.module.css';
 export default function ReviewsSection({
   reviews = [],
@@ -9,38 +9,14 @@ export default function ReviewsSection({
 }) {
   const tr = useTranslations("misc");
   const [filterRating, setFilterRating] = useState('ALL');
-  const [helpfulCounts, setHelpfulCounts] = useState({});
-  const handleHelpful = id => {
-    setHelpfulCounts(prev => ({
-      ...prev,
-      [id]: (prev[id] || 0) + 1
-    }));
-  };
   const filteredReviews = reviews.filter(r => {
     if (filterRating === 'ALL') return true;
     return r.rating === Number(filterRating);
   });
-  const ratingBars = [{
-    star: 5,
-    pct: 92,
-    count: Math.round(reviewCount * 0.92)
-  }, {
-    star: 4,
-    pct: 6,
-    count: Math.round(reviewCount * 0.06)
-  }, {
-    star: 3,
-    pct: 2,
-    count: Math.round(reviewCount * 0.02)
-  }, {
-    star: 2,
-    pct: 0,
-    count: 0
-  }, {
-    star: 1,
-    pct: 0,
-    count: 0
-  }];
+  const ratingBars = [5, 4, 3, 2, 1].map(star => {
+    const count = reviews.filter(review => review.rating === star).length;
+    return { star, count, pct: reviews.length ? (count / reviews.length) * 100 : 0 };
+  });
   return <section className={styles.reviewsSection}>
       <h2 className={styles.sectionTitle}>{tr("m1545")}{reviewCount})
       </h2>
@@ -81,7 +57,7 @@ export default function ReviewsSection({
       <div className={styles.reviewsList}>
         {filteredReviews.map(rev => <div key={rev.id} className={styles.reviewCard}>
             <div className={styles.reviewHeader}>
-              <img src={rev.avatar} alt={rev.author} className={styles.reviewerAvatar} />
+              {rev.avatar && <img src={rev.avatar} alt={rev.author} className={styles.reviewerAvatar} />}
               <div className={styles.reviewerMeta}>
                 <div className={styles.reviewerTop}>
                   <strong className={styles.reviewerName}>{rev.author}</strong>
@@ -103,12 +79,6 @@ export default function ReviewsSection({
 
             <p className={styles.reviewComment}>{rev.comment}</p>
 
-            <div className={styles.reviewFooter}>
-              <button type="button" className={styles.helpfulBtn} onClick={() => handleHelpful(rev.id)}>
-                <ThumbsUp size={14} />
-                <span>{tr("m1549")}{helpfulCounts[rev.id] || 0})</span>
-              </button>
-            </div>
           </div>)}
       </div>
     </section>;

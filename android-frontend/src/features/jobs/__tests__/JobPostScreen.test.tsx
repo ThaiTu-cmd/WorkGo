@@ -10,6 +10,7 @@ import { JobPostScreen } from '../JobPostScreen';
 jest.mock('@/api/jobApi', () => ({
   jobApi: {
     createJob: jest.fn(),
+    createDraft: jest.fn(),
     getCreationReceipt: jest.fn(),
   },
 }));
@@ -58,6 +59,7 @@ describe('JobPostScreen', () => {
     (jobApi.createJob as jest.Mock).mockResolvedValue({
       result: mockJobDetail,
     });
+    (jobApi.createDraft as jest.Mock).mockResolvedValue({ result: { ...mockJobDetail, status: 'PAUSED' } });
     const onSuccess = jest.fn();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -87,6 +89,12 @@ describe('JobPostScreen', () => {
       expect(btn.props.accessibilityState.disabled).toBe(false);
     });
 
+    fireEvent.press(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => {
+      expect(jobApi.createDraft).toHaveBeenCalledWith(expect.objectContaining({ title: mockJobDetail.title }), expect.any(String));
+      expect(jobApi.createJob).not.toHaveBeenCalled();
+      expect(onSuccess).toHaveBeenCalledWith('job-new');
+    });
     fireEvent.press(screen.getByRole('button', { name: 'Đăng Tin Việc Làm' }));
 
     await waitFor(() => {
@@ -99,4 +107,5 @@ describe('JobPostScreen', () => {
       expect(onSuccess).toHaveBeenCalledWith('job-new');
     });
   });
+
 });

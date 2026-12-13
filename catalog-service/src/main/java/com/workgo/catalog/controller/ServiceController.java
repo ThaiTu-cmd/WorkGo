@@ -67,16 +67,18 @@ public class ServiceController {
     ApiResponse<PageResponse<ServiceResponse>> getServices(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "categoryId", required = false) UUID categoryId,
+            @RequestParam(value = "providerId", required = false) UUID providerId,
             @RequestParam(value = "executionType", required = false) ExecutionType executionType,
             @RequestParam(value = "minPrice", required = false)BigDecimal minPrice,
             @RequestParam(value = "maxPrice", required = false) BigDecimal maxPrice,
+            @RequestParam(value = "sort", required = false) String sort,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size
             ){
         return ApiResponse.<PageResponse<ServiceResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(serviceService.getServices(keyword, categoryId, executionType, minPrice, maxPrice, page, size))
+                .result(serviceService.getServices(keyword, categoryId, providerId, executionType, minPrice, maxPrice, sort, page, size))
                 .build();
     }
 

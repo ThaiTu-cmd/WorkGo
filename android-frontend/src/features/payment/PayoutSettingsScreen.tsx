@@ -7,7 +7,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
-import type { PayoutRequest, WalletDto } from '@/api/types';
+import type { PayoutRequest, PayoutDto, WalletDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatVnd } from '@/lib/format';
@@ -57,6 +57,21 @@ function PayoutSettingsSession() {
 
   const [beneficiaryId,setBeneficiaryId]=React.useState('');
   const verifiedQuery=useQuery({queryKey:['verifiedBeneficiaries',userId],enabled:signedIn,queryFn:async()=>(await paymentApi.getBeneficiaries()).result});
+  const payoutsQuery = useQuery({ queryKey: ['payouts', userId], enabled: signedIn,
+    queryFn: async () => (await paymentApi.getPayouts()).result as PayoutDto[] });
+  const cancelPayout = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await paymentApi.cancelPayout(id);
+      if (response.result?.payoutId !== id || response.result.status !== 'CANCELLED') throw new Error(t('payout.cancel_failed'));
+      return response.result;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['payouts', userId] });
+      void queryClient.invalidateQueries({ queryKey: qk.wallet() });
+      void queryClient.invalidateQueries({ queryKey: qk.walletLedger() });
+    },
+    onError: (error) => Alert.alert(t('payout.cancel_failed'), (error as Error).message),
+  });
   const [bankName, setBankName] = React.useState('');
   const [accountName, setAccountName] = React.useState('');
   const [accountNumber, setAccountNumber] = React.useState('');
@@ -203,7 +218,7 @@ function PayoutSettingsSession() {
           />
 
           <View style={styles.quickBanks}>
-            {(verifiedQuery.data??[]).map(b=><Chip key={b.id} label={`${b.bankCode} ? ${maskAccount(b.accountNumber)}`} selected={beneficiaryId===b.id} onPress={()=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);}}/>)}
+            {(verifiedQuery.data??[]).map(b=><Chip key={b.id} label={`${b.bankCode} · ${maskAccount(b.accountNumber)}`} selected={beneficiaryId===b.id} onPress={()=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);}}/>)}
             {!verifiedQuery.data?.length&&<Text>Cần xác minh tài khoản ngân hàng trước khi rút tiền.</Text>}
           </View>
 
@@ -272,6 +287,15 @@ function PayoutSettingsSession() {
               loading={withdrawMutation.isPending}
               onPress={() => { void once(() => withdrawMutation.mutateAsync().catch(() => undefined)); }}
             />
+          </Card>
+          <Card style={styles.formCard}>
+            <Text style={styles.cardTitle}>{t('payout.history')}</Text>
+            {payoutsQuery.data?.map(payout => <View key={payout.payoutId} style={styles.formCard}>
+              <Text>{payout.payoutCode} · {formatVnd(payout.amount)} · {payout.status}</Text>
+              {payout.status === 'REQUESTED' && <Button title={t('payout.cancel')} variant="secondary"
+                loading={cancelPayout.isPending && cancelPayout.variables === payout.payoutId}
+                onPress={() => void cancelPayout.mutateAsync(payout.payoutId).catch(() => undefined)} />}
+            </View>)}
           </Card>
       </ScrollView>
     </Screen>

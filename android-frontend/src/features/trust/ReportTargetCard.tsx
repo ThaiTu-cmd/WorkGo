@@ -1,0 +1,45 @@
+import * as React from 'react';
+import { useRouter } from 'expo-router';
+import { Text } from 'react-native';
+
+import { errorMessage } from '@/api/errors';
+import { trustApi } from '@/api/trustApi';
+import type { ReportTargetType } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
+import { useT } from '@/i18n';
+import { Button, Card, TextField } from '@/ui';
+
+export function ReportTargetCard({ targetType, targetId }: { targetType: ReportTargetType; targetId: string }) {
+  const t = useT();
+  const router = useRouter();
+  const { status } = useAuth();
+  const [open, setOpen] = React.useState(false);
+  const [reason, setReason] = React.useState('');
+  const [receipt, setReceipt] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const flight = React.useRef(false);
+
+  const submit = async () => {
+    if (flight.current || !targetId || reason.trim().length < 20) return;
+    flight.current = true; setBusy(true); setError('');
+    try {
+      const response = await trustApi.submitReport({ targetType, targetId, reason: reason.trim() });
+      if (response?.result?.targetId !== targetId || !response.result.reportId) throw new Error(t('reportTarget.failed'));
+      setReceipt(response.result.reportId);
+      setOpen(false);
+    } catch (err) { setError(errorMessage(err)); }
+    finally { flight.current = false; setBusy(false); }
+  };
+
+  return <Card>
+    {receipt ? <Text selectable>{t('reportTarget.receipt', { p0: receipt })}</Text> : <>
+      <Button title={t('reportTarget.open')} variant="secondary" onPress={() => status === 'signedIn' ? setOpen(value => !value) : router.push('/auth/login')} />
+      {open && <>
+        <TextField label={t('reportTarget.reason')} value={reason} onChangeText={setReason} maxLength={150} multiline />
+        <Button title={t('reportTarget.submit')} disabled={busy || reason.trim().length < 20} loading={busy} onPress={() => void submit()} />
+      </>}
+    </>}
+    {error ? <Text accessibilityLiveRegion="polite">{error}</Text> : null}
+  </Card>;
+}

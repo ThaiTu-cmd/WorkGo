@@ -64,6 +64,7 @@ export function ExploreScreen() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipBar}>
+        <Chip label={t('jobs.browse')} selected={false} onPress={() => router.push('/jobs')} />
         <Chip label={t('exploreScreen.tat_ca')} selected={!filters.categoryId} onPress={() => setFilters((f) => ({ ...f, categoryId: undefined }))} />
         {(categories.data?.all ?? []).map((c) => (
           <Chip

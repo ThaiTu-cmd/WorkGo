@@ -12,6 +12,9 @@ export const reviewApi = {
   getProviderReviews: (providerId: string, page = 0, size = 20) =>
     http.get<ApiResponse<RatingSummaryDto>>(`/trust/providers/${providerId}/reviews`, { params: { page, size } }),
 
+  getClientReviews: (clientId: string, page = 0, size = 20) =>
+    http.get<ApiResponse<RatingSummaryDto>>(`/trust/clients/${encodeURIComponent(clientId)}/reviews`, { params: { page, size } }),
+
   getOrderReviewStatus: (orderId: string) =>
     http.get<ApiResponse<OrderReviewStatusDto>>(`/trust/reviews/orders/${orderId}`),
 

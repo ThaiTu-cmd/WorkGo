@@ -28,10 +28,13 @@ import RegisterPage from "../pages/auth/RegisterPage";
 import LoginPage from "../pages/auth/LoginPage";
 import AuthSplitShell from "../pages/auth/AuthSplitShell";
 import ProfileSettingsPage from "../pages/profile/ProfileSettingsPage";
+import ClientPublicProfilePage from "../pages/profile/ClientPublicProfilePage";
 import AddressBookPage from "../pages/profile/AddressBookPage";
 import ProviderOnboardingPage from "../pages/provider/ProviderOnboardingPage";
 import ProviderProfilePage from "../pages/provider/ProviderProfilePage";
 import JobListPage from "../pages/jobs/JobListPage";
+import JobDetailPage from "../pages/jobs/JobDetailPage";
+import NotificationsCenterPage from "../pages/notifications/NotificationsCenterPage";
 import JobPostPage from "../pages/jobs/JobPostPage";
 import SubmitProposalPage from "../pages/jobs/SubmitProposalPage";
 import ProposalReviewPage from "../pages/jobs/ProposalReviewPage";
@@ -46,6 +49,7 @@ import { PUBLIC_INFO_PAGE_KEYS } from "../pages/public/publicInfoContent.js";
 import NotFoundPage from "../pages/NotFoundPage";
 import MessagesPage from "../pages/messages/MessagesPage";
 import type { ChatTarget } from "../pages/messages/types";
+import { readCheckoutDraft } from "./checkoutDraft";
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from "@/marketplace/api/axiosClient";
 import { useAuthToken } from "@/marketplace/hooks/useAuthToken";
 import { selectOrderId } from "@/marketplace/utils/orderNavigation";
@@ -60,6 +64,7 @@ export type CatalogFilterParams = {
   query?: string;
   jobId?: string;
   providerId?: string;
+  userId?: string;
   orderId?: string;
   // "order-payment": payment to follow (otherwise the order's gateway picker).
   paymentId?: string;
@@ -95,7 +100,10 @@ export type PageKey =
   | "provider-onboarding"
   | "address-book"
   | "provider-profile"
+  | "client-profile"
   | "job-list"
+  | "job-detail"
+  | "notifications"
   | "job-post"
   | "submit-proposal"
   | "proposal-review"
@@ -127,7 +135,10 @@ const SECONDARY_PAGE_KEYS = new Set<string>([
   "provider-onboarding",
   "address-book",
   "provider-profile",
+  "client-profile",
   "job-list",
+  "job-detail",
+  "notifications",
   "job-post",
   "submit-proposal",
   "proposal-review",
@@ -169,6 +180,7 @@ export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}):
   if (params.serviceId) q.set("serviceId", params.serviceId);
   if (params.jobId) q.set("jobId", params.jobId);
   if (params.providerId) q.set("providerId", params.providerId);
+  if (params.userId) q.set("userId", params.userId);
   if (params.orderId) q.set("orderId", params.orderId);
   if (params.paymentId) q.set("paymentId", params.paymentId);
   if (params.amount) q.set("amount", String(params.amount));
@@ -197,6 +209,7 @@ export function parseUrlParams(search: string = typeof window !== "undefined" ? 
     serviceId: searchParams.get("serviceId") || "",
     jobId: searchParams.get("jobId") || "",
     providerId: searchParams.get("providerId") || "",
+    userId: searchParams.get("userId") || "",
     orderId: searchParams.get("orderId") || "",
     paymentId: searchParams.get("paymentId") || "",
     amount: searchParams.get("amount") || undefined,
@@ -272,6 +285,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
   const [selectedProviderId, setSelectedProviderId] = useState("");
+  const [selectedClientUserId, setSelectedClientUserId] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState("");
   // "order-payment": payment to follow, and the gateway verdict from /payment/result.
   const [selectedPaymentId, setSelectedPaymentId] = useState("");
@@ -281,6 +295,19 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const [chatNonce, setChatNonce] = useState(0);
   // { service, pkg, addons } handed over by ServiceDetailPage "Tiếp tục đặt hàng".
   const [checkoutOrder, setCheckoutOrder] = useState<Record<string, unknown> | null>(null);
+  const checkoutStorageKey = `workgo.checkout:${decodeToken(getAccessToken())?.userId ?? "guest"}`;
+  useEffect(() => {
+    let active = true;
+    // A signed-in user must never inherit the previous session's in-memory draft.
+    Promise.resolve().then(() => { if (active) setCheckoutOrder(null); });
+    const order = readCheckoutDraft(sessionStorage, checkoutStorageKey) as Record<string, unknown> | null;
+    if (order) Promise.resolve().then(() => {
+      if (!active) return;
+      setCheckoutOrder(order);
+      setSelectedServiceId((order.service as { serviceId: string }).serviceId);
+    });
+    return () => { active = false; };
+  }, [checkoutStorageKey]);
   // S4: offline state for the banner (M3) — refreshed on online/offline events.
   // SSR-safe: initial true matches server HTML (no banner); the real
   // navigator.onLine value syncs on mount to avoid hydration mismatch
@@ -406,7 +433,8 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       }
       if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
       if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
-      if (parsedParams.providerId) setSelectedProviderId(parsedParams.providerId);
+      setSelectedProviderId(parsedParams.providerId || "");
+      setSelectedClientUserId(parsedParams.userId || "");
       setSelectedOrderId(previous => selectOrderId(targetPage, parsedParams, previous));
       if (targetPage === "order-payment") {
         setSelectedOrderId(parsedParams.orderId || "");
@@ -451,7 +479,8 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       }
       if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
       if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
-      if (parsedParams.providerId) setSelectedProviderId(parsedParams.providerId);
+      setSelectedProviderId(parsedParams.providerId || "");
+      setSelectedClientUserId(parsedParams.userId || "");
       setSelectedOrderId(previous => selectOrderId(targetPage, parsedParams, previous));
       if (targetPage === "order-payment") {
         setSelectedOrderId(parsedParams.orderId || "");
@@ -540,7 +569,9 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       const t = params.tab;
       if (t === "wallet" || t === "deposit" || t === "payout") setFinanceTab(t);
     }
-    if (page === "provider-profile" && params.providerId) setSelectedProviderId(params.providerId);
+    if (page === "provider-profile") setSelectedProviderId(params.providerId || "");
+    if (page === "client-profile") setSelectedClientUserId(params.userId || "");
+    if (page === "job-detail" && params.jobId) setSelectedJobId(params.jobId);
     if (page === "submit-proposal" && params.jobId) setSelectedJobId(params.jobId);
     if (page === "proposal-review" && params.jobId) setSelectedJobId(params.jobId);
     setSelectedOrderId(previous => selectOrderId(page, params, previous));
@@ -757,8 +788,10 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onGoHome={() => handleNavigate("home")}
           onShowToast={showToast}
           onContactSeller={(chat: ChatTarget) => handleNavigate("messages", { chat })}
+          onOpenProvider={(providerId: string) => handleNavigate("provider-profile", { providerId })}
           onCheckout={(order: Record<string, unknown>) => {
             setCheckoutOrder(order);
+            try { sessionStorage.setItem(checkoutStorageKey, JSON.stringify(order)); } catch { /* In-memory selection still works. */ }
             handleNavigate("checkout");
           }}
         />
@@ -770,7 +803,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           order={checkoutOrder}
           onGoBack={() => setCurrentPage("detail")}
           onShowToast={showToast}
-          onViewOrders={(orderId?: string) => handleNavigate("orders", { orderId })}
+          onViewOrders={(orderId?: string) => { try { sessionStorage.removeItem(checkoutStorageKey); } catch { /* unavailable */ } setCheckoutOrder(null); handleNavigate("orders", { orderId }); }}
           onOpenAddressBook={() => handleNavigate("address-book")}
           onOpenPayment={(p: CatalogFilterParams) => handleNavigate("order-payment", p)}
         />
@@ -800,6 +833,9 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onShowToast={showToast}
           onOpenChat={(chat: ChatTarget) => handleNavigate("messages", { chat })}
           onOpenPayment={(p: CatalogFilterParams) => handleNavigate("order-payment", p)}
+          onOpenReview={(orderId: string) => handleNavigate('review-form', { orderId })}
+          onOpenDispute={(orderId: string) => handleNavigate('dispute-center', { orderId })}
+          onOpenClientProfile={(userId: string) => handleNavigate('client-profile', { userId })}
         />
       )}
 
@@ -813,6 +849,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onOpenEditForm={handleOpenEditForm}
           onOpenAvailability={() => handleNavigate("availability")}
           onOpenProviderOnboarding={() => handleNavigate("provider-onboarding")}
+          onOpenFinance={(debt: number) => handleNavigate('finance', { tab: 'deposit', amount: debt > 0 ? String(debt) : undefined })}
         />
       )}
 
@@ -895,15 +932,25 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
       {currentPage === "provider-profile" && (
         <ProviderProfilePage
+          key={selectedProviderId || 'own'}
           onNavigate={handleNavigate}
           onShowToast={showToast}
           providerId={selectedProviderId || undefined}
         />
       )}
 
+      {currentPage === "client-profile" && selectedClientUserId && (
+        <ClientPublicProfilePage userId={selectedClientUserId} onNavigate={handleNavigate} onShowToast={showToast} />
+      )}
+
       {currentPage === "job-list" && (
         <JobListPage onNavigate={handleNavigate} onShowToast={showToast} />
       )}
+
+      {currentPage === "job-detail" && (
+        <JobDetailPage jobId={selectedJobId} onNavigate={handleNavigate} />
+      )}
+      {currentPage === "notifications" && <NotificationsCenterPage />}
 
       {currentPage === "job-post" && (
         <JobPostPage onNavigate={handleNavigate} onShowToast={showToast} />
@@ -949,6 +996,9 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onOpenTab={setFinanceTab}
           onNavigate={handleNavigate}
           onShowToast={showToast}
+          topUpId={parseUrlParams().params.topUpId}
+          amount={parseUrlParams().params.amount != null ? String(parseUrlParams().params.amount) : undefined}
+          onTrackTopUp={trackTopUp}
         />
       )}
 
@@ -961,7 +1011,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       )}
 
       {currentPage === "dispute-center" && (
-        <DisputeCenterPage onNavigate={handleNavigate} onShowToast={showToast} />
+        <DisputeCenterPage onNavigate={handleNavigate} onShowToast={showToast} orderId={selectedOrderId || undefined} />
       )}
 
       {isPublicInfoPageKey(currentPage) && (

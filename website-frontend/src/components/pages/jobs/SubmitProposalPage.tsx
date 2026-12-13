@@ -56,11 +56,14 @@ export default function SubmitProposalPage({
   jobId
 }: PageProps) {
   const tr = useTranslations("misc");
+  const attachmentTr = useTranslations('jobAttachments');
+  const clientTr = useTranslations('clientPublicProfile');
   const token = useAuthToken();
   const [submitting, setSubmitting] = useState(false);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState(jobId ?? "");
   const [selectedJobDetail, setSelectedJobDetail] = useState<JobDetail | null>(null);
+  const [downloadingAttachment, setDownloadingAttachment] = useState<string | null>(null);
   const [bidRaw, setBidRaw] = useState("");
   const [durationRaw, setDurationRaw] = useState("");
   const [message, setMessage] = useState("");
@@ -78,6 +81,22 @@ export default function SubmitProposalPage({
   const [debtAmount, setDebtAmount] = useState(0);
   const [isSanctionBlocked, setIsSanctionBlocked] = useState(false);
   const [sanctionReason, setSanctionReason] = useState("");
+
+  const downloadAttachment = async (attachmentId: string, fileName: string) => {
+    if (!selectedJobId || downloadingAttachment) return;
+    setDownloadingAttachment(attachmentId);
+    try {
+      const blob = await jobApi.downloadAttachment(selectedJobId, attachmentId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName.replace(/[\\/]/g, '_');
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      onShowToast((error as Error).message);
+    } finally { setDownloadingAttachment(null); }
+  };
 
   // Check Wallet debt and Sanction status on mount or token change
   useEffect(() => {
@@ -347,6 +366,7 @@ export default function SubmitProposalPage({
               {selectedJobDetail.title}
             </div>
             <div className={styles.jobPreviewMeta}>
+              {selectedJobDetail.clientId ? <button type="button" onClick={() => onNavigate('client-profile', { userId: selectedJobDetail.clientId })}>{clientTr('view')}</button> : null}
               <span>Hình thức: <strong>{selectedJobDetail.executionType}</strong></span>
               <span>Ngân sách khách: <strong>{selectedJobDetail.budgetMin?.toLocaleString("vi-VN")} ₫</strong></span>
               {selectedJobDetail.deadlineAt && (
@@ -360,6 +380,12 @@ export default function SubmitProposalPage({
                   : selectedJobDetail.description}
               </p>
             )}
+            {selectedJobDetail.attachments?.filter(file => file.attachmentId).map(file => (
+              <button key={file.attachmentId} type="button" disabled={downloadingAttachment === file.attachmentId}
+                onClick={() => void downloadAttachment(file.attachmentId!, file.fileName)}>
+                {downloadingAttachment === file.attachmentId ? attachmentTr('downloading') : attachmentTr('download', { p0: file.fileName })}
+              </button>
+            ))}
           </div>
         )}
 

@@ -7,6 +7,7 @@ import { qk } from '@/api/queryKeys';
 import type { OrderDto, OrderRole } from '@/api/types';
 import { useT } from '@/i18n';
 import { Button, Card, TextField } from '@/ui';
+import { orderInputText } from './orderInputText';
 
 export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRole }) {
   const t = useT();
@@ -22,6 +23,7 @@ export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRo
   }});
   const agreement = useQuery({ queryKey: [...qk.order(order.orderId), 'agreement'], queryFn: async () => (await orderApi.getAgreement(order.orderId)).result });
   const row = inputs.data;
+  const stored = row ? orderInputText(row.requirements, row.submittedValues) : null;
   const current = agreement.data?.at(-1);
   const editable = ['PENDING_PAYMENT', 'CONFIRMED'].includes(order.orderStatus);
   const version = { checklistVersion: row?.checklistVersion ?? 0, expectedVersion: row?.version ?? -1 };
@@ -39,8 +41,8 @@ export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRo
     {(error || inputs.error || agreement.error) ? <Text accessibilityLiveRegion="polite">{error || orderErrorMessage(inputs.error ?? agreement.error)}</Text> : null}
     <Button title={t('orderInputs.retry')} variant="secondary" disabled={mutation.isPending} onPress={() => { void inputs.refetch(); void agreement.refetch(); }} />
     {row ? <>
-      <Text selectable>{row.requirements === '[]' ? t('orderInputs.none') : JSON.parse(row.requirements).join('\n')}</Text>
-      {row.submittedValues ? <><Text>{t('orderInputs.stored')}</Text><Text selectable>{JSON.stringify(JSON.parse(row.submittedValues), null, 2)}</Text></> : null}
+      <Text selectable>{row.requirements === '[]' ? t('orderInputs.none') : stored?.requirements}</Text>
+      {row.submittedValues ? <><Text>{t('orderInputs.stored')}</Text><Text selectable>{stored?.submittedValues}</Text></> : null}
       {row.missingReason ? <Text>{row.missingReason}</Text> : null}
       {row.acceptedAt ? <Text>{t('orderInputs.accepted')}</Text> : row.responseDueAt ? <Text>{t('orderInputs.waiting')} {new Date(row.responseDueAt).toLocaleString()}</Text> : null}
     </> : <Text>{t('orderInputs.pending')}</Text>}

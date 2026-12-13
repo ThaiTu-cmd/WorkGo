@@ -86,7 +86,7 @@ export default function PopularServices({
             {status === "loading" ? tr("m143") : status === "needs-login" ? tr("m144") : status === "error" ? tr("m145") : tr("m146")}
           </p>}
         <div className={styles.servicesGrid}>
-          {filteredServices.map((service, idx) => <div key={service.serviceId} className={`${styles.cardCol} reveal reveal-delay-${idx % 4 + 1}`} onClick={() => onSelectService && onSelectService(service)}>
+          {filteredServices.slice(startIndex, startIndex + visibleCount).map((service, idx) => <div key={service.serviceId} className={`${styles.cardCol} reveal reveal-delay-${idx % 4 + 1}`}>
               <ServiceCard service={service} onSelectService={onSelectService} />
             </div>)}
         </div>

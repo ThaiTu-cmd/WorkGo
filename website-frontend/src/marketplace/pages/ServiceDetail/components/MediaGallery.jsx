@@ -24,7 +24,9 @@ export default function MediaGallery({
   return <div className={styles.galleryWrapper}>
       {/* Main Large Media Viewer */}
       <div className={styles.mainViewer}>
-        <img src={currentMedia.url} alt={currentMedia.alt || title} className={styles.mainImage} loading="eager" />
+        {currentMedia.mediaType === 'VIDEO'
+          ? <video src={currentMedia.url} className={styles.mainImage} controls playsInline preload="metadata" />
+          : <img src={currentMedia.url} alt={currentMedia.alt || title} className={styles.mainImage} loading="eager" />}
 
         {mediaList.length > 1 && <>
             <button type="button" className={`${styles.navBtn} ${styles.prevBtn}`} onClick={handlePrev} aria-label={tr("m689")}>
@@ -45,7 +47,7 @@ export default function MediaGallery({
           {mediaList.map((item, idx) => <button key={item.id || idx} type="button" className={`${styles.thumbBtn} ${idx === activeIndex ? styles.thumbActive : ''}`} onClick={() => setActiveIndex(idx)} aria-label={tr("m926", {
         p0: idx + 1
       })}>
-              <img src={item.url} alt={item.alt || `Thumbnail ${idx + 1}`} />
+              {item.mediaType === 'VIDEO' ? <span>Video</span> : <img src={item.url} alt={item.alt || `Thumbnail ${idx + 1}`} />}
             </button>)}
         </div>}
     </div>;

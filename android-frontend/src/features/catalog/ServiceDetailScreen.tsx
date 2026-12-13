@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
-import { Dimensions, ScrollView, Text, View } from 'react-native';
+import { Dimensions, Linking, ScrollView, Text, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
@@ -13,6 +13,7 @@ import { useServiceDetail } from './hooks';
 import { PackagePicker } from './PackagePicker';
 import { EXECUTION_LABEL } from './ServiceCardView';
 import { ServiceReviewsSection } from '@/features/reviews/ServiceReviewsSection';
+import { ReportTargetCard } from '@/features/trust/ReportTargetCard';
 import { useT } from '@/i18n';
 
 const WIDTH = Dimensions.get('window').width;
@@ -57,9 +58,9 @@ export function ServiceDetailScreen() {
     <Screen edges={['bottom']} contentStyle={styles.content}>
       {service.mediaList.length ? (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-          {service.mediaList.map((m) => (
-            <Image key={m.id} source={{ uri: m.url }} style={styles.image} contentFit="cover" accessibilityLabel={service.title} />
-          ))}
+          {service.mediaList.map((m) => m.mediaType === 'VIDEO'
+            ? <View key={m.id} style={styles.image}><Button title={t('serviceDetailScreen.play_video')} onPress={() => void Linking.openURL(m.url)} /></View>
+            : <Image key={m.id} source={{ uri: m.url }} style={styles.image} contentFit="cover" accessibilityLabel={service.title} />)}
         </ScrollView>
       ) : null}
 
@@ -132,6 +133,7 @@ export function ServiceDetailScreen() {
         ) : null}
 
         <ServiceReviewsSection serviceId={service.serviceId} />
+        <ReportTargetCard targetType="SERVICE" targetId={service.serviceId} />
 
         <Button title={t('serviceDetailScreen.dat_dich_vu')} onPress={order} disabled={!service.packages.length} />
       </View>

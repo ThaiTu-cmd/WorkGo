@@ -41,17 +41,24 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="auth/login" options={{ title: t('stack.dang_nhap') }} />
               <Stack.Screen name="auth/register" options={{ title: t('stack.dang_ky') }} />
+              <Stack.Screen name="auth/security-support" options={{ title: t('securitySupport.title') }} />
               <Stack.Screen name="service/[id]" options={{ title: t('stack.chi_tiet_dich_vu') }} />
               <Stack.Screen name="checkout" options={{ title: t('stack.dat_dich_vu') }} />
               <Stack.Screen name="orders/[id]" options={{ title: t('stack.chi_tiet_don_hang') }} />
               <Stack.Screen name="payment/[orderId]" options={{ title: t('stack.thanh_toan') }} />
+              <Stack.Screen name="payment/wallet" options={{ title: t('paymentNav.wallet') }} />
+              <Stack.Screen name="payment/topup" options={{ title: t('paymentNav.top_up') }} />
+              <Stack.Screen name="payment/payout-settings" options={{ title: t('paymentNav.payout') }} />
               <Stack.Screen name="account/profile" options={{ title: t('stack.thong_tin_ca_nhan') }} />
+              <Stack.Screen name="account/reviews" options={{ title: t('reviews.myReviews') }} />
               <Stack.Screen name="account/addresses/index" options={{ title: t('stack.so_dia_chi') }} />
               <Stack.Screen name="account/addresses/[id]" options={{ title: t('stack.dia_chi') }} />
               <Stack.Screen name="account/settings" options={{ title: t('stack.cai_dat') }} />
               <Stack.Screen name="provider/onboarding" options={{ title: t('stack.tro_thanh_chuyen_gia') }} />
               <Stack.Screen name="provider/reputation" options={{ title: t('trust.reputation') }} />
               <Stack.Screen name="provider/[id]" options={{ title: t('onboardingScreen.provider_profile') }} />
+              <Stack.Screen name="provider/edit-profile" options={{ title: t('providerEdit.title') }} />
+              <Stack.Screen name="users/[id]" options={{ title: t('clientProfile.view') }} />
               <Stack.Screen name="trust/disputes/index" options={{ title: t('trust.disputes') }} />
               <Stack.Screen name="trust/disputes/[id]" options={{ title: t('trust.dispute_detail') }} />
               <Stack.Screen name="provider/services/index" options={{ title: t('stack.dich_vu_cua_toi') }} />

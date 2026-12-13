@@ -31,6 +31,10 @@ type Entry = Record<string, unknown> & {
   evidenceRequest?: string;
   decisionId?: string;
   caseType?: string;
+  clientEvidenceDeadline?: string;
+  providerEvidenceDeadline?: string;
+  clientExtensionUsed?: boolean;
+  providerExtensionUsed?: boolean;
   decision?: Decision;
 };
 type Evidence = { id: string; mimeType: string; sizeBytes: number; createdAt: string; uploaderId: string };
@@ -82,6 +86,9 @@ export default function AdminModeration({ section }: { section: Section }) {
   const [faultType, setFaultType] = useState("NONE");
   const [lateCycles, setLateCycles] = useState(1);
   const [supersedesDecisionId, setSupersedesDecisionId] = useState("");
+  const [seriousEvidenceError, setSeriousEvidenceError] = useState(false);
+  const [extensionParty, setExtensionParty] = useState("CLIENT");
+  const [extensionUntil, setExtensionUntil] = useState("");
   const [cashEnabled, setCashEnabled] = useState(false);
   const [workAccepted, setWorkAccepted] = useState(false);
   const [paymentReceived, setPaymentReceived] = useState(false);
@@ -120,6 +127,13 @@ export default function AdminModeration({ section }: { section: Section }) {
   const current = moderationDetailVisible(loaded.detail, selectedId, userId) && loaded.key === requestKey ? loaded.detail : null;
   const entry = current?.entry;
   const actions = moderationActions(section, entry ? { ...entry, decision: current?.decision } : null, roles, userId);
+  const extensionOptions = entry ? (["CLIENT", "PROVIDER"] as const).filter(party =>
+    party === "CLIENT" ? entry.clientEvidenceDeadline && !entry.clientExtensionUsed : entry.providerEvidenceDeadline && !entry.providerExtensionUsed) : [];
+  const extensionBase = extensionParty === "CLIENT" ? entry?.clientEvidenceDeadline : entry?.providerEvidenceDeadline;
+  const extensionDate = extensionUntil ? new Date(extensionUntil) : null;
+  const extensionValid = extensionOptions.includes(extensionParty as "CLIENT" | "PROVIDER") && extensionBase && extensionDate
+    && !Number.isNaN(extensionDate.getTime()) && extensionDate.getTime() > new Date(extensionBase).getTime()
+    && extensionDate.getTime() <= new Date(extensionBase).getTime() + 72 * 60 * 60 * 1000;
   const cashPayload = cashEnabled
     ? {
         workAccepted,
@@ -128,11 +142,11 @@ export default function AdminModeration({ section }: { section: Section }) {
       }
     : undefined;
   const decisionBody = entry?.version == null ? null : disputeDecisionBody({ reason, evidenceSummary, expectedVersion: entry.version,
-    operation, branch, faultType, lateCycles, supersedesDecisionId, cash: cashPayload });
+    operation, branch, faultType, lateCycles, supersedesDecisionId, seriousEvidenceError, caseType: entry.caseType, cash: cashPayload });
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!entry || !selectedId || !pending || !reason.trim() || busy || entry.version == null || pending === "resolve" && !decisionBody) return;
+    if (!entry || !selectedId || !pending || !reason.trim() || busy || entry.version == null || pending === "resolve" && !decisionBody || pending === "extendEvidence" && !extensionValid) return;
     setBusy(true);
     setNotice(null);
     const body = { reason: reason.trim(), expectedVersion: entry.version };
@@ -143,6 +157,7 @@ export default function AdminModeration({ section }: { section: Section }) {
       if (section === "disputes") {
         if (pending === "takeOver") await adminApi.takeOverDispute(selectedId, body);
         if (pending === "requestEvidence") await adminApi.requestDisputeEvidence(selectedId, body);
+        if (pending === "extendEvidence" && extensionDate) await adminApi.extendDisputeEvidence(selectedId, { ...body, party: extensionParty, requestedUntil: extensionDate.toISOString() });
         if (pending === "resolve") await adminApi.resolveDispute(selectedId, decisionBody);
         if (pending === "retry" && current?.decision) await adminApi.retryDecision(current.decision.decisionId, {
           reason: body.reason, expectedVersion: current.decision.version,
@@ -223,31 +238,37 @@ export default function AdminModeration({ section }: { section: Section }) {
             <td>{formatDate(row.createdAt, locale)}</td><td>{row.action}</td><td>{row.actorId}</td><td>{row.correlationId || "—"}</td>
           </tr>)}
         </AdminTable>
-        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} onClick={() => { setPending(action); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setCashEnabled(false); setWorkAccepted(false); setPaymentReceived(false); setActualReceivedAmount(""); setNotice(null); }}>{t(action)}</button>)}</div>}
+        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} onClick={() => { setPending(action); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setSeriousEvidenceError(false); setExtensionParty(extensionOptions[0] ?? "CLIENT"); setExtensionUntil(""); setCashEnabled(entry.caseType === "CASH_PAYMENT"); setWorkAccepted(false); setPaymentReceived(false); setActualReceivedAmount(""); setNotice(null); }}>{t(action)}</button>)}</div>}
         {pending && <form className={styles.form} onSubmit={event => void submit(event)}>
           <h3>{t(pending)}</h3>
           <label className={styles.field}>{t("reason")}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required /></label>
+          {pending === "extendEvidence" && <>
+            <label className={styles.field}>{t("extensionParty")}<select value={extensionParty} onChange={event => { setExtensionParty(event.target.value); setExtensionUntil(""); }}>{extensionOptions.map(party => <option key={party} value={party}>{t(party === "CLIENT" ? "clientParty" : "providerParty")}</option>)}</select></label>
+            <p>{t("extensionBase")}: {formatDate(extensionBase, locale)}</p>
+            <label className={styles.field}>{t("extensionUntil")}<input type="datetime-local" value={extensionUntil} onChange={event => setExtensionUntil(event.target.value)} required /></label>
+            <p>{t("extensionRule")}</p>
+          </>}
           {pending === "resolve" && <>
             <label className={styles.field}>{t("operation")}<select value={operation} onChange={event => setOperation(event.target.value)}>{(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "") ? ["REJECT", "SUPPORT"] : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]).map(op => (
               <option key={op} value={op}>{op === "REJECT" ? t("rejectCase") : op === "RELEASE" ? t("release") : op === "REFUND" ? t("refund") : t("support")}</option>
             ))}</select></label>
             {(operation === "REFUND" || operation === "SUPPORT") && <label className={styles.field}>{t("faultParty")}<select value={branch} onChange={event => setBranch(event.target.value)}>{operation === "SUPPORT" && <option value="NONE">NONE</option>}<option value="CLIENT">CLIENT</option><option value="PROVIDER">PROVIDER</option></select></label>}
-            <label className={styles.field}><input type="checkbox" checked={cashEnabled} onChange={event => setCashEnabled(event.target.checked)} /> ONSITE CASH</label>
+            {entry.caseType !== "POST_PAYMENT" && <label className={styles.field}><input type="checkbox" checked={cashEnabled} disabled={entry.caseType === "CASH_PAYMENT"} onChange={event => setCashEnabled(event.target.checked)} /> {t("onsiteCash")}</label>}
             {cashEnabled && <>
-              <label className={styles.field}><input type="checkbox" checked={workAccepted} onChange={event => setWorkAccepted(event.target.checked)} /> Đã nghiệm thu</label>
-              <label className={styles.field}><input type="checkbox" checked={paymentReceived} onChange={event => setPaymentReceived(event.target.checked)} /> Đã nhận tiền mặt</label>
-              <label className={styles.field}>Số tiền thực nhận (VND)<input inputMode="numeric" value={actualReceivedAmount} onChange={event => setActualReceivedAmount(event.target.value)} /></label>
+              <label className={styles.field}><input type="checkbox" checked={workAccepted} onChange={event => setWorkAccepted(event.target.checked)} /> {t("workAccepted")}</label>
+              <label className={styles.field}><input type="checkbox" checked={paymentReceived} onChange={event => setPaymentReceived(event.target.checked)} /> {t("paymentReceived")}</label>
+              <label className={styles.field}>{t("actualReceivedAmount")}<input inputMode="numeric" value={actualReceivedAmount} onChange={event => setActualReceivedAmount(event.target.value)} /></label>
             </>}
             <label className={styles.field}>{t("faultType")}<select value={faultType} onChange={event => setFaultType(event.target.value)}>
               {(["NONE", "LATE", "ABANDONMENT", "CAPABILITY", "CORRECTION"] as const).map(value => <option key={value} value={value}>{t(`fault${value}`)}</option>)}
             </select></label>
             <p>{t("faultRules")}</p>
             {faultType === "LATE" && <label className={styles.field}>{t("lateCycles")}<input type="number" min={1} max={6} value={lateCycles} onChange={event => setLateCycles(Number(event.target.value))} /></label>}
-            {faultType === "CORRECTION" && <label className={styles.field}>{t("supersedesDecisionId")}<input type="text" value={supersedesDecisionId} onChange={event => setSupersedesDecisionId(event.target.value)} /></label>}
+            {faultType === "CORRECTION" && <><label className={styles.field}>{t("supersedesDecisionId")}<input type="text" value={supersedesDecisionId} onChange={event => setSupersedesDecisionId(event.target.value)} /></label><label className={styles.field}><input type="checkbox" checked={seriousEvidenceError} onChange={event => setSeriousEvidenceError(event.target.checked)} /> {t("seriousEvidenceError")}</label><p>{t("correctionRule")}</p></>}
             <label className={styles.field}>{t("evidenceSummary")}<textarea value={evidenceSummary} onChange={event => setEvidenceSummary(event.target.value)} maxLength={2000} required /></label>
           </>}
           <div className={styles.badgeRow}>
-            <button type="submit" className={cx(styles.btn, styles.btnPrimary)} disabled={busy || !reason.trim() || (pending === "resolve" && !decisionBody)}>{t("confirm")}</button>
+            <button type="submit" className={cx(styles.btn, styles.btnPrimary)} disabled={busy || !reason.trim() || (pending === "resolve" && !decisionBody) || (pending === "extendEvidence" && !extensionValid)}>{t("confirm")}</button>
             <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>{t("cancel")}</button>
           </div>
         </form>}

@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { adminApi } from "@/components/shell/backend";
 import {
   ConfirmDialog,
@@ -62,17 +63,20 @@ export default function AdminProvidersPage() {
 }
 
 function ProvidersContent() {
+  const t = useTranslations("adminOperations");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status");
   const status = requestedStatus && VERIFICATION_STATUSES.includes(requestedStatus) ? requestedStatus : "PENDING";
+  const [searchText, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
   const setStatus = (next: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("status", next);
     router.replace(`${pathname}?${params.toString()}`);
   };
-  const list = useAdminList<Provider>((page) => adminApi.listProviders({ status, page, size: 10 }), status);
+  const list = useAdminList<Provider>((page) => adminApi.listProviders({ status, page, size: 10, query }), `${status}:${query}`);
   const [pending, setPending] = useState<{ provider: Provider; next: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -106,6 +110,10 @@ function ProvidersContent() {
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <StatusTabs value={status} options={VERIFICATION_STATUSES} onChange={setStatus} />
+      <form onSubmit={event => { event.preventDefault(); setQuery(searchText.trim()); }} className={styles.actions} style={{ marginBottom: 12 }}>
+        <input aria-label={t("searchProviders")} placeholder={t("searchProviders")} value={searchText} onChange={event => setSearchText(event.target.value)} />
+        <button type="submit" className={styles.btn}>{t("search")}</button>
+      </form>
 
       <div className={styles.card}>
         <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />

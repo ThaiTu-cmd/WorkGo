@@ -13,3 +13,10 @@ export function resolveApiBaseUrl(env: Record<string, string | undefined>): stri
 export const API_BASE_URL = resolveApiBaseUrl({
   EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
 });
+
+export function resolveMediaUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  if (url.startsWith('/api/v1/')) return new URL(API_BASE_URL).origin + url;
+  if (url.startsWith('/medias/')) return `${API_BASE_URL}/catalog${url}`;
+  return url;
+}

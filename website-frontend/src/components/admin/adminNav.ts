@@ -46,7 +46,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     title: "Kiểm duyệt",
     items: [
       { path: "jobs", label: "Job", icon: FileCheck2 },
+      { path: "order-support", label: "Hỗ trợ Order", icon: FileCheck2 },
       { path: "reviews", label: "Review", icon: FileCheck2 },
+      { path: "reward-reviews", label: "Thưởng bất thường", icon: FileCheck2 },
       { path: "reports", label: "Report", icon: FileCheck2 },
       { path: "disputes", label: "Dispute", icon: FileCheck2 },
     ],

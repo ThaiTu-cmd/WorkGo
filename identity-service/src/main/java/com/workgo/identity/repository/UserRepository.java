@@ -38,4 +38,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Page<User> findAll(Pageable pageable);
 
+    @Query("select u from User u where lower(u.userName) like concat('%', :query, '%') " +
+            "or lower(u.email) like concat('%', :query, '%') or lower(u.firstName) like concat('%', :query, '%') " +
+            "or lower(u.lastName) like concat('%', :query, '%') or u.phone like concat('%', :query, '%')")
+    Page<User> searchForAdmin(@Param("query") String query, Pageable pageable);
+
 }

@@ -20,6 +20,7 @@ public class OrderTimerState {
     private long totalPausedSeconds;
     private boolean requiresNewDelivery;
     private boolean extensionUsed;
+    @Column(length=1000) private String extensionReason;
     private Instant notificationAckAt;
     private Instant acceptedAt;
     @ElementCollection @CollectionTable(name="order_timer_pauses",joinColumns=@JoinColumn(name="order_id"))

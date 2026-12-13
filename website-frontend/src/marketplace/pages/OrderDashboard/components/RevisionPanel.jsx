@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { orderApi, orderErrorMessage } from '../../../api/orderApi';
 import styles from './OrderFlow.module.css';
 
-export default function RevisionPanel({ order, role, onUpdated }) {
+export default function RevisionPanel({ order, role, digital, onUpdated, onOpenDispute }) {
+  const adviceTr = useTranslations('revisionAdvice');
   const [rows, setRows] = useState([]);
   const [reload, setReload] = useState(0);
   const [response, setResponse] = useState('');
@@ -24,9 +26,15 @@ export default function RevisionPanel({ order, role, onUpdated }) {
   };
   const parsedDeadline = new Date(deadline);
   const validDeadline = Number.isFinite(parsedDeadline.getTime());
+  const firstRequestAt = rows.reduce((first, row) => {
+    const time = Date.parse(row.requestedAt ?? row.createdAt ?? '');
+    return Number.isFinite(time) ? Math.min(first, time) : first;
+  }, Infinity);
+  const needsSupport = Number(digital?.revisionsUsed ?? 0) >= 3 || firstRequestAt < Date.now() - 7 * 86400000;
   return <section className={styles.panel} aria-label="Sửa lỗi trong phạm vi">
     <strong>Sửa lỗi trong phạm vi không giới hạn lượt</strong>
     <p>Thay đổi ngoài cam kết cần phụ lục. Quá 24 giờ chưa phản hồi hoặc 48 giờ chưa chốt hạn: liên hệ ADMIN hỗ trợ.</p>
+    {needsSupport && <p role="status">{adviceTr('warning')} {onOpenDispute && <button type="button" onClick={onOpenDispute}>{adviceTr('openDispute')}</button>}</p>}
     {error && <p role="alert">{error}</p>}
     <button disabled={busy} onClick={() => { setError(''); setReload(x => x + 1); }}>Tải lại</button>
     {rows.map(row => <article key={row.revisionRequestId}>

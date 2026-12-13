@@ -1,10 +1,12 @@
 import { useTranslations } from "next-intl";
+import { useLocale } from 'next-intl';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, User, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import styles from './AuthModal.module.css';
 import AuthSplitShell from '@/components/pages/auth/AuthSplitShell';
 import PasswordInput from '@/components/pages/auth/PasswordInput';
 import { validateRegisterPasswords } from '@/components/pages/auth/authValidation';
+import { phoneSchema } from '@/components/pages/auth/authValidation';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { authApi } from '../../../api/authApi';
 export default function AuthModal({
@@ -14,6 +16,7 @@ export default function AuthModal({
 }) {
   const tr = useTranslations("misc");
   const authTr = useTranslations("authUi");
+  const locale = useLocale();
   const [mode, setMode] = useState(initialMode);
   const [resetNonce, setResetNonce] = useState(0);
   const [formData, setFormData] = useState({
@@ -23,6 +26,7 @@ export default function AuthModal({
     firstName: '',
     lastName: '',
     email: '',
+    phone: '',
     role: 'CLIENT'
   });
   const [loading, setLoading] = useState(false);
@@ -62,6 +66,7 @@ export default function AuthModal({
     setFeedback(null);
     const cleanUserName = (formData.userName || '').trim();
     const cleanEmail = (formData.email || '').trim();
+    const cleanPhone = (formData.phone || '').trim();
     const cleanFirstName = (formData.firstName || '').trim();
     const cleanLastName = (formData.lastName || '').trim();
     if (mode === 'login') {
@@ -89,6 +94,12 @@ export default function AuthModal({
         });
       }
     } else {
+      const phone = phoneSchema.safeParse(cleanPhone);
+      if (!phone.success) {
+        setFeedback({ type: 'error', message: phone.error.issues[0]?.message || authTr('phoneInvalid') });
+        setLoading(false);
+        return;
+      }
       const pwErr = validateRegisterPasswords(formData.password, formData.confirmPassword);
       if (pwErr) {
         setFeedback({
@@ -105,7 +116,8 @@ export default function AuthModal({
           lastName: cleanLastName,
           userName: cleanUserName,
           password: formData.password,
-          email: cleanEmail
+          email: cleanEmail,
+          phone: phone.data
         });
         setFeedback({
           type: 'success',
@@ -186,6 +198,11 @@ export default function AuthModal({
               </div>
             </div>}
 
+          {mode === 'register' && <div className={styles.inputGroup}>
+              <label className={styles.inputLabel}>{authTr('phoneLabel')}</label>
+              <input type="tel" name="phone" required autoComplete="tel" placeholder="0901234567" value={formData.phone} onChange={handleChange} className={styles.inputField} />
+            </div>}
+
           <div className={styles.inputGroup}>
             <label className={styles.inputLabel} htmlFor="auth-modal-password">{tr("m41")}</label>
             <PasswordInput
@@ -229,6 +246,7 @@ export default function AuthModal({
 
         {/* Footer info */}
         <div className={styles.modalFooter}>
+          {mode === 'login' && <a href={`/${locale}/security-support`}>{authTr('securitySupportLink')}</a>}
           <span className={styles.helperText}>
             {mode === 'login' ? tr("m29") : tr("m30")}
             <button type="button" className={styles.switchModeBtn} onClick={switchMode}>

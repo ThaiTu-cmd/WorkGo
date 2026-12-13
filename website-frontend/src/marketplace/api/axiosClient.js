@@ -94,7 +94,7 @@ const AUTH_GUARD_PATHS = [
 ];
 
 const PUBLIC_PROVIDER_DETAIL_PATH =
-  /^\/identity\/providers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:$|\?)/i;
+  /^\/identity\/providers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:skills|portfolio))?(?:$|\?)/i;
 
 export function isAuthGuarded(url) {
   if (PUBLIC_PROVIDER_DETAIL_PATH.test(url)) return false;

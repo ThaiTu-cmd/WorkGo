@@ -37,7 +37,9 @@ type UserDraft = { firstName: string; lastName: string; email: string; phone: st
 export default function AdminUsersPage() {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
-  const list = useAdminList<User>((page) => adminApi.listUsers({ page, size: 15 }), "users");
+  const [searchText, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
+  const list = useAdminList<User>((page) => adminApi.listUsers({ page, size: 15, query }), `users:${query}`);
   const token = useAuthToken();
   const currentUserId = decodeToken(token)?.userId;
   const [selection, setSelection] = useState<AccountAction | null>(null);
@@ -91,6 +93,10 @@ export default function AdminUsersPage() {
       </PageHeader>
 
       {notice && !selection && <Notice tone={notice.tone}>{notice.message}</Notice>}
+      <form onSubmit={event => { event.preventDefault(); setQuery(searchText.trim()); }} className={styles.actions} style={{ marginBottom: 12 }}>
+        <input aria-label={t("searchUsers")} placeholder={t("searchUsers")} value={searchText} onChange={event => setSearchText(event.target.value)} />
+        <button type="submit" className={styles.btn}>{t("search")}</button>
+      </form>
       <div className={styles.card}>
         <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
         {!list.loading && !list.error && list.items.length > 0 && (

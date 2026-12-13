@@ -31,6 +31,11 @@ public class UserResponse {
     UserStatus status;
 
     String avatarUrl;
+    String bio;
+    java.time.LocalDate dateOfBirth;
+    String gender;
+    String city;
+    String languages;
 
     Instant createdAt;
 

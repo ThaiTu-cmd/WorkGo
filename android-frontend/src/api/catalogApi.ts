@@ -43,11 +43,14 @@ export const catalogApi = {
     executionType,
     minPrice,
     maxPrice,
+    providerId,
+    keyword,
+    sort,
     page = 0,
     size = 50,
-  }: { categoryId?: string; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; page?: number; size?: number } = {}) =>
+  }: { categoryId?: string; providerId?: string; keyword?: string; sort?: 'POPULAR' | 'RATING_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST'; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; page?: number; size?: number } = {}) =>
     http.get<Paged<ServiceDto>>('/catalog/services', {
-      params: { page, size, categoryId, executionType, minPrice, maxPrice },
+      params: { page, size, categoryId, providerId, keyword, sort, executionType, minPrice, maxPrice },
     }),
 
   getMyServices: (page = 0, size = 50) =>
@@ -78,6 +81,11 @@ export const catalogApi = {
   uploadImage: async (serviceId: string, uri: string, cover: boolean) => {
     const body = await imageFormData(uri);
     return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover } });
+  },
+  uploadVideo: (serviceId: string, file: { uri: string; name: string }) => {
+    const body = new FormData();
+    body.append('file', { uri: file.uri, name: file.name, type: 'video/mp4' } as unknown as Blob);
+    return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover: false } });
   },
 
   deleteMedia: (mediaId: string) => http.delete<ApiResponse<void>>(`/catalog/medias/${mediaId}`),

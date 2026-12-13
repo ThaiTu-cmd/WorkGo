@@ -25,6 +25,14 @@ export type ProviderSanction = {
 };
 export type SanctionAppeal = { id: string; sanctionId: string; status: string; submittedAt: string; reviewedAt?: string | null; decisionReason?: string | null };
 export type PrivateEvidence = { id: string; disputeId: string; originalName: string; mimeType: string; sizeBytes: number; status: string; createdAt: string };
+export type OnsiteIncident = { incidentId: string; orderId: string; disputeId: string | null;
+  incidentType: string | null; status: string; contactRequired: boolean; contactAttempts: number;
+  originalScheduledStart: string | null; effectiveScheduledStart: string | null; effectiveScheduledEnd: string | null;
+  proposedScheduledStart: string | null; proposedScheduledEnd: string | null;
+  rescheduleProposedByRole: 'CLIENT' | 'PROVIDER' | null; rescheduleStatus: string | null;
+  incidentReportedAt: string | null; conclusionStatus: string | null; version: number | null;
+  notices: { noticeId: string; actorRole: string; noticeType: string; occurredAt: string; summary: string; contactAttemptNo: number }[] };
+export type OnsiteRescheduleBody = { orderId: string; proposedStart: string; proposedEnd: string; reason: string; expectedVersion?: number | null };
 
 function reputationResult(response: ApiResponse<ReputationResponse>, providerId: string) {
   const result = response?.result;
@@ -38,6 +46,16 @@ function reputationResult(response: ApiResponse<ReputationResponse>, providerId:
 
 // trust-service endpoints via gateway (/api/v1/trust/**)
 export const trustApi = {
+  getOnsiteIncident: (orderId: string) => http.get<ApiResponse<OnsiteIncident>>(`/trust/disputes/orders/${orderId}/onsite-incident`),
+  recordOnsiteContact: (body: { orderId: string; channel: string; note: string; evidenceUrl?: string }) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/contacts', body),
+  proposeOnsiteReschedule: (body: OnsiteRescheduleBody) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/reschedule/propose', body),
+  confirmOnsiteReschedule: (body: OnsiteRescheduleBody) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/reschedule/confirm', body),
+  reportOnsiteIncident: (body: { orderId: string; incidentType: 'NO_SHOW' | 'SAFETY_HAZARD' | 'SCOPE_MISMATCH';
+    description: string; evidenceUrl?: string; locationSignal?: string; forceMajeure?: boolean }) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/incidents', body),
   // Reviews
   submitReview: (body: ReviewSubmitReq) =>
     http.post<ApiResponse<ReviewDto>>('/trust/reviews', body),

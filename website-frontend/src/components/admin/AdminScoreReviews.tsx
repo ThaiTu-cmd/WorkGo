@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import ScoreReviewHistory, { type ScoreReviewReceipt, scoreReviewLabel } from "../pages/provider/ScoreReviewHistory";
 import { Notice, PageHeader, errorMessage } from "./ui";
+import styles from "./admin.module.css";
 
 type Pending = { providerId: string; score: number; sourceVersion: number; lowScoreSince?: string };
 type Command = { expectedReputationVersion: number; outcome: ScoreReviewReceipt["outcome"]; reason: string; reference: string };
@@ -58,30 +59,30 @@ function Content() {
     finally { flight.current = false; if (mounted.current) setBusy(false); }
   }
 
-  return <section>
+  return <section className={styles.stack}>
     <PageHeader title="Xét Provider điểm 0–4" />
     <p>SUPER_ADMIN độc lập xét hồ sơ. Giữ hạn chế không cấp điểm hoặc quyền nhận việc; cấm Provider không khóa vai trò CLIENT.</p>
     {error && <Notice tone="error">{error}</Notice>}
-    <button disabled={busy || loading} onClick={() => { setError(""); void load(); }}>Tải lại hàng chờ</button>
-    {loading ? <p role="status">Đang tải…</p> : rows.length === 0 ? <p>Không có Provider chờ xét.</p> : <ul>{rows.map(row =>
-      <li key={row.providerId}><button disabled={busy || retry !== null} onClick={() => {
+    <button type="button" className={styles.btn} disabled={busy || loading} onClick={() => { setError(""); void load(); }}>Tải lại hàng chờ</button>
+    {loading ? <p role="status">Đang tải…</p> : rows.length === 0 ? <p>Không có Provider chờ xét.</p> : <ul className={`${styles.card} ${styles.cardPad} ${styles.stack}`}>{rows.map(row =>
+      <li key={row.providerId}><button type="button" className={styles.btn} disabled={busy || retry !== null} onClick={() => {
         setSelected(row); setReceipt(null); setReason(""); setReference(""); setOutcome("KEEP_RESTRICTED"); setError("");
       }}>{row.providerId} · Điểm {row.score} · Phiên bản {row.sourceVersion}</button></li>
     )}</ul>}
-    {selected && <section>
+    {selected && <section className={`${styles.card} ${styles.cardPad} ${styles.stack}`}>
       <h2>Hồ sơ {selected.providerId}</h2>
       <p>Điểm {selected.score} · Phiên bản {selected.sourceVersion} · Bắt đầu điểm thấp: {selected.lowScoreSince ? new Date(selected.lowScoreSince).toLocaleString("vi-VN") : "Chưa ghi nhận"}</p>
-      {receipt ? <p role="status">Đã ghi kết luận: {scoreReviewLabel(receipt.outcome)} · Mã {receipt.reviewId}</p> : <form onSubmit={e => { e.preventDefault(); void submit(); }}>
+      {receipt ? <p role="status">Đã ghi kết luận: {scoreReviewLabel(receipt.outcome)} · Mã {receipt.reviewId}</p> : <form className={styles.form} onSubmit={e => { e.preventDefault(); void submit(); }}>
         <fieldset disabled={busy || retry !== null}>
-          <label>Kết luận <select value={outcome} onChange={e => setOutcome(e.target.value as Command["outcome"])}>
+          <label className={styles.field}>Kết luận <select value={outcome} onChange={e => setOutcome(e.target.value as Command["outcome"])}>
             <option value="KEEP_RESTRICTED">Tiếp tục hạn chế nhận việc</option><option value="BAN_PROVIDER">Cấm hoạt động Provider</option>
           </select></label>
-          <label>Hồ sơ tham chiếu <input required maxLength={200} value={reference} onChange={e => setReference(e.target.value)} /></label>
-          <label>Lý do <textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <label className={styles.field}>Hồ sơ tham chiếu <input required maxLength={200} value={reference} onChange={e => setReference(e.target.value)} /></label>
+          <label className={styles.field}>Lý do <textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
         </fieldset>
         {retry && <p>Chưa nhận được xác nhận. Thử lại giữ nguyên quyết định để lấy biên nhận; nếu phiên bản đã đổi, tải lại hàng chờ trước khi xét lại.</p>}
-        <button disabled={busy || (!retry && (!reason.trim() || !reference.trim()))}>{busy ? "Đang ghi…" : retry ? "Thử lại cùng quyết định" : "Ghi kết luận"}</button>
-        {retry && <button type="button" disabled={busy} onClick={() => { setRetry(null); setSelected(null); void load(); }}>Đóng hồ sơ và tải lại</button>}
+        <button className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || (!retry && (!reason.trim() || !reference.trim()))}>{busy ? "Đang ghi…" : retry ? "Thử lại cùng quyết định" : "Ghi kết luận"}</button>
+        {retry && <button type="button" className={styles.btn} disabled={busy} onClick={() => { setRetry(null); setSelected(null); void load(); }}>Đóng hồ sơ và tải lại</button>}
       </form>}
       <ScoreReviewHistory providerId={selected.providerId} revision={receipt ? 1 : 0} />
     </section>}

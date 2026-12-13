@@ -8,8 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { jobApi, type ProposalSubmitRequest } from '@/api/jobApi';
 import { paymentApi } from '@/api/paymentApi';
 import { providerApi } from '@/api/providerApi';
+import { trustApi } from '@/api/trustApi';
 import { qk } from '@/api/queryKeys';
+import { useAuth } from '@/auth/AuthProvider';
+import { LoginRequired } from '@/auth/LoginRequired';
 import { formatVnd } from '@/lib/format';
+import { useT } from '@/i18n';
 import { Button, Card, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
 
 export function SubmitProposalScreen({
@@ -19,17 +23,29 @@ export function SubmitProposalScreen({
   jobId?: string;
   onSuccess?: () => void;
 } = {}) {
+  const { status, claims } = useAuth();
+  if (status === 'loading') return null;
+  if (status !== 'signedIn') return <LoginRequired edges={['top']} />;
+  return <SubmitProposalContent key={claims?.userId ?? ''} jobId={propJobId} onSuccess={onSuccess} />;
+}
+
+function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string; onSuccess?: () => void }) {
   const styles = useStyles();
+  const t = useT();
   const colors = useColors();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string }>();
   const activeJobId = propJobId || params.id || '';
+  const jobQuery = useQuery({ queryKey: qk.job(activeJobId), enabled: !!activeJobId,
+    queryFn: async () => (await jobApi.getJob(activeJobId)).result });
 
   const [bidRaw, setBidRaw] = React.useState('');
   const [durationRaw, setDurationRaw] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [terms, setTerms] = React.useState('');
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
 
   // 1. Check Wallet Debt Guard
   const walletQuery = useQuery({
@@ -41,7 +57,7 @@ export function SubmitProposalScreen({
   });
 
   const wallet = walletQuery.data;
-  const isWalletBlocked = wallet?.mayStartNewWork === false;
+  const isWalletBlocked = wallet?.mayStartNewWork === false || Number(wallet?.outstandingFee ?? 0) > 0 || Number(wallet?.balance ?? 0) < 0;
   const debtAmount = wallet?.outstandingFee ?? 0;
 
   // 2. Check Provider Profile & Sanction Guard
@@ -54,9 +70,19 @@ export function SubmitProposalScreen({
   });
 
   const profile = profileQuery.data;
+  const sanctionsQuery = useQuery({
+    queryKey: ['providerSanctions', profile?.providerProfileId],
+    enabled: Boolean(profile?.providerProfileId),
+    queryFn: async () => (await trustApi.getProviderSanctions(profile!.providerProfileId)).result,
+  });
+  const activeSanction = sanctionsQuery.data?.find((row) => !row.revokedAt && Date.parse(row.effectiveAt) <= now && (!row.expiresAt || Date.parse(row.expiresAt) > now));
   const acceptingOrders = profile ? (profile.acceptingOrders ?? profile.isAcceptingOrders) : undefined;
-  const sanctionBlockReason = !profile
+  const sanctionBlockReason = activeSanction
+    ? activeSanction.reason
+    : !profile
     ? null
+    : (profile.isFinanciallyRestricted ?? profile.financiallyRestricted) === true
+      ? t('jobs.financiallyRestricted')
     : profile.verificationStatus === 'SUSPENDED'
       ? 'Hồ sơ chuyên gia đang ở trạng thái tạm ngừng (SUSPENDED). Bạn không thể gửi đề xuất nhận việc trong thời gian này.'
       : profile.verificationStatus === 'REJECTED'
@@ -140,7 +166,8 @@ export function SubmitProposalScreen({
     isDurationValid &&
     isMessageValid &&
     !isWalletBlocked &&
-    !isSanctionBlocked;
+    !isSanctionBlocked &&
+    walletQuery.isSuccess && profileQuery.isSuccess && sanctionsQuery.isSuccess;
 
   const handleSubmit = () => {
     if (isWalletBlocked) {
@@ -164,6 +191,8 @@ export function SubmitProposalScreen({
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={styles.headerTitle}>Gửi Đề Xuất & Báo Giá</Text>
           <Text style={styles.headerSub}>Đề xuất mức giá cạnh tranh và thời gian thực hiện rõ ràng.</Text>
+          {jobQuery.data?.clientId ? <Button title={t('clientProfile.view')} variant="secondary"
+            onPress={() => router.push({ pathname: '/users/[id]', params: { id: jobQuery.data.clientId } })} /> : null}
 
           {/* Guard 1: Negative Wallet Balance Banner */}
           {isWalletBlocked ? (
@@ -190,6 +219,7 @@ export function SubmitProposalScreen({
               </Text>
             </Card>
           ) : null}
+          {(walletQuery.isError || profileQuery.isError || sanctionsQuery.isError) ? <Text style={styles.bannerDesc}>{t('jobs.proposalEligibilityUnavailable')}</Text> : null}
 
           <TextField
             label="Mức giá đề xuất (VNĐ) *"

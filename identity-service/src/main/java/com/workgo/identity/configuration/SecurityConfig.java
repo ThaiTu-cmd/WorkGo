@@ -59,9 +59,11 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         httpSecurity.authorizeHttpRequests(request ->{
             request.requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                    .requestMatchers(HttpMethod.GET, "/providers/myProfile", "/providers/*/sanctions", "/providers/*/score-reviews").authenticated()
+                    .requestMatchers(HttpMethod.GET, "/providers/myProfile/**", "/providers/*/sanctions", "/providers/*/score-reviews").authenticated()
                     .requestMatchers(HttpMethod.GET, "/providers", "/providers/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/skills", "/users/*/public-profile").permitAll()
                     .requestMatchers(HttpMethod.GET, "/provider-verifications/documents/*/content").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/profile-media/*/content").permitAll()
                     .anyRequest().authenticated();
         });
 

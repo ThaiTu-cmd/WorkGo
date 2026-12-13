@@ -31,12 +31,18 @@ type FinancePageProps = {
   onOpenTab: (tab: FinanceTab) => void;
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
   onShowToast: (message: string) => void;
+  topUpId?: string;
+  amount?: string;
+  onTrackTopUp?: (id?: string) => void;
 };
 export default function FinancePage({
   activeTab = "wallet",
   onOpenTab,
   onNavigate,
-  onShowToast
+  onShowToast,
+  topUpId,
+  amount,
+  onTrackTopUp
 }: FinancePageProps) {
   const tr = useTranslations("misc");
   // Embedded pages keep their own business logic; the three wallet keys they
@@ -81,7 +87,7 @@ export default function FinancePage({
       {/* Only one panel mounts at a time, so the visible <main> landmark stays single. */}
       <div role="tabpanel" id={`finance-panel-${activeTab}`} aria-labelledby={`finance-tab-${activeTab}`}>
         {activeTab === "wallet" && <WalletPage onNavigate={navigateWithin} onShowToast={onShowToast} />}
-        {activeTab === "deposit" && <PaymentGatewayPage onNavigate={navigateWithin} onShowToast={onShowToast} />}
+        {activeTab === "deposit" && <PaymentGatewayPage onNavigate={navigateWithin} onShowToast={onShowToast} params={{ topUpId, amount }} onTrackTopUp={onTrackTopUp} />}
         {activeTab === "payout" && <PayoutSettingsPage onNavigate={navigateWithin} onShowToast={onShowToast} />}
       </div>
     </div>;

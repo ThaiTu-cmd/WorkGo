@@ -12,6 +12,8 @@ test('SUPER_ADMIN can inspect Job but cannot open Trust moderation', () => {
   assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'jobs'), true);
   assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'disputes'), false);
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'jobs'), true);
+  assert.equal(canAccessAdminPath(token(['ADMIN']), 'reward-reviews'), true);
+  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'reward-reviews'), false);
 });
 
 test('moderation actions follow role, case ownership and decision state', () => {
@@ -20,6 +22,7 @@ test('moderation actions follow role, case ownership and decision state', () => 
   assert.deepEqual(moderationActions('disputes', { status: 'OPEN' }, ['ADMIN'], 'admin-1'), ['takeOver']);
   assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-2' }, ['ADMIN'], 'admin-1'), []);
   assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1' }, ['ADMIN'], 'admin-1'), ['requestEvidence', 'resolve']);
+  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', evidenceRequest: 'Send proof', clientEvidenceDeadline: '2026-12-13T00:00:00Z' }, ['ADMIN'], 'admin-1'), ['extendEvidence', 'resolve']);
   assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: false } }, ['ADMIN'], 'admin-1'), ['retry']);
   assert.deepEqual(moderationActions('disputes', { status: 'RESOLVED', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: false } }, ['ADMIN'], 'admin-1'), []);
   assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: true } }, ['ADMIN'], 'admin-1'), []);
@@ -39,6 +42,9 @@ test('dispute decision payload follows the backend fault and correction rules', 
   const previous = '11111111-1111-4111-8111-111111111111';
   assert.deepEqual(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: previous }), { ...base, operation: 'REJECT', branch: 'NONE', faultType: 'CORRECTION', lateCycles: 0, supersedesDecisionId: previous });
   assert.equal(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: 'bad' }), null);
+  assert.deepEqual(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: previous, seriousEvidenceError: true }), { ...base, operation: 'REJECT', branch: 'NONE', faultType: 'CORRECTION', lateCycles: 0, supersedesDecisionId: previous, seriousEvidenceError: true });
+  assert.equal(disputeDecisionBody({ ...base, operation: 'SUPPORT', caseType: 'CASH_PAYMENT' }), null);
+  assert.deepEqual(disputeDecisionBody({ ...base, operation: 'SUPPORT', caseType: 'CASH_PAYMENT', cash: { workAccepted: true, paymentReceived: false, actualReceivedAmount: 0 } }), { ...base, operation: 'SUPPORT', branch: 'PROVIDER', faultType: 'NONE', lateCycles: 0, cash: { workAccepted: true, paymentReceived: false, actualReceivedAmount: 0 } });
 });
 
 test('account edits send only changed profile fields with reason and version', () => {
@@ -81,6 +87,7 @@ test('ADMIN moderation sends version and reason to owning services', async (t) =
   await adminApi.updateReport('report-1', { status: 'RESOLVED', reason, expectedVersion: 6 });
   await adminApi.takeOverDispute('dispute-1', { reason, expectedVersion: 7 });
   await adminApi.requestDisputeEvidence('dispute-1', { reason, expectedVersion: 8 });
+  await adminApi.extendDisputeEvidence('dispute-1', { party: 'CLIENT', requestedUntil: '2026-12-14T00:00:00Z', reason, expectedVersion: 8 });
   await adminApi.resolveDispute('dispute-1', { operation: 'REFUND', branch: 'CLIENT', reason, evidenceSummary: reason, expectedVersion: 9 });
   await adminApi.retryDecision('decision-1', { reason, expectedVersion: 10 });
   assert.deepEqual(calls, [
@@ -89,6 +96,7 @@ test('ADMIN moderation sends version and reason to owning services', async (t) =
     ['PUT', '/trust/admin/reports/report-1/status', { status: 'RESOLVED', reason, expectedVersion: 6 }],
     ['POST', '/trust/admin/disputes/dispute-1/take-over', { reason, expectedVersion: 7 }],
     ['POST', '/trust/admin/disputes/dispute-1/evidence-request', { reason, expectedVersion: 8 }],
+    ['POST', '/trust/admin/disputes/dispute-1/evidence-extension', { party: 'CLIENT', requestedUntil: '2026-12-14T00:00:00Z', reason, expectedVersion: 8 }],
     ['POST', '/trust/admin/disputes/dispute-1/resolve', { operation: 'REFUND', branch: 'CLIENT', reason, evidenceSummary: reason, expectedVersion: 9 }],
     ['POST', '/trust/admin/decisions/decision-1/retry', { reason, expectedVersion: 10 }],
   ]);

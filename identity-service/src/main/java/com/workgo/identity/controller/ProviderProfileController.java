@@ -22,6 +22,52 @@ import java.util.UUID;
 public class ProviderProfileController {
 
     ProviderProfileService providerProfileService;
+    com.workgo.identity.service.ProfileShowcaseService showcase;
+
+    @GetMapping("/{providerId}/skills")
+    ApiResponse<java.util.List<com.workgo.identity.service.ProfileShowcaseService.ProviderSkillView>> getSkills(@PathVariable UUID providerId) {
+        return ApiResponse.<java.util.List<com.workgo.identity.service.ProfileShowcaseService.ProviderSkillView>>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.listProviderSkills(providerId)).build();
+    }
+
+    @PutMapping("/myProfile/skills")
+    ApiResponse<java.util.List<com.workgo.identity.service.ProfileShowcaseService.ProviderSkillView>> putSkills(
+            @RequestBody java.util.List<com.workgo.identity.service.ProfileShowcaseService.SkillSelection> selected) {
+        return ApiResponse.<java.util.List<com.workgo.identity.service.ProfileShowcaseService.ProviderSkillView>>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.replaceMySkills(selected)).build();
+    }
+
+    @GetMapping("/{providerId}/portfolio")
+    ApiResponse<java.util.List<com.workgo.identity.entity.PortfolioItem>> getPortfolio(@PathVariable UUID providerId) {
+        return ApiResponse.<java.util.List<com.workgo.identity.entity.PortfolioItem>>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.listPortfolio(providerId)).build();
+    }
+
+    @GetMapping("/myProfile/portfolio")
+    ApiResponse<java.util.List<com.workgo.identity.entity.PortfolioItem>> getMyPortfolio() {
+        return ApiResponse.<java.util.List<com.workgo.identity.entity.PortfolioItem>>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.listMyPortfolio()).build();
+    }
+
+    @PostMapping("/myProfile/portfolio")
+    ApiResponse<com.workgo.identity.entity.PortfolioItem> createPortfolio(
+            @RequestBody com.workgo.identity.service.ProfileShowcaseService.PortfolioInput input) {
+        return ApiResponse.<com.workgo.identity.entity.PortfolioItem>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.createPortfolio(input)).build();
+    }
+
+    @PutMapping("/myProfile/portfolio/{itemId}")
+    ApiResponse<com.workgo.identity.entity.PortfolioItem> updatePortfolio(@PathVariable UUID itemId,
+            @RequestBody com.workgo.identity.service.ProfileShowcaseService.PortfolioInput input) {
+        return ApiResponse.<com.workgo.identity.entity.PortfolioItem>builder()
+                .code(ErrorCode.SUCCESS.getCode()).result(showcase.updatePortfolio(itemId, input)).build();
+    }
+
+    @DeleteMapping("/myProfile/portfolio/{itemId}")
+    ApiResponse<Void> deletePortfolio(@PathVariable UUID itemId) {
+        showcase.deletePortfolio(itemId);
+        return ApiResponse.<Void>builder().code(ErrorCode.SUCCESS.getCode()).build();
+    }
 
     // dang ki lam provider
     @PostMapping
@@ -62,12 +108,13 @@ public class ProviderProfileController {
     ApiResponse<PageResponse<ProviderProfileResponse>> getProvidersByStatus(
             @RequestParam(value = "status", required = false) VerificationStatus status,
             @RequestParam(value = "page", required = false, defaultValue = "0") int page,
-            @RequestParam(value = "size", required = false, defaultValue = "10") int size
+            @RequestParam(value = "size", required = false, defaultValue = "10") int size,
+            @RequestParam(value = "query", required = false) String query
     ) {
         return ApiResponse.<PageResponse<ProviderProfileResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(providerProfileService.getProvidersByVerificationStatus(status, page, size))
+                .result(providerProfileService.getProvidersByVerificationStatus(status, page, size, query))
                 .build();
     }
 

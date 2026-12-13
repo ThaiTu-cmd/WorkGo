@@ -1,6 +1,5 @@
 "use client";
 
-// transparency badge: Mock Demo
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -33,7 +32,7 @@ export type PageProps = {
   onTrackTopUp?: (id?: string) => void;
 };
 
-type Tab = "STRIPE" | "VNPAY" | "MOMO" | "MOCK";
+type Tab = "VNPAY" | "MOMO" | "MOCK";
 
 const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000, 2000000];
 
@@ -170,7 +169,7 @@ export default function PaymentGatewayPage({
     setTopUpAmount(amount);
 
     try {
-      const gateway = tab === "STRIPE" ? "VNPAY" : tab;
+      const gateway = tab;
       const paymentMethod = "QR";
       if (attempt.current?.amount !== amount || attempt.current.gateway !== gateway) {
         attempt.current = { amount, gateway, key: newIdempotencyKey() };
@@ -204,7 +203,10 @@ export default function PaymentGatewayPage({
 
       onShowToast("Yêu cầu nạp tiền đã được khởi tạo. Đang xử lý giao dịch...");
     } catch (err: unknown) {
-      const msg = Number((err as { code?: number })?.code) === 3505 ? walletTr('topUpLimits') : paymentErrorMessage(err);
+      const code = Number((err as { code?: number })?.code);
+      const msg = code === 3505 ? walletTr('topUpLimits')
+        : code === 3301 || /not configured/i.test((err as Error)?.message ?? '') ? walletTr('gatewayUnavailable')
+        : paymentErrorMessage(err);
       setError(msg);
       onShowToast(msg);
     } finally {
@@ -255,7 +257,7 @@ export default function PaymentGatewayPage({
             lineHeight: 1.5
           }}
         >
-          <strong>{tab === 'MOCK' && MOCK_PAYMENT_ENABLED ? tr("m1273") : walletTr('topUpDescription')}</strong>
+          <strong>{walletTr('topUpDescription')}</strong>
         </div>
 
         {debtAmount > 0 ? (
@@ -438,7 +440,7 @@ export default function PaymentGatewayPage({
                 Thanh toán bảo mật qua {tab === "VNPAY" ? "VNPay" : tab === "MOMO" ? "MoMo" : "Cổng Sandbox"}
               </p>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted, #64748b)", margin: 0 }}>
-                Hỗ trợ quét mã QR, thẻ ATM nội địa 40+ ngân hàng và thẻ quốc tế Visa/Mastercard.
+                {walletTr('gatewayInstructions')}
               </p>
             </div>
 

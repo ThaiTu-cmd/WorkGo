@@ -13,7 +13,10 @@ export function moderationActions(section, item, roles, userId) {
   if (item.status === 'OPEN' && !item.assignedAdminId) return ['takeOver'];
   if (item.assignedAdminId !== userId) return [];
   if (item.status === 'UNDER_REVIEW' && !item.decisionId) {
-    return item.evidenceRequest ? ['resolve'] : ['requestEvidence', 'resolve'];
+    return item.evidenceRequest ? [
+      ...((item.clientEvidenceDeadline && !item.clientExtensionUsed) || (item.providerEvidenceDeadline && !item.providerExtensionUsed) ? ['extendEvidence'] : []),
+      'resolve',
+    ] : ['requestEvidence', 'resolve'];
   }
   const decision = item.decision;
   if (item.status === 'UNDER_REVIEW' && decision?.executionStatus === 'NEEDS_RECONCILIATION' && !decision.terminalConflict) return ['retry'];
@@ -33,6 +36,7 @@ export function disputeDecisionBody(form) {
   const lateCycles = faultType === 'LATE' ? Number(form.lateCycles) : 0;
   const supersedesDecisionId = form.supersedesDecisionId?.trim();
   const cash = form.cash;
+  const supportCase = ['CASH_PAYMENT', 'POST_PAYMENT'].includes(form.caseType);
   const cashValid =
     !cash ||
     (typeof cash.workAccepted === 'boolean' &&
@@ -42,6 +46,9 @@ export function disputeDecisionBody(form) {
   if (!reason || reason.length > 1000 || !evidenceSummary || evidenceSummary.length > 2000
     || !Number.isInteger(form.expectedVersion) || form.expectedVersion < 0
     || !['REJECT', 'RELEASE', 'REFUND', 'SUPPORT'].includes(operation)
+    || supportCase && !['REJECT', 'SUPPORT'].includes(operation)
+    || !supportCase && operation === 'SUPPORT'
+    || form.caseType === 'CASH_PAYMENT' && operation === 'SUPPORT' && !cash
     || operation === 'REFUND' && !['CLIENT', 'PROVIDER'].includes(branch)
     || operation === 'SUPPORT' && !['NONE', 'CLIENT', 'PROVIDER'].includes(branch)
     || !['NONE', 'LATE', 'ABANDONMENT', 'CAPABILITY', 'CORRECTION'].includes(faultType)
@@ -52,5 +59,6 @@ export function disputeDecisionBody(form) {
     return null;
   return { reason, evidenceSummary, expectedVersion: form.expectedVersion, operation, branch, faultType, lateCycles,
     ...(faultType === 'CORRECTION' ? { supersedesDecisionId } : {}),
+    ...(faultType === 'CORRECTION' && form.seriousEvidenceError ? { seriousEvidenceError: true } : {}),
     ...(cash ? { cash: { workAccepted: cash.workAccepted, paymentReceived: cash.paymentReceived, actualReceivedAmount: Number(cash.actualReceivedAmount) } } : {}) };
 }

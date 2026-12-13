@@ -11,6 +11,20 @@ const newIdempotencyKey = () => {
 
 // order-service endpoints via gateway (/api/v1/order/**).
 export const orderApi = {
+  listPreviews: (id) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/previews`),
+  getPreview: (id, previewId) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/previews/${encodeURIComponent(previewId)}`),
+  requestPreview: (id, body) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/previews`, body),
+  commandPreview: (id, previewId, body) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/previews/${encodeURIComponent(previewId)}/commands`, body),
+  createPreviewRoom: (id, previewId, expectedVersion) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/previews/${encodeURIComponent(previewId)}/room`, { expectedVersion }),
+  reconcilePreviewRoom: (id, previewId, expectedVersion, spaceName) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/previews/${encodeURIComponent(previewId)}/room/reconcile`, { expectedVersion, spaceName }),
+  startMeetAuthorization: () => axiosClient.post('/order/meet/authorization'),
+  completeMeetAuthorization: (state, code) => axiosClient.post('/order/meet/authorization/complete', { state, code }),
+  disconnectMeetAuthorization: () => axiosClient.delete('/order/meet/authorization'),
+  getTimer: (id) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/timer`),
+  extendTimer: (id, expectedVersion, reason) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/timer/extension`, { expectedVersion, reason }),
+  getLateness: (id) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/lateness`),
+  submitLateProgress: (id, body) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/lateness/progress`, body),
+  submitLateExplanation: (id, body) => axiosClient.post(`/order/orders/${encodeURIComponent(id)}/lateness/explanation`, body),
   getRewardQuote: (body) => axiosClient.post('/order/orders/reward-quote',body),
   getAmendmentRewardQuote: (id,amendmentId) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/amendments/${encodeURIComponent(amendmentId)}/reward-quote`),
   getOrderRewardQuote: (id) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/reward-quote`),

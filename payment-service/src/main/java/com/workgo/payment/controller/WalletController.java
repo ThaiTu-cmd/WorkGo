@@ -1,6 +1,9 @@
 package com.workgo.payment.controller;
 
 import com.workgo.payment.dto.ApiResponse;
+import com.workgo.payment.dto.PageResponse;
+import com.workgo.payment.dto.response.WalletLedgerEntryResponse;
+import com.workgo.payment.service.wallet.WalletLedgerQueryService;
 import com.workgo.payment.dto.request.PayoutCreationRequest;
 import com.workgo.payment.dto.request.TopUpCreationRequest;
 import com.workgo.payment.dto.response.EscrowAccountResponse;
@@ -32,6 +35,15 @@ public class WalletController {
     WalletOrderPaymentService walletOrderPaymentService;
     FeeAssessmentService feeAssessmentService;
     PayoutService payoutService;
+    WalletLedgerQueryService walletLedgerQueryService;
+
+    @GetMapping("/ledger")
+    ApiResponse<PageResponse<WalletLedgerEntryResponse>> getMyLedger(
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.<PageResponse<WalletLedgerEntryResponse>>builder()
+                .code(ErrorCode.SUCCESS.getCode()).message(ErrorCode.SUCCESS.getMessage())
+                .result(walletLedgerQueryService.myLedger(page, size)).build();
+    }
 
     @GetMapping
     ApiResponse<WalletResponse> getMyWallet(){

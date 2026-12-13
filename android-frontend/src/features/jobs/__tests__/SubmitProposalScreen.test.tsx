@@ -5,8 +5,12 @@ import * as React from 'react';
 import { jobApi } from '@/api/jobApi';
 import { paymentApi } from '@/api/paymentApi';
 import { providerApi } from '@/api/providerApi';
+import { trustApi } from '@/api/trustApi';
 
 import { SubmitProposalScreen } from '../SubmitProposalScreen';
+
+let mockAuthStatus = 'signedIn';
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockAuthStatus, claims: mockAuthStatus === 'signedIn' ? { userId: 'provider-1' } : null }) }));
 
 jest.mock('@/api/jobApi', () => ({
   jobApi: {
@@ -27,6 +31,7 @@ jest.mock('@/api/providerApi', () => ({
     getMyProfile: jest.fn(),
   },
 }));
+jest.mock('@/api/trustApi', () => ({ trustApi: { getProviderSanctions: jest.fn() } }));
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
@@ -35,7 +40,18 @@ jest.mock('expo-router', () => ({
 
 describe('SubmitProposalScreen', () => {
   beforeEach(() => {
+    mockAuthStatus = 'signedIn';
     jest.clearAllMocks();
+    (trustApi.getProviderSanctions as jest.Mock).mockResolvedValue({ code: 1000, result: [] });
+  });
+
+  test('guest cannot start proposal queries', async () => {
+    mockAuthStatus = 'signedOut';
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(<QueryClientProvider client={client}><SubmitProposalScreen jobId="job-1" /></QueryClientProvider>);
+    expect(screen.getByText('Bạn chưa đăng nhập')).toBeTruthy();
+    expect(paymentApi.getWallet).not.toHaveBeenCalled();
+    expect(providerApi.getMyProfile).not.toHaveBeenCalled();
   });
 
   test('blocks when provider has wallet debt', async () => {
@@ -43,7 +59,7 @@ describe('SubmitProposalScreen', () => {
       result: { balance: 0, outstandingFee: 150000, mayStartNewWork: false, currency: 'VND' },
     });
     (providerApi.getMyProfile as jest.Mock).mockResolvedValue({
-      result: { verificationStatus: 'VERIFIED' },
+      result: { providerProfileId: 'provider-1', verificationStatus: 'VERIFIED' },
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -63,7 +79,7 @@ describe('SubmitProposalScreen', () => {
       result: { balance: 500000, outstandingFee: 0, mayStartNewWork: true, currency: 'VND' },
     });
     (providerApi.getMyProfile as jest.Mock).mockResolvedValue({
-      result: { verificationStatus: 'VERIFIED' },
+      result: { providerProfileId: 'provider-1', verificationStatus: 'VERIFIED' },
     });
     (jobApi.applyJob as jest.Mock).mockResolvedValue({
       result: { applicationId: 'app-1' },

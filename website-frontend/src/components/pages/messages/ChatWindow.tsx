@@ -2,11 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Package, Paperclip, Store } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Package, Paperclip, ShieldAlert, Store } from "lucide-react";
 import { ME } from "../../shell/backend";
 import MessageComposer from "./MessageComposer";
 import { avatarColor, formatDay, formatTime, initialOf, ORDER_STATUS_LABEL, ROLE_LABEL } from "./format";
-import type { ChatMessage, ConversationView } from "./types";
+import type { ChatAttachment, ChatMessage, ConversationView } from "./types";
 import styles from "./MessagesPage.module.css";
 type Props = {
   conversation: ConversationView;
@@ -14,8 +14,10 @@ type Props = {
   hasOlder: boolean;
   onLoadOlder: () => Promise<unknown>;
   onBack: () => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, file: File | null) => Promise<boolean>;
   onResend: (message: ChatMessage) => void;
+  onDownload: (file: ChatAttachment) => Promise<void>;
+  onReport: (message: ChatMessage, reason: string) => Promise<boolean>;
   onOpenContext: () => void;
 };
 export default function ChatWindow({
@@ -26,11 +28,19 @@ export default function ChatWindow({
   onBack,
   onSend,
   onResend,
+  onDownload,
+  onReport,
   onOpenContext
 }: Props) {
   const tr = useTranslations("misc");
+  const chatTr = useTranslations("communication");
+  const reportTr = useTranslations("chatReports");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
   const ctx = conversation.context;
   const canOpenContext = ctx ? ctx.type === "order" || Boolean(ctx.id) : false;
 
@@ -118,15 +128,36 @@ export default function ChatWindow({
               <div className={mine ? `${styles.msgRow} ${styles.msgRowMine}` : styles.msgRow}>
                 <div className={bubbleClass}>
                   {m.text && <p className={styles.bubbleText}>{m.text}</p>}
-                  {m.attachments?.map((name, j) => <span key={`${name}-${j}`} className={styles.attachment}>
-                      <Paperclip size={13} aria-hidden="true" /> {name}
-                    </span>)}
+                  {m.attachments?.map((file) => <button key={file.id} type="button" className={styles.attachment} disabled={m.pending || m.failed || downloading !== null} onClick={() => {
+                    setDownloading(file.id);
+                    onDownload(file).finally(() => setDownloading(null));
+                  }}>
+                      <Paperclip size={13} aria-hidden="true" /> {downloading === file.id ? chatTr("downloading") : file.fileName || chatTr("attachment")}
+                    </button>)}
                   <span className={styles.meta}>
                     <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
                     {mine && (m.failed ? <AlertCircle size={14} aria-hidden="true" /> : m.pending ? <Clock size={14} aria-label={tr("m1771")} /> : m.seen ? <CheckCheck size={14} aria-label={tr("m1226")} /> : <Check size={14} aria-label={tr("m1227")} />)}
                   </span>
+                  {!mine && !m.pending && !m.failed && <button type="button" className={styles.reportMessage}
+                    onClick={() => { setReportingId(m.id); setReportReason(""); }}>
+                    <ShieldAlert size={13} aria-hidden="true" /> {reportTr("report")}
+                  </button>}
                 </div>
               </div>
+              {reportingId === m.id && <form className={styles.reportForm} onSubmit={e => {
+                e.preventDefault();
+                if (reportBusy || reportReason.trim().length < 20) return;
+                setReportBusy(true);
+                void onReport(m, reportReason.trim()).then(ok => {
+                  if (ok) { setReportingId(null); setReportReason(""); }
+                }).finally(() => setReportBusy(false));
+              }}>
+                <input aria-label={reportTr("reason")} placeholder={reportTr("reason")}
+                  value={reportReason} minLength={20} maxLength={150} required disabled={reportBusy}
+                  onChange={e => setReportReason(e.target.value)} />
+                <button type="submit" disabled={reportBusy || reportReason.trim().length < 20}>{reportTr("submit")}</button>
+                <button type="button" disabled={reportBusy} onClick={() => setReportingId(null)}>{reportTr("cancel")}</button>
+              </form>}
               {m.failed && <button type="button" className={styles.failedNote} onClick={() => onResend(m)}>
                   {tr("m1772")}
                 </button>}
@@ -135,6 +166,7 @@ export default function ChatWindow({
       })}
       </div>
 
-      <MessageComposer key={conversation.id} onSend={onSend} />
+      {conversation.status !== "ACTIVE" && <p className={styles.closedNotice}>{chatTr("closed")}</p>}
+      <MessageComposer key={conversation.id} onSend={onSend} disabled={conversation.status !== "ACTIVE"} />
     </section>;
 }

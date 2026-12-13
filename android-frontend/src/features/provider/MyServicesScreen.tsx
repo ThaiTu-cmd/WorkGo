@@ -1,8 +1,11 @@
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { Alert, Text, View } from 'react-native';
 
 import type { RowStatus } from '@/api/adapters';
+import { paymentApi } from '@/api/paymentApi';
+import { qk } from '@/api/queryKeys';
 import { catalogErrorMessage, errorMessage } from '@/api/errors';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
@@ -33,6 +36,9 @@ export function MyServicesScreen() {
   const signedIn = useRequireAuth();
   const router = useRouter();
   const services = useMyServices(signedIn);
+  const wallet = useQuery({ queryKey: qk.wallet(), enabled: signedIn,
+    queryFn: async () => (await paymentApi.getWallet()).result });
+  const debt = Number(wallet.data?.outstandingFee ?? 0);
   const setStatus = useSetServiceStatus();
   const remove = useDeleteService();
   const [tab, setTab] = React.useState<RowStatus | 'ALL'>('ALL');
@@ -51,6 +57,10 @@ export function MyServicesScreen() {
 
   return (
     <Screen edges={['bottom']} onRefresh={() => void services.refetch()} refreshing={services.isRefetching}>
+      {(debt > 0 || wallet.data?.mayStartNewWork === false) && <Card>
+        <Text>{t('providerDebt.banner', { p0: formatVnd(debt) })}</Text>
+        <Button title={t('providerDebt.top_up')} variant="secondary" onPress={() => router.push({ pathname: '/payment/topup', params: debt > 0 ? { amount: String(debt) } : {} })} />
+      </Card>}
       <View style={styles.stats}>
         <Stat label={t('myServicesScreen.dich_vu')} value={services.data?.length ?? 0} />
         <Stat label={t('myServicesScreen.dang_ban')} value={(services.data ?? []).filter((r) => r.status === 'ACTIVE').length} />

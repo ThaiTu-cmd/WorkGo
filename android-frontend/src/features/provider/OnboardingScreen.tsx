@@ -12,10 +12,18 @@ import { useRequireAuth } from '@/auth/useRequireAuth';
 import { Badge, Button, Card, Chip, ErrorState, font, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
 
 import { useCreateProviderProfile, useMyProviderProfile } from './hooks';
-import { verificationApi } from '@/api/verificationApi';
+import { verificationApi, type VerificationDocumentDto, type VerificationSubmitBody } from '@/api/verificationApi';
 import { providerApi } from '@/api/providerApi';
 import { qk } from '@/api/queryKeys';
 import { translate, useT } from '@/i18n';
+import { saveSignedFile } from '@/lib/signedFile';
+
+const KYC_TYPES: { type: VerificationSubmitBody['verificationType']; label: 'kyc.identity' | 'kyc.business' | 'kyc.tax' | 'kyc.certificate'; prefix: string }[] = [
+  { type: 'IDENTITY_CARD', label: 'kyc.identity', prefix: 'CCCD' },
+  { type: 'BUSINESS_LICENSE', label: 'kyc.business', prefix: 'GPKD' },
+  { type: 'TAX_CODE', label: 'kyc.tax', prefix: 'MST' },
+  { type: 'PROFESSIONAL_CERT', label: 'kyc.certificate', prefix: 'CERT' },
+];
 
 const STATUS_TEXT: Record<string, { label: string; hint: string; tone: 'warning' | 'success' | 'danger' }> = {
   PENDING: {
@@ -48,11 +56,16 @@ const STATUS_TEXT: Record<string, { label: string; hint: string; tone: 'warning'
 };
 
 export function OnboardingScreen() {
+  const { claims } = useAuth();
+  return <OnboardingContent key={claims?.userId ?? 'guest'} />;
+}
+
+function OnboardingContent() {
   const t = useT();
   const styles = useStyles();
   const signedIn = useRequireAuth();
   const router = useRouter();
-  const { claims, refresh } = useAuth();
+  const { claims, refresh, token } = useAuth();
   const queryClient = useQueryClient();
   const profile = useMyProviderProfile(signedIn);
   const create = useCreateProviderProfile();
@@ -60,7 +73,13 @@ export function OnboardingScreen() {
   const [businessName, setBusinessName] = React.useState('');
   const [bio, setBio] = React.useState('');
   const [cccdNumber, setCccdNumber] = React.useState('');
-  const [kycFiles, setKycFiles] = React.useState<Array<{ uri: string; name: string; type: string }>>([]);
+  const [verificationType, setVerificationType] = React.useState<VerificationSubmitBody['verificationType']>('IDENTITY_CARD');
+  const [kycFiles, setKycFiles] = React.useState<{ uri: string; name: string; type: string }[]>([]);
+  const [documentsById, setDocumentsById] = React.useState<Record<string, VerificationDocumentDto[]>>({});
+  const [uploadingId, setUploadingId] = React.useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const tokenRef = React.useRef(token);
+  React.useEffect(() => { tokenRef.current = token; }, [token]);
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
@@ -83,29 +102,69 @@ export function OnboardingScreen() {
     enabled: signedIn && Boolean(profile.data),
     queryFn: async () => (await verificationApi.getMy(0, 20)).result.data,
   });
+  React.useEffect(() => {
+    if (!verifications.data) return;
+    let active = true;
+    void Promise.all(verifications.data.map(async row => {
+      try { return [row.providerVerificationId, (await verificationApi.listDocuments(row.providerVerificationId)).result] as const; }
+      catch { return [row.providerVerificationId, []] as const; }
+    })).then(entries => { if (active) setDocumentsById(Object.fromEntries(entries)); });
+    return () => { active = false; };
+  }, [verifications.data]);
+  const uploadPending = async (verificationId: string, files: typeof kycFiles) => {
+    if (files.length + (documentsById[verificationId]?.length ?? 0) > 5) throw new Error(t('kyc.file_limit'));
+    setUploadingId(verificationId);
+    const failed = [];
+    try {
+      for (const file of files) {
+        try { await verificationApi.uploadDocument(verificationId, file); }
+        catch { failed.push(file); }
+      }
+      setKycFiles(failed);
+      setError(failed.length ? t('kyc.upload_failed') : null);
+      const response = await verificationApi.listDocuments(verificationId);
+      setDocumentsById(prev => ({ ...prev, [verificationId]: response.result }));
+      return failed.length === 0;
+    } finally { setUploadingId(null); }
+  };
+  const downloadDocument = async (verificationId: string, doc: VerificationDocumentDto) => {
+    if (!token) return;
+    const id = doc.verificationDocumentId || doc.id;
+    if (!id) return;
+    setDownloadingId(id);
+    try {
+      const { result } = await verificationApi.getDownloadUrl(verificationId, id);
+      await saveSignedFile({
+        path: `/identity${result.url}`,
+        expectedPath: `/identity/provider-verifications/documents/${id}/content`,
+        fileName: doc.originalName, mimeType: doc.mimeType, token,
+        isCurrent: () => tokenRef.current === token,
+      });
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setDownloadingId(null); }
+  };
   const submitVerification = useMutation({
     mutationFn: async (number: string) => {
-      const created = await verificationApi.submit({ verificationType: 'IDENTITY_CARD', documentType: `CCCD: ${number}` });
+      const prefix = KYC_TYPES.find(item => item.type === verificationType)!.prefix;
+      const created = await verificationApi.submit({ verificationType, documentType: `${prefix}: ${number}` });
       const verificationId = created.result?.providerVerificationId;
-      if (verificationId && kycFiles.length > 0 && verificationApi.uploadDocument) {
-        for (const file of kycFiles) {
-          await verificationApi.uploadDocument(verificationId, file);
-        }
-      }
+      if (!verificationId) throw new Error(t('kyc.upload_failed'));
+      await verifications.refetch();
+      if (kycFiles.length > 0) await uploadPending(verificationId, kycFiles);
       return created;
     },
-    onSuccess: () => { setCccdNumber(''); setKycFiles([]); setError(null); void verifications.refetch(); },
-    onError: (err) => setError(errorMessage(err)),
+    onSuccess: () => { setCccdNumber(''); void verifications.refetch(); },
+    onError: (err) => { setError(errorMessage(err)); void verifications.refetch(); },
   });
   const pickKycFiles = async () => {
     try {
       const sel = await getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] });
       if (sel.canceled) return;
-      const assets = sel.assets.slice(0, 5).map((a) => ({ uri: a.uri, name: a.name, type: a.mimeType ?? 'image/jpeg' }));
-      if (sel.assets.some((a) => (a.size ?? 0) > 10 * 1024 * 1024)) {
-        setError('Mỗi tệp tài liệu xác minh tối đa 10 MB.');
+      if (sel.assets.length > 5 || sel.assets.some((a) => (a.size ?? 0) > 10 * 1024 * 1024)) {
+        setError(t('kyc.file_limit'));
         return;
       }
+      const assets = sel.assets.map((a) => ({ uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' }));
       setKycFiles(assets);
       setError(null);
     } catch (err) {
@@ -143,7 +202,9 @@ export function OnboardingScreen() {
     const verified = profile.data.verificationStatus === 'VERIFIED' || records.some((row) => row.verificationStatus === 'VERIFIED');
     const submitExisting = () => {
       const number = cccdNumber.trim();
-      if (!/^\d{9,12}$/.test(number)) { setError(t('onboardingScreen.invalid_document_number')); return; }
+      if (number.length < 8 || number.length > 20 || (verificationType === 'IDENTITY_CARD' && !/^\d{9,12}$/.test(number))) {
+        setError(t('onboardingScreen.invalid_document_number')); return;
+      }
       setError(null);
       void submitVerification.mutateAsync(number).catch(() => undefined);
     };
@@ -184,11 +245,28 @@ export function OnboardingScreen() {
             <View key={row.providerVerificationId} style={styles.record}>
               <Text>{row.documentType?.split(':')[0] || 'CCCD'} · {STATUS_TEXT[row.verificationStatus]?.label ?? row.verificationStatus}</Text>
               {row.submittedAt ? <Text style={styles.muted}>{row.submittedAt.slice(0, 10)}</Text> : null}
+              <Text style={styles.muted}>{t('kyc.submitted_files')}</Text>
+              {(documentsById[row.providerVerificationId] ?? []).map(doc => (
+                <Button key={doc.verificationDocumentId} title={`${t('kyc.download')}: ${doc.originalName}`}
+                  variant="secondary" loading={downloadingId === doc.verificationDocumentId}
+                  onPress={() => void downloadDocument(row.providerVerificationId, doc)} />
+              ))}
+              {row.verificationStatus === 'PENDING' ? <>
+                <Button title={t('kyc.pick_files')} variant="secondary" onPress={() => void pickKycFiles()} />
+                {kycFiles.map((file, index) => <Text key={`${file.uri}-${index}`} style={styles.muted}>{file.name}</Text>)}
+                {kycFiles.length > 0 ? <Button title={t('kyc.retry')} loading={uploadingId === row.providerVerificationId}
+                  onPress={() => void uploadPending(row.providerVerificationId, kycFiles).catch(err => setError(errorMessage(err)))} /> : null}
+                <Button title={t('kyc.withdraw')} variant="secondary" onPress={() => void verificationApi.remove(row.providerVerificationId)
+                  .then(() => verifications.refetch()).catch(err => setError(errorMessage(err)))} />
+              </> : null}
             </View>
           ))}
           {verifications.isSuccess && !pending && !verified ? <>
-            <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
-            <Button title="Chọn ảnh/PDF giấy tờ (tuỳ chọn)" variant="secondary" onPress={() => void pickKycFiles()} />
+            <View style={styles.row}>{KYC_TYPES.map(item => <Chip key={item.type} label={t(item.label)}
+              selected={verificationType === item.type} onPress={() => setVerificationType(item.type)} />)}</View>
+            <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber}
+              keyboardType={verificationType === 'IDENTITY_CARD' ? 'number-pad' : 'default'} />
+            <Button title={t('kyc.pick_files')} variant="secondary" onPress={() => void pickKycFiles()} />
             {kycFiles.map((f, i) => <Text key={`${f.uri}-${i}`} style={styles.muted}>{f.name}</Text>)}
             <Button title={t('onboardingScreen.submit_verification')} loading={submitVerification.isPending} onPress={submitExisting} />
           </> : null}
@@ -208,7 +286,9 @@ export function OnboardingScreen() {
     if (businessName.trim().length < 2) return setError(t('onboardingScreen.vui_long_nhap_ten_hien'));
     if (bio.trim().length < 20) return setError(t('onboardingScreen.gioi_thieu_toi_thieu_20'));
     const cleanCccd = cccdNumber.trim();
-    if (cleanCccd && !/^\d{9,12}$/.test(cleanCccd)) return setError(t('onboardingScreen.invalid_document_number'));
+    if (cleanCccd && (cleanCccd.length < 8 || cleanCccd.length > 20 ||
+        (verificationType === 'IDENTITY_CARD' && !/^\d{9,12}$/.test(cleanCccd))))
+      return setError(t('onboardingScreen.invalid_document_number'));
     try {
       await create.mutateAsync({ providerType, businessName: businessName.trim(), bio: bio.trim() });
       if (cleanCccd) {
@@ -233,8 +313,11 @@ export function OnboardingScreen() {
       </View>
       <TextField label={t('onboardingScreen.ten_hien_thi')} value={businessName} onChangeText={setBusinessName} />
       <TextField label={t('onboardingScreen.gioi_thieu')} value={bio} onChangeText={setBio} multiline style={styles.multiline} />
-      <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" />
-      <Button title="Chọn ảnh/PDF giấy tờ (tuỳ chọn)" variant="secondary" onPress={() => void pickKycFiles()} />
+      <View style={styles.row}>{KYC_TYPES.map(item => <Chip key={item.type} label={t(item.label)}
+        selected={verificationType === item.type} onPress={() => setVerificationType(item.type)} />)}</View>
+      <TextField label={t('onboardingScreen.document_number')} value={cccdNumber} onChangeText={setCccdNumber}
+        keyboardType={verificationType === 'IDENTITY_CARD' ? 'number-pad' : 'default'} />
+      <Button title={t('kyc.pick_files')} variant="secondary" onPress={() => void pickKycFiles()} />
       {kycFiles.map((f, i) => <Text key={`${f.uri}-${i}`} style={styles.muted}>{f.name}</Text>)}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button title={t('onboardingScreen.gui_ho_so')} loading={create.isPending} onPress={() => void submit()} />
@@ -245,7 +328,7 @@ export function OnboardingScreen() {
 const useStyles = makeStyles((colors) => ({
   title: { fontSize: font.title + 2, fontWeight: '700', color: colors.text },
   muted: { fontSize: font.body, color: colors.muted },
-  row: { flexDirection: 'row', gap: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   multiline: { minHeight: 100, textAlignVertical: 'top', paddingTop: spacing.sm },
   record: { gap: spacing.xs, paddingVertical: spacing.sm },
   error: { fontSize: font.body, color: colors.danger },

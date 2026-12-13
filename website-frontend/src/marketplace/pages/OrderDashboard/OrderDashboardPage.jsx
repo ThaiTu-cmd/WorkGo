@@ -11,6 +11,9 @@ import OrderAgreementPanel from './components/OrderAgreementPanel';
 import OrderInputPanel from './components/OrderInputPanel';
 import RevisionPanel from './components/RevisionPanel';
 import EscrowPanel from './components/EscrowPanel';
+import OrderTimerAndLatenessPanel from './components/OrderTimerAndLatenessPanel';
+import LivePreviewPanel from './components/LivePreviewPanel';
+import OnsiteIncidentPanel from './components/OnsiteIncidentPanel';
 import { CheckinCode, CheckinDialog, DeliveryDialog, RequirementsDialog, RevisionDialog } from './components/OrderFlowDialogs';
 import flowStyles from './components/OrderFlow.module.css';
 import { useOrderExecution } from '../../hooks/useOrderExecution';
@@ -310,13 +313,14 @@ function CashOrderPanel({ order, onsite, role, onUpdated }) {
   useEffect(()=>{let alive=true;paymentApi.getCashReturn(order.orderId).then(r=>{if(alive){setCashReturn(r);setReturnError('');}}).catch(e=>{if(alive){setCashReturn(null);setReturnError(e?.status===404?'':orderErrorMessage(e));}});return()=>{alive=false;};},[order.orderId,order.orderStatus]);
   const tr = useTranslations('misc');
   const t = useTranslations('orderWorkspace');
+  const cashTr = useTranslations('cashFlow');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const orderActive = ['IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) || order.orderStatus==='COMPLETED'&&order.paymentStatus==='CASH_ON_SITE';
   const mayConfirm = onsite && orderActive && role === 'PROVIDER' && !onsite.cashReceivedAt;
   const mayAccept = onsite && order.orderStatus === 'DELIVERED' && role === 'CLIENT' && onsite.status === 'SERVICE_DONE';
   const submit = async () => {
-    if (busy || mayConfirm&&!cashAmountValid || !window.confirm(mayConfirm ? `Xác nhận thực nhận ${formatMoney(Number(cashAmount))}?` : tr('m841'))) return;
+    if (busy || mayConfirm&&!cashAmountValid || !window.confirm(mayConfirm ? cashTr('confirmReceived', { p0: formatPrice(Number(cashAmount)) }) : tr('m841'))) return;
     setBusy(true);
     setError('');
     try {
@@ -334,18 +338,18 @@ function CashOrderPanel({ order, onsite, role, onUpdated }) {
   };
   return <section className={flowStyles.panel} aria-label={t('cashOnSite')}>
     <strong className={flowStyles.panelTitle}>{t('cashOnSite')}</strong>
-    {cashReturn&&<div><p>Phí hủy đã ghi sổ: {cashReturn.feeAmount} VND · Tiền mặt cần hoàn trực tiếp: {cashReturn.cashReturnDue} VND · {cashReturn.status}</p>
-      {role==='CLIENT'&&cashReturn.status==='AWAITING_CASH_RETURN'&&<button disabled={busy} onClick={async()=>{if(busy)return;setBusy(true);try{const r=await paymentApi.confirmCashReturn(cashReturn.decisionId,cashReturn.cashReturnDue);if(r?.decisionId!==cashReturn.decisionId||r?.status!=='COMPLETED'||Number(r.cashReturnDue)!==Number(cashReturn.cashReturnDue))throw new Error('Cash return acknowledgement mismatch');setCashReturn(r);setError('');onUpdated();}catch(e){setError(orderErrorMessage(e));}finally{setBusy(false);}}}>Tôi xác nhận đã nhận đủ tiền mặt hoàn lại</button>}</div>}
-    <p className={flowStyles.note}>Nghiệm thu công việc: {onsite?.clientAcceptedAt?'Đã nghiệm thu':'Đang chờ'} · Khách khai đã trả: {onsite?.clientCashPaidAt?'Đã ghi nhận':'Chưa ghi nhận'} · Phí: {order.paymentStatus==='CASH_SETTLED'?'Đã ghi sổ':'Chờ receipt'}</p>
-    {(mayConfirm||role==='CLIENT'&&orderActive&&!onsite?.clientCashPaidAt)&&<label>{role==='PROVIDER'?'Số tiền thực nhận (VND)':'Số tiền khách khai đã trả (VND)'}<input inputMode="numeric" value={cashAmount} onChange={e=>setCashAmount(e.target.value)} /></label>}
-    <p>Khách khai đã trả: {onsite?.clientCashPaidAmount!=null?formatMoney(Number(onsite.clientCashPaidAmount)):'Chưa ghi nhận'} · Provider thực nhận: {onsite?.actualReceivedAmount!=null?formatMoney(Number(onsite.actualReceivedAmount)):'Chưa ghi nhận'}</p>
+    {cashReturn&&<div><p>{cashTr('returnSummary', { p0: formatPrice(cashReturn.feeAmount), p1: formatPrice(cashReturn.cashReturnDue), p2: cashReturn.status })}</p>
+      {role==='CLIENT'&&cashReturn.status==='AWAITING_CASH_RETURN'&&<button type="button" disabled={busy} onClick={async()=>{if(busy)return;setBusy(true);try{const r=await paymentApi.confirmCashReturn(cashReturn.decisionId,cashReturn.cashReturnDue);if(r?.decisionId!==cashReturn.decisionId||r?.status!=='COMPLETED'||Number(r.cashReturnDue)!==Number(cashReturn.cashReturnDue))throw new Error(cashTr('receiptMismatch'));setCashReturn(r);setError('');onUpdated();}catch(e){setError(orderErrorMessage(e));}finally{setBusy(false);}}}>{cashTr('confirmReturn')}</button>}</div>}
+    <p className={flowStyles.note}>{cashTr('status', { p0: onsite?.clientAcceptedAt?cashTr('accepted'):cashTr('pending'), p1: onsite?.clientCashPaidAt?cashTr('recorded'):cashTr('unrecorded'), p2: order.paymentStatus==='CASH_SETTLED'?cashTr('recorded'):cashTr('pending') })}</p>
+    {(mayConfirm||role==='CLIENT'&&orderActive&&!onsite?.clientCashPaidAt)&&<label>{cashTr(role==='PROVIDER'?'receivedAmount':'paidAmount')}<input inputMode="numeric" value={cashAmount} onChange={e=>setCashAmount(e.target.value)} /></label>}
+    <p>{cashTr('amounts', { p0: onsite?.clientCashPaidAmount!=null?formatPrice(Number(onsite.clientCashPaidAmount)):cashTr('unrecorded'), p1: onsite?.actualReceivedAmount!=null?formatPrice(Number(onsite.actualReceivedAmount)):cashTr('unrecorded') })}</p>
     {returnError&&<p role="alert">{returnError}</p>}
-    {role==='CLIENT'&&orderActive&&!onsite?.clientCashPaidAt&&<button type="button" disabled={busy||!cashAmountValid} onClick={async()=>{if(busy)return;setBusy(true);try{await orderApi.recordCashPaid(order.orderId,Number(cashAmount));onUpdated();}catch(err){setError(orderErrorMessage(err));}finally{setBusy(false);}}}>Ghi nhận số tiền tôi đã trả</button>}
+    {role==='CLIENT'&&orderActive&&!onsite?.clientCashPaidAt&&<button type="button" disabled={busy||!cashAmountValid} onClick={async()=>{if(busy)return;setBusy(true);try{await orderApi.recordCashPaid(order.orderId,Number(cashAmount));onUpdated();}catch(err){setError(orderErrorMessage(err));}finally{setBusy(false);}}}>{cashTr('recordPaid')}</button>}
     {onsite && <p className={flowStyles.note}>{t(onsite.cashReceivedAt ? 'cashReceived' : 'cashWaiting')}
       {onsite.cashReceivedAt && ` · ${formatDateTime(onsite.cashReceivedAt)}`}
     </p>}
     {(mayConfirm || mayAccept) && <button type="button" className={styles.btn + ' ' + styles.btn_primary} disabled={busy||mayConfirm&&!cashAmountValid} onClick={submit}>
-      {mayConfirm ? 'Ghi nhận số tiền thực nhận' : tr('m1584')}
+      {mayConfirm ? cashTr('recordReceived') : tr('m1584')}
     </button>}
     {error && <p className={flowStyles.warn} role="alert">{error}</p>}
   </section>;
@@ -358,7 +362,9 @@ function OrderLiveDetails({
   order,
   role,
   onShowToast,
-  onUpdated
+  onUpdated,
+  onOpenDispute,
+  onOpenClientProfile
 }) {
   const executionState = useOrderExecution(order.orderId);
   const cash = order.paymentMethod === 'CASH';
@@ -367,7 +373,10 @@ function OrderLiveDetails({
       <OrderBriefPanel order={order} role={role} />
       <OrderAgreementPanel order={order} role={role} onUpdated={onUpdated} />
       <OrderInputPanel order={order} role={role} onUpdated={onUpdated} />
-      {order.executionType === 'DIGITAL' && <RevisionPanel order={order} role={role} onUpdated={onUpdated} />}
+      {['IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) && <OrderTimerAndLatenessPanel order={order} role={role} />}
+      {order.executionType === 'DIGITAL' && order.orderStatus === 'DELIVERED' && <LivePreviewPanel order={order} />}
+      {order.executionType === 'ONSITE' && <OnsiteIncidentPanel order={order} role={role} />}
+      {order.executionType === 'DIGITAL' && <RevisionPanel order={order} role={role} digital={executionState.execution?.digital} onUpdated={onUpdated} onOpenDispute={onOpenDispute} />}
       {cash ? <CashOrderPanel order={order} onsite={executionState.execution?.onsite} role={role} onUpdated={onUpdated} />
         : order.paymentStatus && order.paymentStatus !== 'PENDING' && <EscrowPanel orderId={order.orderId} role={role} />}
       {order.executionType === 'ONSITE' && role === 'CLIENT' && order.orderStatus === 'CONFIRMED' && <CheckinCodeCard orderId={order.orderId} />}
@@ -380,10 +389,15 @@ export default function OrderDashboardPage({
   onGoHome,
   onShowToast,
   onOpenChat,
-  onOpenPayment
+  onOpenPayment,
+  onOpenReview,
+  onOpenDispute,
+  onOpenClientProfile
 }) {
   const tr = useTranslations("misc");
   const t = useTranslations('orderWorkspace');
+  const actionTr = useTranslations('orderActions');
+  const clientTr = useTranslations('clientPublicProfile');
   const [role, setRole] = useState('CLIENT');
   const [page, setPage] = useState(0);
   const [tab, setTab] = useState('ACTIVE');
@@ -664,7 +678,9 @@ export default function OrderDashboardPage({
                             <span className={styles.svcTitle}>{o.title}</span>
                             {exec && <span className={`${styles.exec} ${styles[exec.className]}`}>{exec.label}</span>}
                           </td>
-                          <td data-label={partnerHeader}>{o.counterpartName || '—'}</td>
+                          <td data-label={partnerHeader}>{o.counterpartName || '—'}
+                            {role === 'PROVIDER' && o.clientId && onOpenClientProfile ? <button type="button" className={styles.btn_ghost} onClick={() => onOpenClientProfile(o.clientId)}>{clientTr('view')}</button> : null}
+                          </td>
                           <td data-label={role === 'CLIENT' ? tr("m1536") : tr("m1537")} className={styles.num}>
                             <strong>{formatPrice(amountOf(o))}</strong>
                           </td>
@@ -687,6 +703,10 @@ export default function OrderDashboardPage({
                               </button>)}
                             {onOpenChat && <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => openChat(o)}>
                                 <MessageSquare size={14} aria-hidden="true" />{tr("m875")}</button>}
+                            {o.orderStatus === 'COMPLETED' && onOpenReview && <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => onOpenReview(o.orderId)}>{actionTr('review')}</button>}
+                            {onOpenDispute && ['IN_PROGRESS', 'DELIVERED', 'COMPLETED'].includes(o.orderStatus)
+                              && (o.orderStatus !== 'COMPLETED' || !o.completedAt || Date.now() - Date.parse(o.completedAt) <= 14 * 86400000)
+                              && <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => onOpenDispute(o.orderId)}>{actionTr(o.orderStatus === 'COMPLETED' ? 'postPayment' : 'dispute')}</button>}
                             <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : o.orderId)}>{tr("m876")}<ChevronDown size={14} className={expanded ? styles.chevronOpen : ''} />
                             </button>
                             </div>
@@ -735,7 +755,7 @@ export default function OrderDashboardPage({
                                     <dd>{formatDateTime(o.orderStatus === 'CANCELLED' ? o.cancelledAt : o.completedAt)}</dd>
                                   </div>
                                 </dl>
-                                {isLive && <OrderLiveDetails key={`${o.orderId}-${o.orderStatus}-${detailsVersion}`} order={o} role={role} onShowToast={toast} onUpdated={() => refreshOrder(o)} />}
+                                {isLive && <OrderLiveDetails key={`${o.orderId}-${o.orderStatus}-${detailsVersion}`} order={o} role={role} onShowToast={toast} onUpdated={() => refreshOrder(o)} onOpenDispute={() => onOpenDispute?.(o.orderId)} />}
                                 {(o.cancelRequest || o.cancelReason) && <div className={styles.cancelInfo}>
                                     <strong>
                                       {o.cancelRequest ? tr("m1456", {

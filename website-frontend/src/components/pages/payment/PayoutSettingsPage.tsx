@@ -67,12 +67,25 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
   const [amountRaw, setAmountRaw] = useState("");
   const [withdrawError, setWithdrawError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [restoring,setRestoring]=useState(true);
   const initialized = useRef(false);
   const flight = useRef(false);
   const request = useRef<{ payload: string; key: string } | null>(null);
   const money = (amount: number) => new Intl.NumberFormat(locale, { style: "currency", currency: wallet?.currency ?? "VND" }).format(amount);
+  const cancelPayout = async (payoutId: string) => {
+    if (cancellingId) return;
+    setCancellingId(payoutId);
+    try {
+      const response = await paymentApi.cancelPayout(payoutId);
+      if (response?.result?.payoutId !== payoutId || response.result.status !== 'CANCELLED') throw new Error(t('invalidResponse'));
+      setPayoutHistory(previous => previous.map(item => item.payoutId === payoutId ? response.result : item));
+      setReload(value => value + 1);
+      onShowToast(t('cancelled'));
+    } catch (error) { setWithdrawError((error as Error).message || t('cancelFailed')); }
+    finally { setCancellingId(null); }
+  };
 
   useEffect(() => {
     if (!token) return;
@@ -191,7 +204,7 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
             <form onSubmit={handleRequestPayout} noValidate className={styles.form}>
               <label className={styles.field}>Tài khoản đã xác minh
                 <select value={beneficiaryId} disabled={busy} onChange={e=>{const b=beneficiaries.find(v=>v.id===e.target.value);setBeneficiaryId(b?.id??'');if(b)setBank(b);}}>
-                  <option value="">Chọn tài khoản của bạn</option>{beneficiaries.map(b=><option key={b.id} value={b.id}>{b.bankCode} ? {maskAccount(b.accountNumber)}</option>)}
+                  <option value="">Chọn tài khoản của bạn</option>{beneficiaries.map(b=><option key={b.id} value={b.id}>{b.bankCode} · {maskAccount(b.accountNumber)}</option>)}
                 </select></label>
               {!beneficiaries.length&&<p role="status">Cần xác minh tài khoản ngân hàng trước khi rút tiền.</p>}
               <label className={styles.field}>
@@ -248,12 +261,14 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
                 <th>{t("historyAmount")}</th>
                 <th>{t("historyStatus")}</th>
                 <th>{t("historyDate")}</th>
+                <th>{t('historyAction')}</th>
               </tr></thead>
               <tbody>{payoutHistory.map(payout => <tr key={payout.payoutId}>
                 <td>{payout.payoutCode ?? payout.payoutId}</td>
                 <td>{money(payout.amount)}</td>
                 <td>{payout.status}</td>
                 <td>{payout.createdAt?.slice(0, 10)}</td>
+                <td>{payout.status === 'REQUESTED' && <button type="button" disabled={Boolean(cancellingId)} onClick={() => void cancelPayout(payout.payoutId)}>{t(cancellingId === payout.payoutId ? 'cancelling' : 'cancel')}</button>}</td>
               </tr>)}</tbody>
             </table>
           </div>}

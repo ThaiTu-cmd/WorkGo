@@ -4,11 +4,17 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
-import { messageApi, messageErrorMessage, useMessages } from "../../shell/backend";
+import { messageApi, messageErrorMessage, trustApi, useMessages } from "../../shell/backend";
 import ChatWindow from "./ChatWindow";
 import ConversationList from "./ConversationList";
-import type { ChatMessage, ChatTarget, ConversationView, MessageState } from "./types";
+import type { ChatAttachment, ChatMessage, ChatTarget, ConversationView, MessageState } from "./types";
 import styles from "./MessagesPage.module.css";
+const LOCAL_ERROR_KEYS = {
+  CHAT_FILE_INVALID: "fileInvalid",
+  CHAT_UPLOAD_INCOMPLETE: "uploadIncomplete",
+  CHAT_DOWNLOAD_INVALID: "invalidDownload",
+  SESSION_CHANGED: "sessionChanged",
+} as const;
 type Props = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
   onShowToast: (message: string) => void;
@@ -23,9 +29,16 @@ export default function MessagesPage({
   chatTarget
 }: Props) {
   const tr = useTranslations("misc");
+  const chatTr = useTranslations("communication");
+  const reportTr = useTranslations("chatReports");
   const state = useMessages() as MessageState;
   const [activeId, setActiveId] = useState<string | null>(conversationId ?? null);
   const [opening, setOpening] = useState(Boolean(chatTarget));
+  const errorText = (error: unknown) => {
+    const code = (error as { code?: string })?.code;
+    const key = code && code in LOCAL_ERROR_KEYS ? LOCAL_ERROR_KEYS[code as keyof typeof LOCAL_ERROR_KEYS] : null;
+    return key ? chatTr(key) : messageErrorMessage(error);
+  };
 
   // Arriving from "Contact" on a service/order: find or create the thread.
   useEffect(() => {
@@ -35,7 +48,7 @@ export default function MessagesPage({
       if (!cancelled) setActiveId(id);
     }).catch((err: unknown) => {
       if (!cancelled) onShowToast(tr("m1769", {
-        p0: messageErrorMessage(err)
+        p0: errorText(err)
       }));
     }).finally(() => {
       if (!cancelled) setOpening(false);
@@ -81,20 +94,57 @@ export default function MessagesPage({
     error?: string;
   }) => {
     if (!result.ok) onShowToast(tr("m1770", {
-      p0: result.error ?? ""
+      p0: result.error === "SESSION_CHANGED" ? chatTr("sessionChanged") : result.error ?? ""
     }));
   };
-  const send = (text: string) => {
-    if (!active) return;
-    messageApi.sendMessage(active.id, text).then(report);
+  const send = async (text: string, file: File | null): Promise<boolean> => {
+    if (!active) return false;
+    try {
+      const attachments = file ? [await messageApi.uploadAttachment(active.id, file)] : [];
+      const result = await messageApi.sendMessage(active.id, text, { attachments });
+      report(result);
+      return true; // A failed POST leaves a retryable bubble with its original ID.
+    } catch (error) {
+      onShowToast(errorText(error));
+      return false; // Keep the draft if upload failed.
+    }
   };
   const resend = (message: ChatMessage) => {
     messageApi.resendMessage(message).then(report);
   };
+  const download = async (file: ChatAttachment) => {
+    if (!active) return;
+    try {
+      const blob = await messageApi.downloadAttachment(active.id, file);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.fileName || chatTr("attachment");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (error) {
+      onShowToast(errorText(error));
+    }
+  };
+  const reportMessage = async (message: ChatMessage, reason: string): Promise<boolean> => {
+    try {
+      const response = await trustApi.submitReport({ targetType: "MESSAGE", targetId: message.id, reason });
+      if (!response?.result?.reportId) throw new Error(reportTr("error"));
+      onShowToast(reportTr("success"));
+      return true;
+    } catch (error) {
+      onShowToast((error as Error)?.message || reportTr("error"));
+      return false;
+    }
+  };
   const openContext = () => {
     const ctx = active?.context;
     if (!ctx) return;
-    if (ctx.type === "order" && ctx.id) onNavigate("orders", { orderId: ctx.id });else if (ctx.id) onNavigate("detail", {
+    if (ctx.type === "order" && ctx.id) onNavigate("orders", { orderId: ctx.id });
+    else if (ctx.type === "job") onNavigate("job-list");
+    else if (ctx.id) onNavigate("detail", {
       serviceId: ctx.id
     });
   };
@@ -106,8 +156,8 @@ export default function MessagesPage({
       </div> : state.status === "loading" || state.status === "idle" ? <p className={styles.listEmpty}>{tr("m1774")}</p> : null;
   return <main className={active ? `${styles.wrap} ${styles.wrapChatOpen}` : styles.wrap}>
       <div className={styles.shell}>
-        <ConversationList conversations={conversations} activeId={activeId} onSelect={setActiveId} status={listStatus} />
-        {active ? <ChatWindow conversation={active} messages={thread} hasOlder={Boolean(state.hasOlder[active.id])} onLoadOlder={() => messageApi.loadOlder(active.id).catch((err: unknown) => onShowToast(messageErrorMessage(err)))} onBack={() => setActiveId(null)} onSend={send} onResend={resend} onOpenContext={openContext} /> : <section className={`${styles.chatPane} ${styles.chatPlaceholder}`}>
+        <ConversationList conversations={conversations} activeId={activeId} onSelect={setActiveId} status={listStatus} hasMore={state.hasMoreConversations} onLoadMore={() => messageApi.loadMoreConversations().catch((error: unknown) => onShowToast(errorText(error)))} />
+        {active ? <ChatWindow key={active.id} conversation={active} messages={thread} hasOlder={Boolean(state.hasOlder[active.id])} onLoadOlder={() => messageApi.loadOlder(active.id).catch((err: unknown) => onShowToast(messageErrorMessage(err)))} onBack={() => setActiveId(null)} onSend={send} onResend={resend} onDownload={download} onReport={reportMessage} onOpenContext={openContext} /> : <section className={`${styles.chatPane} ${styles.chatPlaceholder}`}>
             <MessagesSquare size={44} aria-hidden="true" />
             <h2>{opening ? tr("m1776") : tr("m1263")}</h2>
             {!opening && <p>{tr("m1264")}</p>}

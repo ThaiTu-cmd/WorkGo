@@ -314,7 +314,7 @@ function PaymentOperation({
             <option value="FAILED">{t("gatewayFailed")}</option>
           </select>
         </label>}
-        {requireEvidence && <label className={styles.field}>X?c nh?n c? ch? k? t? ng?n h?ng/??i t?c
+        {requireEvidence && <label className={styles.field}>Xác nhận có chữ ký từ ngân hàng/đối tác
           <input type="file" accept="application/json,.json" disabled={busy} onChange={async e=>{setSourceEvidence(null);try{
             const file=e.target.files?.[0];if(!file||file.size>65536)throw new Error('Invalid evidence file');const value=JSON.parse(await file.text());
             if(!value||Array.isArray(value)||typeof value!=='object'||Object.values(value).some(v=>typeof v!=='string'))throw new Error('Invalid signed evidence');setSourceEvidence(value);

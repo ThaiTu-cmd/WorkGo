@@ -1,6 +1,7 @@
 import { http } from './client';
 import type { ApiResponse } from './types';
 import { translate } from '@/i18n';
+import { imageFormData } from '@/lib/image';
 
 export type UserDto = {
   userId: string;
@@ -10,7 +11,18 @@ export type UserDto = {
   email?: string | null;
   phone?: string | null;
   avatarUrl?: string | null;
+  bio?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  city?: string | null;
+  languages?: string | null;
+  createdAt?: string | null;
+  status?: string | null;
+  roles?: { roleName: string }[];
 };
+
+export type PublicUserProfileDto = Pick<UserDto, 'userId' | 'userName' | 'firstName' | 'lastName' | 'avatarUrl' | 'bio' | 'city' | 'languages' | 'createdAt'>;
+export type ProfileMediaDto = { mediaId: string; url: string; context: string; status: string };
 
 export type RegisterBody = {
   firstName: string;
@@ -43,6 +55,9 @@ export const authApi = {
 
   register: (body: RegisterBody) => http.post<ApiResponse<UserDto>>('/identity/users/registration', body),
 
+  requestSecuritySupport: (body: { contact: string; description: string }) =>
+    http.post<ApiResponse<{ id: string; status: string }>>('/identity/support/security-access', body),
+
   logout: async (token: string | null, refreshToken: string | null): Promise<void> => {
     try {
       await http.post('/identity/auth/logout', { token, refreshToken });
@@ -55,8 +70,16 @@ export const authApi = {
     tokenOf(await http.post<TokenResult>('/identity/auth/refresh', { refreshToken, requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}` })),
 
   getMyInfo: () => http.get<ApiResponse<UserDto>>('/identity/users/myInfo'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    http.post<ApiResponse<void>>('/identity/auth/password', { currentPassword, newPassword }),
+
+  getPublicUserProfile: (userId: string) =>
+    http.get<ApiResponse<PublicUserProfileDto>>(`/identity/users/${encodeURIComponent(userId)}/public-profile`),
+
+  uploadProfileMedia: async (uri: string, context: 'USER_AVATAR' | 'PROVIDER_COVER' | 'PORTFOLIO_MEDIA') =>
+    http.post<ApiResponse<ProfileMediaDto>>('/identity/profile-media/upload', await imageFormData(uri), { params: { context } }),
 
   // Partial update of the signed-in user: null fields are left as is.
-  updateMyInfo: (body: Partial<Pick<UserDto, 'firstName' | 'lastName' | 'email' | 'phone' | 'avatarUrl'>>) =>
+  updateMyInfo: (body: Partial<Pick<UserDto, 'firstName' | 'lastName' | 'email' | 'phone' | 'avatarUrl' | 'bio' | 'dateOfBirth' | 'gender' | 'city' | 'languages'>>) =>
     http.put<ApiResponse<UserDto>>('/identity/users/myInfo', body),
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { catalogApi } from '../api/catalogApi.js';
 import { providerApi } from '../api/providerApi.js';
+import { trustApi } from '../api/trustApi.js';
 import { pageItems, toServiceDetail } from '../api/adapters.js';
 import { buildCategoryLookup, resolveCategoryNode } from '../utils/categoryTree.js';
 
@@ -23,13 +24,14 @@ export function useServiceDetail(serviceId) {
 
         // Side data is optional: a failure there should not hide the service.
         const optional = (p) => p.catch(() => null);
-        const [packages, addons, medias, rootsRes, category, provider] = await Promise.all([
+        const [packages, addons, medias, rootsRes, category, provider, reviewRes] = await Promise.all([
           catalogApi.getPackages(serviceId),
           optional(catalogApi.getAddons(serviceId)),
           optional(catalogApi.getMedias(serviceId)),
           service.categoryId ? optional(catalogApi.getRootCategories()) : null,
           service.categoryId ? optional(catalogApi.getCategoryById(service.categoryId)) : null,
           service.providerId ? optional(providerApi.getProvider(service.providerId)) : null,
+          optional(trustApi.getServiceReviews(serviceId, { size: 100 })),
         ]);
         if (cancelled) return;
         const { byId: categoryById } = buildCategoryLookup(pageItems(rootsRes));
@@ -42,6 +44,7 @@ export function useServiceDetail(serviceId) {
             medias: pageItems(medias),
             category: resolveCategoryNode(categoryById, service.categoryId, category?.result ?? null),
             provider: provider?.result ?? null,
+            reviewSummary: reviewRes?.result ?? null,
           }),
         });
       } catch (err) {

@@ -54,7 +54,8 @@
   color: var(--wg-text);
 }
 
-.field input {
+.field input,
+.field textarea {
   min-height: 44px;
   border: 1px solid var(--wg-border);
   border-radius: 10px;
@@ -67,7 +68,8 @@
   max-width: 100%;
 }
 
-.field input:focus-visible {
+.field input:focus-visible,
+.field textarea:focus-visible {
   outline: 2px solid var(--wg-primary);
   outline-offset: 1px;
 }
@@ -131,6 +133,36 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.tabs, .pagination {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.tabs button, .pagination button {
+  padding: 8px 12px;
+  border: 1px solid var(--wg-border);
+  border-radius: 8px;
+  color: var(--wg-text);
+}
+
+.tabs button[aria-selected="true"] {
+  border-color: var(--wg-primary);
+  color: var(--wg-primary-text);
+  font-weight: 700;
+}
+
+.pagination button:disabled { opacity: 0.5; }
+
+.overview { margin-top: 18px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stats div { border: 1px solid var(--wg-border); border-radius: 10px; padding: 12px; }
+.stats dt { color: var(--wg-text-secondary); }
+.stats dd { margin: 4px 0 0; font-weight: 700; }
+.reviewList { padding-left: 20px; }
+.reviewList li { margin: 8px 0; overflow-wrap: anywhere; }
 
 .submit:focus-visible {
   outline: 2px solid var(--wg-primary-active);

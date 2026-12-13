@@ -14,13 +14,16 @@ export const catalogApi = {
   getService: (serviceId) => axiosClient.get(`/catalog/services/${serviceId}`),
 
   // PUBLISHED services; every filter is optional.
-  listServices: ({ keyword, categoryId, executionType, minPrice, maxPrice, page = 0, size = 50 } = {}) => {
+  /** @param {{ keyword?: string, categoryId?: string, providerId?: string, executionType?: string, minPrice?: number, maxPrice?: number, sort?: string, page?: number, size?: number }} [filters] */
+  listServices: ({ keyword, categoryId, providerId, executionType, minPrice, maxPrice, sort, page = 0, size = 50 } = {}) => {
     const params = { page, size };
     if (keyword) params.keyword = keyword;
     if (categoryId) params.categoryId = categoryId;
+    if (providerId) params.providerId = providerId;
     if (executionType) params.executionType = executionType;
     if (minPrice !== undefined && minPrice !== null) params.minPrice = minPrice;
     if (maxPrice !== undefined && maxPrice !== null) params.maxPrice = maxPrice;
+    if (sort) params.sort = sort;
     return axiosClient.get('/catalog/services', { params });
   },
 

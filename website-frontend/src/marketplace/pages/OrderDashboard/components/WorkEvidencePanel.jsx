@@ -1,8 +1,9 @@
 import { useTranslations } from "next-intl";
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Images, MapPin, RefreshCw } from 'lucide-react';
 import { EVIDENCE_PHASES, phaseOf } from '../../../api/evidenceApi';
 import { useWorkEvidence } from '../../../hooks/useWorkEvidence';
+import { orderApi } from '../../../api/orderApi';
 import EvidenceUploadDialog from './EvidenceUploadDialog';
 import EvidenceLightbox, { formatTime } from './EvidenceLightbox';
 import styles from './WorkEvidence.module.css';
@@ -10,6 +11,34 @@ const TABS = [{
   value: 'ALL',
   label: "All"
 }, ...EVIDENCE_PHASES];
+
+function EvidenceThumb({ orderId, fileId }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return undefined; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!visible) return undefined;
+    let active = true;
+    let objectUrl;
+    orderApi.downloadFile(orderId, fileId).then(blob => {
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSrc(objectUrl);
+    }).catch(() => {});
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [orderId, fileId, visible]);
+  return <span ref={ref}>{src ? <img src={src} alt="" loading="lazy" className={styles.tileImg} /> : <Camera size={24} aria-hidden="true" />}</span>;
+}
 
 // Photos the provider takes on site (before / during / after / issue) for an
 // ONSITE order. The provider adds them while the job is in service; the client
@@ -95,7 +124,7 @@ export default function WorkEvidencePanel({
             p0: phase.label,
             p1: formatTime(e.capturedAt)
           })}>
-                  {e.storedFileId ? <Camera size={24} aria-hidden="true" /> : <img src={e.fileUrl} alt="" loading="lazy" className={styles.tileImg} />}
+                  {e.storedFileId ? <EvidenceThumb orderId={orderId} fileId={e.storedFileId} /> : <img src={e.fileUrl} alt="" loading="lazy" className={styles.tileImg} />}
                   <span className={`${styles.phaseChip} ${styles[`tone_${phase.tone}`]}`}>{phase.short}</span>
                   <span className={styles.tileMeta}>
                     {formatTime(e.capturedAt)}

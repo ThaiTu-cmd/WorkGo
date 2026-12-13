@@ -54,12 +54,13 @@ public class UserController {
     @GetMapping
     ApiResponse<PageResponse<UserResponse>> getUsers(
             @RequestParam(value = "page", required = false, defaultValue = "0") int page,
-            @RequestParam(value = "size", required = false, defaultValue = "10") int size
+            @RequestParam(value = "size", required = false, defaultValue = "10") int size,
+            @RequestParam(value = "query", required = false) String query
     ){
         return ApiResponse.<PageResponse<UserResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(userService.getUsers(page, size))
+                .result(userService.getUsers(page, size, query))
                 .build();
     }
 
@@ -72,6 +73,13 @@ public class UserController {
                 .message(ErrorCode.SUCCESS.getMessage())
                 .result(userService.getUser(userId))
                 .build();
+    }
+
+    @GetMapping("/{userId}/public-profile")
+    ApiResponse<com.workgo.identity.dto.response.PublicUserProfileResponse> getPublicProfile(@PathVariable UUID userId) {
+        return ApiResponse.<com.workgo.identity.dto.response.PublicUserProfileResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode()).message(ErrorCode.SUCCESS.getMessage())
+                .result(userService.getPublicProfile(userId)).build();
     }
 
     @PutMapping("/{userId}")

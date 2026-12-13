@@ -65,12 +65,19 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             "/catalog/slots/**",
             "/job/jobs", "/job/jobs/*",
             "/trust/providers/*/reviews",
-            "/trust/services/*/reviews"
+            "/trust/providers/*/reputation",
+            "/trust/clients/*/reviews",
+            "/trust/services/*/reviews",
+            "/identity/skills",
+            "/identity/providers/*/skills", "/identity/providers/*/portfolio",
+            "/identity/users/*/public-profile",
+            "/identity/profile-media/*/content"
     };
 
     // Matches PUBLIC_GET_ENDPOINTS but still needs the caller's identity.
     private final String[] PROTECTED_GET_ENDPOINTS = {
             "/catalog/services/my-services",
+            "/identity/providers/myProfile/**",
             "/job/jobs/my-jobs", "/job/jobs/receipt"
     };
 

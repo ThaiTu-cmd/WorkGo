@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { qk } from '@/api/queryKeys';
@@ -17,11 +18,12 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
   const t = useT();
   const styles = useStyles();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ orderId?: string }>();
 
   const [filter, setFilter] = React.useState<'ALL' | DisputeStatus>('ALL');
-  const [showForm, setShowForm] = React.useState(false);
+  const [showForm, setShowForm] = React.useState(Boolean(params.orderId));
   const [kind, setKind] = React.useState<DisputeKind>('DISPUTE');
-  const [orderId, setOrderId] = React.useState('');
+  const [orderId, setOrderId] = React.useState(params.orderId ?? '');
   const [targetType, setTargetType] = React.useState<ReportTargetType>('USER');
   const [targetId, setTargetId] = React.useState('');
   const [reason, setReason] = React.useState('');

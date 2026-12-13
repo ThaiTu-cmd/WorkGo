@@ -49,6 +49,7 @@ export default function ProviderOnboardingPage({
   onShowToast
 }: PageProps) {
   const tr = useTranslations("misc");
+  const kyc = useTranslations("kyc");
   const token = useAuthToken();
   const [result, setResult] = useState<{
     token: string;
@@ -72,7 +73,6 @@ export default function ProviderOnboardingPage({
   const [backImage, setBackImage] = useState("");
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
-  const [documentUrl, setDocumentUrl] = useState("");
 
   // Verifications list from verificationApi
   const [verifications, setVerifications] = useState<VerificationRecord[]>([]);
@@ -188,7 +188,8 @@ export default function ProviderOnboardingPage({
       });
 
       // Submit KYC CCCD verification if provided
-      if (cleanCccd || frontFile || backFile || frontImage || documentUrl) {
+      let kycWarning = false;
+      if (cleanCccd || frontFile || backFile) {
         try {
           const docTypeStr = cleanCccd ? `${documentType}: ${cleanCccd}` : documentType;
           const verifRes = await verificationApi.submit({
@@ -202,7 +203,7 @@ export default function ProviderOnboardingPage({
             }
           }
         } catch {
-          // Profile created; verification can be submitted directly next
+          kycWarning = true;
         }
       }
 
@@ -212,7 +213,7 @@ export default function ProviderOnboardingPage({
         provider: res?.result ? toProvider(res.result) : null
       });
       await loadVerifications();
-      onShowToast(tr("m1351"));
+      onShowToast(kycWarning ? kyc("uploadFailed") : tr("m1351"));
     } catch (err) {
       setErrors({
         form: tr("m1464", {
@@ -254,13 +255,14 @@ export default function ProviderOnboardingPage({
         }
       }
       setCccdNumber("");
-      setFrontImage("");
-      setBackImage("");
-      setFrontFile(null);
-      setBackFile(null);
-      setDocumentUrl("");
+      if (!uploadWarning) {
+        setFrontImage("");
+        setBackImage("");
+        setFrontFile(null);
+        setBackFile(null);
+      }
       await loadVerifications();
-      onShowToast(uploadWarning ? `Đã tạo hồ sơ xác minh (${uploadWarning})` : "Đã gửi hồ sơ xác minh CCCD thành công!");
+      onShowToast(uploadWarning ? kyc("uploadFailed") : "Đã gửi hồ sơ xác minh CCCD thành công!");
     } catch (err) {
       onShowToast((err as Error)?.message || "Không thể gửi hồ sơ xác minh CCCD");
     } finally {
@@ -315,6 +317,7 @@ export default function ProviderOnboardingPage({
 
           {state === "has-profile" ? (
             <>
+              <button type="button" className={styles.submit} onClick={() => onNavigate("verification-center")}>{kyc("openCenter")}</button>
               <p className={styles.sub}>
                 {tr("m47")}
                 <strong>{provider?.name}</strong>

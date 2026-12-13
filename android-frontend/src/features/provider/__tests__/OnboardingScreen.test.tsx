@@ -13,14 +13,15 @@ jest.mock('../hooks', () => ({ useMyProviderProfile: jest.fn(), useCreateProvide
 jest.mock('@/api/verificationApi', () => ({ verificationApi: { getMy: jest.fn(), submit: jest.fn(), remove: jest.fn() } }));
 jest.mock('@/api/providerApi', () => ({ providerApi: { updateMyProfile: jest.fn() } }));
 
-test('shows a pending verification without offering an unusable withdraw action', async () => {
+test('shows a pending verification with its supported withdraw action', async () => {
   (useMyProviderProfile as jest.Mock).mockReturnValue({ isPending: false, isError: false, data: { businessName: 'Studio', verificationStatus: 'PENDING' } });
   (verificationApi.getMy as jest.Mock).mockResolvedValue({ result: { data: [{ providerVerificationId: 'v1', verificationStatus: 'PENDING', verificationType: 'IDENTITY_CARD', documentType: 'CCCD', submittedAt: '2026-11-27T00:00:00Z' }] } });
+  (verificationApi.remove as jest.Mock).mockResolvedValue({ code: 1000, result: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}><OnboardingScreen /></QueryClientProvider>);
   expect(await screen.findByText(/CCCD · Đang chờ duyệt/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Rút hồ sơ để nộp lại' })).toBeNull();
-  expect(verificationApi.remove).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Rút hồ sơ để nộp lại' }));
+  expect(verificationApi.remove).toHaveBeenCalledWith('v1');
 });
 
 test('an existing unverified provider can submit verification after a previous attempt failed', async () => {

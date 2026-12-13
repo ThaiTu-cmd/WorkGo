@@ -37,7 +37,7 @@ test('switching accounts stops the old connection and uses the new credentials',
   expect(connections[0].watch).toHaveBeenCalledWith(['c1']);
   mockToken = 'token-b'; await view.rerender(ui());
   expect(connections[0].stop).toHaveBeenCalledTimes(1);
-  expect(createCommunicationRealtime).toHaveBeenLastCalledWith(queries, 'u2', 'token-b');
+  expect(createCommunicationRealtime).toHaveBeenLastCalledWith(queries, 'u2', 'token-b', expect.any(Function));
   expect(connections[1].start).toHaveBeenCalledTimes(1);
 });
 test('background and offline state suspend the connection; returning online reconnects', async () => {

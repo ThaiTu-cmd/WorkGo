@@ -56,11 +56,12 @@ test('account menu keeps every destination but hides the less-used group behind 
   const src = read(ACCOUNT);
   const groupsSrc = src.slice(src.indexOf('export const buildAccountGroups'), src.indexOf('// Admin area'));
   const keys = [...groupsSrc.matchAll(/key: '([^']+)'/g)].map((match) => match[1]);
-  assert.equal(keys.length, 16, 'all 16 prior destinations remain reachable');
+  assert.equal(keys.length, 17, 'prior destinations plus provider availability remain reachable');
   assert.equal(new Set(keys).size, keys.length, 'no destination is duplicated');
   assert.match(groupsSrc, /optional: true/, 'only the extra group is optional');
   assert.match(src, /showAll/, 'one toggle reveals the extra group');
   assert.match(src, /FINANCE_ITEM_TABS/, 'wallet destinations still open the right Finance tab');
+  assert.match(src, /hasRole\(token, 'PROVIDER'\)/, 'provider-only destinations follow the token role');
 
   const header = read(HEADER);
   assert.match(header, /!group\.optional \|\| showMoreAccount/, 'mobile drawer uses the same compact grouping');

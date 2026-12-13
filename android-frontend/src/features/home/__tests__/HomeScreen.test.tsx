@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render as renderNative, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { ServiceCard } from '@/api/adapters';
 import { useMe } from '@/features/account/hooks';
@@ -46,6 +47,8 @@ function setup({ status = 'guest', scope = '', activeOrder = null as unknown }: 
 }
 
 beforeEach(() => jest.clearAllMocks());
+
+const render = (element: React.ReactElement) => renderNative(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{element}</QueryClientProvider>);
 
 test('guest sees a generic greeting, a sign-in button and no order card', async () => {
   setup();

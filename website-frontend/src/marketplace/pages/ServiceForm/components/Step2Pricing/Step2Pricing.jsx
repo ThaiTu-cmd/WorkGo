@@ -170,45 +170,6 @@ export default function Step2Pricing({
               </td>
             </tr>
 
-            {/* Dynamic Features Row 1 */}
-            <tr>
-              <td className={styles.tdFeature}>
-                {isDigital ? tr("m1046") : tr("m1047")}
-                <span className={styles.featureSub}>
-                  {isDigital ? tr("m1048") : tr("m1049")}
-                </span>
-              </td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-            </tr>
-
-            {/* Dynamic Features Row 2 */}
-            <tr>
-              <td className={styles.tdFeature}>
-                {isDigital ? tr("m1050") : tr("m1051")}
-                <span className={styles.featureSub}>
-                  {isDigital ? tr("m1052") : tr("m1053")}
-                </span>
-              </td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-            </tr>
-
-            {/* Dynamic Features Row 3 */}
-            <tr>
-              <td className={styles.tdFeature}>
-                {isDigital ? tr("m1054") : tr("m1055")}
-                <span className={styles.featureSub}>
-                  {isDigital ? tr("m1056") : tr("m1057")}
-                </span>
-              </td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} /></td>
-              <td className={styles.cellCenter}><input type="checkbox" className={styles.checkbox} defaultChecked /></td>
-            </tr>
-
             {/* Price Row */}
             <tr style={{
             background: 'var(--wg-surface-alt)'

@@ -11,7 +11,9 @@ import org.mapstruct.MappingTarget;
 public interface ProviderProfileMapper {
 
     @Mapping(target = "userId", source = "user.userId")
+    @Mapping(target = "avatarUrl", source = "user.avatarUrl")
     @Mapping(target = "isAcceptingOrders", source = "acceptingOrders")
+    @Mapping(target = "isFinanciallyRestricted", source = "financiallyRestricted")
     ProviderProfileResponse toProviderProfileResponse(ProviderProfile providerProfile);
 
     @org.mapstruct.BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)

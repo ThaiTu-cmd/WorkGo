@@ -9,8 +9,11 @@ import { JobListScreen } from '../JobListScreen';
 jest.mock('@/api/jobApi', () => ({
   jobApi: {
     searchJobs: jest.fn(),
+    getMyJobs: jest.fn(),
+    getMyApplications: jest.fn(),
   },
 }));
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { userId: 'client-1', scope: 'ROLE_CLIENT ROLE_PROVIDER' } }) }));
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
@@ -53,6 +56,8 @@ describe('JobListScreen', () => {
     (jobApi.searchJobs as jest.Mock).mockResolvedValue({
       result: { data: mockJobs, totalPages: 1, totalElements: 2 },
     });
+    (jobApi.getMyJobs as jest.Mock).mockResolvedValue({ result: { data: [mockJobs[0]], totalPages: 1 } });
+    (jobApi.getMyApplications as jest.Mock).mockResolvedValue({ result: { data: [{ applicationId: 'app-1', jobId: 'job-2', status: 'PENDING' }], totalPages: 1 } });
 
     const onSelectJob = jest.fn();
     const onCreateJob = jest.fn();
@@ -84,5 +89,10 @@ describe('JobListScreen', () => {
     // Tap create job
     fireEvent.press(screen.getByRole('button', { name: 'Đăng việc' }));
     expect(onCreateJob).toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Việc của tôi' }));
+    await waitFor(() => expect(jobApi.searchJobs).toHaveBeenCalled());
+    await waitFor(() => expect(jobApi.getMyJobs).toHaveBeenCalled());
   });
+
 });

@@ -4,13 +4,15 @@ import { useRouter } from 'expo-router';
 import * as React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useAuth} from '@/auth/AuthProvider';
+import { LoginRequired } from '@/auth/LoginRequired';
 import {newIdempotencyKey} from '@/features/payment/payment';
 import {getDocumentAsync,type DocumentPickerAsset} from 'expo-document-picker';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { catalogApi } from '@/api/catalogApi';
-import { jobApi, type JobCreateRequest, type JobExecutionType } from '@/api/jobApi';
+import { jobApi, type JobCreateRequest } from '@/api/jobApi';
+import { useT } from '@/i18n';
 import { qk } from '@/api/queryKeys';
 import type { CategoryDto } from '@/api/types';
 import { Button, Card, Chip, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
@@ -23,6 +25,8 @@ export const PRICE_MAX = 100_000_000;
 
 export function JobPostScreen(props:{onSuccess?:(jobId:string)=>void}={}){
   const {claims,status}=useAuth();
+  if(status==='loading')return null;
+  if(status!=='signedIn')return <LoginRequired edges={['top']} />;
   return <JobPostContent key={status+':'+(claims?.userId??'')} {...props}/>;
 }
 
@@ -33,6 +37,7 @@ function JobPostContent({
 } = {}) {
   const styles = useStyles();
   const colors = useColors();
+  const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
   const {claims}=useAuth();const userId=claims?.userId??'';const storageKey='workgo.job.pending:'+userId;
@@ -49,19 +54,19 @@ function JobPostContent({
   const [description, setDescription] = React.useState('');
   const [budgetMinRaw, setBudgetMinRaw] = React.useState('');
   const [budgetMaxRaw, setBudgetMaxRaw] = React.useState('');
-  const [type, setType] = React.useState<JobExecutionType>('DIGITAL');
   const [categoryId, setCategoryId] = React.useState('');
-  const [location, setLocation] = React.useState('');
   const [deadline, setDeadline] = React.useState('');
 
   React.useEffect(()=>{let active=true;
     AsyncStorage.getItem(storageKey).then(raw=>{
       if(!active||!raw)return;const saved=JSON.parse(raw);
       if(typeof saved?.key!=='string'||typeof saved?.identity!=='string'||!saved?.body?.title)return;
-      pending.current=saved;const b=saved.body as JobCreateRequest;
+      const b=saved.body as JobCreateRequest;
+      if(b.executionType !== 'DIGITAL')return;
+      pending.current=saved;
       if(saved.files?.length)setFileNotice('Chọn lại các tệp gốc nếu tin vẫn là bản nháp. Tin đã đăng sẽ được lấy lại từ server.');
       setTitle(b.title);setDescription(b.description);setCategoryId(b.categoryId);setBudgetMinRaw(String(b.budgetMin));
-      setBudgetMaxRaw(String(b.budgetMax));setType(b.executionType);setLocation(b.locationSnapshot??'');setDeadline(b.deadlineAt??'');
+      setBudgetMaxRaw(String(b.budgetMax));setDeadline(b.deadlineAt??'');
     }).catch(()=>{/* Stored input is never accepted as a server receipt. */}).finally(()=>{if(active)setRestoring(false);});
     return()=>{active=false;};
   },[storageKey]);
@@ -92,12 +97,10 @@ function JobPostContent({
     minBudget >= PRICE_MIN &&
     minBudget <= PRICE_MAX &&
     (!budgetMaxRaw || (Number.isFinite(maxBudget) && maxBudget >= minBudget && maxBudget <= PRICE_MAX));
-  const isLocationValid = !['ONSITE','DELIVERY'].includes(type) || location.trim().length >= 5;
-
-  const isAllValid = isTitleValid && isDescValid && isCategoryValid && isBudgetValid && isLocationValid;
+  const isAllValid = isTitleValid && isDescValid && isCategoryValid && isBudgetValid;
 
   const createMutation = useMutation({
-    mutationFn: async (payload: JobCreateRequest) => {
+    mutationFn: async ({payload,saveOnly}: {payload: JobCreateRequest; saveOnly: boolean}) => {
       if(!userId||restoring||!mounted.current)throw new Error('Vui lòng đăng nhập và chờ khôi phục lệnh.');
       const descriptors=files.map(f=>({name:f.name,size:f.size??null,type:f.mimeType??'application/octet-stream'}));
       const identity=files.length?JSON.stringify({body:payload,files:descriptors}):JSON.stringify(payload);
@@ -107,6 +110,12 @@ function JobPostContent({
       let res;
       try{res=await jobApi.getCreationReceipt(pending.current.key);}catch(error){if((error as {status?:number}).status!==404)throw error;}
       if(!mounted.current)throw new Error('Session changed');
+      if(saveOnly){
+        res??=await jobApi.createDraft(payload,pending.current.key);
+        if(!res?.result?.jobId||res.result.clientId!==userId||!['PAUSED','OPEN'].includes(res.result.status))throw new Error('Server chưa xác nhận bản nháp của tài khoản hiện tại.');
+        await AsyncStorage.removeItem(storageKey).catch(()=>{});pending.current=null;
+        return res.result;
+      }
       if(res?.result?.status!=='OPEN'){
         if(pending.current.identity!==identity)throw new Error('Chọn lại đúng các tệp gốc để tiếp tục bản nháp đang chờ.');
         if(files.length){
@@ -129,7 +138,8 @@ function JobPostContent({
             if(!mounted.current||cancelled.current)throw new Error('Đã dừng tải; bản nháp được giữ để thử lại.');
             res=await jobApi.publishJob(id);
           }
-        }else res??=await jobApi.createJob(payload,pending.current.key);
+        }else res=res?.result?.status==='PAUSED' ? await jobApi.publishJob(res.result.jobId)
+          : res??await jobApi.createJob(payload,pending.current.key);
       }
       if(!res?.result?.jobId||res.result.status!=='OPEN'||res.result.clientId!==userId)throw new Error('Server chưa xác nhận tin việc của tài khoản hiện tại.');
       if(!mounted.current)throw new Error('Session changed');
@@ -139,7 +149,7 @@ function JobPostContent({
     onSuccess: (created) => {
       if(!mounted.current)return;
       void queryClient.invalidateQueries({ queryKey: ['jobs'] });
-      Alert.alert('Thành công', 'Đã đăng tin việc làm mới!');
+      Alert.alert('Thành công', created.status === 'PAUSED' ? t('jobLifecycle.draftSaved') : 'Đã đăng tin việc làm mới!');
       if (onSuccess) {
         onSuccess(created.jobId);
       } else {
@@ -153,24 +163,23 @@ function JobPostContent({
     onSettled:()=>{flight.current=false;uploadAbort.current=null;},
   });
 
-  const handleSubmit = () => {
+  const handleSubmit = (saveOnly = false) => {
     if(flight.current||restoring||!userId)return;
     if (!isAllValid) {
       Alert.alert('Thông tin chưa hợp lệ', 'Vui lòng kiểm tra lại các mục trong danh sách kiểm tra.');
       return;
     }
 
-    cancelled.current=false;flight.current=true;createMutation.mutate({
+    cancelled.current=false;flight.current=true;createMutation.mutate({payload:{
       title: cleanTitle,
       description: cleanDesc,
       categoryId: selectedCategoryId,
       budgetMin: minBudget,
       budgetMax: maxBudget,
       currency: 'VND',
-      executionType: type,
-      locationSnapshot: ['ONSITE','DELIVERY'].includes(type) ? location.trim() : undefined,
+      executionType: 'DIGITAL',
       deadlineAt: deadline.trim() ? deadline.trim() : undefined,
-    });
+    },saveOnly});
   };
 
   return (
@@ -230,18 +239,6 @@ function JobPostContent({
               </Text>
             </View>
 
-            {['ONSITE','DELIVERY'].includes(type) ? (
-              <View style={styles.checkItem}>
-                <Ionicons
-                  name={isLocationValid ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={18}
-                  color={isLocationValid ? colors.success : colors.muted}
-                />
-                <Text style={isLocationValid ? styles.checkTextValid : styles.checkText}>
-                  Địa chỉ thực hiện tại chỗ
-                </Text>
-              </View>
-            ) : null}
           </Card>
 
           {/* Form Fields */}
@@ -262,13 +259,7 @@ function JobPostContent({
             numberOfLines={4}
           />
 
-          <View style={styles.fieldSection}>
-            <Text style={styles.fieldLabel}>Hình thức thực hiện</Text>
-            <View style={styles.chipRow}>
-              <Chip label="Trực tuyến (DIGITAL)" selected={type === 'DIGITAL'} onPress={() => {if(!createMutation.isPending)setType('DIGITAL');}} />
-              <Chip label="Tại chỗ (ONSITE)" selected={type === 'ONSITE'} onPress={() => {if(!createMutation.isPending)setType('ONSITE');}} />
-            </View>
-          </View>
+          <Card><Text style={styles.fieldLabel}>DIGITAL</Text><Text style={styles.headerSub}>{t('jobPost.digitalOnly')}</Text></Card>
 
           {categories.length > 0 ? (
             <View style={styles.fieldSection}>
@@ -307,14 +298,6 @@ function JobPostContent({
             </View>
           </View>
 
-          {['ONSITE','DELIVERY'].includes(type) ? (
-            <TextField editable={!createMutation.isPending}
-              label="Địa điểm thực hiện tại chỗ *"
-              placeholder="Nhập địa chỉ quận/huyện, tỉnh/thành phố..."
-              value={location}
-              onChangeText={setLocation}
-            />
-          ) : null}
 
           <TextField editable={!createMutation.isPending}
             label="Hạn chót hoàn thành (YYYY-MM-DD, tuỳ chọn)"
@@ -341,8 +324,10 @@ function JobPostContent({
             title="Đăng Tin Việc Làm"
             loading={createMutation.isPending}
             disabled={!isAllValid || createMutation.isPending || restoring || !userId}
-            onPress={handleSubmit}
+            onPress={() => handleSubmit(false)}
           />
+          <Button title={t('jobLifecycle.saveDraft')} disabled={!isAllValid || createMutation.isPending || restoring || !userId}
+            onPress={() => handleSubmit(true)} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

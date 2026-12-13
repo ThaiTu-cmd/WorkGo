@@ -36,8 +36,22 @@ public class ProviderProfile {
     @Column(name = "business_name")
     String businessName;
 
-    @Column(name = "bio")
+    @Column(name = "bio", columnDefinition = "text")
     String bio;
+    @Column(name = "headline", length = 160)
+    String headline;
+    @Column(name = "cover_url")
+    String coverUrl;
+    @Column(name = "service_area")
+    String serviceArea;
+    @Column(name = "years_of_experience")
+    Integer yearsOfExperience;
+    @Column(name = "languages")
+    String languages;
+    @Column(name = "working_hours")
+    String workingHours;
+    @Column(name = "certifications_json", columnDefinition = "text")
+    String certificationsJson;
 
     @Enumerated(value = EnumType.STRING)
     @Column(name = "verification_status")

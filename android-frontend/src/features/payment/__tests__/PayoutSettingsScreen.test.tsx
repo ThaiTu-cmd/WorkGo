@@ -24,7 +24,7 @@ test('withdraws without a nonexistent saved settings API and reuses the key afte
   (paymentApi.requestPayout as jest.Mock).mockRejectedValue(new Error('Network request failed'));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}><PayoutSettingsScreen /></QueryClientProvider>);
-  await fireEvent.press(await screen.findByText('VCB ? ****4567'));
+  await fireEvent.press(await screen.findByText('VCB · ****4567'));
   await fireEvent.changeText(screen.getByPlaceholderText('500000'), '100000');
   const button = () => screen.getByRole('button', { name: 'Tạo lệnh rút tiền' });
   await waitFor(() => expect(button()).not.toBeDisabled());
@@ -43,7 +43,7 @@ test('accepts the backend minimum of 50000 VND', async () => {
   (paymentApi.requestPayout as jest.Mock).mockResolvedValue({ result: { payoutId: 'p1', status: 'REQUESTED' } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}><PayoutSettingsScreen /></QueryClientProvider>);
-  await fireEvent.press(await screen.findByText('VCB ? ****4567'));
+  await fireEvent.press(await screen.findByText('VCB · ****4567'));
   await fireEvent.changeText(screen.getByPlaceholderText('500000'), '50000');
   const button = () => screen.getByRole('button', { name: 'Tạo lệnh rút tiền' });
   await waitFor(() => expect(button()).not.toBeDisabled());
@@ -67,7 +67,7 @@ test('replays an ambiguous payout after refreshed funds change, while a new payl
     .mockResolvedValueOnce({ result: { payoutId: 'p1', status: 'REQUESTED' } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}><PayoutSettingsScreen /></QueryClientProvider>);
-  await fireEvent.press(await screen.findByText('VCB ? ****4567'));
+  await fireEvent.press(await screen.findByText('VCB · ****4567'));
   await fireEvent.changeText(screen.getByPlaceholderText('500000'), '100000');
   const button = () => screen.getByRole('button', { name: 'Tạo lệnh rút tiền' });
   await waitFor(() => expect(button()).not.toBeDisabled());

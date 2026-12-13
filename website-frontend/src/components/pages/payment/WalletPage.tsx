@@ -19,6 +19,11 @@ import { paymentApi, useAuthToken } from "../../shell/backend";
 import type { WalletEntry, WalletState, WalletEntryType } from "./paymentTypes";
 import styles from "./WalletPage.module.css";
 import { walletHistory } from './walletHistory';
+import { orderApi } from '@/marketplace/api/orderApi';
+import { pageItems } from '@/marketplace/api/adapters';
+
+type EscrowRow = { orderId: string; status: string; heldAmount?: number; releasedAmount?: number; refundedAmount?: number };
+type PayoutRow = { payoutId: string; payoutCode: string; amount: number; status: string; bankCode: string; accountName: string; accountNumber: string };
 
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -90,6 +95,8 @@ export default function WalletPage({
   const [filter, setFilter] = useState<FilterType>("ALL");
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [escrows, setEscrows] = useState<EscrowRow[]>([]);
+  const [payoutDetail, setPayoutDetail] = useState<PayoutRow | null>(null);
   const [wallet, setWallet] = useState<WalletState>({
     available: 0,
     held: 0,
@@ -129,6 +136,10 @@ export default function WalletPage({
       });
       setLoaded(true);
       setLoadError('');
+      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role, 0, 20)));
+      const ids = [...new Set(orders.flatMap(result => result.status === 'fulfilled' ? pageItems(result.value).map((order: { orderId: string }) => order.orderId) : []))];
+      const escrowResults = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
+      setEscrows(escrowResults.flatMap(result => result.status === 'fulfilled' && result.value?.result ? [result.value.result as EscrowRow] : []));
     } catch {
       setLoadError(historyTr('loadError'));
     } finally {
@@ -343,6 +354,7 @@ export default function WalletPage({
                             </small>
                           ) : null}
                           {h.type === 'TOPUP' && ['INITIATED', 'PENDING', 'UNKNOWN'].includes(h.status || '') && <button type="button" onClick={() => onNavigate('payment-gateway', { topUpId: h.id })}>{historyTr('resumeTopUp')}</button>}
+                          {h.type === 'PAYOUT' && <button type="button" onClick={() => void paymentApi.getPayout(h.id).then(response => setPayoutDetail(response.result as PayoutRow)).catch(() => setLoadError(historyTr('loadError')))}>{historyTr('payoutReceipt')}</button>}
                         </td>
                         <td>
                           <span className={getBadgeClass(h.type)}>
@@ -373,6 +385,22 @@ export default function WalletPage({
           )}
         </section>
       </div>
+
+      {token && <section className={styles.historyCol} aria-label={historyTr('escrowTitle')}>
+        <h2 className={styles.sectionTitle}>{historyTr('escrowTitle')}</h2>
+        {!escrows.length && <p>{historyTr('escrowEmpty')}</p>}
+        {escrows.map(row => <div key={row.orderId} style={{ padding: 12, borderBottom: '1px solid #ddd' }}>
+          <button type="button" onClick={() => onNavigate('orders', { orderId: row.orderId })}>{row.orderId}</button>
+          <strong style={{ marginLeft: 12 }}>{row.status}</strong>
+          <span style={{ marginLeft: 12 }}>{Number(row.heldAmount ?? 0).toLocaleString('vi-VN')} ₫</span>
+        </div>)}
+      </section>}
+      {payoutDetail && <section className={styles.historyCol} aria-label={historyTr('payoutReceipt')}>
+        <h2 className={styles.sectionTitle}>{historyTr('payoutReceipt')}</h2>
+        <p>{payoutDetail.payoutCode} · {payoutDetail.status} · {payoutDetail.amount.toLocaleString('vi-VN')} ₫</p>
+        <p>{payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}</p>
+        <button type="button" onClick={() => setPayoutDetail(null)}>{historyTr('close')}</button>
+      </section>}
     </main>
   );
 }

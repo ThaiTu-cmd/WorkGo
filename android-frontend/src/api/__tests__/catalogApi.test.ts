@@ -34,3 +34,11 @@ test('an existing package can be removed', async () => {
   await catalogApi.deletePackage('p1');
   expect(http.delete).toHaveBeenCalledWith('/catalog/packages/p1');
 });
+
+test('listServices forwards keyword, sort and page to Catalog', async () => {
+  await catalogApi.listServices({ keyword: 'logo', sort: 'PRICE_ASC', page: 2, size: 12 });
+  expect(http.get).toHaveBeenCalledWith('/catalog/services', { params: {
+    page: 2, size: 12, categoryId: undefined, providerId: undefined, keyword: 'logo', sort: 'PRICE_ASC',
+    executionType: undefined, minPrice: undefined, maxPrice: undefined,
+  } });
+});

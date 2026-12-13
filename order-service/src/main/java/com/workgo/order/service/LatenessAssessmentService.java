@@ -107,6 +107,14 @@ public class LatenessAssessmentService {
     }
 
     @Transactional
+    public LatenessAssessment assessLateForParticipant(UUID orderId) {
+        Order order = orders.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        tokenUtils.assertParticipant(order);
+        return assessLate(orderId, clock.instant());
+    }
+
+    @Transactional
     public LatenessAssessment assessLate(UUID orderId, Instant asOf) {
         Instant evalTime = asOf == null ? clock.instant() : asOf;
         Order order = orders.findByIdForUpdate(orderId)
@@ -220,6 +228,20 @@ public class LatenessAssessmentService {
 
         OrderLatenessState state = latenessStates.findById(orderId)
                 .orElseGet(() -> OrderLatenessState.builder().orderId(orderId).deadlineSnapshot(digital.getDeadlineAt()).build());
+
+        Instant deadlineAt = digital.getDeadlineAt();
+        long pausedSeconds = computeExemptPausedSeconds(orderId, now);
+        Instant progressDueAt = deadlineAt == null ? null
+                : deadlineAt.plus(Duration.ofHours(24)).plusSeconds(pausedSeconds);
+        if (order.getOrderStatus() != OrderStatus.IN_PROGRESS
+                || order.getStartedAt() == null
+                || deadlineAt == null
+                || !now.isAfter(deadlineAt.plusSeconds(pausedSeconds))
+                || now.isAfter(progressDueAt)
+                || state.getProgressRespondedAt() != null
+                || state.isVerificationOpened()) {
+            throw new AppException(ErrorCode.ORDER_LATENESS_RESPONSE_INVALID);
+        }
 
         state.setProgressRespondedAt(now);
         state.setProgressSummary(command.progressSummary().strip());

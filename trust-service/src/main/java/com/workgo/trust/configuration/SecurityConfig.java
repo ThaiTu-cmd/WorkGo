@@ -17,6 +17,9 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    static final String[] PUBLIC_REVIEW_GET_PATHS = {
+            "/providers/*/reviews", "/providers/*/reputation", "/clients/*/reviews", "/services/*/reviews"
+    };
     @Bean
     @Order(1)
     SecurityFilterChain internalSecurity(HttpSecurity http, JwtAuthenticationEntryPoint entryPoint,
@@ -39,7 +42,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/providers/*/reviews", "/services/*/reviews").permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_REVIEW_GET_PATHS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint))
                 .oauth2ResourceServer(oauth -> oauth.authenticationEntryPoint(entryPoint)

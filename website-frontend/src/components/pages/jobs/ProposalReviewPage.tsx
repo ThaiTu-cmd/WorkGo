@@ -23,10 +23,13 @@ function ProposalReviewContent({
   jobId
 }: PageProps) {
   const tr = useTranslations("misc");
+  const lifecycle = useTranslations("jobLifecycle");
   const token = useAuthToken();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState(jobId ?? "");
   const [proposals, setProposals] = useState<ProposalItem[]>([]);
+  const [applications, setApplications] = useState<Array<{ applicationId: string; jobId: string; message?: string; status: string; provider?: { displayName?: string } }>>([]);
+  const [section, setSection] = useState<"proposals" | "applications">("proposals");
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -148,6 +151,8 @@ function ProposalReviewContent({
           jobApi.getJobApplications(selectedJobId, { page: 0, size: 50 }),
         ]);
         if (cancelled) return;
+        setApplications(appsResult.status === "fulfilled" && Array.isArray(appsResult.value?.result?.data)
+          ? appsResult.value.result.data : []);
         if (propResult.status !== "fulfilled") {
           setProposals([]);
           return;
@@ -315,7 +320,8 @@ function ProposalReviewContent({
       // Poll sync status to see when Order is created in outbox
       checkOrderSync(id);
     } catch (err: unknown) {
-      onShowToast((err as Error)?.message || tr("m1140"));
+      const code = (err as { code?: number | string })?.code;
+      onShowToast(code === 3020 || code === 'ACCEPTANCE_DISABLED' ? tr('acceptanceDisabled') : (err as Error)?.message || tr("m1140"));
     } finally {
       setProcessingId(null);
     }
@@ -414,7 +420,16 @@ function ProposalReviewContent({
         </div>
       </div>
 
-      {loading ? (
+      <div role="tablist" style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+        <button type="button" role="tab" aria-selected={section === "proposals"} onClick={() => setSection("proposals")}>{lifecycle("proposals")}</button>
+        <button type="button" role="tab" aria-selected={section === "applications"} onClick={() => setSection("applications")}>{lifecycle("applications")}</button>
+      </div>
+
+      {section === "applications" ? applications.length ? <ul className={styles.list}>
+        {applications.map(app => <li key={app.applicationId} className={styles.item}>
+          <strong>{app.provider?.displayName || app.applicationId}</strong><p>{app.message}</p><span>{app.status}</span>
+        </li>)}
+      </ul> : <p className={styles.empty}>{lifecycle("noApplications")}</p> : loading ? (
         <div style={{ textAlign: "center", padding: "40px 0" }}>
           <Loader2 size={32} className="spin" style={{ animation: "spin 1s linear infinite", color: "var(--wg-primary)" }} />
           <p className={styles.empty}>{tr("m1161")}</p>

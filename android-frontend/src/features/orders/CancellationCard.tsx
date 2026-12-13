@@ -1,9 +1,11 @@
 import * as React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Modal, ScrollView, Text, View } from 'react-native';
 
 import { cancellationErrorMessage } from '@/api/errors';
 import type { CancellationDto, OrderDto, OrderRole } from '@/api/types';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatVnd } from '@/lib/format';
+import { paymentApi } from '@/api/paymentApi';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { Badge, Button, Card, font, makeStyles, OptionRow, radius, spacing, TextField } from '@/ui';
 
@@ -117,6 +119,11 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
   const [reasonCode, setReasonCode] = React.useState('');
   const [note, setNote] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const fee = useQuery({ queryKey: ['currentFeePolicy'], enabled: role === 'CLIENT' && order.orderStatus === 'IN_PROGRESS', retry: false,
+    queryFn: async () => (await paymentApi.getCurrentFeePolicy()).result });
+  const amount = Number(order.totalAmount);
+  const estimatedFee = fee.data && Number.isFinite(amount) && Number.isFinite(fee.data.cancellationFeeRate) && Number.isFinite(fee.data.cancellationFeeCap)
+    ? Math.min(Math.round(amount * fee.data.cancellationFeeRate), fee.data.cancellationFeeCap) : null;
 
   const required = noteRequired(mode, reasonCode);
   const invalidNote = noteError(mode, reasonCode, note);
@@ -141,6 +148,7 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
           <Text style={styles.muted}>
             {mode === 'immediate' ? t('cancellationCard.don_chua_thanh_toan_nen') : t('cancellationCard.don_da_thanh_toan_nen')}
           </Text>
+          {role === 'CLIENT' && order.orderStatus === 'IN_PROGRESS' ? <Text style={styles.muted}>{estimatedFee == null ? t('cashFlow.feeUnavailable') : t('cashFlow.estimatedFee', { p0: formatVnd(estimatedFee) })}</Text> : null}
           <Text style={styles.label}>{t('cancellationCard.ly_do')}</Text>
           {CANCEL_REASONS[role].map((r) => (
             <OptionRow key={r.code} kind="radio" label={r.label} selected={reasonCode === r.code} onPress={() => setReasonCode(r.code)} />

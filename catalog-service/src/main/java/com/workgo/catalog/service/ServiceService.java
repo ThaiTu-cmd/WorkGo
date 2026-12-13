@@ -227,16 +227,18 @@ public class ServiceService {
 
     public PageResponse<ServiceResponse> getServices(String keyword,
                                                      UUID categoryId,
+                                                     UUID providerId,
                                                      ExecutionType executionType,
                                                      BigDecimal minPrice,
                                                      BigDecimal maxPrice,
+                                                     String sort,
                                                      int page,
                                                      int size) {
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Pageable pageable = PageRequest.of(page, size, serviceSort(sort));
 
         Page<Service> pageData = serviceRepository.findAll(
-                buildServiceFilter(keyword, categoryId, executionType, minPrice, maxPrice),
+                buildServiceFilter(keyword, categoryId, providerId, executionType, minPrice, maxPrice),
                 pageable
         );
 
@@ -251,8 +253,21 @@ public class ServiceService {
                 .build();
     }
 
+    static Sort serviceSort(String value) {
+        String key = value == null || value.isBlank() ? "NEWEST" : value;
+        return switch (key) {
+            case "POPULAR" -> Sort.by(Sort.Order.desc("orderCount"), Sort.Order.desc("serviceId"));
+            case "RATING_DESC" -> Sort.by(Sort.Order.desc("avgRating"), Sort.Order.desc("serviceId"));
+            case "PRICE_ASC" -> Sort.by(Sort.Order.asc("basePrice"), Sort.Order.asc("serviceId"));
+            case "PRICE_DESC" -> Sort.by(Sort.Order.desc("basePrice"), Sort.Order.desc("serviceId"));
+            case "NEWEST" -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("serviceId"));
+            default -> throw new AppException(ErrorCode.INVALID_KEY);
+        };
+    }
+
     private Specification<Service> buildServiceFilter(String keyword,
                                                       UUID categoryId,
+                                                      UUID providerId,
                                                       ExecutionType executionType,
                                                       BigDecimal minPrice,
                                                       BigDecimal maxPrice) {
@@ -261,6 +276,7 @@ public class ServiceService {
             List<Predicate> predicates = new ArrayList<>();
 
             predicates.add(cb.equal(root.get("status"), ServiceStatus.PUBLISHED));
+            if (providerId != null) predicates.add(cb.equal(root.get("providerId"), providerId));
 
             //provider dang am vi: an khoi tim kiem, tra no xong tu hien lai
             Subquery<UUID> restrictedProviders = query.subquery(UUID.class);

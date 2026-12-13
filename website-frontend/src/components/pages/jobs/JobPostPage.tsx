@@ -6,9 +6,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { FilePlus2, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
-import { jobApi, catalogApi, pageItems, useAuthToken, decodeToken, usePostingEligibility, mayCreatePost } from "../../shell/backend";
-import PostingRequirements from "../../common/PostingRequirements";
-import { JOB_TYPES, type JobType } from "./types";
+import { jobApi, catalogApi, pageItems, useAuthToken, decodeToken } from "../../shell/backend";
+import type { JobType } from "./types";
 import styles from "./JobPostPage.module.css";
 
 export type PageProps = {
@@ -71,8 +70,7 @@ function JobPostContent({
   onShowToast
 }: PageProps) {
   const tr = useTranslations("misc");
-  const postingTr = useTranslations('posting');
-  const posting = usePostingEligibility();
+  const lifecycle = useTranslations("jobLifecycle");
   const token = useAuthToken();
   const storageKey=`workgo-job-create:${decodeToken(token)?.userId??'guest'}`;
   const command=useRef<JobCommand|null>(null);
@@ -87,10 +85,8 @@ function JobPostContent({
   const [description, setDescription] = useState("");
   const [budgetMinRaw, setBudgetMinRaw] = useState("");
   const [budgetMaxRaw, setBudgetMaxRaw] = useState("");
-  const [type, setType] = useState<JobType>("DIGITAL");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [location, setLocation] = useState("");
   const [deadline, setDeadline] = useState("");
   const [minDateStr, setMinDateStr] = useState("");
   const [errors, setErrors] = useState<{
@@ -98,7 +94,6 @@ function JobPostContent({
     description?: string;
     budget?: string;
     category?: string;
-    location?: string;
     deadline?: string;
     form?: string;
   }>({});
@@ -107,11 +102,11 @@ function JobPostContent({
     const timer=setTimeout(()=>{
       try{
         const saved=JSON.parse(sessionStorage.getItem(storageKey)??'null') as JobCommand|null;
-        if(!saved||!saved.key?.match(/^[A-Za-z0-9_-]{8,128}$/)||typeof saved.identity!=='string'||!saved.body?.title||!JOB_TYPES.includes(saved.body.executionType))return;
+        if(!saved||!saved.key?.match(/^[A-Za-z0-9_-]{8,128}$/)||typeof saved.identity!=='string'||!saved.body?.title||saved.body.executionType !== 'DIGITAL')return;
         command.current=saved;
         const b=saved.body;setTitle(b.title);setDescription(b.description);setCategoryId(b.categoryId);
-        setBudgetMinRaw(String(b.budgetMin));setBudgetMaxRaw(String(b.budgetMax));setType(b.executionType);
-        setLocation(b.locationSnapshot??'');setDeadline(b.deadlineAt?.slice(0,10)??'');
+        setBudgetMinRaw(String(b.budgetMin));setBudgetMaxRaw(String(b.budgetMax));
+        setDeadline(b.deadlineAt?.slice(0,10)??'');
         setErrors({form:saved.hasFiles?'Đã khôi phục lệnh đang chờ. Chọn lại các tệp gốc rồi thử lại; trạng thái tin lấy từ server.':'Đã khôi phục lệnh đang chờ. Thử lại để kiểm tra kết quả từ server.'});
       }catch{/* A stored command is only retry input; it is never a server receipt. */}
     },0);
@@ -155,7 +150,6 @@ function JobPostContent({
     const isBudgetValid = Number.isFinite(minBudget) && minBudget >= PRICE_MIN && minBudget <= PRICE_MAX &&
       (!budgetMaxRaw || (Number.isFinite(maxBudget) && maxBudget >= minBudget && maxBudget <= PRICE_MAX));
     const isCategoryValid = Boolean(categoryId);
-    const isLocationValid = !(type === "ONSITE") || sanitizeText(location).length >= 5;
     const isDeadlineValid = !deadline || !minDateStr || deadline >= minDateStr;
 
     return {
@@ -165,15 +159,15 @@ function JobPostContent({
       descLength: cleanDesc.length,
       budget: isBudgetValid,
       category: isCategoryValid,
-      location: isLocationValid,
       deadline: isDeadlineValid,
-      allValid: isTitleValid && isDescValid && isBudgetValid && isCategoryValid && isLocationValid && isDeadlineValid
+      allValid: isTitleValid && isDescValid && isBudgetValid && isCategoryValid && isDeadlineValid
     };
-  }, [title, description, budgetMinRaw, budgetMaxRaw, categoryId, type, location, deadline, minDateStr]);
+  }, [title, description, budgetMinRaw, budgetMaxRaw, categoryId, deadline, minDateStr]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(flight.current)return;
+    const saveOnly=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='draft';
 
     const minBudgetVal = Number(String(budgetMinRaw).replace(/[^\d]/g, ""));
     const maxBudgetVal = budgetMaxRaw ? Number(String(budgetMaxRaw).replace(/[^\d]/g, "")) : minBudgetVal;
@@ -192,16 +186,13 @@ function JobPostContent({
       next.category = "Vui lòng chọn danh mục công việc.";
     }
 
-    if ((type === "ONSITE") && sanitizeText(location).length < 5) {
-      next.location = "Vui lòng nhập địa chỉ / địa điểm thực hiện (tối thiểu 5 ký tự).";
-    }
 
     if (deadline && new Date(deadline).getTime() <= Date.now()) {
       next.deadline = "Hạn chót hoàn thành phải ở trong tương lai.";
     }
 
     setErrors(next);
-    if (next.title || next.description || next.budget || next.category || next.location || next.deadline) {
+    if (next.title || next.description || next.budget || next.category || next.deadline) {
       return;
     }
 
@@ -210,17 +201,10 @@ function JobPostContent({
       return;
     }
 
-    if (!posting.canCreate) return;
-
     setSubmitting(true);
     setErrors(prev => ({ ...prev, form: undefined }));
 
     try {
-      const eligibility = await posting.reload();
-      if (!mayCreatePost(eligibility)) {
-        setErrors(prev => ({ ...prev, form: postingTr('incomplete') }));
-        return;
-      }
       const cleanTitle = sanitizeText(title);
       const cleanDesc = sanitizeText(description);
 
@@ -231,8 +215,7 @@ function JobPostContent({
         budgetMin: minBudgetVal,
         budgetMax: maxBudgetVal,
         currency: "VND",
-        executionType: type,
-        locationSnapshot: (type === "ONSITE") ? sanitizeText(location) : undefined,
+        executionType: 'DIGITAL',
         deadlineAt: deadline ? new Date(deadline).toISOString() : undefined,
       };
       const identity=JSON.stringify({body,files:files.map(f=>({name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}))});
@@ -249,7 +232,10 @@ function JobPostContent({
       try{receipt=await jobApi.getCreationReceipt(key);}catch(error){if((error as {status?:number}).status!==404)throw error;}
       if(!mounted.current)return;
       if(receipt?.result?.status!=='OPEN'&&(command.current.identity!==identity||draft.current&&draftPayload.current!==identity))throw new Error('Chọn lại đúng các tệp gốc để tiếp tục bản nháp.');
-      if(files.length){
+      if(saveOnly){
+        const created=receipt??await jobApi.createDraft(body,key);
+        if(!created?.result?.jobId || created.result.clientId!==decodeToken(token)?.userId || !['PAUSED','OPEN'].includes(created.result.status))throw new Error('Missing owner draft receipt');
+      }else if(files.length){
         const created=receipt??await jobApi.createDraft(body,key);if(!created?.result?.jobId)throw new Error('Missing draft receipt');
         draft.current=created.result.jobId;draftPayload.current=identity;
         if(created.result.status!=='OPEN'){
@@ -260,19 +246,19 @@ function JobPostContent({
           if(published?.result?.status!=='OPEN')throw new Error('Publish not acknowledged');
         }
       }else{
-        const created=receipt??await jobApi.createJob(body,key);if(!created?.result?.jobId||created.result.status!=='OPEN')throw new Error('Missing published job receipt');
+        const created=receipt?.result?.status==='PAUSED' ? await jobApi.updateJob(receipt.result.jobId,{status:'OPEN'})
+          : receipt??await jobApi.createJob(body,key);
+        if(!created?.result?.jobId||created.result.status!=='OPEN'||created.result.clientId!==decodeToken(token)?.userId)throw new Error('Missing published job receipt');
       }
 
       if(!mounted.current)return;
       command.current=null;
       try{sessionStorage.removeItem(storageKey);}catch{/* Server receipt remains authoritative. */}
-      onShowToast(tr("m1176"));
+      onShowToast(saveOnly ? lifecycle("draftSaved") : tr("m1176"));
       onNavigate("job-list");
     } catch (err: unknown) {
       if(!mounted.current)return;
-      const incomplete = Number((err as {code?: number})?.code) === 3026;
-      if (incomplete) posting.reload().catch(() => {});
-      const msg = (incomplete ? postingTr('incomplete') : (err as Error)?.message || tr("m1140"))+(draft.current?` — Draft ${draft.current} remains paused; retry uploads to this draft.`:"");
+      const msg = ((err as Error)?.message || tr("m1140"))+(draft.current?` — Draft ${draft.current} remains paused; retry uploads to this draft.`:"");
       onShowToast(msg);
       setErrors(prev => ({ ...prev, form: msg }));
     } finally {
@@ -288,8 +274,6 @@ function JobPostContent({
           {tr("m1182")}
         </h1>
         <p className={styles.sub}>{tr("m1183")}</p>
-
-        <PostingRequirements key={posting.data?.personal?.userId ?? 'loading'} posting={posting} />
 
         {/* Input Checklist Widget */}
         <div className={styles.checklist} aria-label="Danh sách kiểm tra tiêu chuẩn đăng việc">
@@ -313,12 +297,6 @@ function JobPostContent({
               {checklist.budget ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
               <span>Ngân sách dự kiến hợp lệ (50.000 ₫ - 100.000.000 ₫)</span>
             </div>
-            {(type === "ONSITE") && (
-              <div className={`${styles.checkItem} ${checklist.location ? styles.checkItemValid : styles.checkItemInvalid}`}>
-                {checklist.location ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-                <span>Địa điểm thực hiện cho việc {type === "ONSITE" ? "Tại chỗ" : "Giao nhận"}</span>
-              </div>
-            )}
             {deadline && (
               <div className={`${styles.checkItem} ${checklist.deadline ? styles.checkItemValid : styles.checkItemInvalid}`}>
                 {checklist.deadline ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
@@ -418,16 +396,7 @@ function JobPostContent({
               )}
             </label>
 
-            <label className={styles.field}>
-              <span>{tr("m1187")}</span>
-              <select disabled={submitting} value={type} onChange={e => setType(e.target.value as JobType)}>
-                {JOB_TYPES.map(t => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className={styles.field}><span>{tr("m1187")}: DIGITAL</span><p>{tr("jobDigitalOnly")}</p></div>
           </div>
 
           <div className={styles.row}>
@@ -475,23 +444,6 @@ function JobPostContent({
             </em>
           )}
 
-          {(type === "ONSITE") && (
-            <label className={styles.field}>
-              <span>Địa điểm thực hiện ({type === "ONSITE" ? "Tại nhà / cơ sở" : "Địa chỉ giao nhận"}) *</span>
-              <input disabled={submitting}
-                type="text"
-                value={location}
-                onChange={e => {
-                  setLocation(e.target.value);
-                  setErrors(prev => ({ ...prev, location: undefined }));
-                }}
-                placeholder="Nhập địa chỉ cụ thể (Quận/Huyện, Tỉnh/TP)..."
-              />
-              {errors.location && (
-                <em className={styles.error}>{errors.location}</em>
-              )}
-            </label>
-          )}
 
           <label className={styles.field}>
             <span>Thời hạn hoàn thành mong muốn (tùy chọn)</span>
@@ -518,10 +470,11 @@ function JobPostContent({
           <button
             type="submit"
             className={styles.submit}
-            disabled={submitting || !posting.canCreate}
+            disabled={submitting}
           >
             {submitting ? tr("m1143") : tr("m57")}
           </button>
+          <button type="submit" value="draft" className={styles.submit} disabled={submitting}>{lifecycle("saveDraft")}</button>
         </form>
       </div>
     </main>

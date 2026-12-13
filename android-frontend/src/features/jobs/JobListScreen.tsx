@@ -4,7 +4,10 @@ import * as React from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { jobApi, type JobExecutionType, type JobSummaryDto } from '@/api/jobApi';
+import { jobApi, type ApplicationDto, type JobExecutionType, type JobSummaryDto } from '@/api/jobApi';
+import { useAuth } from '@/auth/AuthProvider';
+import { hasRole } from '@/auth/jwt';
+import { useT } from '@/i18n';
 import { qk } from '@/api/queryKeys';
 import { formatVnd } from '@/lib/format';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, TextField } from '@/ui';
@@ -18,24 +21,34 @@ export function JobListScreen({
 } = {}) {
   const styles = useStyles();
   const router = useRouter();
+  const { claims } = useAuth();
+  const t = useT();
+  const [mode, setMode] = React.useState<'all' | 'mine' | 'applied'>('all');
+  const [page, setPage] = React.useState(0);
 
   const [keyword, setKeyword] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState<JobExecutionType | 'ALL'>('ALL');
 
   const jobsQuery = useQuery({
-    queryKey: qk.jobs({ keyword: keyword.trim() || undefined, executionType: typeFilter !== 'ALL' ? typeFilter : undefined }),
-    queryFn: async () => {
-      const res = await jobApi.searchJobs({
+    queryKey: [...qk.jobs({ keyword: keyword.trim() || undefined, executionType: typeFilter !== 'ALL' ? typeFilter : undefined }), mode, page, claims?.userId],
+    queryFn: async (): Promise<{ jobs: JobSummaryDto[]; applications: ApplicationDto[]; totalPages: number }> => {
+      if (mode === 'applied') {
+        const res = await jobApi.getMyApplications({ page, size: 20 });
+        return { jobs: [], applications: res.result?.data ?? [], totalPages: res.result?.totalPages ?? 1 };
+      }
+      const res = mode === 'mine' ? await jobApi.getMyJobs({ page, size: 20 }) : await jobApi.searchJobs({
         keyword: keyword.trim() || undefined,
         executionType: typeFilter !== 'ALL' ? typeFilter : undefined,
-        page: 0,
-        size: 50,
+        page,
+        size: 20,
       });
-      return res.result?.data ?? [];
+      return { jobs: res.result?.data ?? [], applications: [], totalPages: res.result?.totalPages ?? 1 };
     },
   });
 
-  const jobs: JobSummaryDto[] = jobsQuery.data ?? [];
+  const jobs = jobsQuery.data?.jobs ?? [];
+  const applications = jobsQuery.data?.applications ?? [];
+  const totalPages = jobsQuery.data?.totalPages ?? 1;
 
   const handleOpenDetail = (jobId: string) => {
     if (onSelectJob) {
@@ -73,10 +86,15 @@ export function JobListScreen({
         />
 
         <View style={styles.chipRow}>
+          <Chip label={t('jobLifecycle.all')} selected={mode === 'all'} onPress={() => {setMode('all');setPage(0);}} />
+          {hasRole(claims, 'CLIENT') ? <Chip label={t('jobLifecycle.mine')} selected={mode === 'mine'} onPress={() => {setMode('mine');setPage(0);}} /> : null}
+          {hasRole(claims, 'PROVIDER') ? <Chip label={t('jobLifecycle.applied')} selected={mode === 'applied'} onPress={() => {setMode('applied');setPage(0);}} /> : null}
+        </View>
+        {mode === 'all' ? <View style={styles.chipRow}>
           <Chip label="Tất cả" selected={typeFilter === 'ALL'} onPress={() => setTypeFilter('ALL')} />
           <Chip label="Trực tuyến" selected={typeFilter === 'DIGITAL'} onPress={() => setTypeFilter('DIGITAL')} />
           <Chip label="Tại chỗ" selected={typeFilter === 'ONSITE'} onPress={() => setTypeFilter('ONSITE')} />
-        </View>
+        </View> : null}
       </View>
 
       {jobsQuery.isPending ? (
@@ -88,7 +106,13 @@ export function JobListScreen({
           message="Không thể tải danh sách việc làm. Vui lòng thử lại."
           onRetry={() => void jobsQuery.refetch()}
         />
-      ) : jobs.length === 0 ? (
+      ) : mode === 'applied' ? <View style={styles.content}>
+        {applications.length ? applications.map(application => <Button key={application.applicationId}
+          title={`${application.jobId} · ${application.status}`} onPress={() => handleOpenDetail(application.jobId)} />)
+          : <EmptyState title={t('jobLifecycle.empty')} />}
+        <View style={styles.chipRow}><Button title={t('jobLifecycle.previous')} disabled={page === 0} onPress={() => setPage(v => v - 1)} />
+          <Text>{page + 1}/{totalPages}</Text><Button title={t('jobLifecycle.next')} disabled={page + 1 >= totalPages} onPress={() => setPage(v => v + 1)} /></View>
+      </View> : jobs.length === 0 ? (
         <EmptyState
           title="Chưa có việc làm nào phù hợp"
           hint="Hãy thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm thêm công việc."
@@ -144,6 +168,8 @@ export function JobListScreen({
               </Card>
             </Pressable>
           )}
+          ListFooterComponent={<View style={styles.chipRow}><Button title={t('jobLifecycle.previous')} disabled={page === 0} onPress={() => setPage(v => v - 1)} />
+            <Text>{page + 1}/{totalPages}</Text><Button title={t('jobLifecycle.next')} disabled={page + 1 >= totalPages} onPress={() => setPage(v => v + 1)} /></View>}
         />
       )}
     </SafeAreaView>

@@ -78,7 +78,10 @@ export type SaveServiceInput = {
   currentSlug?: string;
   info: ServiceInfo;
   packages: PackageInput[];
+  addons?: { name: string; description: string; price: number }[];
+  publish?: boolean;
   images: string[];
+  video?: { uri: string; name: string } | null;
   hasCover: boolean;
 };
 
@@ -88,18 +91,20 @@ export type SaveProgress = {
   serviceId?: string;
   slug?: string;
   packageIds: Record<number, string>;
+  addonIds: Record<number, string>;
   mediaSaved: number;
+  videoSaved: boolean;
   published: boolean;
 };
 
-export const newSaveProgress = (): SaveProgress => ({ packageIds: {}, mediaSaved: 0, published: false });
+export const newSaveProgress = (): SaveProgress => ({ packageIds: {}, addonIds: {}, mediaSaved: 0, videoSaved: false, published: false });
 
 // Slugs are unique across all providers: suffix the title so two "Sửa máy lạnh" can coexist.
 const uniqueSlug = (title: string) => `${slugify(title)}-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
 
 const packageBody = (p: PackageInput) => ({
   name: p.name.trim(),
-  description: '',
+  description: p.description?.trim() ?? '',
   price: p.price,
   currency: 'VND',
   deliveryDay: p.deliveryDay ?? null,
@@ -139,11 +144,21 @@ export async function saveService(input: SaveServiceInput, progress: SaveProgres
       progress.packageIds[i] = created?.result?.packageId ?? 'created';
     }
   }
+  for (const [i, addon] of (input.addons ?? []).entries()) {
+    if (!progress.addonIds[i]) {
+      const created = await catalogApi.createAddon(serviceId, { ...addon, currency: 'VND' });
+      progress.addonIds[i] = created.result.addOnId ?? 'created';
+    }
+  }
   for (let i = progress.mediaSaved; i < input.images.length; i++) {
     await catalogApi.uploadImage(serviceId, input.images[i], !input.hasCover && i === 0);
     progress.mediaSaved = i + 1;
   }
-  if (isNew && !progress.published) {
+  if (input.video && !progress.videoSaved) {
+    await catalogApi.uploadVideo(serviceId, input.video);
+    progress.videoSaved = true;
+  }
+  if (isNew && input.publish !== false && !progress.published) {
     await catalogApi.setServiceStatus(serviceId, 'PUBLISHED');
     progress.published = true;
   }

@@ -216,7 +216,7 @@ export function DigitalDeliveryCard({ order, role, execution }: {
       ) : deliveries.data.length === 0 ? <Text style={styles.text}>{t('digitalDelivery.empty')}</Text> : (
         deliveries.data.map((item) => (
           <Card key={item.deliveryPackageId}>
-            <Text style={styles.title}>{t('digitalDelivery.version', { p0: item.versionNo })} Â· {formatDateTime(item.deliveredAt)}</Text>
+            <Text style={styles.title}>{t('digitalDelivery.version', { p0: item.versionNo })} · {formatDateTime(item.deliveredAt)}</Text>
             {item.message && <Text style={styles.text}>{item.message}</Text>}
             {item.files.map((asset) => (
               asset.storedFileId || asset.fileUrl?.startsWith('https://') ? (
@@ -234,7 +234,7 @@ export function DigitalDeliveryCard({ order, role, execution }: {
             onPress={() => runResponse(() => orderApi.acceptDelivery(orderId))} />
           {revisionAvailable ? (
             <>
-              <Text>Sửa lỗi trong phạm vi không giới hạn lượt. Ngoài phạm vi cần phụ lục.</Text>
+              <Text>{t('digitalDelivery.revision_scope_rule')}</Text>
               <Text>Bản bàn giao {latest?.versionNo} · Cam kết {agreement.data?.versionNo}</Text>
               {agreement.isError && <ErrorState message={orderErrorMessage(agreement.error)} onRetry={() => void agreement.refetch()} />}
               {agreement.data?.scope && <Button title={`Phạm vi: ${agreement.data.scope}`} variant={criterion === 'scope' ? 'primary' : 'secondary'} onPress={() => setCriterion('scope')} />}
@@ -255,8 +255,8 @@ export function DigitalDeliveryCard({ order, role, execution }: {
           <Text>{revision.scopeSnapshot}</Text><Text>{revision.criteriaSnapshot}</Text>
           {revision.responseDueAt && <Text>Phản hồi trước: {formatDateTime(revision.responseDueAt)}</Text>}
           {revision.deadlineAgreementDueAt && <Text>Chốt hạn trước: {formatDateTime(revision.deadlineAgreementDueAt)}</Text>}
-          {revision.adminSuggested && <Text>Đã 3 vòng hoặc 7 ngày: nên liên hệ ADMIN hỗ trợ, không giới hạn lượt sửa.</Text>}
-          {revision.supportRequired && <Text>Quá hạn phản hồi/chốt hạn: cần ADMIN hỗ trợ.</Text>}
+          {revision.adminSuggested && <Text>{t('digitalDelivery.revision_admin_suggested')}</Text>}
+          {revision.supportRequired && <Text>{t('digitalDelivery.revision_support_required')}</Text>}
           {revision.providerResponse && <Text>Provider: {revision.providerResponse}</Text>}
           {revision.proposedRepairDeadline && <Text>Đề xuất: {formatDateTime(revision.proposedRepairDeadline)}</Text>}
           {revision.agreedRepairDeadline && <Text>Hạn đã chốt: {formatDateTime(revision.agreedRepairDeadline)}</Text>}

@@ -6,6 +6,9 @@ import { jobApi, type ProposalDto } from '@/api/jobApi';
 
 import { ProposalReviewScreen } from '../ProposalReviewScreen';
 
+let mockAuthStatus = 'signedIn';
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockAuthStatus, claims: mockAuthStatus === 'signedIn' ? { userId: 'client-1' } : null }) }));
+
 jest.mock('@/api/jobApi', () => ({
   jobApi: {
     getJobProposals: jest.fn(),
@@ -44,7 +47,16 @@ const mockProposals: ProposalDto[] = [
 
 describe('ProposalReviewScreen', () => {
   beforeEach(() => {
+    mockAuthStatus = 'signedIn';
     jest.clearAllMocks();
+  });
+
+  test('guest cannot load proposal list', async () => {
+    mockAuthStatus = 'signedOut';
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(<QueryClientProvider client={client}><ProposalReviewScreen jobId="job-1" /></QueryClientProvider>);
+    expect(screen.getByText('Bạn chưa đăng nhập')).toBeTruthy();
+    expect(jobApi.getJobProposals).not.toHaveBeenCalled();
   });
 
   test('renders proposals and supports accept with lock', async () => {

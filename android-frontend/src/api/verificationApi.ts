@@ -2,7 +2,7 @@ import { http } from './client';
 import type { ApiResponse, PageResponse } from './types';
 
 export type VerificationSubmitBody = {
-  verificationType: 'IDENTITY' | 'IDENTITY_CARD' | 'BUSINESS';
+  verificationType: 'IDENTITY_CARD' | 'BUSINESS_LICENSE' | 'TAX_CODE' | 'PROFESSIONAL_CERT';
   documentType: string;
 };
 
@@ -40,8 +40,18 @@ export const verificationApi = {
     );
   },
 
-  getMy: (page = 0, size = 10) =>
-    http.get<ApiResponse<PageResponse<VerificationDto>>>(`/identity/provider-verifications/my?page=${page}&size=${size}`),
+  getDownloadUrl: (verificationId: string, documentId: string) =>
+    http.get<ApiResponse<{ url: string; expiresAt: string }>>(
+      `/identity/provider-verifications/${encodeURIComponent(verificationId)}/documents/${encodeURIComponent(documentId)}/download-url`
+    ),
+
+  getMy: (pageOrOptions: number | { page?: number; size?: number } = 0, size = 10) => {
+    const page = typeof pageOrOptions === 'number' ? pageOrOptions : (pageOrOptions.page ?? 0);
+    const pageSize = typeof pageOrOptions === 'number' ? size : (pageOrOptions.size ?? 10);
+    return http.get<ApiResponse<PageResponse<VerificationDto>>>(
+      `/identity/provider-verifications/my?page=${page}&size=${pageSize}`
+    );
+  },
 
   remove: (verificationId: string) =>
     http.delete<ApiResponse<void>>(`/identity/provider-verifications/${encodeURIComponent(verificationId)}`),

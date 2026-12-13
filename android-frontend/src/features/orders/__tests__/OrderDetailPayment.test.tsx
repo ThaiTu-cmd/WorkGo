@@ -20,6 +20,7 @@ jest.mock('../CancellationCard', () => ({ CancellationCard: () => null }));
 jest.mock('../EvidenceGrid', () => ({ EvidenceGrid: () => null }));
 jest.mock('../DigitalDeliveryCard', () => ({ DigitalDeliveryCard: () => null }));
 jest.mock('../OrderAgreementCard', () => ({ OrderAgreementCard: () => null }));
+jest.mock('@/features/trust/ReportTargetCard', () => ({ ReportTargetCard: () => null }));
 jest.mock('@/features/payment/EscrowCard', () => {
   const { Text } = jest.requireActual('react-native');
   return { EscrowCard: ({ role }: { role: string }) => <Text>{`escrow:${role}`}</Text> };

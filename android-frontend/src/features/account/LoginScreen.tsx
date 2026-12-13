@@ -82,6 +82,7 @@ export function LoginScreen() {
       />
       <Button title={t('loginScreen.dang_nhap')} loading={isSubmitting} onPress={onSubmit} />
       <Link href={{ pathname: '/auth/register', params: { viaLogin: '1', ...(redirect ? { redirect } : {}) } }} style={styles.link}>{t('loginScreen.chua_co_tai_khoan_dang')}</Link>
+      <Link href="/auth/security-support" style={styles.link}>{t('securitySupport.link')}</Link>
     </Screen>
   );
 }

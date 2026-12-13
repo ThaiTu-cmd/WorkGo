@@ -5,7 +5,7 @@ import { createCommunicationRealtime } from '../communicationRealtime';
 jest.mock('@stomp/stompjs', () => ({ Client: jest.fn() }));
 
 let config: StompConfig;
-let callbacks: Map<string, () => void>;
+let callbacks: Map<string, (frame?: { body: string }) => void>;
 let unsubscribers: Map<string, jest.Mock>;
 let socket: { connected: boolean; activate: jest.Mock; deactivate: jest.Mock; subscribe: jest.Mock };
 let queries: QueryClient;
@@ -50,6 +50,15 @@ test('message and notification events refetch scoped server data without replayi
   callbacks.get('/user/queue/notifications')?.();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications', 'u1'] });
   expect(socket.subscribe.mock.calls.filter(([path]) => path === '/topic/conversations/c1')).toHaveLength(1);
+});
+
+test('notification frame also raises a foreground banner callback', () => {
+  const banner = jest.fn();
+  const live = createCommunicationRealtime(queries, 'u1', 'token', banner);
+  live.start(); connected();
+  callbacks.get('/user/queue/notifications')?.({ body: JSON.stringify({ title: 'New order', content: 'Order updated' }) } as never);
+  expect(banner).toHaveBeenCalledWith({ title: 'New order', content: 'Order updated' });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications', 'u1'] });
 });
 
 test('reconnect subscribes again and catches up messages missed while disconnected', () => {

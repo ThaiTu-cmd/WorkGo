@@ -122,7 +122,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
           command_timeout: 30m
-          envs: ENV_SECRETS_B64,GITHUB_TOKEN,GITHUB_ACTOR,BUILD_MODE,REPO_LOWER,REPO_FULL,DOMAIN_NAME,R2_PUBLIC_BASE_URL,R2_PUBLIC_BUCKET,R2_PRIVATE_BUCKET,R2_BACKUP_BUCKET,R2_PUBLIC_CACHE_CONTROL,WORKGO_LOW_MEMORY,ADMIN_BOOTSTRAP_ENABLED,ADMIN_BOOTSTRAP_USERNAME,IMAGE_TAG
+          envs: ENV_SECRETS_B64,GITHUB_TOKEN,GITHUB_ACTOR,BUILD_MODE,REPO_LOWER,REPO_FULL,DOMAIN_NAME,R2_PUBLIC_BASE_URL,R2_PUBLIC_BUCKET,R2_PRIVATE_BUCKET,R2_BACKUP_BUCKET,R2_PUBLIC_CACHE_CONTROL,WORKGO_LOW_MEMORY,ADMIN_BOOTSTRAP_ENABLED,ADMIN_BOOTSTRAP_USERNAME,JOB_PROPOSAL_ACCEPT_ENABLED,TRUST_DECISION_EXECUTION_ENABLED,IMAGE_TAG
           script: |
             set -euo pipefail
             umask 022
@@ -191,6 +191,8 @@ jobs:
                 echo "WORKGO_MONGO_KEYFILE=${workgo_root}/shared/mongo.keyfile"
                 echo "ADMIN_BOOTSTRAP_ENABLED=${ADMIN_BOOTSTRAP_ENABLED}"
                 echo "ADMIN_BOOTSTRAP_USERNAME=${ADMIN_BOOTSTRAP_USERNAME}"
+                echo "JOB_PROPOSAL_ACCEPT_ENABLED=${JOB_PROPOSAL_ACCEPT_ENABLED}"
+                echo "TRUST_DECISION_EXECUTION_ENABLED=${TRUST_DECISION_EXECUTION_ENABLED}"
                 echo "R2_REGION=auto"
                 echo "R2_PUBLIC_BUCKET=${R2_PUBLIC_BUCKET}"
                 echo "R2_PUBLIC_BASE_URL=${R2_PUBLIC_BASE_URL}"
@@ -223,6 +225,16 @@ jobs:
             # 7. Backup existing databases to R2 before rollout (skipped on very first deploy)
             if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
               "$workgo_root/shared/backup-r2.sh"
+              for f in deploy/oracle/migrations/identity/*.sql; do
+                [ -f "$f" ] || continue
+                sudo docker exec -i workgo-postgres-identity psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d identity_db < "$f"
+              done
+              if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-order'; then
+                for f in deploy/oracle/migrations/order/*.sql; do
+                  [ -f "$f" ] || continue
+                  sudo docker exec -i workgo-postgres-order psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d "${ORDER_DB:-order_db}" < "$f"
+                done
+              fi
             else
               echo "First-time deploy detected (database containers not yet running) — skipping pre-deploy backup."
             fi
@@ -259,4 +271,6 @@ jobs:
           WORKGO_LOW_MEMORY: ${{ vars.WORKGO_LOW_MEMORY || 'false' }}
           ADMIN_BOOTSTRAP_ENABLED: ${{ vars.ADMIN_BOOTSTRAP_ENABLED || 'false' }}
           ADMIN_BOOTSTRAP_USERNAME: ${{ vars.ADMIN_BOOTSTRAP_USERNAME || 'workgo_root' }}
+          JOB_PROPOSAL_ACCEPT_ENABLED: ${{ vars.JOB_PROPOSAL_ACCEPT_ENABLED || 'false' }}
+          TRUST_DECISION_EXECUTION_ENABLED: ${{ vars.TRUST_DECISION_EXECUTION_ENABLED || 'false' }}
           IMAGE_TAG: ${{ github.sha }}

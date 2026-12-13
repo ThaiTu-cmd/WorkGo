@@ -13,7 +13,8 @@ export default function ProviderCard({
   avgRating = null,
   reviewCount = 0,
   ordersInQueue = null,
-  onContactSeller
+  onContactSeller,
+  onOpenProvider
 }) {
   const tr = useTranslations("misc");
   return <section className={styles.sellerSection}>
@@ -31,7 +32,7 @@ export default function ProviderCard({
 
           <div className={styles.headerInfo}>
             <div className={styles.nameRow}>
-              <h3 className={styles.providerName}>{provider.name}</h3>
+              <h3 className={styles.providerName}><button type="button" className={styles.providerLink} onClick={onOpenProvider}>{provider.name}</button></h3>
               {provider.level && <span className={styles.levelTag}>
                   <Award size={12} /> {provider.level}
                 </span>}

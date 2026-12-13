@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { BriefcaseBusiness, AlertCircle, RefreshCw, Eye } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
-import { jobApi, catalogApi } from "../../shell/backend";
+import { jobApi, catalogApi, hasRole, useAuthToken } from "../../shell/backend";
 import { JOB_TYPES, type JobSummary, type JobType } from "./types";
 import styles from "./JobListPage.module.css";
 
@@ -33,6 +33,11 @@ export default function JobListPage({
   onNavigate
 }: PageProps) {
   const tr = useTranslations("misc");
+  const lifecycle = useTranslations("jobLifecycle");
+  const token = useAuthToken();
+  const [mode, setMode] = useState<"all" | "mine" | "applied">("all");
+  const [applications, setApplications] = useState<Array<{ applicationId: string; jobId: string; status: string }>>([]);
+  const clientTr = useTranslations('clientPublicProfile');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -83,17 +88,26 @@ export default function JobListPage({
 
     const fetchJobs = async () => {
       try {
-        const res = (await jobApi.searchJobs({
+        const res = (await (mode === "applied" ? jobApi.getMyApplications({ page, size: PAGE_SIZE })
+          : mode === "mine" ? jobApi.getMyJobs({ page, size: PAGE_SIZE, sort: sortOrder }) : jobApi.searchJobs({
           keyword: debounced || undefined,
           executionType: typeFilter !== "ALL" ? typeFilter : undefined,
           categoryId: categoryFilter !== "ALL" ? categoryFilter : undefined,
           page,
           size: PAGE_SIZE,
           sort: sortOrder,
-        })) as { result?: { data?: unknown[]; totalPages?: number; totalElements?: number; currentPage?: number } };
+        }))) as { result?: { data?: unknown[]; totalPages?: number; totalElements?: number; currentPage?: number } };
 
         if (cancelled) return;
         const pageResult = res?.result;
+        if (mode === "applied") {
+          setApplications((pageResult?.data ?? []) as Array<{ applicationId: string; jobId: string; status: string }>);
+          setJobs([]);
+          setTotalPages(Math.max(1, Number(pageResult?.totalPages ?? 1)));
+          setTotalElements(Number(pageResult?.totalElements ?? 0));
+          setError(null);
+          return;
+        }
         const apiList = (pageResult?.data || (Array.isArray(pageResult) ? pageResult : [])) as Array<{
           jobId: string;
           clientId?: string;
@@ -146,7 +160,7 @@ export default function JobListPage({
     return () => {
       cancelled = true;
     };
-  }, [debounced, typeFilter, categoryFilter, page, sortOrder, tr, reloadKey]);
+  }, [debounced, typeFilter, categoryFilter, page, sortOrder, tr, reloadKey, mode]);
 
   return (
     <main className={styles.wrap}>
@@ -163,22 +177,14 @@ export default function JobListPage({
         </button>
       </div>
 
-      <div
-        style={{
-          padding: "10px 14px",
-          backgroundColor: "#fef3c7",
-          border: "1px solid #fde68a",
-          borderRadius: "8px",
-          color: "#92400e",
-          fontSize: "0.85rem",
-          marginBottom: "16px",
-          fontWeight: 500,
-        }}
-      >
-        {tr("m1164")}
+      <div className={styles.chips} role="tablist" aria-label={lifecycle("all")}>
+        {(["all", "mine", "applied"] as const).filter(value => value === "all" || value === "mine" && hasRole(token, "CLIENT") || value === "applied" && hasRole(token, "PROVIDER")).map(value =>
+          <button type="button" role="tab" key={value} aria-selected={mode === value}
+            className={mode === value ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => { setMode(value); setPage(0); setLoading(true); }}>{lifecycle(value)}</button>)}
       </div>
 
-      <div className={styles.toolbar}>
+      {mode === "all" && <div className={styles.toolbar}>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "100%" }}>
           <input
             type="search"
@@ -255,7 +261,7 @@ export default function JobListPage({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {loading ? (
         <div className={styles.grid} aria-busy="true" aria-label={tr("m1161")}>
@@ -287,7 +293,14 @@ export default function JobListPage({
             <RefreshCw size={16} /> Thử lại
           </button>
         </div>
-      ) : jobs.length === 0 ? (
+      ) : mode === "applied" ? <>
+        {applications.length === 0 ? <p className={styles.empty}>{tr("m1166")}</p> :
+          <ul className={styles.grid}>{applications.map(application => <li className={styles.card} key={application.applicationId}>
+            <p className={styles.jobTitle}>{application.jobId}</p><p>{application.status}</p>
+            <button type="button" className={styles.ghost} onClick={() => onNavigate("job-detail", { jobId: application.jobId })}>{lifecycle("back")}</button>
+          </li>)}</ul>}
+        <div className={styles.pager}><button disabled={page <= 0} onClick={() => setPage(v => v - 1)}>{tr("m426")}</button><span>{page + 1}/{totalPages}</span><button disabled={page + 1 >= totalPages} onClick={() => setPage(v => v + 1)}>{tr("m427")}</button></div>
+      </> : jobs.length === 0 ? (
         <p className={styles.empty}>{tr("m1166")}</p>
       ) : (
         <>
@@ -315,7 +328,7 @@ export default function JobListPage({
                 <p className={styles.desc}>{j.description}</p>
                 <p className={styles.budget}>{formatBudget(j.budgetMin, j.budgetMax)}</p>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.82rem", color: "var(--wg-text-muted)" }}>
-                  <span>{j.clientName} • {j.createdAt}</span>
+                  <span>{j.clientName} • {j.createdAt} {j.clientId ? <button type="button" className={styles.ghost} onClick={() => onNavigate('client-profile', { userId: j.clientId })}>{clientTr('view')}</button> : null}</span>
                   <span>{j.applicationCount} đề xuất</span>
                 </div>
                 {j.deadlineAt && (
@@ -328,11 +341,11 @@ export default function JobListPage({
                     type="button"
                     className={styles.ghost}
                     style={{ flex: 1 }}
-                    onClick={() => onNavigate("submit-proposal", { jobId: j.jobId })}
+                    onClick={() => onNavigate("job-detail", { jobId: j.jobId })}
                   >
-                    {tr("m1167")}
+                    {lifecycle("description")}
                   </button>
-                  <button
+                  {mode === "mine" && <button
                     type="button"
                     className={styles.ghost}
                     style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
@@ -340,7 +353,7 @@ export default function JobListPage({
                     onClick={() => onNavigate("proposal-review", { jobId: j.jobId })}
                   >
                     <Eye size={16} />
-                  </button>
+                  </button>}
                 </div>
               </li>
             ))}

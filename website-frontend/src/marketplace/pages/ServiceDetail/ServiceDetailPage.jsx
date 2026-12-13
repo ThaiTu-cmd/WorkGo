@@ -3,13 +3,15 @@ import React, { useState, useEffect } from 'react';
 import { useServiceDetail } from '../../hooks/useServiceDetail';
 import { isOrderable, NOT_ORDERABLE_MESSAGE } from '../../api/orderApi';
 import { availabilityApi } from '../../api/availabilityApi';
+import { trustApi } from '../../api/trustApi';
+import { getAccessToken } from '../../api/axiosClient';
 import MediaGallery from './components/MediaGallery';
 import PackageSidebar from './components/PackageSidebar';
 import PackageComparisonTable from './components/PackageComparisonTable';
 import ProviderCard from './components/ProviderCard';
 import FaqAccordion from './components/FaqAccordion';
 import ReviewsSection from './components/ReviewsSection';
-import { ChevronRight, Star, CheckCircle2, MapPin, Laptop, Truck, ShieldCheck, ArrowLeft, Share2, Heart, Calendar, Clock } from 'lucide-react';
+import { ChevronRight, Star, CheckCircle2, MapPin, Laptop, Truck, ShieldCheck, ArrowLeft, Share2, Calendar, Clock } from 'lucide-react';
 import styles from './ServiceDetailPage.module.css';
 export default function ServiceDetailPage({
   serviceId,
@@ -18,7 +20,8 @@ export default function ServiceDetailPage({
   onGoHome,
   onShowToast,
   onCheckout,
-  onContactSeller
+  onContactSeller,
+  onOpenProvider
 }) {
   const tr = useTranslations("misc");
   const {
@@ -27,7 +30,9 @@ export default function ServiceDetailPage({
   } = useServiceDetail(serviceId);
   const [pickedPackageId, setSelectedPackageId] = useState(null);
   const [pickedAddonIds, setSelectedAddonIds] = useState([]);
-  const [isSaved, setIsSaved] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reporting, setReporting] = useState(false);
   const [onsiteSlots, setOnsiteSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   useEffect(() => {
@@ -107,11 +112,18 @@ export default function ServiceDetailPage({
       onShowToast(tr("m970"));
     }
   };
-  const handleToggleSave = () => {
-    setIsSaved(!isSaved);
-    if (onShowToast) {
-      onShowToast(!isSaved ? tr("m971") : tr("m972"));
-    }
+  const submitReport = async () => {
+    if (reporting || !service?.serviceId || !reportReason.trim()) return;
+    if (!getAccessToken()) { onShowToast?.(tr('serviceReportLogin')); return; }
+    setReporting(true);
+    try {
+      const response = await trustApi.submitReport({ targetType: 'SERVICE', targetId: service.serviceId, reason: reportReason.trim() });
+      if (!response?.result?.reportId) throw new Error(tr('serviceReportFailed'));
+      setReportOpen(false);
+      setReportReason('');
+      onShowToast?.(tr('serviceReportSent'));
+    } catch (err) { onShowToast?.(err?.message || tr('serviceReportFailed')); }
+    finally { setReporting(false); }
   };
   if (status !== 'ready' || !service) {
     const message = {
@@ -172,12 +184,10 @@ export default function ServiceDetailPage({
               <Share2 size={16} />
               <span>{tr("m977")}</span>
             </button>
-            <button type="button" className={`${styles.actionBtn} ${isSaved ? styles.actionSaved : ''}`} onClick={handleToggleSave} title={tr("m85")}>
-              <Heart size={16} fill={isSaved ? '#ef4444' : 'none'} color={isSaved ? '#ef4444' : 'currentColor'} />
-              <span>{isSaved ? tr("m978") : tr("m979")}</span>
-            </button>
+            <button type="button" className={styles.actionBtn} onClick={() => setReportOpen(value => !value)}>{tr('serviceReport')}</button>
           </div>
         </div>
+        {reportOpen && <div className={styles.descriptionSection}><label>{tr('serviceReportReason')}<textarea value={reportReason} maxLength={150} onChange={event => setReportReason(event.target.value)} /></label><button type="button" disabled={reporting || !reportReason.trim()} onClick={submitReport}>{tr('serviceReportSubmit')}</button></div>}
 
         {/* Service Header Info */}
         <div className={styles.serviceHeader}>
@@ -341,7 +351,7 @@ export default function ServiceDetailPage({
             <PackageComparisonTable packages={service.packages} matrix={service.comparisonMatrix} selectedPackageId={selectedPackageId} onSelectPackage={setSelectedPackageId} />
 
             {/* 4. Provider Bio & Profile Card */}
-            <ProviderCard provider={service.provider} sellerBio={service.sellerBio} responseTime={service.responseTime} lastDelivery={service.lastDelivery} memberSince={service.memberSince} languages={service.languages} avgRating={service.avgRating} reviewCount={service.reviewCount} ordersInQueue={service.ordersInQueue} onContactSeller={handleContactSeller} />
+            <ProviderCard provider={service.provider} sellerBio={service.sellerBio} responseTime={service.responseTime} lastDelivery={service.lastDelivery} memberSince={service.memberSince} languages={service.languages} avgRating={service.avgRating} reviewCount={service.reviewCount} ordersInQueue={service.ordersInQueue} onContactSeller={handleContactSeller} onOpenProvider={() => onOpenProvider?.(service.providerId)} />
 
             {/* 5. FAQs Accordion */}
             <FaqAccordion faqs={service.faqs} />

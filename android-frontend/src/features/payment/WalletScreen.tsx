@@ -5,8 +5,10 @@ import * as React from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { paymentApi } from '@/api/paymentApi';
+import { orderApi } from '@/api/orderApi';
+import { pageItems } from '@/api/adapters';
 import { qk } from '@/api/queryKeys';
-import type { WalletDto, WalletEntryDto, WalletEntryType } from '@/api/types';
+import type { EscrowDto, OrderDto, PayoutDto, WalletDto, WalletEntryDto, WalletEntryType } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatDateTime, formatVnd } from '@/lib/format';
@@ -44,6 +46,20 @@ export function WalletScreen() {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = React.useState<FilterType>('ALL');
+  const [payoutDetail, setPayoutDetail] = React.useState<PayoutDto | null>(null);
+  const escrowQuery = useQuery({
+    queryKey: ['wallet-escrows'], enabled: signedIn,
+    queryFn: async () => {
+      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role as 'CLIENT' | 'PROVIDER', 0, 20)));
+      const orderRoles = new Map<string, 'CLIENT' | 'PROVIDER'>();
+      orders.forEach((result, index) => {
+        if (result.status === 'fulfilled') pageItems<OrderDto>(result.value).forEach(order => orderRoles.set(order.orderId, index === 0 ? 'CLIENT' : 'PROVIDER'));
+      });
+      const ids = [...orderRoles.keys()];
+      const rows = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
+      return rows.flatMap((result, index) => result.status === 'fulfilled' && result.value?.result ? [{ escrow: result.value.result as EscrowDto, role: orderRoles.get(ids[index])! }] : []);
+    },
+  });
 
   const walletQuery = useQuery({
     queryKey: qk.wallet(),
@@ -75,6 +91,7 @@ export function WalletScreen() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: qk.wallet() }),
       queryClient.invalidateQueries({ queryKey: qk.walletLedger() }),
+      queryClient.invalidateQueries({ queryKey: ['wallet-escrows'] }),
     ]);
   };
 
@@ -240,11 +257,26 @@ export function WalletScreen() {
                   {item.topUpId && (item.status === 'INITIATED' || item.status === 'PENDING' || item.status === 'UNKNOWN') ? (
                     <Button title={t('wallet.resume_top_up')} variant="secondary" onPress={() => router.push({ pathname: '/payment/topup', params: { topUpId: item.topUpId } })} />
                   ) : null}
+                  {item.id.startsWith('payout-') && <Button title={t('wallet.payout_receipt')} variant="secondary" onPress={() => void paymentApi.getPayout(item.id.slice(7)).then(response => setPayoutDetail(response.result))} />}
                 </Card>
               );
             })}
           </View>
         )}
+        <Card>
+          <Text style={styles.title}>{t('wallet.escrow_orders')}</Text>
+          {escrowQuery.isPending && <SkeletonList count={2} />}
+          {escrowQuery.isError && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void escrowQuery.refetch()} />}
+          {escrowQuery.data?.map(({ escrow: row, role }) => <View key={row.orderId} style={{ paddingVertical: 8 }}>
+            <Button title={`${row.orderId} · ${row.status} · ${formatVnd(Number(row.heldAmount ?? 0))}`} variant="secondary" onPress={() => router.push({ pathname: '/orders/[id]', params: { id: row.orderId, role } })} />
+          </View>)}
+          {!escrowQuery.isPending && !escrowQuery.data?.length && <Text>{t('wallet.escrow_empty')}</Text>}
+        </Card>
+        {payoutDetail && <Card><Text style={styles.title}>{t('wallet.payout_receipt')}</Text>
+          <Text>{payoutDetail.payoutCode} · {payoutDetail.status} · {formatVnd(payoutDetail.amount)}</Text>
+          <Text>{payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}</Text>
+          <Button title={t('wallet.close')} onPress={() => setPayoutDetail(null)} />
+        </Card>}
       </ScrollView>
     </Screen>
   );

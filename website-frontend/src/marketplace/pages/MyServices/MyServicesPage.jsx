@@ -1,11 +1,11 @@
 import { useTranslations } from "next-intl";
-import React, { useState } from 'react';
-import { usePostingEligibility } from '../../hooks/usePostingEligibility';
+import React, { useEffect, useState } from 'react';
 import { useMyServices } from '../../hooks/useMyServices';
 import { invalidateServiceListCache } from '../../hooks/useServiceList';
 import { matchesCategorySlug } from '../../utils/categoryTree';
 import { NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
 import { catalogErrorMessage } from '../../api/catalogApi';
+import { paymentApi } from '../../api/paymentApi';
 import ServicesToolbar from './components/ServicesToolbar/ServicesToolbar';
 import ServicesTable from './components/ServicesTable/ServicesTable';
 import { ArrowLeft, ShieldCheck, CalendarClock, Store } from 'lucide-react';
@@ -26,13 +26,19 @@ export default function MyServicesPage({
   onOpenCreateForm,
   onOpenEditForm,
   onOpenAvailability,
-  onOpenProviderOnboarding
+  onOpenProviderOnboarding,
+  onOpenFinance
 }) {
   const tr = useTranslations("misc");
   const walletTr = useTranslations("orderWallet");
-  const postingTr = useTranslations("posting");
-  const posting = usePostingEligibility(true);
-  const createServiceLabel = posting.canCreate ? tr("m542") : postingTr("completeToCreate");
+  const debtTr = useTranslations('providerDebt');
+  const [walletRestriction, setWalletRestriction] = useState(null);
+  useEffect(() => {
+    let active = true;
+    paymentApi.getWallet().then(response => { if (active) setWalletRestriction(response?.result ?? null); })
+      .catch(() => { if (active) setWalletRestriction(null); });
+    return () => { active = false; };
+  }, []);
   // Loads on mount, so returning here after the service form shows the saved changes.
   const {
     status,
@@ -198,13 +204,17 @@ export default function MyServicesPage({
         </div>
 
 
-        <ServicesToolbar createServiceLabel={createServiceLabel} activeTab={activeTab} onSelectTab={setActiveTab} tabCounts={tabCounts} searchQuery={searchQuery} onSearchChange={setSearchQuery} selectedCategory={selectedCategory} onCategoryChange={setSelectedCategory} onOpenCreateModal={() => onOpenCreateForm && onOpenCreateForm()} />
+        {walletRestriction && (Number(walletRestriction.outstandingFee) > 0 || walletRestriction.mayStartNewWork === false) && <div role="alert">
+          <p>{debtTr('banner', { p0: Number(walletRestriction.outstandingFee ?? 0).toLocaleString('vi-VN') })}</p>
+          {onOpenFinance && <button type="button" onClick={() => onOpenFinance(Number(walletRestriction.outstandingFee ?? 0))}>{debtTr('topUp')}</button>}
+        </div>}
+        <ServicesToolbar activeTab={activeTab} onSelectTab={setActiveTab} tabCounts={tabCounts} searchQuery={searchQuery} onSearchChange={setSearchQuery} selectedCategory={selectedCategory} onCategoryChange={setSelectedCategory} onOpenCreateModal={() => onOpenCreateForm && onOpenCreateForm()} />
 
         {status !== 'ready' ? <div className={styles.pageSubtitle} role={status === 'error' ? 'alert' : 'status'}>
             <p>{status === 'forbidden' ? STATE_MESSAGES[status] : tr(STATE_MESSAGES[status])}</p>
             {status === 'error' && <button type="button" className={styles.availabilityBtn} onClick={reload}>{tr("m604")}</button>}
             {status === 'forbidden' && onOpenProviderOnboarding && <button type="button" className={styles.availabilityBtn} onClick={onOpenProviderOnboarding}>{tr("m605")}</button>}
-          </div> : <ServicesTable createServiceLabel={createServiceLabel} services={filteredServices} selectedIds={selectedIds} onToggleSelect={handleToggleSelect} onSelectAll={handleSelectAll} onViewService={onSelectService} onEditService={s => onOpenEditForm ? onOpenEditForm(s.serviceId) : onShowToast && onShowToast(tr("m600", {
+          </div> : <ServicesTable services={filteredServices} selectedIds={selectedIds} onToggleSelect={handleToggleSelect} onSelectAll={handleSelectAll} onViewService={onSelectService} onEditService={s => onOpenEditForm ? onOpenEditForm(s.serviceId) : onShowToast && onShowToast(tr("m600", {
         p0: s.title
       }))} onToggleStatus={handleToggleStatus} onDeleteService={handleDeleteService} onBulkActivate={handleBulkActivate} onBulkPause={handleBulkPause} onBulkDelete={handleBulkDelete} onClearFilters={handleClearFilters} onCreateService={() => onOpenCreateForm && onOpenCreateForm()} />}
       </div>

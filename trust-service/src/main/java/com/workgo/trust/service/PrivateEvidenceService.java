@@ -250,6 +250,8 @@ public class PrivateEvidenceService {
     private static String detect(byte[] b) {
         if (b.length >= 8 && Arrays.equals(Arrays.copyOf(b, 8), new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10})) return "image/png";
         if (b.length >= 3 && b[0] == (byte) 255 && b[1] == (byte) 216 && b[2] == (byte) 255) return "image/jpeg";
+        if (b.length >= 12 && new String(b, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
+                && new String(b, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) return "image/webp";
         if (b.length >= 5 && new String(b, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) return "application/pdf";
         return null;
     }
@@ -272,7 +274,7 @@ public class PrivateEvidenceService {
         if (sample.contains("<script") || sample.contains("<?php") || sample.contains("<html") || sample.contains("<!doctype html")) {
             return true;
         }
-        if ("image/png".equals(detectedMime) || "image/jpeg".equals(detectedMime)) {
+        if ("image/png".equals(detectedMime) || "image/jpeg".equals(detectedMime) || "image/webp".equals(detectedMime)) {
             return sample.contains("javascript:") || sample.contains("onerror=") || sample.contains("onload=");
         }
         return false;

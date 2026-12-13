@@ -14,11 +14,11 @@ import { isForbidden, useDeleteRule, useRules, useSaveRule, useSlots } from './h
 import { NotProviderNotice } from './NotProviderNotice';
 import { translate, useT } from '@/i18n';
 
-type Draft = { ruleId: string | null; dayOfWeek: number; start: string; end: string; duration: string };
-const NEW_RULE: Draft = { ruleId: null, dayOfWeek: 2, start: '08:00', end: '17:00', duration: '60' };
+type Draft = { ruleId: string | null; dayOfWeek: number; start: string; end: string; duration: string; status: 'ACTIVE' | 'INACTIVE' };
+const NEW_RULE: Draft = { ruleId: null, dayOfWeek: 2, start: '08:00', end: '17:00', duration: '60', status: 'ACTIVE' };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function validateRule(d: Draft): string | null {
+export function validateRule(d: Omit<Draft, 'status'>): string | null {
   if (!HHMM.test(d.start) || !HHMM.test(d.end)) return translate('availabilityScreen.gio_theo_dang_hh_mm');
   if (timeToMinutes(d.end) <= timeToMinutes(d.start)) return translate('availabilityScreen.gio_ket_thuc_phai_sau');
   const duration = Number(d.duration);
@@ -50,6 +50,7 @@ export function AvailabilityScreen() {
       start: instantToTime(r.startTime),
       end: instantToTime(r.endTime),
       duration: String(r.slotDurationMinute),
+      status: r.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     });
 
   const submit = () => {
@@ -65,7 +66,7 @@ export function AvailabilityScreen() {
           startTime: timeToInstant(draft.start),
           endTime: timeToInstant(draft.end),
           slotDurationMinute: Number(draft.duration),
-          status: 'ACTIVE',
+          status: draft.status,
         },
       },
       { onSuccess: () => setDraft(null), onError: (err) => setError(catalogErrorMessage(err)) }
@@ -143,6 +144,7 @@ export function AvailabilityScreen() {
             </View>
           </View>
           <TextField label={t('availabilityScreen.moi_luot_phut_2')} keyboardType="number-pad" value={draft.duration} onChangeText={(duration) => setDraft({ ...draft, duration })} />
+          <View style={styles.row}><Chip label={t('availabilityScreen.active')} selected={draft.status === 'ACTIVE'} onPress={() => setDraft({ ...draft, status: 'ACTIVE' })} /><Chip label={t('availabilityScreen.inactive')} selected={draft.status === 'INACTIVE'} onPress={() => setDraft({ ...draft, status: 'INACTIVE' })} /></View>
           <Text style={styles.muted}>{t('availabilityScreen.luu_khung_gio_se_tu')}</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>

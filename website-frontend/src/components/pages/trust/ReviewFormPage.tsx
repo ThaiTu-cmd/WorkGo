@@ -30,6 +30,7 @@ export default function ReviewFormPage({
   orderId
 }: PageProps) {
   const tr = useTranslations("misc");
+  const publicationTr = useTranslations('reviewPublication');
   const token = useAuthToken();
   const [order, setOrder] = useState(orderId ?? "");
   const [eligibleOrders, setEligibleOrders] = useState<string[]>([]);
@@ -39,6 +40,7 @@ export default function ReviewFormPage({
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
+  const [publication, setPublication] = useState<{ isPublished: boolean; reviewWindowExpiresAt?: string } | null>(null);
   const [recentReviews, setRecentReviews] = useState<ReviewItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
@@ -46,12 +48,14 @@ export default function ReviewFormPage({
   useEffect(() => {
     if (!token || orderId) return;
     let cancelled = false;
-    orderApi
-      .getMyOrders("CLIENT", 0, 50)
-      .then((res: unknown) => {
+    Promise.allSettled([orderApi.getMyOrders('CLIENT', 0, 50), orderApi.getMyOrders('PROVIDER', 0, 50)])
+      .then((responses) => {
         if (cancelled) return;
-        const data = (res as { result?: { data?: unknown[] } })?.result?.data;
-        const list = Array.isArray(data) ? data : [];
+        const list = responses.flatMap(response => {
+          if (response.status !== 'fulfilled') return [];
+          const data = (response.value as { result?: { data?: unknown[] } })?.result?.data;
+          return Array.isArray(data) ? data : [];
+        });
         const ids = list
           .map((o: unknown) => {
             const order = (o as { order?: { orderId?: string; orderStatus?: string; status?: string } })?.order
@@ -85,13 +89,14 @@ export default function ReviewFormPage({
       }
       try {
         const res = (await trustApi.getOrderReviewStatus(cleanOrder)) as {
-          result?: { myReviewSubmitted?: boolean; otherPartyReviewed?: boolean; isPublished?: boolean; clientReviewed?: boolean };
+          result?: { myReviewSubmitted?: boolean; otherPartyReviewed?: boolean; isPublished?: boolean; reviewWindowExpiresAt?: string };
         };
         if (!cancelled) {
-          setAlreadyReviewed(Boolean(res?.result?.myReviewSubmitted ?? res?.result?.clientReviewed));
+          setAlreadyReviewed(Boolean(res?.result?.myReviewSubmitted));
+          setPublication(res?.result ? { isPublished: Boolean(res.result.isPublished), reviewWindowExpiresAt: res.result.reviewWindowExpiresAt } : null);
         }
       } catch {
-        if (!cancelled) setAlreadyReviewed(false);
+        if (!cancelled) { setAlreadyReviewed(false); setPublication(null); }
       }
     };
     checkOrder();
@@ -173,17 +178,8 @@ export default function ReviewFormPage({
         comment: cleanComment,
       });
       onShowToast(tr("m1429"));
-      // Add to recent reviews list
-      setRecentReviews(prev => [
-        {
-          orderId: cleanOrder,
-          stars,
-          comment: cleanComment,
-          at: new Date().toISOString().slice(0, 10),
-        },
-        ...prev,
-      ]);
       setAlreadyReviewed(true);
+      setPublication(prev => ({ ...prev, isPublished: false }));
       if (!orderId) {
         setOrder("");
         setComment("");
@@ -248,9 +244,12 @@ export default function ReviewFormPage({
           </label>
           {alreadyReviewed && (
             <div className={styles.checkedNote}>
-              Đơn hàng này đã được đánh giá. Bạn có thể xem lại trong lịch sử bên dưới.
+              {publication?.isPublished ? publicationTr('published') : publicationTr('waiting')}
             </div>
           )}
+          {publication?.reviewWindowExpiresAt && <p className={styles.sub}>
+            {publicationTr('window', { p0: new Date(publication.reviewWindowExpiresAt).toLocaleString() })}
+          </p>}
           <fieldset className={styles.stars} role="radiogroup" aria-label="Đánh giá số sao">
             <legend>{tr("m1436")}</legend>
             <div className={styles.starRow}>

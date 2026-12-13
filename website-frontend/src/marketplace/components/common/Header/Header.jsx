@@ -254,14 +254,14 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
                 {label}
               </button>
             ))}
-            <a
-              href="#cta"
+            <button
+              type="button"
               className={styles.mobileNavLink}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => { setMobileMenuOpen(false); onNavigate?.('provider-onboarding'); }}
             >
               <Sparkles size={18} aria-hidden="true" />
               {t('becomeProvider')}
-            </a>
+            </button>
 
             {isLoggedIn ? (
               <>

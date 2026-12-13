@@ -22,8 +22,9 @@ public class DeadlinePolicyService {
 
     public record PauseCommand(String sourceType,UUID sourceId,Long expectedVersion) {}
     public record ResumeCommand(String sourceType,UUID sourceId,UUID resumeCommandId,boolean requireNewDelivery,Long expectedVersion) {}
-    public record TimerAck(UUID orderId,UUID commandId,long timerVersion,boolean paused,Instant resumeAt,boolean requiresNewDelivery) {}
-    public record ExtensionCommand(long expectedVersion) {}
+    public record TimerAck(UUID orderId,UUID commandId,long timerVersion,boolean paused,Instant resumeAt,
+                           long remainingSeconds,boolean requiresNewDelivery,boolean extensionUsed,String extensionReason) {}
+    public record ExtensionCommand(long expectedVersion,String reason) {}
     private long window(Order o) { return Duration.ofHours(o.getExecutionType()==ExecutionType.ONSITE?24:72).toSeconds(); }
     private long floor(Order o) { return Duration.ofHours(o.getExecutionType()==ExecutionType.ONSITE?6:24).toSeconds(); }
     private Order load(UUID id) { return orders.findByIdForUpdate(id).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND)); }
@@ -54,7 +55,10 @@ public class DeadlinePolicyService {
     }
     private TimerAck ack(OrderTimerState s,UUID command) {
         return new TimerAck(s.getOrderId(),command,s.getTimerVersion(),!s.getPauses().isEmpty()||s.isRequiresNewDelivery(),
-                s.getDueAt(),s.isRequiresNewDelivery());
+                s.getDueAt(),remaining(s),s.isRequiresNewDelivery(),s.isExtensionUsed(),s.getExtensionReason());
+    }
+    private long remaining(OrderTimerState s) {
+        return s.getDueAt()==null?Math.max(0,s.getRemainingSeconds()):Math.max(0,Duration.between(clock.instant(),s.getDueAt()).getSeconds());
     }
 
     /** Called only after immutable delivery/evidence has passed the READY guards. */
@@ -63,7 +67,7 @@ public class DeadlinePolicyService {
         active(o);var s=state(o);Instant now=clock.instant();
         if(Objects.equals(submissionId,s.getSubmissionId()))return;
         s.setSubmissionId(submissionId);s.setStartedAt(now);s.setRemainingSeconds(window(o));
-        s.setRequiresNewDelivery(false);s.setExtensionUsed(false);s.setNotificationAckAt(null);s.setAcceptedAt(null);
+        s.setRequiresNewDelivery(false);s.setExtensionUsed(false);s.setExtensionReason(null);s.setNotificationAckAt(null);s.setAcceptedAt(null);
         // A new delivery closes repair pauses, never another dispute or preview.
         var repairs=s.getPauses().keySet().stream().filter(k->k.startsWith("REVISION:")||k.startsWith("EVIDENCE:")).toList();
         for(var key:repairs)release(s,key,now);
@@ -97,7 +101,9 @@ public class DeadlinePolicyService {
             if(!id.equals(old.getOrderId())||!key.equals(old.getSourceKey())||requireNewDelivery!=old.isRequireNewDelivery()
                     ||!Objects.equals(expectedVersion,old.getExpectedVersion()))
                 throw new AppException(ErrorCode.ORDER_TIMER_CONFLICT);
-            return new TimerAck(id,commandId,old.getTimerVersion(),old.isPaused(),old.getResumeAt(),old.isRequiresNewDelivery());
+            var current=state(o);
+            return new TimerAck(id,commandId,old.getTimerVersion(),old.isPaused(),old.getResumeAt(),
+                    remaining(current),current.isRequiresNewDelivery(),current.isExtensionUsed(),current.getExtensionReason());
         }
         active(o);var s=state(o);Instant now=clock.instant();
         if(expectedVersion!=null&&expectedVersion!=s.getTimerVersion())throw new AppException(ErrorCode.ORDER_TIMER_CONFLICT);
@@ -127,14 +133,15 @@ public class DeadlinePolicyService {
         if(s.getPausedAt()!=null){s.setTotalPausedSeconds(s.getTotalPausedSeconds()+Math.max(0,Duration.between(s.getPausedAt(),now).getSeconds()));s.setPausedAt(null);}
     }
     @Transactional
-    public TimerAck extend(UUID id,long expectedVersion){
+    public TimerAck extend(UUID id,long expectedVersion,String reason){
         Order o=load(id);token.assertParticipant(o);
         if(!Objects.equals(o.getClientId(),token.getCurrentUserId()))throw new AppException(ErrorCode.FORBIDDEN);
+        if(reason==null||reason.isBlank()||reason.strip().length()>1000)throw new AppException(ErrorCode.ORDER_TIMER_INVALID);
         var s=state(o);
         if(o.getOrderStatus()!=OrderStatus.DELIVERED||s.getTimerVersion()!=expectedVersion||s.isExtensionUsed()
                 ||s.getDueAt()==null||!s.getDueAt().isAfter(clock.instant())||!s.getPauses().isEmpty()||s.isRequiresNewDelivery())
             throw new AppException(ErrorCode.ORDER_TIMER_CONFLICT);
-        s.setDueAt(s.getDueAt().plusSeconds(window(o)));s.setExtensionUsed(true);save(o,s);return ack(s,null);
+        s.setDueAt(s.getDueAt().plusSeconds(window(o)));s.setExtensionUsed(true);s.setExtensionReason(reason.strip());save(o,s);return ack(s,null);
     }
     @Transactional
     public TimerAck status(UUID id){Order o=load(id);token.assertParticipant(o);return ack(state(o),null);}

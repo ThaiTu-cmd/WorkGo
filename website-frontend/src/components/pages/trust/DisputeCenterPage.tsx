@@ -33,7 +33,6 @@ import type {
   ReputationLedgerEntry,
   ProviderSanction,
   SanctionAppeal,
-  SettlementStatus,
 } from "./types";
 import styles from "./DisputeCenterPage.module.css";
 
@@ -127,8 +126,6 @@ function DisputeCenterContent({
 
   // Supplement evidence state (per dispute)
   const [supplementingTicket, setSupplementingTicket] = useState<string | null>(null);
-  const [supplementUrl, setSupplementUrl] = useState("");
-  const [supplementNote, setSupplementNote] = useState("");
   const [submittingSupplement, setSubmittingSupplement] = useState(false);
 
   // Reputation & Ledger state
@@ -140,7 +137,6 @@ function DisputeCenterContent({
   const [appealRefId, setAppealRefId] = useState("");
   const [appealReason, setAppealReason] = useState("");
   const [appealExplanation, setAppealExplanation] = useState("");
-  const [appealEvidence, setAppealEvidence] = useState("");
   const [submittingAppeal, setSubmittingAppeal] = useState(false);
   const [submittedAppeals, setSubmittedAppeals] = useState<SanctionAppeal[]>([]);
 
@@ -164,9 +160,10 @@ function DisputeCenterContent({
     if (!token) return undefined;
     let cancelled = false;
 
-    trustApi.getMyDisputes({ size: 50 })
-      .then((res: { result?: { data?: unknown[] } }) => {
+    Promise.allSettled([trustApi.getMyDisputes({ size: 50 }), trustApi.getMyReports({ size: 50 })])
+      .then(([disputesResponse, reportsResponse]) => {
         if (cancelled) return;
+        const res = disputesResponse.status === 'fulfilled' ? disputesResponse.value as { result?: { data?: unknown[] } } : null;
         const apiDisputes = (res?.result?.data || (Array.isArray(res?.result) ? res.result : [])) as Array<{
           disputeId?: string;
           orderId?: string;
@@ -182,24 +179,10 @@ function DisputeCenterContent({
         }>;
 
         if (Array.isArray(apiDisputes)) {
-          setItems(
-            apiDisputes
+          const disputeItems: Dispute[] = apiDisputes
               .filter(d => Boolean(d.disputeId))
               .map(d => {
                 const status = (d.status as DisputeStatus) || "OPEN";
-                let settlementStatus: SettlementStatus = "RECONCILIATION_PENDING";
-                let decisionType: "RELEASE" | "REFUND" | "SPLIT" = "RELEASE";
-
-                if (status === "RESOLVED" || status === "RESOLVED_CLIENT") {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "REFUND";
-                } else if (status === "RESOLVED_PROVIDER") {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "RELEASE";
-                } else if (status === "CLOSED" && d.resolution?.toLowerCase().includes("split")) {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "SPLIT";
-                }
 
                 return {
                   id: d.disputeId!,
@@ -215,23 +198,21 @@ function DisputeCenterContent({
                   resolution: d.resolution,
                   resolvedAt: d.resolvedAt,
                   createdAt: d.createdAt ? d.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-                  decision:
-                    status === "RESOLVED" ||
-                    status === "RESOLVED_CLIENT" ||
-                    status === "RESOLVED_PROVIDER" ||
-                    Boolean(d.resolution)
-                      ? {
-                          type: decisionType,
-                          reason: d.resolution || "Phán quyết chính thức từ Hội đồng Admin WorkGo.",
-                          decidedAt: d.resolvedAt ? d.resolvedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-                          settlementStatus,
-                          providerPercent: decisionType === "SPLIT" ? 50 : decisionType === "RELEASE" ? 100 : 0,
-                          clientPercent: decisionType === "SPLIT" ? 50 : decisionType === "REFUND" ? 100 : 0,
-                        }
-                      : undefined,
                 };
-              })
-          );
+              });
+          const reportResult = reportsResponse.status === 'fulfilled' ? reportsResponse.value as { result?: { data?: unknown[] } } : null;
+          const reports = (reportResult?.result?.data ?? []) as Array<{
+            reportId: string; targetType: ReportTargetType; targetId: string; reason: string;
+            description?: string; status: string; createdAt?: string; resolvedAt?: string;
+          }>;
+          const reportItems: Dispute[] = reports.filter(report => Boolean(report.reportId)).map(report => ({
+            id: report.reportId, ticketId: report.reportId, kind: 'REPORT',
+            orderId: `TARGET-${report.targetId}`, targetType: report.targetType, targetId: report.targetId,
+            reason: report.reason, description: report.description,
+            status: (report.status === 'PENDING' ? 'OPEN' : report.status === 'REVIEWING' ? 'UNDER_REVIEW' : report.status) as DisputeStatus,
+            createdAt: report.createdAt?.slice(0, 10) ?? '', resolvedAt: report.resolvedAt,
+          }));
+          setItems([...disputeItems, ...reportItems]);
         }
       })
       .catch(() => {
@@ -285,8 +266,8 @@ function DisputeCenterContent({
   const handleEvidenceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEvidenceFile(e.target.files?.[0] ?? null);
   };
-  const handleSupplementFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file=e.target.files?.[0] ?? null; setSupplementFile(file); setSupplementUrl(file?.name ?? '');
+  const handleSupplementFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSupplementFile(e.target.files?.[0] ?? null);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -426,11 +407,16 @@ function DisputeCenterContent({
     try {
       if (!supplementFile) throw new Error('Select an evidence file');
       await trustApi.supplementEvidence(ticketId, supplementFile);
-      await trustApi.listEvidence(ticketId);
+      const evidence = await trustApi.listEvidence(ticketId) as { result?: Array<{ id: string; originalName: string; createdAt: string }> };
+      if (!Array.isArray(evidence.result)) throw new Error('Không tải được danh sách chứng cứ đã lưu.');
+      setItems(old => old.map(dispute => dispute.id === ticketId ? {
+        ...dispute,
+        supplementaryEvidences: (evidence.result ?? []).map(file => ({
+          fileId: file.id, evidenceUrl: '', note: file.originalName, submittedAt: file.createdAt,
+        })),
+      } : dispute));
       setSupplementFile(null);
       setSupplementingTicket(null);
-      setSupplementUrl("");
-      setSupplementNote("");
       onShowToast("Đã bổ sung chứng cứ thành công tới Ban Quản Trị.");
     } catch (err: unknown) {
       onShowToast((err as Error)?.message || "Không gửi được chứng cứ bổ sung.");
@@ -445,7 +431,6 @@ function DisputeCenterContent({
     const cleanRef = sanitizeText(appealRefId);
     const cleanReason = sanitizeText(appealReason);
     const cleanExp = sanitizeText(appealExplanation);
-    const cleanEvidence = sanitizeText(appealEvidence);
 
     if (cleanReason.length < 20) {
       onShowToast("Lý do kháng nghị phải từ 20 ký tự trở lên!");
@@ -468,7 +453,6 @@ function DisputeCenterContent({
           sanctionId: cleanRef,
           reason: cleanReason,
           explanation: cleanExp,
-          evidenceUrl: cleanEvidence || undefined,
           status: "PENDING",
           submittedAt: res.result.submittedAt,
         },
@@ -478,7 +462,6 @@ function DisputeCenterContent({
       setAppealRefId("");
       setAppealReason("");
       setAppealExplanation("");
-      setAppealEvidence("");
       onShowToast("Đã nhận biên nhận kháng nghị. Mục tiêu xem xét trong 3 ngày làm việc.");
     } catch (err: unknown) {
       onShowToast((err as Error)?.message || "Không gửi được đơn kháng nghị.");
@@ -926,21 +909,8 @@ function DisputeCenterContent({
                             <Send size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 6 }} />
                             Bổ sung chứng cứ đối chất theo yêu cầu Admin
                           </h4>
-                          <textarea
-                            value={supplementNote}
-                            onChange={e => setSupplementNote(e.target.value)}
-                            rows={3}
-                            placeholder="Nhập giải trình bổ sung hoặc giải đáp yêu cầu của chuyên viên..."
-                            style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #bfdbfe" }}
-                          />
                           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                            <input
-                              value={supplementUrl.startsWith("data:") ? "[Đã đính kèm ảnh chụp]" : supplementUrl}
-                              onChange={e => setSupplementUrl(e.target.value)}
-                              placeholder="URL chứng cứ bổ sung (nếu có)"
-                              style={{ flex: 1, padding: "8px 12px", borderRadius: 8, border: "1px solid #bfdbfe" }}
-                              readOnly={supplementUrl.startsWith("data:")}
-                            />
+                            {supplementFile && <span>{supplementFile.name}</span>}
                             <button
                               type="button"
                               className={styles.uploadBtn}
@@ -1168,15 +1138,6 @@ function DisputeCenterContent({
                     value={appealRefId}
                     onChange={e => setAppealRefId(e.target.value)}
                     placeholder="Ví dụ: SNC-001 hoặc DISP-101"
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Link tài liệu chứng cứ kèm theo</span>
-                  <input
-                    value={appealEvidence}
-                    onChange={e => setAppealEvidence(e.target.value)}
-                    placeholder="https://..."
-                    inputMode="url"
                   />
                 </label>
               </div>

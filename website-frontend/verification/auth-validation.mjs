@@ -24,6 +24,8 @@ test('LoginPage, RegisterPage, AuthModal, and AdminShell use PasswordInput with 
   assert.match(reg, /confirmPassword/, 'RegisterPage must include confirmPassword');
   assert.match(modal, /PasswordInput/, 'AuthModal must render PasswordInput');
   assert.match(modal, /confirmPassword/, 'AuthModal register mode must include confirmPassword');
+  assert.match(modal, /phoneSchema/, 'AuthModal register mode must validate the phone number');
+  assert.match(modal, /security-support/, 'AuthModal must link to security support');
   assert.match(admin, /PasswordInput/, 'AdminShell login must render PasswordInput');
 });
 

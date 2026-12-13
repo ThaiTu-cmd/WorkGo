@@ -32,11 +32,20 @@ export const authApi = {
   },
 
   getMyInfo: () => axiosClient.get('/identity/users/myInfo'),
-  getPostingEligibility: (provider = false) => axiosClient.get('/identity/users/myInfo/posting-eligibility', { params: { provider } }),
+  changePassword: (currentPassword, newPassword) =>
+    axiosClient.post('/identity/auth/password', { currentPassword, newPassword }),
 
   // Partial update of the signed-in user (user taken from the token):
   // body { firstName, lastName, email, phone, avatarUrl } — null fields are left as is.
   updateMyInfo: (body) => axiosClient.put('/identity/users/myInfo', body),
+  getPublicUserProfile: (userId) => axiosClient.get(`/identity/users/${encodeURIComponent(userId)}/public-profile`),
+  uploadProfileMedia: (file, context = 'USER_AVATAR') => {
+    const form = new FormData();
+    form.append('file', file);
+    return axiosClient.post('/identity/profile-media/upload', form, { params: { context } });
+  },
 };
+
+export const identityMediaUrl = (url) => typeof url === 'string' && /^\/api\/v1\/identity\/profile-media\/[0-9a-f-]+\/content$/i.test(url) ? url : '';
 
 export default authApi;

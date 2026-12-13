@@ -24,6 +24,15 @@ export const verificationApi = {
     return axiosClient.post(`/identity/provider-verifications/${verificationId}/documents`, formData);
   },
 
+  downloadDocument: async (verificationId, documentId) => {
+    const response = await axiosClient.get(`/identity/provider-verifications/${verificationId}/documents/${documentId}/download-url`);
+    const signedPath = response?.result?.url;
+    if (!signedPath?.startsWith(`/provider-verifications/documents/${documentId}/content?`)) {
+      throw new Error('Invalid document download URL');
+    }
+    return axiosClient.get(`/identity${signedPath}`, { responseType: 'blob' });
+  },
+
   listByStatus: ({ status = 'PENDING', page = 0, size = 10 } = {}) =>
     axiosClient.get('/identity/provider-verifications', { params: { status, page, size } }),
 

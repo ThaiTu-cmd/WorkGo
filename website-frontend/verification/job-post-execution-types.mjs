@@ -33,3 +33,10 @@ test('FE-MISMATCH-001 regression: JobType only allows BE DIGITAL/ONSITE; no DELI
     'locationSnapshot still includes DELIVERY',
   );
 });
+
+test('the v1 job creation form sends DIGITAL only, including a restored draft', () => {
+  const page = readFileSync(join(root, 'src/components/pages/jobs/JobPostPage.tsx'), 'utf8');
+  assert.match(page, /saved\.body\.executionType !== 'DIGITAL'/);
+  assert.match(page, /executionType:\s*'DIGITAL'/);
+  assert.doesNotMatch(page, /JOB_TYPES\.map\(t\s*=>/);
+});

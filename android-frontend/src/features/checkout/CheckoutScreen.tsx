@@ -8,6 +8,7 @@ import { pageItems, toAddress } from '@/api/adapters';
 import { availabilityApi } from '@/api/availabilityApi';
 import { errorMessage, orderErrorMessage } from '@/api/errors';
 import { orderApi } from '@/api/orderApi';
+import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
 import type { AddressDto, BookingSlotDto, OrderCreationRequest, OrderPaymentMethod } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
@@ -45,6 +46,8 @@ export function CheckoutScreen() {
 
   const quote=useQuery({queryKey:['rewardQuote',params.serviceId,packageId,addonIds],enabled:signedIn&&Boolean(packageId),retry:false,
     queryFn:async()=>(await orderApi.getRewardQuote({serviceId:params.serviceId,packageId:packageId!,addonIds})).result});
+  const feePolicy = useQuery({ queryKey: ['currentFeePolicy'], enabled: signedIn, retry: false,
+    queryFn: async () => (await paymentApi.getCurrentFeePolicy()).result });
 
   const slots = useQuery({
     queryKey: qk.slots(params.serviceId),
@@ -180,6 +183,9 @@ export function CheckoutScreen() {
           </Text>
         </View>
         <Text style={styles.note}>{t(onsite && paymentMethod === 'CASH' ? 'checkoutScreen.cash_price_note' : 'checkoutScreen.gia_cuoi_cung_do_he')}</Text>
+        <Text style={styles.note}>{feePolicy.data
+          ? t('checkoutScreen.cancellationPolicy', { p0: feePolicy.data.cancellationFeeRate * 100, p1: formatVnd(feePolicy.data.cancellationFeeCap) })
+          : t('checkoutScreen.policyUnavailable')}</Text>
       </Card>
 
       <Card><Text style={styles.section}>Thưởng dự kiến</Text>{quote.data?<Text>{quote.data.points} điểm · Còn cap cặp {quote.data.remainingPairCap}, Provider {quote.data.remainingProviderCap} · Model {quote.data.modelVersion}. Chỉ ghi thưởng khi hoàn tất đủ điều kiện.</Text>:<Text>{quote.error?.message??'Đang lấy quote từ server…'}</Text>}<Button title="Làm mới quote" variant="secondary" onPress={()=>void quote.refetch()}/></Card>

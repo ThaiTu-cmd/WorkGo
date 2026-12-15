@@ -25,12 +25,18 @@ public class UserResponse {
     String userName;
 
     String email;
+    Instant emailVerifiedAt;
 
     String phone;
 
     UserStatus status;
 
     String avatarUrl;
+    String bio;
+    java.time.LocalDate dateOfBirth;
+    String gender;
+    String city;
+    String languages;
 
     Instant createdAt;
 

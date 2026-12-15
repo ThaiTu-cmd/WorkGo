@@ -1,6 +1,7 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import { Client } from '@stomp/stompjs';
-import axiosClient, { getAccessToken } from './axiosClient';
-import { decodeToken } from '../utils/jwt';
+import axiosClient, { getAccessToken } from './axiosClient.js';
+import { decodeToken } from '../utils/jwt.js';
 
 // Client ↔ provider messaging over communication-service
 // (/api/v1/communication). REST does every write; a STOMP WebSocket pushes new
@@ -9,21 +10,26 @@ import { decodeToken } from '../utils/jwt';
 //
 // Store shape (what useMessages() returns):
 //   { userId, status: 'idle'|'loading'|'ready'|'error', error,
-//     conversations: Conversation[], messages: ChatMessage[], hasOlder: { [conversationId]: boolean } }
+//     conversations: Conversation[], messages: ChatMessage[], hasOlder: { [conversationId]: boolean },
+//     hasMoreConversations: boolean }
 //   Conversation { id, participantId (user id), participantName|null, participantRole|null,
 //                  context?, lastMessageAt, unreadCount }
 //   ChatMessage  { id, conversationId, senderId: 'me'|userId, text, createdAt,
 //                  read (I have read it), seen? (the counterpart has read my message),
 //                  pending?, failed?, clientMessageId? }
 //
-// The backend only keeps user ids, so the counterpart's name/role and the
-// service/order a thread was opened from are remembered locally per user.
+// The backend keeps context type/id. Public identity profiles supply peer names;
+// titles supplied while opening a thread are temporary display hints only.
 
 export const ME = 'me';
 const BASE = '/communication';
 const LIST_SIZE = 50;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const ALLOWED_FILE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4']);
+const ATTACHMENT_PATH = /^\/(?:api\/v1\/)?communication\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i;
 const PAGE_SIZE = 30;
 const PREVIEW_LIMIT = 20;
+const MAX_TOPIC_SUBSCRIPTIONS = 99; // One of the server's 100 slots is reserved for notifications.
 const LIST_POLL_MS = 30_000;
 const THREAD_POLL_MS = 10_000;
 const RECONNECT_MS = 5_000;
@@ -36,39 +42,42 @@ const EMPTY = Object.freeze({
   conversations: [],
   messages: [],
   hasOlder: {},
+  hasMoreConversations: false,
 });
 
 // ---------------------------------------------------------------- errors
 
 // communication-service error codes → messages the user can act on.
 const ERROR_MESSAGES = {
-  1008: 'Dữ liệu tin nhắn không hợp lệ.',
-  4001: 'Không tìm thấy cuộc trò chuyện.',
-  4002: 'Bạn không thuộc cuộc trò chuyện này.',
-  4003: 'Cuộc trò chuyện đã đóng, không gửi thêm được tin nhắn.',
-  4004: 'Bạn không thể nhắn tin cho chính mình.',
-  4005: 'Không mở được cuộc trò chuyện cho nội dung này.',
-  4006: 'Không tìm thấy tin nhắn.',
-  4007: 'Tin nhắn không được để trống.',
-  4008: 'Tệp đính kèm không hợp lệ hoặc quá lớn.',
-  4011: 'Tin nhắn này đã được gửi với nội dung khác.',
-  4012: 'Bạn gửi tin nhắn quá nhanh, vui lòng chờ một chút rồi thử lại.',
+  get 1008(){ return clientMessage('c148efdd254'); },
+  get 4001(){ return clientMessage('c5905193bca'); },
+  get 4002(){ return clientMessage('c754c3dbdd0'); },
+  get 4003(){ return clientMessage('c8f7c08dc12'); },
+  get 4004(){ return clientMessage('cbefabab87f'); },
+  get 4005(){ return clientMessage('ccfa1a1aa54'); },
+  get 4006(){ return clientMessage('cfa1ef99f82'); },
+  get 4007(){ return clientMessage('c94fc97d821'); },
+  get 4008(){ return clientMessage('cf98431172f'); },
+  get 4011(){ return clientMessage('c2238d49cfc'); },
+  get 4012(){ return clientMessage('c1f7ccdd2d5'); },
 };
-const NO_PARTICIPANT = 'Không xác định được người nhận tin nhắn.';
-const SERVICE_UNAVAILABLE = 'Máy chủ tin nhắn đang tạm thời không sẵn sàng. Vui lòng thử lại sau.';
+const NO_PARTICIPANT = () => clientMessage('c78de33de3f');
+const SERVICE_UNAVAILABLE = () => clientMessage('c965eb5f7d7');
 
 export const messageErrorMessage = (err) =>
   ERROR_MESSAGES[err?.code] ||
-  (err?.status === 503 ? SERVICE_UNAVAILABLE : '') ||
+  (err?.status === 503 ? SERVICE_UNAVAILABLE() : '') ||
   err?.message ||
-  'Không thực hiện được thao tác. Vui lòng thử lại.';
+  clientMessage('c1adf154292');
 
 // ---------------------------------------------------------------- store
 
 let state = EMPTY;
 const listeners = new Set();
 let loadedPages = {}; // conversationId → pages of history loaded
+let nextConversationPage = 1;
 const markingRead = new Set(); // message ids with a read request in flight
+const localError = (code) => Object.assign(new Error(code), { code });
 
 const emit = (next) => {
   state = next;
@@ -84,37 +93,39 @@ const currentUserId = () => {
 export const getSnapshot = () => state;
 export const getServerSnapshot = () => EMPTY;
 
-// ------------------------------------------------- local memory per user
+// ------------------------------------------------- display data per active session
 
-const readJson = (key) => {
-  try {
-    return JSON.parse(window.localStorage.getItem(key) || '{}') || {};
-  } catch {
-    return {};
-  }
-};
-const writeJson = (key, value) => {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked: names fall back to "User #id" */
-  }
-};
-const peersKey = (me) => `workgo_chat_peers:${me}`;
-const contextsKey = (me) => `workgo_chat_contexts:${me}`;
+const peerHints = new Map();
+const contextHints = new Map();
 
 function rememberPeer(me, userId, name, role) {
   if (!name && !role) return;
-  const peers = readJson(peersKey(me));
-  peers[userId] = { name: name || peers[userId]?.name || null, role: role || peers[userId]?.role || null };
-  writeJson(peersKey(me), peers);
+  const old = peerHints.get(userId);
+  peerHints.set(userId, { name: name || old?.name || null, role: role || old?.role || null });
 }
 
 function rememberContext(me, conversationId, context) {
   if (!context) return;
-  const contexts = readJson(contextsKey(me));
-  contexts[conversationId] = context;
-  writeJson(contextsKey(me), contexts);
+  contextHints.set(conversationId, context);
+}
+
+export async function resolvePeers(dtos, me, known = peerHints) {
+  const ids = [...new Set(dtos.flatMap((dto) => (dto.participants || [])
+    .map((participant) => String(participant.userId)).filter((id) => id !== me)))];
+  const fetched = await Promise.all(ids.filter((id) => !known.has(id)).map(async (id) => {
+    try {
+      const response = await axiosClient.get(`/identity/users/${encodeURIComponent(id)}/public-profile`);
+      const profile = response?.result;
+      if (profile?.userId && String(profile.userId) === id) {
+        return [id, {
+          name: [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || profile.userName || null,
+          role: null,
+        }];
+      }
+    } catch { /* The conversation remains usable when a public profile is unavailable. */ }
+    return null;
+  }));
+  return fetched.filter(Boolean);
 }
 
 // ---------------------------------------------------------------- mapping
@@ -123,25 +134,39 @@ function toConversation(dto, me, peers, contexts) {
   const peer = (dto.participants || []).find((p) => String(p.userId) !== me);
   const participantId = peer ? String(peer.userId) : '';
   const info = peers[participantId] || {};
+  const remembered = contexts[dto.id];
+  const kind = ['ORDER', 'SERVICE', 'JOB'].includes(dto.contextType) ? dto.contextType.toLowerCase() : null;
+  const contextId = dto.contextId ? String(dto.contextId) : null;
+  const context = kind && contextId ? {
+    type: kind,
+    id: contextId,
+    title: remembered?.id === contextId ? remembered.title : `${dto.contextType} #${contextId.slice(0, 8)}`,
+    label: remembered?.id === contextId ? remembered.label : undefined,
+  } : remembered;
   return {
     id: String(dto.id),
     participantId,
     participantName: info.name || null,
     participantRole: info.role || null,
-    context: contexts[dto.id] || undefined,
+    context,
+    status: dto.status || 'ACTIVE',
     lastMessageAt: dto.lastMessageAt || dto.createdAt,
     hasMessages: Boolean(dto.lastMessageAt),
     unreadCount: Number(dto.unreadCount) || 0,
   };
 }
 
-function toMessage(dto, me) {
+export function toMessage(dto, me) {
   const mine = String(dto.senderId) === me;
   return {
     id: String(dto.id),
     conversationId: String(dto.conversationId),
     senderId: mine ? ME : String(dto.senderId),
     text: dto.content || '',
+    attachments: (dto.attachments || []).map((file) => ({
+      id: String(file.id), fileUrl: file.fileUrl, fileName: file.fileName,
+      mimeType: file.mimeType, sizeBytes: Number(file.sizeBytes),
+    })),
     createdAt: dto.sentAt,
     read: mine || Boolean(dto.readAt),
     seen: mine ? Boolean(dto.readAt) : undefined,
@@ -163,6 +188,7 @@ const sameConversation = (a, b) =>
   a.lastMessageAt === b.lastMessageAt &&
   a.hasMessages === b.hasMessages &&
   a.unreadCount === b.unreadCount &&
+  a.status === b.status &&
   a.participantName === b.participantName &&
   a.participantRole === b.participantRole &&
   a.context === b.context;
@@ -173,15 +199,21 @@ async function fetchConversations() {
   const me = state.userId;
   const res = await axiosClient.get(`${BASE}/conversations`, { params: { page: 0, size: LIST_SIZE } });
   if (me !== state.userId) return; // signed out / switched user meanwhile
-  const peers = readJson(peersKey(me));
-  const contexts = readJson(contextsKey(me));
-  const fresh = (res?.result?.data || []).map((dto) => toConversation(dto, me, peers, contexts));
+  const dtos = res?.result?.data || [];
+  const resolved = await resolvePeers(dtos, me);
+  if (me !== state.userId) return;
+  resolved.forEach(([id, profile]) => peerHints.set(id, profile));
+  const peers = Object.fromEntries(peerHints);
+  const contexts = Object.fromEntries(contextHints);
+  const fresh = dtos.map((dto) => toConversation(dto, me, peers, contexts));
   const before = new Map(state.conversations.map((c) => [c.id, c]));
-  const conversations = fresh.map((c) => {
+  const firstPage = fresh.map((c) => {
     const old = before.get(c.id);
     return old && sameConversation(old, c) ? old : c;
   });
-  patch({ conversations, status: 'ready', error: null });
+  const firstIds = new Set(firstPage.map((c) => c.id));
+  const conversations = [...firstPage, ...state.conversations.filter((c) => !firstIds.has(c.id))];
+  patch({ conversations, hasMoreConversations: nextConversationPage < (res?.result?.totalPages || 1), status: 'ready', error: null });
   conversations.forEach((c) => subscribeTopic(c.id));
   prefetchPreviews(conversations);
 }
@@ -221,6 +253,9 @@ async function refreshThread(conversationId) {
   if (state.hasOlder[conversationId] !== hasOlder) {
     patch({ hasOlder: { ...state.hasOlder, [conversationId]: hasOlder } });
   }
+  if (activeId === conversationId && state.messages.some((m) => m.conversationId === conversationId && m.senderId !== ME && !m.read)) {
+    void messageApi.markRead(conversationId);
+  }
 }
 
 function upsertConversation(conversation) {
@@ -250,6 +285,14 @@ function wsUrl() {
 
 function subscribeTopic(conversationId) {
   if (!client?.connected || topics.has(conversationId)) return;
+  if (topics.size >= MAX_TOPIC_SUBSCRIPTIONS) {
+    if (conversationId !== activeId) return; // Other rooms still refresh through REST.
+    const displaced = [...topics.keys()].find((id) => id !== activeId);
+    if (displaced) {
+      topics.get(displaced).unsubscribe();
+      topics.delete(displaced);
+    }
+  }
   const sub = client.subscribe(`/topic/conversations/${conversationId}`, (frame) => {
     try {
       receive(JSON.parse(frame.body));
@@ -305,8 +348,11 @@ function connect() {
     onConnect: () => {
       if (client !== stomp) return; // replaced after a sign-out/switch
       topics.clear();
-      client.subscribe('/user/queue/notifications', () => {
-        if (client === stomp) window.dispatchEvent(new Event('workgo-notification'));
+      client.subscribe('/user/queue/notifications', (frame) => {
+        if (client !== stomp) return;
+        let notification = null;
+        try { notification = JSON.parse(frame.body); } catch { /* Keep the badge in sync even if payload is malformed. */ }
+        window.dispatchEvent(new CustomEvent('workgo-notification', { detail: notification }));
       });
       state.conversations.forEach((c) => subscribeTopic(c.id));
       // Catch up on what arrived while the socket was down.
@@ -341,7 +387,10 @@ function start() {
     return;
   }
   if (state.userId !== me) {
+    peerHints.clear();
+    contextHints.clear();
     loadedPages = {};
+    nextConversationPage = 1;
     markingRead.clear();
     emit({ ...EMPTY, userId: me, status: 'loading' });
   }
@@ -420,16 +469,18 @@ export const messageApi = {
       const res = await axiosClient.get(`/identity/providers/${target.providerId}`);
       userId = res?.result?.userId ? String(res.result.userId) : null;
     }
-    if (!me || !userId) throw new Error(NO_PARTICIPANT);
-    // Scoped contexts (SERVICE/ORDER…) are not verifiable by the backend yet,
-    // so every thread is GENERAL and the context is kept on this device.
-    const res = await axiosClient.post(`${BASE}/conversations`, { participantId: userId, contextType: 'GENERAL' });
+    if (!me || !userId) throw new Error(NO_PARTICIPANT());
+    const kind = target.context?.id && ['service', 'order', 'job'].includes(target.context.type)
+      ? target.context.type.toUpperCase() : 'GENERAL';
+    const body = kind === 'GENERAL' ? { participantId: userId, contextType: kind }
+      : { participantId: userId, contextType: kind, contextId: target.context.id };
+    const res = await axiosClient.post(`${BASE}/conversations`, body);
     const dto = res?.result;
-    if (!dto?.id) throw new Error(NO_PARTICIPANT);
+    if (!dto?.id) throw new Error(NO_PARTICIPANT());
     rememberPeer(me, userId, target.participantName, target.participantRole);
     rememberContext(me, String(dto.id), target.context);
     if (me === state.userId) {
-      upsertConversation(toConversation(dto, me, readJson(peersKey(me)), readJson(contextsKey(me))));
+      upsertConversation(toConversation(dto, me, Object.fromEntries(peerHints), Object.fromEntries(contextHints)));
       subscribeTopic(String(dto.id));
     }
     return String(dto.id);
@@ -438,6 +489,7 @@ export const messageApi = {
   // Keeps one thread fresh while it is on screen. Returns the cleanup.
   watchConversation(conversationId) {
     activeId = conversationId;
+    subscribeTopic(conversationId);
     refreshThread(conversationId).catch(() => {});
     clearInterval(threadTimer);
     threadTimer = setInterval(() => refreshThread(conversationId).catch(() => {}), THREAD_POLL_MS);
@@ -457,15 +509,72 @@ export const messageApi = {
     patch({ hasOlder: { ...state.hasOlder, [conversationId]: page + 1 < (result.totalPages || 0) } });
   },
 
+  async loadMoreConversations() {
+    if (!state.hasMoreConversations) return;
+    const me = state.userId;
+    const page = nextConversationPage;
+    const res = await axiosClient.get(`${BASE}/conversations`, { params: { page, size: LIST_SIZE } });
+    if (me !== state.userId || page !== nextConversationPage) return;
+    const dtos = res?.result?.data || [];
+    const resolved = await resolvePeers(dtos, me);
+    if (me !== state.userId || page !== nextConversationPage) return;
+    resolved.forEach(([id, profile]) => peerHints.set(id, profile));
+    const peers = Object.fromEntries(peerHints);
+    const contexts = Object.fromEntries(contextHints);
+    const known = new Set(state.conversations.map((c) => c.id));
+    const older = dtos.map((dto) => toConversation(dto, me, peers, contexts)).filter((c) => !known.has(c.id));
+    nextConversationPage++;
+    patch({ conversations: [...state.conversations, ...older], hasMoreConversations: nextConversationPage < (res?.result?.totalPages || 1) });
+    older.forEach((c) => subscribeTopic(c.id));
+  },
+
+  async uploadAttachment(conversationId, file) {
+    if (!file || file.size <= 0 || file.size > MAX_FILE_BYTES || !ALLOWED_FILE_TYPES.has(file.type.toLowerCase())) {
+      throw localError('CHAT_FILE_INVALID');
+    }
+    const body = new FormData();
+    body.append('file', file);
+    const res = await axiosClient.post(`${BASE}/conversations/${encodeURIComponent(conversationId)}/attachments`, body);
+    const saved = res?.result;
+    if (!saved?.id || !saved?.fileUrl || saved.status !== 'READY' || saved.size !== file.size) {
+      throw localError('CHAT_UPLOAD_INCOMPLETE');
+    }
+    return { id: String(saved.id), fileUrl: saved.fileUrl, fileName: saved.fileName, mimeType: saved.mime, sizeBytes: saved.size };
+  },
+
+  async downloadAttachment(conversationId, attachment) {
+    let path;
+    try {
+      const url = new URL(attachment.fileUrl, 'https://workgo.invalid');
+      if (url.search || url.hash) throw localError('CHAT_DOWNLOAD_INVALID');
+      path = url.pathname;
+    } catch { throw localError('CHAT_DOWNLOAD_INVALID'); }
+    const match = ATTACHMENT_PATH.exec(path);
+    if (!match || match[1] !== attachment.id) throw localError('CHAT_DOWNLOAD_INVALID');
+    const res = await axiosClient.get(`${BASE}/conversations/${encodeURIComponent(conversationId)}/attachments/${match[1]}/download-url`);
+    const signed = res?.result?.url;
+    if (typeof signed !== 'string' || !signed.startsWith('/') || signed.startsWith('//')) throw localError('CHAT_DOWNLOAD_INVALID');
+    const url = new URL(signed, 'https://workgo.invalid');
+    if (url.pathname !== `/communication/attachments/${match[1]}/content` || !url.searchParams.get('expires') || !url.searchParams.get('signature')) {
+      throw localError('CHAT_DOWNLOAD_INVALID');
+    }
+    return axiosClient.get(signed, { responseType: 'blob' });
+  },
+
   // Optimistic: the bubble shows at once and turns into the server copy (or a
   // failed bubble that can be resent with the same clientMessageId).
-  async sendMessage(conversationId, text, clientMessageId = newId()) {
+  /** @param {string} conversationId @param {string} text
+   *  @param {{attachments?: Array<{id: string, fileUrl: string, fileName: string, mimeType: string, sizeBytes: number}>, clientMessageId?: string}} options */
+  async sendMessage(conversationId, text, { attachments = [], clientMessageId = newId() } = {}) {
+    const me = state.userId;
+    const token = getAccessToken();
     const localId = `local-${clientMessageId}`;
     const draft = {
       id: localId,
       conversationId,
       senderId: ME,
       text,
+      attachments,
       createdAt: new Date().toISOString(),
       read: true,
       seen: false,
@@ -476,9 +585,11 @@ export const messageApi = {
     try {
       const res = await axiosClient.post(`${BASE}/conversations/${conversationId}/messages`, {
         content: text,
+        ...(attachments.length ? { attachments: attachments.map(({ fileUrl, fileName, mimeType, sizeBytes }) => ({ fileUrl, fileName, mimeType, sizeBytes })), messageType: 'FILE' } : {}),
         clientMessageId,
       });
-      const saved = toMessage(res.result, state.userId);
+      if (me !== state.userId || token !== getAccessToken()) return { ok: false, error: 'SESSION_CHANGED' };
+      const saved = toMessage(res.result, me);
       emit({
         ...state,
         messages: mergeMessages(
@@ -493,15 +604,19 @@ export const messageApi = {
       });
       return { ok: true };
     } catch (err) {
+      if (me !== state.userId || token !== getAccessToken()) return { ok: false, error: messageErrorMessage(err) };
+      const failed = { ...draft, pending: false, failed: true };
       patch({
-        messages: state.messages.map((m) => (m.id === localId ? { ...m, pending: false, failed: true } : m)),
+        messages: state.messages.map((m) => (m.id === localId ? failed : m)),
       });
-      return { ok: false, error: messageErrorMessage(err) };
+      return { ok: false, error: messageErrorMessage(err), message: failed };
     }
   },
 
   resendMessage(message) {
-    return messageApi.sendMessage(message.conversationId, message.text, message.clientMessageId);
+    return messageApi.sendMessage(message.conversationId, message.text, {
+      attachments: message.attachments || [], clientMessageId: message.clientMessageId,
+    });
   },
 
   // The backend marks one message at a time; mark every loaded unread one.
@@ -512,14 +627,16 @@ export const messageApi = {
     if (unread.length === 0) return;
     const ids = new Set(unread.map((m) => m.id));
     ids.forEach((id) => markingRead.add(id));
-    emit({
-      ...state,
-      messages: state.messages.map((m) => (ids.has(m.id) ? { ...m, read: true } : m)),
-      conversations: state.conversations.map((c) =>
-        c.id === conversationId ? { ...c, unreadCount: Math.max(0, c.unreadCount - ids.size) } : c,
-      ),
-    });
-    await Promise.allSettled([...ids].map((id) => axiosClient.post(`${BASE}/messages/${id}/read`)));
+    const me = state.userId;
+    const results = await Promise.allSettled([...ids].map((id) => axiosClient.post(`${BASE}/messages/${id}/read`)));
+    if (me === state.userId) {
+      const succeeded = new Set([...ids].filter((_, index) => results[index].status === 'fulfilled'));
+      if (succeeded.size) patch({
+        messages: state.messages.map((m) => (succeeded.has(m.id) ? { ...m, read: true } : m)),
+        conversations: state.conversations.map((c) => c.id === conversationId
+          ? { ...c, unreadCount: Math.max(0, c.unreadCount - succeeded.size) } : c),
+      });
+    }
     ids.forEach((id) => markingRead.delete(id));
   },
 };

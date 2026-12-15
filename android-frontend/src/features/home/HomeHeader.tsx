@@ -1,10 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, font, makeStyles, radius, spacing, useColors } from '@/ui';
 import { useT } from '@/i18n';
+import { useAuth } from '@/auth/AuthProvider';
+import { notificationApi } from '@/api/notificationApi';
+import { communicationApi } from '@/api/communicationApi';
+import { pageItems } from '@/api/adapters';
+import type { ConversationDto } from '@/api/types';
 
 // Green band under the status bar: greeting + a search box that opens Explore.
 export function HomeHeader({ name }: { name: string | null }) {
@@ -13,6 +19,12 @@ export function HomeHeader({ name }: { name: string | null }) {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { claims } = useAuth();
+  const userId = claims?.userId;
+  const notifications = useQuery({ queryKey: ['notifications', userId, 'count'], enabled: !!userId, queryFn: () => notificationApi.list(0, true, 1), refetchInterval: 30000 });
+  const messages = useQuery({ queryKey: ['conversations', userId, 'count'], enabled: !!userId, queryFn: () => communicationApi.getConversations(0, 100), refetchInterval: 30000 });
+  const notificationCount = notifications.data?.result?.totalElements ?? 0;
+  const messageCount = pageItems<ConversationDto>(messages.data).reduce((sum, item) => sum + (item.unreadCount ?? 0), 0);
 
   return (
     <View style={[styles.band, { paddingTop: insets.top + spacing.md }]}>
@@ -45,8 +57,8 @@ export function HomeHeader({ name }: { name: string | null }) {
             <Text style={styles.signInText}>{t('homeHeader.dang_nhap')}</Text>
           </Pressable>
         )}
-        {name && <Pressable accessibilityRole="button" accessibilityLabel={t('notifications.title')} onPress={() => router.push('/notifications')} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Ionicons name="notifications-outline" size={24} color={colors.white} /></Pressable>}
-        {name && <Pressable accessibilityRole="button" accessibilityLabel={t('chat.tin_nhan')} onPress={() => router.push('/inbox')} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Ionicons name="chatbubbles-outline" size={24} color={colors.white} /></Pressable>}
+        {name && <Pressable accessibilityRole="button" accessibilityLabel={t('notifications.title')} onPress={() => router.push('/notifications')} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Ionicons name="notifications-outline" size={24} color={colors.white} />{notificationCount > 0 && <Text style={{ color: colors.white }}>{notificationCount > 99 ? '99+' : notificationCount}</Text>}</Pressable>}
+        {name && <Pressable accessibilityRole="button" accessibilityLabel={t('chat.tin_nhan')} onPress={() => router.push('/inbox')} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Ionicons name="chatbubbles-outline" size={24} color={colors.white} />{messageCount > 0 && <Text style={{ color: colors.white }}>{messageCount > 99 ? '99+' : messageCount}</Text>}</Pressable>}
       </View>
 
       <Pressable

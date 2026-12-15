@@ -93,7 +93,14 @@ BEGIN;
         updated_at timestamp(6) with time zone,
         provider_profile_id uuid not null,
         user_id uuid unique,
-        bio varchar(255),
+        bio text,
+        headline varchar(160),
+        cover_url varchar(255),
+        service_area varchar(255),
+        years_of_experience integer,
+        languages varchar(255),
+        working_hours varchar(255),
+        certifications_json text,
         business_name varchar(255),
         provider_type varchar(255) check (provider_type in ('INDIVIDUAL','COMPANY')),
         verification_status varchar(255) check (verification_status in ('PENDING','VERIFIED','REJECTED','SUSPENDED')),
@@ -213,6 +220,7 @@ BEGIN;
         unique (sanction_id, user_id)
     );
 
+
     create table sanction_projections (
         blocked boolean not null,
         catalog_synced_version bigint not null,
@@ -251,6 +259,11 @@ BEGIN;
         version bigint,
         user_id uuid not null,
         avatar_url varchar(255),
+        bio text,
+        date_of_birth date,
+        gender varchar(20),
+        city varchar(120),
+        languages varchar(255),
         email varchar(255),
         first_name varchar(255),
         last_name varchar(255),
@@ -263,6 +276,90 @@ BEGIN;
         constraint uk_user_name_status unique (email, status),
         constraint uk_phone_status unique (phone, status)
     );
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id uuid PRIMARY KEY,recipient_id uuid NOT NULL,type varchar(80) NOT NULL,reference_type varchar(30) NOT NULL,
+ reference_id uuid NOT NULL,title varchar(255) NOT NULL,content text,
+ created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ next_attempt_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS sanction_appeal_files (
+ id uuid PRIMARY KEY, sanction_id uuid NOT NULL REFERENCES provider_sanctions(id), owner_id uuid NOT NULL REFERENCES users(user_id),
+ original_name varchar(255) NOT NULL,mime_type varchar(255) NOT NULL,size_bytes bigint NOT NULL,sha256 varchar(64) NOT NULL,
+ storage_key varchar(255) NOT NULL,created_at timestamp with time zone NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sanction_appeal_file_source ON sanction_appeal_files(sanction_id,owner_id,sha256);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject varchar(255);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_google_subject ON users(google_subject) WHERE google_subject IS NOT NULL;
+CREATE TABLE IF NOT EXISTS google_login_flows (
+ id uuid PRIMARY KEY, state_hash varchar(64) NOT NULL UNIQUE, client_challenge varchar(64) NOT NULL,
+ google_verifier varchar(64) NOT NULL, nonce varchar(64) NOT NULL, channel varchar(10) NOT NULL,
+ locale varchar(2) NOT NULL, status varchar(20) NOT NULL, created_at timestamp with time zone NOT NULL,
+ expires_at timestamp with time zone NOT NULL, ticket_hash varchar(64), user_id uuid REFERENCES users(user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_google_flow_rate ON google_login_flows(created_at);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at timestamp with time zone;
+CREATE TABLE IF NOT EXISTS email_challenges (
+ id uuid PRIMARY KEY, user_id uuid REFERENCES users(user_id), email varchar(254) NOT NULL,
+ purpose varchar(30) NOT NULL, code_hash varchar(64) NOT NULL, encrypted_code varchar(200) NOT NULL,
+ created_at timestamp with time zone NOT NULL, expires_at timestamp with time zone NOT NULL,
+ attempts integer NOT NULL DEFAULT 0, delivery_attempts integer NOT NULL DEFAULT 0,
+ sent_at timestamp with time zone, consumed_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_email_challenge_rate ON email_challenges(email,created_at);
+CREATE INDEX IF NOT EXISTS idx_email_challenge_delivery ON email_challenges(created_at) WHERE sent_at IS NULL;
+
+
+    create table skills (
+        skill_id uuid primary key,
+        name varchar(80) not null unique,
+        slug varchar(100) not null unique,
+        description varchar(255),
+        created_at timestamp(6) with time zone not null default now()
+    );
+
+    create table provider_skills (
+        provider_profile_id uuid not null references provider_profiles(provider_profile_id),
+        skill_id uuid not null references skills(skill_id),
+        level varchar(32) not null,
+        created_at timestamp(6) with time zone not null default now(),
+        primary key (provider_profile_id, skill_id)
+    );
+
+    create table portfolio_items (
+        portfolio_item_id uuid primary key,
+        provider_profile_id uuid not null references provider_profiles(provider_profile_id),
+        category_id uuid,
+        title varchar(160) not null,
+        description text,
+        cover_url varchar(255),
+        media_urls_json text,
+        project_url varchar(500),
+        completed_date date,
+        status varchar(32) not null default 'PUBLISHED',
+        created_at timestamp(6) with time zone not null default now(),
+        updated_at timestamp(6) with time zone
+    );
+    create index idx_portfolio_provider on portfolio_items(provider_profile_id, created_at desc);
+
+    create table profile_media (
+        media_id uuid not null,
+        owner_user_id uuid not null,
+        context varchar(32) not null,
+        storage_key varchar(255) not null,
+        mime_type varchar(100) not null,
+        original_name varchar(255),
+        size_bytes bigint not null,
+        sha256 varchar(64) not null,
+        status varchar(32) not null default 'READY',
+        created_at timestamp(6) with time zone not null,
+        primary key (media_id)
+    );
+    create index idx_profile_media_owner on profile_media (owner_user_id);
 
     create table verification_documents (
         created_at timestamp(6) with time zone not null,
@@ -451,6 +548,10 @@ BEGIN;
     );
 
     create table services (
+        moderation_hidden boolean NOT NULL DEFAULT false,
+        moderation_reason varchar(1000),
+        moderation_version bigint NOT NULL DEFAULT 0,
+        faq_json text DEFAULT '[]',
         avg_rating float(53),
         base_price numeric(38,2) not null,
         is_deleted integer,
@@ -472,6 +573,14 @@ BEGIN;
         primary key (service_id),
         constraint uk_service_slug_is_deleted unique (slug, is_deleted)
     );
+
+    create table saved_services (
+        user_id uuid NOT NULL,
+        service_id uuid NOT NULL REFERENCES services(service_id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY(user_id,service_id)
+    );
+    create index idx_saved_services_user on saved_services(user_id,created_at DESC);
 
     create index idx_admin_action_logs_target 
        on admin_action_logs (target_type, target_id, created_at);
@@ -688,7 +797,7 @@ create table order_timer_pause_durations (elapsed_seconds bigint, order_id uuid 
 create table order_timer_pauses (paused_at timestamp(6) with time zone, order_id uuid not null, source_key varchar(255) not null, primary key (order_id, source_key));
 create table order_timer_receipts (paused boolean not null, require_new_delivery boolean not null, requires_new_delivery boolean not null, expected_version bigint, resume_at timestamp(6) with time zone, timer_version bigint not null, command_id uuid not null, order_id uuid not null, source_key varchar(255) not null, primary key (command_id));
 create table order_timer_released (order_id uuid not null, source_key varchar(255));
-create table order_timer_states (extension_used boolean not null, requires_new_delivery boolean not null, accepted_at timestamp(6) with time zone, due_at timestamp(6) with time zone, lock_version bigint, notification_ack_at timestamp(6) with time zone, paused_at timestamp(6) with time zone, remaining_seconds bigint not null, started_at timestamp(6) with time zone, timer_version bigint not null, total_paused_seconds bigint not null, order_id uuid not null, policy_version varchar(255) not null, submission_id varchar(255), primary key (order_id));
+create table order_timer_states (extension_used boolean not null, extension_reason varchar(1000), requires_new_delivery boolean not null, accepted_at timestamp(6) with time zone, due_at timestamp(6) with time zone, lock_version bigint, notification_ack_at timestamp(6) with time zone, paused_at timestamp(6) with time zone, remaining_seconds bigint not null, started_at timestamp(6) with time zone, timer_version bigint not null, total_paused_seconds bigint not null, order_id uuid not null, policy_version varchar(255) not null, submission_id varchar(255), primary key (order_id));
 create table orders (is_deleted integer, platform_fee numeric(38,2), proposal_slot integer, provider_net_amount numeric(38,2), sub_total numeric(38,2), total_amount numeric(38,2), auto_completed_at timestamp(6) with time zone, cancelled_at timestamp(6) with time zone, completed_at timestamp(6) with time zone, confirmed_at timestamp(6) with time zone, created_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, placed_at timestamp(6) with time zone, start_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, client_id uuid, order_id uuid not null, package_id uuid, payment_id uuid, provider_id uuid, recovery_grant_id uuid unique, service_id uuid, source_id uuid, creation_request_hash varchar(64), idempotency_key varchar(128), currency varchar(255), execution_type varchar(255) check (execution_type in ('ONSITE','DIGITAL')), input_support_reason varchar(255), order_number varchar(255) unique, order_status varchar(255) check (order_status in ('PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), payment_method varchar(255) check (payment_method in ('WALLET','CASH')), payment_status varchar(255) check (payment_status in ('PENDING','SUCCEEDED','RELEASED','REFUNDED','CASH_ON_SITE','CASH_SETTLED')), source_type varchar(255) check (source_type in ('SERVICE','PROPOSAL')), title varchar(255), primary key (order_id), constraint orderId_orderNumber unique (order_id, order_number), constraint uq_order_proposal_source unique (source_type, source_id, proposal_slot), constraint uq_order_client_creation_key unique (client_id, idempotency_key), constraint ck_order_proposal_slot check ((source_type = 'PROPOSAL' and source_id is not null and proposal_slot is not null and proposal_slot = 1) or ((source_type is null or source_type <> 'PROPOSAL') and proposal_slot is null)));
 create table preview_events (occurred_at timestamp(6) with time zone, preview_version bigint not null, actor_id uuid, id uuid not null, preview_id uuid, note varchar(2000), type varchar(255), primary key (id));
 create table preview_sessions (active_slot integer, pause_active boolean not null, closed_at timestamp(6) with time zone, created_at timestamp(6) with time zone, lock_version bigint, response_due_at timestamp(6) with time zone, schedule_due_at timestamp(6) with time zone, scheduled_at timestamp(6) with time zone, version bigint not null, attempt_id uuid, host_user_id uuid, id uuid not null, order_id uuid not null, request_key uuid not null, requester_id uuid, schedule_proposer_id uuid, last_error varchar(255), meeting_uri varchar(255), room_status varchar(255), space_name varchar(255) unique, status varchar(255), submission_id varchar(255), primary key (id), unique (order_id, active_slot), unique (order_id, request_key));
@@ -736,6 +845,20 @@ create table payments (amount numeric(38,2) not null, order_sync_retry_count int
 create table refunds (amount numeric(38,2) not null, created_at timestamp(6) with time zone, processed_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, escrow_account_id uuid, order_id uuid not null, payment_id uuid not null unique, refund_id uuid not null, failure_message varchar(255), gateway_ref varchar(255), initiated_by varchar(255) check (initiated_by in ('GATEWAY','ORDER','SYSTEM','ADMIN')), reason_code varchar(255) not null check (reason_code in ('ORDER_CANCELLED','SLOT_EXPIRED','ORDER_NOT_PAYABLE','DUPLICATE_PAYMENT')), status varchar(255) not null check (status in ('PENDING','PROCESSING','COMPLETED','FAILED')), primary key (refund_id));
 create table settlement_receipts (amount bigint not null, destination_amount bigint not null, fee_amount bigint not null, settled_at timestamp(6) with time zone not null, decision_id uuid not null, destination_id uuid not null, dispute_id uuid, fee_assessment_id uuid, fee_policy_version_id uuid, order_id uuid not null, settle_transaction_id uuid not null, settlement_receipt_id uuid not null, payload_hash varchar(64) not null, branch varchar(255) not null check (branch in ('NONE','CLIENT','PROVIDER')), currency varchar(255) not null, destination varchar(255) not null check (destination in ('CLIENT','PROVIDER')), escrow_status varchar(255) not null check (escrow_status in ('PENDING','HOLDING','RELEASED','REFUNDED','PARTIALLY_REFUNDED','FROZEN')), funding_source varchar(255) check (funding_source in ('GATEWAY','WALLET')), operation varchar(255) not null check (operation in ('RELEASE','REFUND')), primary key (settlement_receipt_id), constraint uk_settlement_receipt_decision unique (decision_id), constraint uk_settlement_receipt_order unique (order_id));
 create table verified_beneficiaries (expires_at timestamp(6) with time zone not null, verified_at timestamp(6) with time zone not null, id uuid not null, user_id uuid not null, account_name varchar(255) not null, account_number varchar(255) not null, bank_code varchar(255) not null, primary key (id));
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id uuid PRIMARY KEY,recipient_id uuid NOT NULL,type varchar(80) NOT NULL,reference_type varchar(30) NOT NULL,
+ reference_id uuid NOT NULL,title varchar(255) NOT NULL,content text,
+ created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ next_attempt_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS beneficiary_verification_attempts (
+ id uuid PRIMARY KEY, user_id uuid NOT NULL, created_at timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_beneficiary_verification_rate ON beneficiary_verification_attempts(user_id,created_at);
+
 create table wallet_accounts (balance bigint not null, created_at timestamp(6) with time zone not null, updated_at timestamp(6) with time zone, version bigint, wallet_account_id uuid not null, account_type varchar(255) not null, currency varchar(255) not null, owner_key varchar(255) not null, primary key (wallet_account_id), constraint uk_wallet_account_type_owner unique (account_type, owner_key));
 create table wallet_ledger_entries (amount bigint not null, balance_after bigint not null, created_at timestamp(6) with time zone not null, wallet_account_id uuid not null, wallet_ledger_entry_id uuid not null, wallet_transaction_id uuid not null, primary key (wallet_ledger_entry_id));
 create table wallet_payouts (amount bigint not null, created_at timestamp(6) with time zone not null, finished_at timestamp(6) with time zone, processing_at timestamp(6) with time zone, source_verified_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, hold_transaction_id uuid, payout_id uuid not null, settle_transaction_id uuid, user_id uuid not null, verified_beneficiary_id uuid, payout_code varchar(34) not null unique, payload_hash varchar(64), source_evidence_hash varchar(64), account_name varchar(255) not null, account_number varchar(255) not null, bank_code varchar(255) not null, currency varchar(255) not null, external_reference varchar(255) unique, failure_reason TEXT, idempotency_key varchar(255) not null unique, status varchar(255) not null check (status in ('REQUESTED','PROCESSING','UNKNOWN','PAID','FAILED','CANCELLED')), primary key (payout_id));
@@ -931,12 +1054,12 @@ BEGIN;
         primary key (id)
     );
 
-    create table private_evidence (
+    create table private_evidence (report_id uuid,
         evidence_hold boolean,
         created_at timestamp(6) with time zone not null,
         retention_until timestamp(6) with time zone,
         size_bytes bigint not null,
-        dispute_id uuid not null,
+        dispute_id uuid,
         id uuid not null,
         uploader_id uuid not null,
         status varchar(32),
@@ -1181,6 +1304,91 @@ UPDATE verification_documents SET status='READY' WHERE status IS NULL;
 COMMIT;
 -- END WORKGO SCRIPT: identity-service/src/main/resources/db/manual/dev07-file-metadata.sql
 
+CREATE TABLE IF NOT EXISTS profile_media (
+    media_id uuid PRIMARY KEY,
+    owner_user_id uuid NOT NULL,
+    context varchar(32) NOT NULL,
+    storage_key varchar(255) NOT NULL,
+    mime_type varchar(100) NOT NULL,
+    original_name varchar(255),
+    size_bytes bigint NOT NULL,
+    sha256 varchar(64) NOT NULL,
+    status varchar(32) NOT NULL DEFAULT 'READY',
+    created_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_profile_media_owner ON profile_media (owner_user_id);
+
+-- BEGIN WORKGO SCRIPT: deep_profile_v2
+BEGIN;
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS bio TEXT,
+    ADD COLUMN IF NOT EXISTS date_of_birth DATE,
+    ADD COLUMN IF NOT EXISTS gender VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS city VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS languages VARCHAR(255);
+ALTER TABLE provider_profiles
+    ALTER COLUMN bio TYPE TEXT,
+    ADD COLUMN IF NOT EXISTS headline VARCHAR(160),
+    ADD COLUMN IF NOT EXISTS cover_url VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS service_area VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS years_of_experience INTEGER,
+    ADD COLUMN IF NOT EXISTS languages VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS working_hours VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS certifications_json TEXT;
+CREATE TABLE IF NOT EXISTS skills (
+    skill_id UUID PRIMARY KEY,
+    name VARCHAR(80) NOT NULL UNIQUE,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    description VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS provider_skills (
+    provider_profile_id UUID NOT NULL REFERENCES provider_profiles(provider_profile_id),
+    skill_id UUID NOT NULL REFERENCES skills(skill_id),
+    level VARCHAR(32) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider_profile_id, skill_id)
+);
+CREATE TABLE IF NOT EXISTS portfolio_items (
+    portfolio_item_id UUID PRIMARY KEY,
+    provider_profile_id UUID NOT NULL REFERENCES provider_profiles(provider_profile_id),
+    category_id UUID,
+    title VARCHAR(160) NOT NULL,
+    description TEXT,
+    cover_url VARCHAR(255),
+    media_urls_json TEXT,
+    project_url VARCHAR(500),
+    completed_date DATE,
+    status VARCHAR(32) NOT NULL DEFAULT 'PUBLISHED',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_portfolio_provider ON portfolio_items(provider_profile_id, created_at DESC);
+INSERT INTO skills (skill_id, name, slug) VALUES
+    ('78ee679c-f96a-5bbb-8f27-e623a1489377', 'Thiết kế đồ họa', 'thiet-ke-do-hoa'),
+    ('bc7102b4-5513-5036-94df-754519013503', 'Thiết kế UI/UX', 'thiet-ke-ui-ux'),
+    ('95ceeecc-a217-5b3b-b5ca-956fd7a7b51c', 'Phát triển web', 'phat-trien-web'),
+    ('fb8369d9-2db9-515b-a750-5f7cfa45a905', 'Phát triển ứng dụng', 'phat-trien-ung-dung'),
+    ('e79c286e-1640-5aa3-948b-69f2d99a8e61', 'Viết nội dung', 'viet-noi-dung'),
+    ('e1f35bf0-3625-5b87-a3df-8d6cf15d4ca5', 'Dịch thuật', 'dich-thuat'),
+    ('c1d65612-aa16-53ce-804b-2421b2171490', 'SEO', 'seo'),
+    ('16b7e3af-e172-57bb-ad94-66b94f1f0b59', 'Quảng cáo số', 'quang-cao-so'),
+    ('cff3e012-65ca-509d-b93a-ab912263f9f3', 'Dựng video', 'dung-video'),
+    ('ab9cd586-f693-56f2-9672-e884dc7c9318', 'Nhiếp ảnh', 'nhiep-anh'),
+    ('a6886681-0738-55a4-b77f-8a59785acc08', 'Phân tích dữ liệu', 'phan-tich-du-lieu'),
+    ('269f16bd-bb48-56da-82b6-ab559657203c', 'Tư vấn kinh doanh', 'tu-van-kinh-doanh'),
+    ('22cc9eeb-07d5-5b0e-ae24-e13436fcc35a', 'Kế toán', 'ke-toan'),
+    ('59c10c3a-109c-5dfb-a2f9-1dbd67a4f328', 'Sửa điện', 'sua-dien'),
+    ('644e0ae8-bb69-5e4b-abf1-7639990e945e', 'Sửa ống nước', 'sua-ong-nuoc'),
+    ('f3691480-b033-5746-a04d-a5e79602e4ca', 'Vệ sinh nhà', 've-sinh-nha'),
+    ('790941fa-77e5-55c2-b7dd-8a09234d9412', 'Sửa điều hòa', 'sua-dieu-hoa'),
+    ('a4c54e1b-56fd-5b33-9a3e-68e19041ba93', 'Gia sư', 'gia-su'),
+    ('b5650a43-c2db-538f-8997-95be086ea2a1', 'Trang điểm', 'trang-diem'),
+    ('ce0a17c4-4c43-5cb9-b59e-bccecf8bfa5b', 'Lập kế hoạch sự kiện', 'lap-ke-hoach-su-kien')
+ON CONFLICT DO NOTHING;
+COMMIT;
+-- END WORKGO SCRIPT: deep_profile_v2
+
 \endif
 
 SELECT :'workgo_service' = 'catalog' AS workgo_apply \gset
@@ -1208,6 +1416,20 @@ ALTER TABLE service_medias ADD COLUMN IF NOT EXISTS status varchar(32) DEFAULT '
 UPDATE service_medias SET status='READY' WHERE status IS NULL;
 COMMIT;
 -- END WORKGO SCRIPT: catalog-service/src/main/resources/db/manual/dev07-file-metadata.sql
+
+BEGIN;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS moderation_hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS moderation_reason varchar(1000);
+ALTER TABLE services ADD COLUMN IF NOT EXISTS moderation_version bigint NOT NULL DEFAULT 0;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS faq_json text DEFAULT '[]';
+CREATE TABLE IF NOT EXISTS saved_services (
+    user_id uuid NOT NULL,
+    service_id uuid NOT NULL REFERENCES services(service_id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(user_id,service_id)
+);
+CREATE INDEX IF NOT EXISTS idx_saved_services_user ON saved_services(user_id,created_at DESC);
+COMMIT;
 
 \endif
 
@@ -1483,8 +1705,9 @@ CREATE TABLE IF NOT EXISTS order_timer_states (
     remaining_seconds bigint NOT NULL DEFAULT 0, paused_at timestamptz,
     total_paused_seconds bigint NOT NULL DEFAULT 0,
     requires_new_delivery boolean NOT NULL DEFAULT false,
-    extension_used boolean NOT NULL DEFAULT false, notification_ack_at timestamptz, accepted_at timestamptz
+    extension_used boolean NOT NULL DEFAULT false, extension_reason varchar(1000), notification_ack_at timestamptz, accepted_at timestamptz
 );
+ALTER TABLE order_timer_states ADD COLUMN IF NOT EXISTS extension_reason varchar(1000);
 CREATE TABLE IF NOT EXISTS order_timer_pauses (
     order_id uuid NOT NULL REFERENCES order_timer_states(order_id),
     source_key varchar(255) NOT NULL, paused_at timestamptz,
@@ -1991,5 +2214,82 @@ SELECT :'workgo_service' = 'job' AS workgo_apply \gset
 \if :workgo_apply
 ALTER TABLE proposals ADD COLUMN IF NOT EXISTS reward_quote_ref varchar(255);
 ALTER TABLE proposals ADD COLUMN IF NOT EXISTS accepted_at timestamp(6) with time zone;
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at timestamp with time zone;
+CREATE TABLE IF NOT EXISTS email_challenges (
+ id uuid PRIMARY KEY, user_id uuid REFERENCES users(user_id), email varchar(254) NOT NULL,
+ purpose varchar(30) NOT NULL, code_hash varchar(64) NOT NULL, encrypted_code varchar(200) NOT NULL,
+ created_at timestamp with time zone NOT NULL, expires_at timestamp with time zone NOT NULL,
+ attempts integer NOT NULL DEFAULT 0, delivery_attempts integer NOT NULL DEFAULT 0,
+ sent_at timestamp with time zone, consumed_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_email_challenge_rate ON email_challenges(email,created_at);
+CREATE INDEX IF NOT EXISTS idx_email_challenge_delivery ON email_challenges(created_at) WHERE sent_at IS NULL;
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject varchar(255);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_google_subject ON users(google_subject) WHERE google_subject IS NOT NULL;
+CREATE TABLE IF NOT EXISTS google_login_flows (
+ id uuid PRIMARY KEY, state_hash varchar(64) NOT NULL UNIQUE, client_challenge varchar(64) NOT NULL,
+ google_verifier varchar(64) NOT NULL, nonce varchar(64) NOT NULL, channel varchar(10) NOT NULL,
+ locale varchar(2) NOT NULL, status varchar(20) NOT NULL, created_at timestamp with time zone NOT NULL,
+ expires_at timestamp with time zone NOT NULL, ticket_hash varchar(64), user_id uuid REFERENCES users(user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_google_flow_rate ON google_login_flows(created_at);
+\endif
+SELECT :'workgo_service' = 'payment' AS workgo_apply \gset
+\if :workgo_apply
+CREATE TABLE IF NOT EXISTS beneficiary_verification_attempts (
+ id uuid PRIMARY KEY, user_id uuid NOT NULL, created_at timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_beneficiary_verification_rate ON beneficiary_verification_attempts(user_id,created_at);
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+CREATE TABLE IF NOT EXISTS sanction_appeal_files (
+ id uuid PRIMARY KEY, sanction_id uuid NOT NULL REFERENCES provider_sanctions(id), owner_id uuid NOT NULL REFERENCES users(user_id),
+ original_name varchar(255) NOT NULL,mime_type varchar(255) NOT NULL,size_bytes bigint NOT NULL,sha256 varchar(64) NOT NULL,
+ storage_key varchar(255) NOT NULL,created_at timestamp with time zone NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sanction_appeal_file_source ON sanction_appeal_files(sanction_id,owner_id,sha256);
+\endif
+SELECT :'workgo_service' = 'trust' AS workgo_apply \gset
+\if :workgo_apply
+ALTER TABLE private_evidence ALTER COLUMN dispute_id DROP NOT NULL;
+ALTER TABLE private_evidence ADD COLUMN IF NOT EXISTS report_id uuid REFERENCES reports(report_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_report_evidence_source ON private_evidence(report_id,uploader_id,checksum) WHERE report_id IS NOT NULL;
+DO $report_evidence$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='fk_private_evidence_report') THEN
+  ALTER TABLE private_evidence ADD CONSTRAINT fk_private_evidence_report FOREIGN KEY(report_id) REFERENCES reports(report_id);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='ck_private_evidence_case') THEN
+  ALTER TABLE private_evidence ADD CONSTRAINT ck_private_evidence_case CHECK ((dispute_id IS NULL) <> (report_id IS NULL));
+ END IF;
+END $report_evidence$;
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id uuid PRIMARY KEY,recipient_id uuid NOT NULL,type varchar(80) NOT NULL,reference_type varchar(30) NOT NULL,
+ reference_id uuid NOT NULL,title varchar(255) NOT NULL,content text,
+ created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ next_attempt_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+\endif
+SELECT :'workgo_service' = 'payment' AS workgo_apply \gset
+\if :workgo_apply
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id uuid PRIMARY KEY,recipient_id uuid NOT NULL,type varchar(80) NOT NULL,reference_type varchar(30) NOT NULL,
+ reference_id uuid NOT NULL,title varchar(255) NOT NULL,content text,
+ created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ next_attempt_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
 \endif
 SELECT pg_advisory_unlock(hashtext('workgo.schema:' || :'workgo_service'));

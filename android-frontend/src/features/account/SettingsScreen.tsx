@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { PushSettingsCard } from '@/features/notifications/PushRegistration';
 
 import { useT, type Language, type MessageKey } from '@/i18n';
 import { setLanguagePreference, setThemePreference, usePreferences, type ThemePreference } from '@/settings/preferences';
@@ -22,6 +23,7 @@ export function SettingsScreen() {
   const { theme, language } = usePreferences();
   return (
     <Screen edges={[]}>
+      <PushSettingsCard />
       <Card>
         <Text style={styles.section}>{t('settings.appearance')}</Text>
         {THEMES.map((option) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -22,14 +22,17 @@ function sanitizeText(s: unknown): string {
   return stripHtml(s).replace(/\s+/g, " ").trim();
 }
 
-export const QUOTA_ERROR_MESSAGE = "Bộ nhớ trình duyệt bị đầy hoặc bị chặn — thay đổi chỉ được giữ trong phiên này.";
+export const QUOTA_ERROR_MESSAGE = "storageQuota";
 
 export default function ReviewFormPage({
   onNavigate,
   onShowToast,
   orderId
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const publicationTr = useTranslations('reviewPublication');
   const token = useAuthToken();
   const [order, setOrder] = useState(orderId ?? "");
   const [eligibleOrders, setEligibleOrders] = useState<string[]>([]);
@@ -39,6 +42,7 @@ export default function ReviewFormPage({
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
+  const [publication, setPublication] = useState<{ isPublished: boolean; reviewWindowExpiresAt?: string } | null>(null);
   const [recentReviews, setRecentReviews] = useState<ReviewItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
@@ -46,12 +50,14 @@ export default function ReviewFormPage({
   useEffect(() => {
     if (!token || orderId) return;
     let cancelled = false;
-    orderApi
-      .getMyOrders("CLIENT", 0, 50)
-      .then((res: unknown) => {
+    Promise.allSettled([orderApi.getMyOrders('CLIENT', 0, 50), orderApi.getMyOrders('PROVIDER', 0, 50)])
+      .then((responses) => {
         if (cancelled) return;
-        const data = (res as { result?: { data?: unknown[] } })?.result?.data;
-        const list = Array.isArray(data) ? data : [];
+        const list = responses.flatMap(response => {
+          if (response.status !== 'fulfilled') return [];
+          const data = (response.value as { result?: { data?: unknown[] } })?.result?.data;
+          return Array.isArray(data) ? data : [];
+        });
         const ids = list
           .map((o: unknown) => {
             const order = (o as { order?: { orderId?: string; orderStatus?: string; status?: string } })?.order
@@ -85,13 +91,14 @@ export default function ReviewFormPage({
       }
       try {
         const res = (await trustApi.getOrderReviewStatus(cleanOrder)) as {
-          result?: { myReviewSubmitted?: boolean; otherPartyReviewed?: boolean; isPublished?: boolean; clientReviewed?: boolean };
+          result?: { myReviewSubmitted?: boolean; otherPartyReviewed?: boolean; isPublished?: boolean; reviewWindowExpiresAt?: string };
         };
         if (!cancelled) {
-          setAlreadyReviewed(Boolean(res?.result?.myReviewSubmitted ?? res?.result?.clientReviewed));
+          setAlreadyReviewed(Boolean(res?.result?.myReviewSubmitted));
+          setPublication(res?.result ? { isPublished: Boolean(res.result.isPublished), reviewWindowExpiresAt: res.result.reviewWindowExpiresAt } : null);
         }
       } catch {
-        if (!cancelled) setAlreadyReviewed(false);
+        if (!cancelled) { setAlreadyReviewed(false); setPublication(null); }
       }
     };
     checkOrder();
@@ -144,7 +151,7 @@ export default function ReviewFormPage({
     const cleanComment = sanitizeText(comment);
 
     if (!token) {
-      setError("Vui lòng đăng nhập để gửi đánh giá.");
+      setError(uiCopy('c4a86b87773'));
       return;
     }
     if (cleanOrder.length < 2) {
@@ -160,7 +167,7 @@ export default function ReviewFormPage({
       return;
     }
     if (alreadyReviewed) {
-      setError("Đơn hàng này đã được đánh giá!");
+      setError(uiCopy('cd6145f1ad6'));
       return;
     }
 
@@ -173,17 +180,8 @@ export default function ReviewFormPage({
         comment: cleanComment,
       });
       onShowToast(tr("m1429"));
-      // Add to recent reviews list
-      setRecentReviews(prev => [
-        {
-          orderId: cleanOrder,
-          stars,
-          comment: cleanComment,
-          at: new Date().toISOString().slice(0, 10),
-        },
-        ...prev,
-      ]);
       setAlreadyReviewed(true);
+      setPublication(prev => ({ ...prev, isPublished: false }));
       if (!orderId) {
         setOrder("");
         setComment("");
@@ -193,7 +191,7 @@ export default function ReviewFormPage({
     } catch (err: unknown) {
       const msg = (err as Error)?.message || tr("m1140");
       if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("reviewed")) {
-        setError("Đơn hàng này đã được đánh giá.");
+        setError(uiCopy('cdda48562de'));
       } else {
         setError(msg);
       }
@@ -203,11 +201,11 @@ export default function ReviewFormPage({
   };
 
   const starLabels: Record<number, string> = {
-    1: "1 sao — Rất không hài lòng",
-    2: "2 sao — Chưa hài lòng",
-    3: "3 sao — Bình thường",
-    4: "4 sao — Hài lòng",
-    5: "5 sao — Rất tuyệt vời",
+    1: uiCopy('ce3a74c26cf'),
+    2: uiCopy('ce44096cf0f'),
+    3: uiCopy('c966f5e1fdf'),
+    4: uiCopy('ca6a3986bf6'),
+    5: uiCopy('cda4ecdc4d8'),
   };
 
   return (
@@ -227,7 +225,7 @@ export default function ReviewFormPage({
                 autoFocus
                 value={order}
                 onChange={e => setOrder(e.target.value)}
-                placeholder="ORD-1042"
+                placeholder={uiCopy('c20ebf597a4')}
                 disabled={Boolean(orderId)}
               />
             ) : (
@@ -237,7 +235,7 @@ export default function ReviewFormPage({
                 onChange={e => setOrder(e.target.value)}
                 disabled={loadingOrders}
               >
-                <option value="">{loadingOrders ? "Đang tải đơn hàng..." : "Chọn đơn hàng đã hoàn thành"}</option>
+                <option value="">{loadingOrders ? uiCopy('ca7f61c775a') : uiCopy('c3bb06c050d')}</option>
                 {eligibleOrders.map(id => (
                   <option key={id} value={id}>
                     {id}
@@ -248,10 +246,13 @@ export default function ReviewFormPage({
           </label>
           {alreadyReviewed && (
             <div className={styles.checkedNote}>
-              Đơn hàng này đã được đánh giá. Bạn có thể xem lại trong lịch sử bên dưới.
+              {publication?.isPublished ? publicationTr('published') : publicationTr('waiting')}
             </div>
           )}
-          <fieldset className={styles.stars} role="radiogroup" aria-label="Đánh giá số sao">
+          {publication?.reviewWindowExpiresAt && <p className={styles.sub}>
+            {publicationTr('window', { p0: new Date(publication.reviewWindowExpiresAt).toLocaleString() })}
+          </p>}
+          <fieldset className={styles.stars} role="radiogroup" aria-label={uiCopy('cab8a041f3e')}>
             <legend>{tr("m1436")}</legend>
             <div className={styles.starRow}>
               {[1, 2, 3, 4, 5].map(s => (
@@ -281,8 +282,7 @@ export default function ReviewFormPage({
               placeholder={tr("m1438")}
             />
             <div className={styles.charCount}>
-              {comment.length} / 2000 ký tự (tối thiểu 10 ký tự)
-            </div>
+              {comment.length} {" "}{uiCopy('ca4cea8c74f')}</div>
           </label>
           {error ? <em className={styles.error}>{error}</em> : null}
           <button type="submit" className={styles.submit} disabled={submitting || alreadyReviewed}>
@@ -292,15 +292,15 @@ export default function ReviewFormPage({
 
         <h2 className={styles.historyTitle}>{tr("m1439")}</h2>
         {loadingHistory ? (
-          <p className={styles.sub}>Đang tải lịch sử đánh giá...</p>
+          <p className={styles.sub}>{uiCopy('c85e84ae530')}</p>
         ) : recentReviews.length === 0 ? (
-          <p className={styles.sub}>Chưa có đánh giá nào được gửi.</p>
+          <p className={styles.sub}>{uiCopy('c8aa26b8d5d')}</p>
         ) : (
           <ul className={styles.reviewList}>
             {recentReviews.map((r, i) => (
               <li key={`${r.orderId}-${i}`} className={styles.reviewItem}>
                 <div className={styles.reviewItemHead}>
-                  <span className={styles.reviewOrder}>Đơn #{r.orderId}</span>
+                  <span className={styles.reviewOrder}>{uiCopy('ce8e7011c9d')}{r.orderId}</span>
                   <span className={styles.reviewStars} aria-label={`${r.stars}/5 sao`}>
                     {[1, 2, 3, 4, 5].map(idx => (
                       <Star key={idx} size={14} fill={idx <= r.stars ? "currentColor" : "none"} aria-hidden="true" />

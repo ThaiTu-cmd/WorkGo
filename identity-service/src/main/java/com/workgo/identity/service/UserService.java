@@ -47,13 +47,21 @@ public class UserService {
     UserRoleRepository userRoleRepository;
     RoleMapper roleMapper;
 
+    @org.springframework.transaction.annotation.Transactional
     public UserCreationResponse createUser(UserCreationRequest request) {
+        if(request==null)throw new AppException(ErrorCode.INVALID_KEY);
         String userName = request.getUserName() != null ? request.getUserName().trim() : "";
         String email = request.getEmail() != null ? request.getEmail().trim() : "";
         String phone = (request.getPhone() != null && !request.getPhone().isBlank()) ? request.getPhone().trim() : null;
         String firstName = request.getFirstName() != null ? request.getFirstName().trim() : "";
         String lastName = request.getLastName() != null ? request.getLastName().trim() : "";
 
+        PasswordPolicy.validate(request.getPassword());
+        if(!userName.matches("[A-Za-z0-9._-]{3,50}"))throw new AppException(ErrorCode.USERNAME_INVALID);
+        if(email.length()>254||!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw new AppException(ErrorCode.EMAIL_NOT_BLANK);
+        if(phone==null||!phone.matches("0[0-9]{9}"))throw new AppException(ErrorCode.PHONE_SIZE);
+        if((firstName+lastName).length()<2||firstName.length()>100||lastName.length()>100)throw new AppException(ErrorCode.DISPLAYNAME_INVALID);
+        email=email.toLowerCase(java.util.Locale.ROOT);
         if (userRepository.existsByUserNameIgnoreCase(userName) || userRepository.existsByEmailIgnoreCase(email))
             throw new AppException(ErrorCode.USER_EXISTED);
 
@@ -111,13 +119,14 @@ public class UserService {
     }
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public PageResponse<UserResponse> getUsers(int page, int size){
+    public PageResponse<UserResponse> getUsers(int page, int size, String query){
 
         Sort sort = Sort.by("createdAt").descending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = userRepository.findAll(pageable);
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        var pageData = term.isEmpty() ? userRepository.findAll(pageable) : userRepository.searchForAdmin(term, pageable);
 
         return PageResponse.<UserResponse>builder()
                 .currentPage(page)
@@ -146,12 +155,35 @@ public class UserService {
         User user = userRepository.findByUserName(userName);
         if (user == null) throw new AppException(ErrorCode.USER_NOT_EXISTED);
 
+        if (request == null || request.getAvatarUrl() != null && request.getAvatarUrl().strip().toLowerCase(java.util.Locale.ROOT).startsWith("data:")
+                || request.getBio() != null && request.getBio().length() > 5000
+                || request.getGender() != null && request.getGender().length() > 20
+                || request.getCity() != null && request.getCity().length() > 120
+                || request.getLanguages() != null && request.getLanguages().length() > 255)
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+
         if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
         if (request.getLastName() != null) user.setLastName(request.getLastName());
-        if (request.getEmail() != null) user.setEmail(request.getEmail());
+        if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(user.getEmail())) {
+            user.setEmail(request.getEmail());
+            user.setEmailVerifiedAt(null);
+        }
         if (request.getPhone() != null) user.setPhone(request.getPhone());
         if (request.getAvatarUrl() != null) user.setAvatarUrl(request.getAvatarUrl());
+        if (request.getBio() != null) user.setBio(request.getBio());
+        if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
+        if (request.getGender() != null) user.setGender(request.getGender());
+        if (request.getCity() != null) user.setCity(request.getCity());
+        if (request.getLanguages() != null) user.setLanguages(request.getLanguages());
 
         return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    public com.workgo.identity.dto.response.PublicUserProfileResponse getPublicProfile(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        return new com.workgo.identity.dto.response.PublicUserProfileResponse(user.getUserId(), user.getUserName(),
+                user.getFirstName(), user.getLastName(), user.getAvatarUrl(), user.getCity(),
+                user.getLanguages(), user.getBio(), user.getCreatedAt());
     }
 }

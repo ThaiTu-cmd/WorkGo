@@ -53,7 +53,7 @@ public class AttachmentVerificationService {
     private static final long LINK_TTL_SECONDS = 300L;
 
     private static final Pattern TRUSTED_PATH_PATTERN = Pattern.compile(
-            "(?:^|/)(?:api/v1/)?(?:communication/)?attachments/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/content$"
+            "^/(?:api/v1/)?communication/attachments/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/content$"
     );
 
     private static final Set<String> ALLOWED_MIMES = Set.of(
@@ -75,7 +75,7 @@ public class AttachmentVerificationService {
     @Autowired private com.workgo.communication.repository.CommunicationTransactions attachmentTransactions;
 
     public AttachmentVerificationService(ConversationService conversations) {
-        this(conversations, new LocalFileStorage("./.workgo-storage/communication"), Clock.systemUTC(), "", "http://localhost:8086/communication");
+        this(conversations, new LocalFileStorage("./.workgo-storage/communication"), Clock.systemUTC(), "", "/api/v1/communication");
     }
 
     @Autowired
@@ -84,12 +84,12 @@ public class AttachmentVerificationService {
             @Autowired(required = false) FileStorage storage,
             @Autowired(required = false) Clock clock,
             @Value("${app.storage.signing-key:}") String signingKey,
-            @Value("${app.storage.public-base-url:http://localhost:8086/communication}") String publicBaseUrl) {
+            @Value("${app.storage.public-base-url:/api/v1/communication}") String publicBaseUrl) {
         this.conversations = conversations;
         this.storage = storage != null ? storage : new LocalFileStorage("./.workgo-storage/communication");
         this.clock = clock != null ? clock : Clock.systemUTC();
         this.signingKey = signingKey == null || signingKey.length() < 32 ? randomKey() : signingKey.getBytes(StandardCharsets.UTF_8);
-        this.publicBaseUrl = (publicBaseUrl == null || publicBaseUrl.isBlank() ? "http://localhost:8086/communication" : publicBaseUrl)
+        this.publicBaseUrl = (publicBaseUrl == null || publicBaseUrl.isBlank() ? "/api/v1/communication" : publicBaseUrl)
                 .replaceAll("/+$", "");
     }
 
@@ -370,18 +370,16 @@ public class AttachmentVerificationService {
     }
 
     private String canonicalFileUrl(UUID id) {
-        String base = publicBaseUrl.startsWith("http://") || publicBaseUrl.startsWith("https://")
-                ? publicBaseUrl
-                : "http://localhost:8086" + (publicBaseUrl.startsWith("/") ? publicBaseUrl : "/" + publicBaseUrl);
-        return base + "/attachments/" + id + "/content";
+        return publicBaseUrl + "/attachments/" + id + "/content";
     }
 
     private UUID extractTrustedFileId(String fileUrl) {
         try {
             URI uri = URI.create(fileUrl);
-            if (uri.getPath() == null) return null;
+            if (uri.isAbsolute() || uri.getRawAuthority() != null || uri.getPath() == null
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null) return null;
             Matcher matcher = TRUSTED_PATH_PATTERN.matcher(uri.getPath());
-            if (!matcher.find()) {
+            if (!matcher.matches()) {
                 return null;
             }
             return UUID.fromString(matcher.group(1));

@@ -2,7 +2,7 @@
 
 // Prototype Mode
 // Gửi Đề Xuất Việc Làm - Submit Proposal with Wallet & Sanction Guards
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useState } from "react";
 import { Send, AlertTriangle, ShieldAlert, ArrowRight, Briefcase } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -55,12 +55,17 @@ export default function SubmitProposalPage({
   onShowToast,
   jobId
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const attachmentTr = useTranslations('jobAttachments');
+  const clientTr = useTranslations('clientPublicProfile');
   const token = useAuthToken();
   const [submitting, setSubmitting] = useState(false);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState(jobId ?? "");
   const [selectedJobDetail, setSelectedJobDetail] = useState<JobDetail | null>(null);
+  const [downloadingAttachment, setDownloadingAttachment] = useState<string | null>(null);
   const [bidRaw, setBidRaw] = useState("");
   const [durationRaw, setDurationRaw] = useState("");
   const [message, setMessage] = useState("");
@@ -78,6 +83,22 @@ export default function SubmitProposalPage({
   const [debtAmount, setDebtAmount] = useState(0);
   const [isSanctionBlocked, setIsSanctionBlocked] = useState(false);
   const [sanctionReason, setSanctionReason] = useState("");
+
+  const downloadAttachment = async (attachmentId: string, fileName: string) => {
+    if (!selectedJobId || downloadingAttachment) return;
+    setDownloadingAttachment(attachmentId);
+    try {
+      const blob = await jobApi.downloadAttachment(selectedJobId, attachmentId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName.replace(/[\\/]/g, '_');
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      onShowToast((error as Error).message);
+    } finally { setDownloadingAttachment(null); }
+  };
 
   // Check Wallet debt and Sanction status on mount or token change
   useEffect(() => {
@@ -113,16 +134,16 @@ export default function SubmitProposalPage({
 
       if (verificationStatus === "SUSPENDED") {
         setIsSanctionBlocked(true);
-        setSanctionReason("Tài khoản Chuyên gia đang trong diện tạm ngưng (SUSPENDED) do chế tài.");
+        setSanctionReason(uiCopy('c1049ab4890'));
       } else if (verificationStatus === "REJECTED") {
         setIsSanctionBlocked(true);
-        setSanctionReason("Hồ sơ Chuyên gia bị từ chối xác thực. Bạn chưa thể nhận việc mới.");
+        setSanctionReason(uiCopy('cad9afca495'));
       } else if (verificationStatus === "PENDING") {
         setIsSanctionBlocked(true);
-        setSanctionReason("Hồ sơ Chuyên gia đang chờ duyệt xác thực. Bạn chưa thể nhận việc mới.");
+        setSanctionReason(uiCopy('c724cb39706'));
       } else if (!isAcceptingOrders) {
         setIsSanctionBlocked(true);
-        setSanctionReason("Trạng thái Chuyên gia đang cài đặt: Tạm ngừng nhận đơn hàng / việc mới.");
+        setSanctionReason(uiCopy('cebbc278e74'));
       } else {
         setIsSanctionBlocked(false);
         setSanctionReason("");
@@ -134,7 +155,7 @@ export default function SubmitProposalPage({
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, uiCopy]);
 
   // Load available jobs for selection dropdown
   useEffect(() => {
@@ -207,12 +228,12 @@ export default function SubmitProposalPage({
 
     // Check guards
     if (isWalletBlocked) {
-      onShowToast(`Tài khoản đang nợ phí ${debtAmount.toLocaleString("vi-VN")} ₫. Vui lòng thanh toán trước khi gửi đề xuất.`);
+      onShowToast(uiCopy('cef65abbd9c', { p0: (debtAmount.toLocaleString("vi-VN")) }));
       return;
     }
 
     if (isSanctionBlocked) {
-      onShowToast(sanctionReason || "Tài khoản đang bị hạn chế nhận việc.");
+      onShowToast(sanctionReason || uiCopy('c1522e9f33d'));
       return;
     }
 
@@ -226,7 +247,7 @@ export default function SubmitProposalPage({
     if (next.job || next.bid || next.duration || next.message) return;
 
     if (!token) {
-      onShowToast("Vui lòng đăng nhập để gửi đề xuất việc làm.");
+      onShowToast(uiCopy('cadb285abcb'));
       return;
     }
 
@@ -263,7 +284,7 @@ export default function SubmitProposalPage({
       }
 
       if (!applicationId) {
-        throw new Error("Không thể khởi tạo hoặc tìm thấy hồ sơ ứng tuyển cho công việc này.");
+        throw new Error(uiCopy('c4042996b92'));
       }
 
       // Step 2: Submit the proposal with price, estimatedDays, message, terms
@@ -304,17 +325,16 @@ export default function SubmitProposalPage({
           <div className={styles.guardBanner} role="alert" aria-live="assertive">
             <div className={styles.guardTitle}>
               <AlertTriangle size={20} />
-              Cảnh báo: Tài khoản đang có số dư nợ phí ({debtAmount.toLocaleString("vi-VN")} ₫)
+              {uiCopy('cee9f85b9d0')}{debtAmount.toLocaleString("vi-VN")} ₫)
             </div>
             <p style={{ margin: 0, fontSize: "0.88rem" }}>
-              Theo quy định của WorkGo, bạn cần thanh toán dứt điểm các khoản nợ phí nền tảng trước khi gửi báo giá hoặc nhận công việc mới.
-            </p>
+              {uiCopy('cb88ec1fab3')}</p>
             <button
               type="button"
               className={styles.guardAction}
               onClick={() => onNavigate("payment-gateway", { amount: String(debtAmount) })}
             >
-              Nạp tiền thanh toán nợ ngay <ArrowRight size={14} style={{ display: "inline", verticalAlign: "middle" }} />
+              {uiCopy('c300ad81152')}{" "}<ArrowRight size={14} style={{ display: "inline", verticalAlign: "middle" }} />
             </button>
           </div>
         )}
@@ -324,17 +344,16 @@ export default function SubmitProposalPage({
           <div className={styles.guardBanner} role="alert" aria-live="assertive">
             <div className={styles.guardTitle}>
               <ShieldAlert size={20} />
-              Giới hạn nhận việc: {sanctionReason}
+              {uiCopy('c273b5ca1a5')}{" "}{sanctionReason}
             </div>
             <p style={{ margin: 0, fontSize: "0.88rem" }}>
-              Tài khoản Chuyên gia đang bị hạn chế thao tác nhận việc mới. Vui lòng kiểm tra và giải quyết các khiếu nại chưa xử lý để gỡ bỏ chế tài.
-            </p>
+              {uiCopy('c673f1983e4')}</p>
             <button
               type="button"
               className={styles.guardAction}
               onClick={() => onNavigate("dispute-center")}
             >
-              Mở Trung tâm Khiếu nại <ArrowRight size={14} style={{ display: "inline", verticalAlign: "middle" }} />
+              {uiCopy('c8c8dc58d81')}{" "}<ArrowRight size={14} style={{ display: "inline", verticalAlign: "middle" }} />
             </button>
           </div>
         )}
@@ -347,10 +366,11 @@ export default function SubmitProposalPage({
               {selectedJobDetail.title}
             </div>
             <div className={styles.jobPreviewMeta}>
-              <span>Hình thức: <strong>{selectedJobDetail.executionType}</strong></span>
-              <span>Ngân sách khách: <strong>{selectedJobDetail.budgetMin?.toLocaleString("vi-VN")} ₫</strong></span>
+              {selectedJobDetail.clientId ? <button type="button" onClick={() => onNavigate('client-profile', { userId: selectedJobDetail.clientId })}>{clientTr('view')}</button> : null}
+              <span>{uiCopy('cd030cc5183')}{" "}<strong>{selectedJobDetail.executionType}</strong></span>
+              <span>{uiCopy('c0d5afb7665')}{" "}<strong>{selectedJobDetail.budgetMin?.toLocaleString("vi-VN")} ₫</strong></span>
               {selectedJobDetail.deadlineAt && (
-                <span>Hạn chót: <strong>{selectedJobDetail.deadlineAt.slice(0, 10)}</strong></span>
+                <span>{uiCopy('c35e5426b65')}{" "}<strong>{selectedJobDetail.deadlineAt.slice(0, 10)}</strong></span>
               )}
             </div>
             {selectedJobDetail.description && (
@@ -360,6 +380,12 @@ export default function SubmitProposalPage({
                   : selectedJobDetail.description}
               </p>
             )}
+            {selectedJobDetail.attachments?.filter(file => file.attachmentId).map(file => (
+              <button key={file.attachmentId} type="button" disabled={downloadingAttachment === file.attachmentId}
+                onClick={() => void downloadAttachment(file.attachmentId!, file.fileName)}>
+                {downloadingAttachment === file.attachmentId ? attachmentTr('downloading') : attachmentTr('download', { p0: file.fileName })}
+              </button>
+            ))}
           </div>
         )}
 
@@ -388,7 +414,7 @@ export default function SubmitProposalPage({
               <option value="">{tr("m1217")}</option>
               {jobs.map(j => (
                 <option key={j.jobId} value={j.jobId}>
-                  {j.title} ({j.budgetMin ? `${j.budgetMin.toLocaleString("vi-VN")} ₫` : "Thỏa thuận"})
+                  {j.title} ({j.budgetMin ? `${j.budgetMin.toLocaleString("vi-VN")} ₫` : uiCopy('cd0b053f166')})
                 </option>
               ))}
             </select>
@@ -401,7 +427,7 @@ export default function SubmitProposalPage({
 
           <div className={styles.row}>
             <label className={styles.field}>
-              <span>{tr("m1218")} (VNĐ) *</span>
+              <span>{tr("m1218")} {" "}{uiCopy('c960faf217c')}</span>
               <input
                 value={bidRaw}
                 onChange={e => {
@@ -431,7 +457,7 @@ export default function SubmitProposalPage({
             </label>
 
             <label className={styles.field}>
-              <span>{tr("m1219")} (ngày) *</span>
+              <span>{tr("m1219")} {" "}{uiCopy('c86c4e34532')}</span>
               <input
                 value={durationRaw}
                 onChange={e => {
@@ -462,7 +488,7 @@ export default function SubmitProposalPage({
           </div>
 
           <label className={styles.field}>
-            <span>{tr("m1220")} (Thư ứng tuyển) *</span>
+            <span>{tr("m1220")} {" "}{uiCopy('c49d703dd14')}</span>
             <textarea
               value={message}
               onChange={e => {
@@ -492,12 +518,12 @@ export default function SubmitProposalPage({
           </label>
 
           <label className={styles.field}>
-            <span>Cam kết thực hiện & Điều khoản đề xuất (tùy chọn)</span>
+            <span>{uiCopy('cbabcb49ccf')}</span>
             <textarea
               value={terms}
               onChange={e => setTerms(e.target.value)}
               rows={3}
-              placeholder="Ví dụ: Bảo hành 3 tháng, hỗ trợ chỉnh sửa tối đa 3 lần, bàn giao đầy đủ mã nguồn..."
+              placeholder={uiCopy('cddcb23941a')}
             />
           </label>
 
@@ -513,9 +539,9 @@ export default function SubmitProposalPage({
             disabled={submitting || isWalletBlocked || isSanctionBlocked}
             title={
               isWalletBlocked
-                ? "Tài khoản đang có công nợ ví"
+                ? uiCopy('cc671569f2c')
                 : isSanctionBlocked
-                ? "Tài khoản đang bị hạn chế nhận việc"
+                ? uiCopy('c4853d2b44b')
                 : undefined
             }
           >

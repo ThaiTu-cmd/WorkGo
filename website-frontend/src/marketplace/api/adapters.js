@@ -1,6 +1,7 @@
 // Pure mappers: backend DTOs (identity / catalog / order-service) → the shapes
 // the existing UI components render. Fields the backend does not expose yet
 // come back empty so the matching section hides itself (see BACKEND_GAPS.md).
+import { clientMessage } from '../i18n/clientMessages.js';
 import { catalogMediaUrl } from './catalogApi.js';
 
 // Spring PageResponse lands either wrapped (ApiResponse.result) or bare.
@@ -72,45 +73,41 @@ export const toAddons = (addons = []) =>
 // Cover image first, then the rest in server order.
 export const toMediaList = (medias = [], title = '') =>
   medias
-    .filter((m) => m.url && (!m.mediaType || m.mediaType === 'IMAGE'))
+    .filter((m) => m.url && (!m.mediaType || m.mediaType === 'IMAGE' || m.mediaType === 'VIDEO'))
     .sort((a, b) => Number(Boolean(b.cover)) - Number(Boolean(a.cover)))
-    .map((m, i) => ({ id: m.serviceMediaId, url: catalogMediaUrl(m.url), isCover: i === 0, alt: title }));
-
-// Provider profiles registered in identity_db (fallback when unauthenticated)
-export const DB_PROVIDERS = {
-  '99999999-9999-9999-9999-999999999999': {
-    providerProfileId: '99999999-9999-9999-9999-999999999999',
-    businessName: 'Văn A Studio',
-    verificationStatus: 'VERIFIED',
-    bio: 'Chuyên thiết kế website & giải pháp thương hiệu chuyên nghiệp.',
-  },
-  '88888888-8888-8888-8888-888888888888': {
-    providerProfileId: '88888888-8888-8888-8888-888888888888',
-    businessName: 'B Media',
-    verificationStatus: 'VERIFIED',
-    bio: 'Đại lý truyền thông, quảng cáo đa kênh và dịch vụ số 1.',
-  },
-};
+    .map((m) => ({ id: m.serviceMediaId, url: catalogMediaUrl(m.url), mediaType: m.mediaType || 'IMAGE', isCover: Boolean(m.cover), alt: title }));
 
 export const toProvider = (profile, fallbackProviderId = null) => {
   const providerId = profile?.providerProfileId || fallbackProviderId;
-  const known = providerId ? DB_PROVIDERS[providerId] : null;
   const hasRealProfile = Boolean(profile?.businessName || profile?.bio || profile?.verificationStatus);
-  const name = profile?.businessName || known?.businessName || 'Nhà cung cấp';
-  const isVerified = (profile?.verificationStatus || known?.verificationStatus) === 'VERIFIED';
-  const source = hasRealProfile ? 'real' : (known ? 'fallback' : 'mock');
+  const name = profile?.businessName || clientMessage('c039d667495');
+  const isVerified = (profile?.verificationStatus) === 'VERIFIED';
+  const source = hasRealProfile ? 'real' : 'missing';
   return {
     providerId: providerId ?? null,
     name,
-    avatar: initialAvatar(name),
+    avatar: profile?.avatarUrl && !String(profile.avatarUrl).startsWith('data:') ? profile.avatarUrl : initialAvatar(name),
     isVerified,
     level: null,
-    badge: isVerified ? 'Đã xác thực' : null,
-    bio: profile?.bio || known?.bio || '',
+    badge: isVerified ? clientMessage('c404e78182b') : null,
+    bio: profile?.bio || '',
     acceptingOrders: typeof profile?.acceptingOrders === 'boolean' ? profile.acceptingOrders : (typeof profile?.isAcceptingOrders === 'boolean' ? profile.isAcceptingOrders : null),
     providerType: profile?.providerType ?? null,
-    verificationStatus: profile?.verificationStatus || known?.verificationStatus || null,
+    verificationStatus: profile?.verificationStatus || null,
     joinedAt: profile?.joinedAt ?? null,
+    userId: profile?.userId ?? null,
+    avatarUrl: profile?.avatarUrl ?? null,
+    coverUrl: profile?.coverUrl ?? null,
+    headline: profile?.headline ?? null,
+    serviceArea: profile?.serviceArea ?? null,
+    yearsOfExperience: profile?.yearsOfExperience ?? null,
+    languages: profile?.languages ?? null,
+    workingHours: profile?.workingHours ?? null,
+    certificationsJson: profile?.certificationsJson ?? null,
+    ratingAvg: profile?.ratingAvg ?? null,
+    ratingCount: profile?.ratingCount ?? null,
+    completedOrderCount: profile?.completedOrderCount ?? null,
+    financiallyRestricted: profile?.financiallyRestricted === true || profile?.isFinanciallyRestricted === true,
     source,
   };
 };
@@ -130,6 +127,7 @@ export const fastestDeliveryDays = (packages = []) => {
 // PopularServices. `provider` is the ProviderProfileResponse when known;
 // `packages` (PackageResponse[]) fills deliveryDays and `medias`
 // (ServiceMediaResponse[]) the cover image when given.
+/** @param {any} dto @param {{ category?: any, provider?: any, packages?: any[], medias?: any[] }} [options] */
 export const toServiceCard = (dto, { category = null, provider = null, packages = null, medias = null } = {}) => {
   const providerView = toProvider(provider, dto.providerId);
   const realCover = catalogMediaUrl(dto.coverImage) || toMediaList(medias || [])[0]?.url || null;
@@ -160,12 +158,12 @@ export const toServiceCard = (dto, { category = null, provider = null, packages 
 };
 
 // ServiceResponse + related lists → ServiceDetailPage `service` object.
-export const toServiceDetail = ({ service, packages = [], addons = [], medias = [], provider = null, category = null }) => {
+export const toServiceDetail = ({ service, packages = [], addons = [], medias = [], provider = null, category = null, reviewSummary = null }) => {
   const providerView = toProvider(provider, service.providerId);
   const mediaList = toMediaList(medias, service.title);
   const pkgs = toPackages(packages);
   const hasRealMedia = mediaList.length > 0 || Boolean(service.coverImage);
-  const coverUrl = mediaList[0]?.url || catalogMediaUrl(service.coverImage) || placeholderCover(service.title);
+  const coverUrl = mediaList.find((media) => media.mediaType === 'IMAGE')?.url || catalogMediaUrl(service.coverImage) || placeholderCover(service.title);
   const fullMediaList = mediaList.length > 0 ? mediaList : [
     { id: 'cover-1', url: coverUrl, isCover: true, alt: service.title, source: hasRealMedia ? 'real' : 'placeholder' },
   ];
@@ -174,7 +172,7 @@ export const toServiceDetail = ({ service, packages = [], addons = [], medias = 
     providerId: service.providerId,
     categoryId: service.categoryId,
     categorySlug: category?.slug ?? null,
-    categoryName: category?.displayName ?? category?.name ?? 'Dịch vụ',
+    categoryName: category?.displayName ?? category?.name ?? clientMessage('c99785e73d2'),
     rootCategoryId: category?.rootCategoryId ?? category?.parent ?? service.categoryId ?? null,
     rootCategorySlug: category?.rootCategorySlug ?? category?.slug ?? null,
     title: service.title,
@@ -188,8 +186,8 @@ export const toServiceDetail = ({ service, packages = [], addons = [], medias = 
     basePrice: pkgs[0]?.price ?? toNumber(service.basePrice),
     provider: providerView,
     providerSource: providerView.source,
-    avgRating: toNumber(service.reviewCount) > 0 ? toNumber(service.avgRating) : null,
-    reviewCount: toNumber(service.reviewCount),
+    avgRating: toNumber(reviewSummary?.ratingCount ?? service.reviewCount) > 0 ? toNumber(reviewSummary?.ratingAvg ?? service.avgRating) : null,
+    reviewCount: toNumber(reviewSummary?.ratingCount ?? service.reviewCount),
     orderCount: toNumber(service.orderCount),
     ordersInQueue: null,
     mediaList: fullMediaList,
@@ -203,7 +201,13 @@ export const toServiceDetail = ({ service, packages = [], addons = [], medias = 
     memberSince: providerView.joinedAt ? new Date(providerView.joinedAt).getFullYear() : null,
     languages: [],
     faqs: [],
-    reviews: [],
+    reviews: (reviewSummary?.reviews?.data ?? []).filter(review => review.isPublished).map(review => ({
+      id: review.reviewId,
+      author: review.reviewerId?.slice(0, 8) ?? '',
+      rating: review.rating,
+      comment: review.comment,
+      date: review.createdAt?.slice(0, 10) ?? '',
+    })),
     addons: toAddons(addons),
   };
 };

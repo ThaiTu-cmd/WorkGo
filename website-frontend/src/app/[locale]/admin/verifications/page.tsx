@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { adminApi } from "@/components/shell/backend";
 import {
   AdminTable,
@@ -11,7 +11,6 @@ import {
   Notice,
   PageHeader,
   Pagination,
-  STATUS_LABEL,
   StatusBadge,
   StatusTabs,
   VERIFICATION_STATUSES,
@@ -44,20 +43,23 @@ type VerificationDocument = {
   createdAt: string;
 };
 
+export default function AdminVerificationsPage() {
+  const uiCopy = useUiCopy('ui');
 const TYPE_LABEL: Record<string, string> = {
   IDENTITY_CARD: "CCCD / CMND",
-  BUSINESS_LICENSE: "Giấy phép kinh doanh",
-  TAX_CODE: "Mã số thuế",
-  PROFESSIONAL_CERT: "Chứng chỉ nghề",
+  BUSINESS_LICENSE: uiCopy('c4266712541'),
+  TAX_CODE: uiCopy('c1c34a1cb6c'),
+  PROFESSIONAL_CERT: uiCopy('cd97a07c367'),
 };
 
 const ACTION: Record<string, { label: string; className: string }> = {
-  VERIFIED: { label: "Duyệt", className: styles.btnSuccess },
-  REJECTED: { label: "Từ chối", className: styles.btnDanger },
-  SUSPENDED: { label: "Tạm khoá", className: styles.btnDanger },
+  VERIFIED: { label: uiCopy('c272ec77cad'), className: styles.btnSuccess },
+  REJECTED: { label: uiCopy('cb61a0ebc42'), className: styles.btnDanger },
+  SUSPENDED: { label: uiCopy('cd339cc18e0'), className: styles.btnDanger },
 };
 
-export default function AdminVerificationsPage() {
+
+
   const t = useTranslations("adminOperations");
   const [status, setStatus] = useState("PENDING");
   const list = useAdminList<Verification>((page) => adminApi.listVerifications({ status, page, size: 10 }), status);
@@ -65,16 +67,30 @@ export default function AdminVerificationsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [providerNames, setProviderNames] = useState<Record<string, string>>({});
+  const providerIds = list.items.map(v => v.providerProfileId).filter((id): id is string => Boolean(id));
+  const providerKey = providerIds.join(",");
+
+  useEffect(() => {
+    if (!providerKey) return;
+    let active = true;
+    Promise.allSettled(providerKey.split(",").map(async id => {
+      const provider = (await adminApi.getProvider(id)).result as { businessName?: string; userId?: string };
+      const user = provider.userId ? (await adminApi.getUser(provider.userId)).result as { firstName?: string; lastName?: string } : null;
+      return [id, [provider.businessName, [user?.firstName, user?.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · ")] as const;
+    })).then(rows => { if (active) setProviderNames(Object.fromEntries(rows.filter((row): row is PromiseFulfilledResult<readonly [string, string]> => row.status === "fulfilled").map(row => row.value))); });
+    return () => { active = false; };
+  }, [providerKey]);
 
   const confirm = async () => {
     if (!pending) return;
     setBusy(true);
     try {
       await adminApi.reviewVerification(pending.item.providerVerificationId, pending.next);
-      setNotice({ tone: "success", text: `Giấy tờ đã chuyển sang trạng thái ${STATUS_LABEL[pending.next]}.` });
+      setNotice({ tone: "success", text: uiCopy('c05b46579d8', { p0: (t("status"+pending.next)) }) });
       list.reload();
     } catch (err) {
-      setNotice({ tone: "error", text: errorMessage(err) });
+      setNotice({ tone: "error", text: errorMessage(err, t) });
     } finally {
       setBusy(false);
       setPending(null);
@@ -83,16 +99,13 @@ export default function AdminVerificationsPage() {
 
   return (
     <>
-      <PageHeader title="Giấy tờ xác minh" sub="Kiểm tra giấy tờ provider đã nộp.">
+      <PageHeader title={uiCopy('c78b09894f9')} sub={uiCopy('ca40618eb73')}>
         <button type="button" className={styles.btn} onClick={list.reload}>
-          <RefreshCw size={14} /> Tải lại
-        </button>
+          <RefreshCw size={14} /> {" "}{uiCopy('c46140fa817')}</button>
       </PageHeader>
 
       <Notice>
-        Duyệt giấy tờ không tự động duyệt hồ sơ provider. Sau khi kiểm tra giấy tờ, hãy duyệt hồ sơ ở mục Quản lý
-        Provider để cấp quyền.
-      </Notice>
+        {uiCopy('ccc7540789d')}</Notice>
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <StatusTabs value={status} options={VERIFICATION_STATUSES} onChange={(next) => { setStatus(next); setVerificationId(null); }} />
@@ -105,12 +118,12 @@ export default function AdminVerificationsPage() {
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    <th>Loại giấy tờ</th>
+                    <th>{uiCopy('c8cf10897d5')}</th>
                     <th>Provider</th>
-                    <th>Nộp lúc</th>
-                    <th>Xét duyệt</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
+                    <th>{uiCopy('cb9b5db60cb')}</th>
+                    <th>{uiCopy('cdc04846f21')}</th>
+                    <th>{uiCopy('ccb31de8160')}</th>
+                    <th>{uiCopy('cfc29e7e6df')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -123,6 +136,7 @@ export default function AdminVerificationsPage() {
                         {v.documentType && <div className={styles.cellSub}>{v.documentType}</div>}
                       </td>
                       <td>
+                        {v.providerProfileId && providerNames[v.providerProfileId] && <div className={styles.cellMain}>{providerNames[v.providerProfileId]}</div>}
                         <span className={styles.mono} title={v.providerProfileId}>
                           {shortId(v.providerProfileId)}
                         </span>
@@ -132,7 +146,7 @@ export default function AdminVerificationsPage() {
                         {formatDate(v.verifiedAt)}
                         {v.verifiedBy && (
                           <div className={styles.cellSub} title={v.verifiedBy}>
-                            bởi {shortId(v.verifiedBy)}
+                            {uiCopy('c527e97b04f')}{" "}{shortId(v.verifiedBy)}
                           </div>
                         )}
                       </td>
@@ -175,10 +189,10 @@ export default function AdminVerificationsPage() {
 
       {pending && (
         <ConfirmDialog
-          title={`${ACTION[pending.next].label} giấy tờ này?`}
-          body={`${TYPE_LABEL[pending.item.verificationType ?? ""] ?? "Giấy tờ"} của provider ${shortId(
+          title={uiCopy('c291b55d019', { p0: (ACTION[pending.next].label) })}
+          body={uiCopy('cf173523b4d', { p0: (TYPE_LABEL[pending.item.verificationType ?? ""] ?? uiCopy('cd3e625e0e3')), p1: (shortId(
             pending.item.providerProfileId,
-          )} sẽ chuyển sang "${ACTION[pending.next].label}".`}
+          )), p2: (ACTION[pending.next].label) })}
           confirmLabel={ACTION[pending.next].label}
           danger={pending.next !== "VERIFIED"}
           busy={busy}
@@ -195,6 +209,22 @@ function VerificationDocuments({ verificationId, onClose }: { verificationId: st
   const list = useAdminArray<VerificationDocument>(() => adminApi.listVerificationDocuments(verificationId), verificationId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+
+  async function view(file: VerificationDocument) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await adminApi.downloadVerificationDocument(verificationId, file.verificationDocumentId);
+      if (!(blob instanceof Blob)) throw new Error(t("downloadFailed"));
+      if (!blob.type.startsWith("image/") && blob.type !== "application/pdf") throw new Error(t("downloadFailed"));
+      setPreview({ name: file.originalName, url: URL.createObjectURL(blob) });
+    } catch (err) { setError(errorMessage(err, t)); }
+    finally { setBusy(false); }
+  }
 
   async function download(file: VerificationDocument) {
     if (busy) return;
@@ -205,7 +235,7 @@ function VerificationDocuments({ verificationId, onClose }: { verificationId: st
       if (!(blob instanceof Blob)) throw new Error(t("downloadFailed"));
       downloadAdminFile(blob, file.originalName);
     } catch (err) {
-      setError(err instanceof Error && err.message === "INVALID_VERIFICATION_DOCUMENT_LINK" ? t("downloadFailed") : errorMessage(err));
+      setError(err instanceof Error && err.message === "INVALID_VERIFICATION_DOCUMENT_LINK" ? t("downloadFailed") : errorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -223,10 +253,11 @@ function VerificationDocuments({ verificationId, onClose }: { verificationId: st
           <tr key={file.verificationDocumentId}>
             <td>{file.originalName}<div className={styles.cellSub}>{file.mimeType}</div></td>
             <td>{formatDate(file.createdAt)}</td>
-            <td><button type="button" className={styles.btn} disabled={busy} onClick={() => void download(file)}>{t("download")}</button></td>
+            <td><div className={styles.actions}><button type="button" className={styles.btn} disabled={busy} onClick={() => void view(file)}>{t("preview")}</button><button type="button" className={styles.btn} disabled={busy} onClick={() => void download(file)}>{t("download")}</button></div></td>
           </tr>
         ))}
       </AdminTable>
+      {preview && <div className={styles.stack}><div className={styles.actions}><strong>{preview.name}</strong><button type="button" className={styles.btn} onClick={() => setPreview(null)}>{t("close")}</button></div><iframe src={preview.url} title={preview.name} style={{ width: "100%", height: 480, border: 0 }} /></div>}
     </section>
   );
 }

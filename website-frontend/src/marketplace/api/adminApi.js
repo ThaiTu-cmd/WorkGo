@@ -1,5 +1,6 @@
 import axiosClient, { getSessionGeneration } from './axiosClient.js';
 import { pendingScoreReviews, scoreReviewHistory, scoreReviewReceipt } from './scoreReviewContract.js';
+import { previewSupportPage, previewSupportReceipt } from '../../components/admin/orderSupportContract.js';
 
 const springPage = async (request) => {
   const response = await request;
@@ -23,6 +24,13 @@ const springPage = async (request) => {
 /** @typedef {{reason: string, externalReference: string, result: 'SUCCEEDED' | 'FAILED', sourceEvidence?: Record<string,string>}} TopUpResolution */
 
 export const adminApi = {
+  listInputSupport: (page = 0) => springPage(axiosClient.get('/order/admin/input-support', { params: { page, size: 20 } })),
+  listRevisionSupport: (page = 0) => springPage(axiosClient.get('/order/admin/revision-support', { params: { page, size: 20 } })),
+  listPreviewSupport: (page = 0) => axiosClient.get('/order/admin/preview-support', { params: { page } }).then(response => previewSupportPage(response, page)),
+  getPreviewSupport: (orderId, previewId) => axiosClient.get(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`),
+  closePreviewSupport: (orderId, previewId, version, note) =>
+    axiosClient.post(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`,
+      { expectedVersion: version, action: 'CLOSE', note }).then(response => previewSupportReceipt(response, orderId, previewId)),
   listModerationJobs: (page = 0) => springPage(axiosClient.get('/job/admin/jobs', { params: { page } })),
   getModerationJob: (id) => axiosClient.get(`/job/admin/jobs/${id}`),
   getModerationJobHistory: (id, page = 0) => springPage(axiosClient.get(`/job/admin/jobs/${id}/history`, { params: { page } })),
@@ -45,6 +53,7 @@ export const adminApi = {
   },
   takeOverDispute: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/take-over`, body),
   requestDisputeEvidence: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/evidence-request`, body),
+  extendDisputeEvidence: (id, body) => axiosClient.post(`/trust/admin/disputes/${encodeURIComponent(id)}/evidence-extension`, body),
   resolveDispute: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/resolve`, body),
   initializeProviderReputation: (id, reason) => axiosClient.post(`/identity/providers/${encodeURIComponent(id)}/reputation-initialization`, { reason }),
   securitySupport: () => axiosClient.get('/identity/admin/security-support'),
@@ -79,8 +88,9 @@ export const adminApi = {
   reviewReward: (id, body) => axiosClient.post(`/trust/admin/reward-reviews/${encodeURIComponent(id)}`, body),
   // identity-service provider profiles. `status` is required: the backend
   // filters with an exact match, so a missing status returns nothing.
-  listProviders: ({ status = 'PENDING', page = 0, size = 10 } = {}) =>
-    axiosClient.get('/identity/providers', { params: { status, page, size } }),
+  listProviders: ({ status = 'PENDING', page = 0, size = 10, query = '' } = {}) =>
+    axiosClient.get('/identity/providers', { params: { status, page, size, ...(query ? { query } : {}) } }),
+  getProvider: (id) => axiosClient.get(`/identity/providers/${encodeURIComponent(id)}`),
   // status: VERIFIED | REJECTED | SUSPENDED. VERIFIED grants the PROVIDER role
   // (the user must sign in again to get it in the token).
   setProviderStatus: (providerId, status) =>
@@ -105,8 +115,8 @@ export const adminApi = {
     return axiosClient.get('/identity' + url, { responseType: 'blob' });
   },
 
-  listUsers: ({ page = 0, size = 10 } = {}) =>
-    axiosClient.get('/identity/users', { params: { page, size } }),
+  listUsers: ({ page = 0, size = 10, query = '' } = {}) =>
+    axiosClient.get('/identity/users', { params: { page, size, ...(query ? { query } : {}) } }),
   getUser: (userId) => axiosClient.get(`/identity/users/${userId}`),
   updateUser: (userId, body) => axiosClient.put(`/identity/users/${userId}`, body),
   /** @param {string} userId @param {AccountChange} body */

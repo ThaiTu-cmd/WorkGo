@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import { http } from './client';
 import type {
   AppealReq,
@@ -25,6 +26,14 @@ export type ProviderSanction = {
 };
 export type SanctionAppeal = { id: string; sanctionId: string; status: string; submittedAt: string; reviewedAt?: string | null; decisionReason?: string | null };
 export type PrivateEvidence = { id: string; disputeId: string; originalName: string; mimeType: string; sizeBytes: number; status: string; createdAt: string };
+export type OnsiteIncident = { incidentId: string; orderId: string; disputeId: string | null;
+  incidentType: string | null; status: string; contactRequired: boolean; contactAttempts: number;
+  originalScheduledStart: string | null; effectiveScheduledStart: string | null; effectiveScheduledEnd: string | null;
+  proposedScheduledStart: string | null; proposedScheduledEnd: string | null;
+  rescheduleProposedByRole: 'CLIENT' | 'PROVIDER' | null; rescheduleStatus: string | null;
+  incidentReportedAt: string | null; conclusionStatus: string | null; version: number | null;
+  notices: { noticeId: string; actorRole: string; noticeType: string; occurredAt: string; summary: string; contactAttemptNo: number }[] };
+export type OnsiteRescheduleBody = { orderId: string; proposedStart: string; proposedEnd: string; reason: string; expectedVersion?: number | null };
 
 function reputationResult(response: ApiResponse<ReputationResponse>, providerId: string) {
   const result = response?.result;
@@ -38,6 +47,16 @@ function reputationResult(response: ApiResponse<ReputationResponse>, providerId:
 
 // trust-service endpoints via gateway (/api/v1/trust/**)
 export const trustApi = {
+  getOnsiteIncident: (orderId: string) => http.get<ApiResponse<OnsiteIncident>>(`/trust/disputes/orders/${orderId}/onsite-incident`),
+  recordOnsiteContact: (body: { orderId: string; channel: string; note: string; evidenceUrl?: string }) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/contacts', body),
+  proposeOnsiteReschedule: (body: OnsiteRescheduleBody) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/reschedule/propose', body),
+  confirmOnsiteReschedule: (body: OnsiteRescheduleBody) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/reschedule/confirm', body),
+  reportOnsiteIncident: (body: { orderId: string; incidentType: 'NO_SHOW' | 'SAFETY_HAZARD' | 'SCOPE_MISMATCH';
+    description: string; evidenceUrl?: string; locationSignal?: string; forceMajeure?: boolean }) =>
+    http.post<ApiResponse<OnsiteIncident>>('/trust/disputes/onsite/incidents', body),
   // Reviews
   submitReview: (body: ReviewSubmitReq) =>
     http.post<ApiResponse<ReviewDto>>('/trust/reviews', body),
@@ -90,7 +109,7 @@ export const trustApi = {
       || !Number.isSafeInteger(row.sourceVersion) || row.sourceVersion < 0
       || !['KEEP_RESTRICTED', 'BAN_PROVIDER'].includes(row.outcome) || !row.reason || !row.reference
       || !Number.isFinite(Date.parse(row.reviewedAt)) || row.outcome === 'BAN_PROVIDER' && !row.sanctionId)) {
-      throw new Error('Lịch sử xét điểm không hợp lệ.');
+      throw new Error(translate('api.invalidScoreHistory'));
     }
     return response;
   },
@@ -99,7 +118,7 @@ export const trustApi = {
     if (response?.code !== 1000 || !Array.isArray(response.result) || response.result.some(row =>
       row.providerId !== providerId || !row.id || !['PROVIDER', 'ACCOUNT', 'SECURITY'].includes(row.scope)
       || !Number.isFinite(Date.parse(row.effectiveAt)) || row.expiresAt != null && !Number.isFinite(Date.parse(row.expiresAt))
-      || row.revokedAt != null && !Number.isFinite(Date.parse(row.revokedAt)))) throw new Error('Dữ liệu chế tài không hợp lệ.');
+      || row.revokedAt != null && !Number.isFinite(Date.parse(row.revokedAt)))) throw new Error(translate('api.invalidSanctions'));
     return response;
   },
   getProviderReputation: (providerId: string) =>

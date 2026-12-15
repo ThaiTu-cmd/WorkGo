@@ -5,12 +5,14 @@ import * as React from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { paymentApi } from '@/api/paymentApi';
+import { orderApi } from '@/api/orderApi';
+import { pageItems } from '@/api/adapters';
 import { qk } from '@/api/queryKeys';
-import type { WalletDto, WalletEntryDto, WalletEntryType } from '@/api/types';
+import type { EscrowDto, OrderDto, PayoutDto, WalletDto, WalletEntryDto, WalletEntryType } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatDateTime, formatVnd } from '@/lib/format';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import {
   Badge,
   Button,
@@ -28,14 +30,16 @@ import {
 
 type FilterType = 'ALL' | WalletEntryType;
 
-const FILTERS: { key: FilterType; label: string }[] = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: 'TOPUP', label: 'Nạp tiền' },
-  { key: 'FEE_DEBT', label: 'Nợ phí' },
-  { key: 'PAYOUT', label: 'Rút tiền' },
+const FILTERS: { key: FilterType; label: import("@/i18n").MessageKey }[] = [
+  { key: 'ALL', label: 'walletEntryTypes.ALL' },
+  { key: 'TOPUP', label: 'walletEntryTypes.TOPUP' },
+  { key: 'FEE_DEBT', label: 'walletEntryTypes.FEE_DEBT' },
+  { key: 'PAYOUT', label: 'walletEntryTypes.PAYOUT' },
 ];
 
 export function WalletScreen() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -44,6 +48,20 @@ export function WalletScreen() {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = React.useState<FilterType>('ALL');
+  const [payoutDetail, setPayoutDetail] = React.useState<PayoutDto | null>(null);
+  const escrowQuery = useQuery({
+    queryKey: ['wallet-escrows'], enabled: signedIn,
+    queryFn: async () => {
+      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role as 'CLIENT' | 'PROVIDER', 0, 20)));
+      const orderRoles = new Map<string, 'CLIENT' | 'PROVIDER'>();
+      orders.forEach((result, index) => {
+        if (result.status === 'fulfilled') pageItems<OrderDto>(result.value).forEach(order => orderRoles.set(order.orderId, index === 0 ? 'CLIENT' : 'PROVIDER'));
+      });
+      const ids = [...orderRoles.keys()];
+      const rows = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
+      return rows.flatMap((result, index) => result.status === 'fulfilled' && result.value?.result ? [{ escrow: result.value.result as EscrowDto, role: orderRoles.get(ids[index])! }] : []);
+    },
+  });
 
   const walletQuery = useQuery({
     queryKey: qk.wallet(),
@@ -75,13 +93,14 @@ export function WalletScreen() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: qk.wallet() }),
       queryClient.invalidateQueries({ queryKey: qk.walletLedger() }),
+      queryClient.invalidateQueries({ queryKey: ['wallet-escrows'] }),
     ]);
   };
 
   if (!signedIn) {
     return (
       <Screen>
-        <LoginRequired message="Vui lòng đăng nhập để xem thông tin ví và lịch sử số dư." />
+        <LoginRequired message={uiCopy('ui.ca3d9aec8c9')} />
       </Screen>
     );
   }
@@ -93,19 +112,19 @@ export function WalletScreen() {
   const getTypeLabel = (type?: WalletEntryType): string => {
     switch (type) {
       case 'TOPUP':
-        return 'Nạp tiền';
+        return uiCopy('ui.cf503fcdc1c');
       case 'HOLD':
-        return 'Ký quỹ';
+        return uiCopy('ui.ca1d2e10571');
       case 'RELEASE':
-        return 'Giải ngân';
+        return uiCopy('ui.cc16f2c9e1e');
       case 'REFUND':
-        return 'Hoàn tiền';
+        return uiCopy('ui.c50b2d35dc0');
       case 'FEE_DEBT':
         return t('wallet.fee');
       case 'PAYOUT':
-        return 'Rút tiền';
+        return uiCopy('ui.cd4db94756b');
       default:
-        return 'Bút toán';
+        return uiCopy('ui.c3057115272');
     }
   };
 
@@ -123,7 +142,7 @@ export function WalletScreen() {
         }
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Ví & Ký quỹ</Text>
+          <Text style={styles.title}>{uiCopy('ui.c0c0079ccf5')}</Text>
           <Text style={styles.sub}>{t('wallet.history_scope')}</Text>
         </View>
 
@@ -133,14 +152,13 @@ export function WalletScreen() {
             <View style={styles.debtRow}>
               <Ionicons name="alert-circle" size={24} color={colors.danger} />
               <View style={styles.debtContent}>
-                <Text style={styles.debtTitle}>Tài khoản đang có dư nợ: {formatVnd(debt)}</Text>
+                <Text style={styles.debtTitle}>{uiCopy('ui.c2ffd0bf92f')}{" "}{formatVnd(debt)}</Text>
                 <Text style={styles.debtDesc}>
-                  Dư nợ phát sinh từ phí dịch vụ các đơn ONSITE tiền mặt. Vui lòng nạp bù để tiếp tục nhận việc hoặc tạo đơn mới.
-                </Text>
+                  {uiCopy('ui.cd29d102aae')}</Text>
               </View>
             </View>
             <Button
-              title={`Nạp bù ${formatVnd(debt)}`}
+              title={uiCopy('ui.c71c1e6245f', { p0: (formatVnd(debt)) })}
               variant="danger"
               onPress={() => router.push(`/payment/topup?amount=${debt}`)}
             />
@@ -150,18 +168,18 @@ export function WalletScreen() {
         {/* Balance cards */}
         <View style={styles.balanceGrid}>
           <Card style={[styles.balanceCard, styles.balanceCardPrimary]}>
-            <Text style={styles.balanceLabel}>Số dư khả dụng</Text>
+            <Text style={styles.balanceLabel}>{uiCopy('ui.cd85b3b945a')}</Text>
             <Text style={[styles.balanceValue, { color: colors.primary }]}>{available === undefined ? '—' : formatVnd(available)}</Text>
-            <Text style={styles.balanceHint}>Sẵn sàng đặt đơn hoặc rút về ngân hàng</Text>
+            <Text style={styles.balanceHint}>{uiCopy('ui.c57f33b4dbb')}</Text>
           </Card>
 
           <Card style={[styles.balanceCard, debt > 0 ? styles.balanceCardDanger : null]}>
-            <Text style={styles.balanceLabel}>Dư nợ tài khoản</Text>
+            <Text style={styles.balanceLabel}>{uiCopy('ui.ce7687469bd')}</Text>
             <Text style={[styles.balanceValue, debt > 0 ? { color: colors.danger } : null]}>
               {walletQuery.data ? formatVnd(debt) : '—'}
             </Text>
             <Text style={styles.balanceHint}>
-              {walletQuery.data ? (debt > 0 ? 'Cần nạp bù để gỡ hạn chế nhận việc' : 'Tài khoản sạch, không nợ phí') : null}
+              {walletQuery.data ? (debt > 0 ? uiCopy('ui.c95684b8ee9') : uiCopy('ui.c74e1c3c838')) : null}
             </Text>
           </Card>
         </View>
@@ -169,12 +187,12 @@ export function WalletScreen() {
         {/* Action buttons */}
         <View style={styles.actionsRow}>
           <Button
-            title="Nạp tiền vào ví"
+            title={uiCopy('ui.c2b52fb5d5d')}
             style={styles.actionBtn}
             onPress={() => router.push('/payment/topup')}
           />
           <Button
-            title="Cài đặt rút tiền"
+            title={uiCopy('ui.c7783feb65d')}
             variant="secondary"
             style={styles.actionBtn}
             onPress={() => router.push('/payment/payout-settings')}
@@ -183,7 +201,7 @@ export function WalletScreen() {
 
         {/* Transaction Ledger Section */}
         <View style={styles.ledgerHeader}>
-          <Text style={styles.sectionTitle}>Lịch sử giao dịch</Text>
+          <Text style={styles.sectionTitle}>{uiCopy('ui.c5ad2a36682')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersScroll}>
             {FILTERS.map((f) => (
               <Chip
@@ -199,12 +217,12 @@ export function WalletScreen() {
         {ledgerQuery.isLoading ? (
           <SkeletonList count={4} />
         ) : ledgerQuery.isError ? (
-          <ErrorState message="Không thể tải lịch sử giao dịch ví." onRetry={() => void ledgerQuery.refetch()} />
+          <ErrorState message={uiCopy('ui.c05cc9e0e68')} onRetry={() => void ledgerQuery.refetch()} />
         ) : entries.length === 0 ? (
           <Card>
             <EmptyState
-              title="Chưa có giao dịch"
-              hint="Chưa có bút toán nào trong lịch sử ví của bạn."
+              title={uiCopy('ui.c2cc4ebea38')}
+              hint={uiCopy('ui.cce84d76b51')}
             />
           </Card>
         ) : (
@@ -219,7 +237,7 @@ export function WalletScreen() {
                     <View style={styles.entryTitleCol}>
                       <Text style={styles.entryLabel}>{getTypeLabel(entryType)}</Text>
                       {item.referenceId ? (
-                        <Text style={styles.entryRef}>Mã: {item.referenceId}</Text>
+                        <Text style={styles.entryRef}>{uiCopy('ui.c17cee6e37a')}{" "}{item.referenceId}</Text>
                       ) : null}
                     </View>
                     <Badge label={item.status ?? getTypeLabel(entryType)} tone={item.status === 'SUCCEEDED' || item.status === 'PAID' ? 'success' : item.status === 'OUTSTANDING' || item.status === 'FAILED' ? 'danger' : 'neutral'} />
@@ -240,11 +258,26 @@ export function WalletScreen() {
                   {item.topUpId && (item.status === 'INITIATED' || item.status === 'PENDING' || item.status === 'UNKNOWN') ? (
                     <Button title={t('wallet.resume_top_up')} variant="secondary" onPress={() => router.push({ pathname: '/payment/topup', params: { topUpId: item.topUpId } })} />
                   ) : null}
+                  {item.id.startsWith('payout-') && <Button title={t('wallet.payout_receipt')} variant="secondary" onPress={() => void paymentApi.getPayout(item.id.slice(7)).then(response => setPayoutDetail(response.result))} />}
                 </Card>
               );
             })}
           </View>
         )}
+        <Card>
+          <Text style={styles.title}>{t('wallet.escrow_orders')}</Text>
+          {escrowQuery.isPending && <SkeletonList count={2} />}
+          {escrowQuery.isError && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void escrowQuery.refetch()} />}
+          {escrowQuery.data?.map(({ escrow: row, role }) => <View key={row.orderId} style={{ paddingVertical: 8 }}>
+            <Button title={`${row.orderId} · ${row.status} · ${formatVnd(Number(row.heldAmount ?? 0))}`} variant="secondary" onPress={() => router.push({ pathname: '/orders/[id]', params: { id: row.orderId, role } })} />
+          </View>)}
+          {!escrowQuery.isPending && !escrowQuery.data?.length && <Text>{t('wallet.escrow_empty')}</Text>}
+        </Card>
+        {payoutDetail && <Card><Text style={styles.title}>{t('wallet.payout_receipt')}</Text>
+          <Text>{payoutDetail.payoutCode} · {payoutDetail.status} · {formatVnd(payoutDetail.amount)}</Text>
+          <Text>{payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}</Text>
+          <Button title={t('wallet.close')} onPress={() => setPayoutDetail(null)} />
+        </Card>}
       </ScrollView>
     </Screen>
   );

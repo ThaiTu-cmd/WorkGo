@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 const outcomes = new Set(['KEEP_RESTRICTED', 'BAN_PROVIDER']);
 const version = value => Number.isSafeInteger(value) && value >= 0;
 const score = value => Number.isInteger(value) && value >= 0 && value <= 4;
@@ -14,14 +15,14 @@ function receipt(row, providerId) {
 export function pendingScoreReviews(response) {
   if (response?.code !== 1000 || !Array.isArray(response.result) || response.result.some(row =>
     !row || typeof row.providerId !== 'string' || !row.providerId || !score(row.score) || !version(row.sourceVersion))) {
-    throw new Error('Hàng chờ xét điểm không hợp lệ. Hãy tải lại.');
+    throw new Error(clientMessage('ca68bf1f749'));
   }
   return response;
 }
 
 export function scoreReviewHistory(response, providerId) {
   if (response?.code !== 1000 || !Array.isArray(response.result) || response.result.some(row => !receipt(row, providerId))) {
-    throw new Error('Lịch sử xét điểm không hợp lệ. Hãy thử lại.');
+    throw new Error(clientMessage('c0e0903aa0c'));
   }
   return response;
 }
@@ -30,7 +31,7 @@ export function scoreReviewReceipt(response, providerId, command) {
   const row = response?.result;
   if (response?.code !== 1000 || !receipt(row, providerId) || row.sourceVersion !== command.expectedReputationVersion
     || row.outcome !== command.outcome || row.reason !== command.reason.trim() || row.reference !== command.reference.trim()) {
-    throw new Error('Chưa nhận được biên nhận đúng quyết định. Thử lại cùng quyết định để đối chiếu.');
+    throw new Error(clientMessage('c5ab8700a73'));
   }
   return response;
 }

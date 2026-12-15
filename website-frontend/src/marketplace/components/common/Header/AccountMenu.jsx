@@ -21,6 +21,8 @@ export const buildAccountGroups = tr => [
     items: [
       { key: 'profile-settings', icon: UserCog, label: tr("m47") },
       { key: 'orders', icon: Package, label: tr("m49") },
+      { key: 'saved-services', icon: Sparkles, label: tr("savedServices") },
+      { key: 'email-verification', icon: ShieldCheck, label: tr("verifyEmail") },
       { key: 'messages', icon: MessageSquare, label: tr("m50") },
       { key: 'address-book', icon: MapPin, label: tr("m48") },
       { key: 'wallet', icon: Wallet, label: tr("m52") },
@@ -30,6 +32,7 @@ export const buildAccountGroups = tr => [
     title: tr("accountGroupWork"),
     items: [
       { key: 'my-services', icon: Sparkles, label: tr("m176") },
+      { key: 'availability', icon: Calendar, label: tr("providerAvailability") },
       { key: 'booking-slots', icon: Calendar, label: tr("m63") },
       { key: 'verification-center', icon: ShieldCheck, label: tr("m64") },
     ],
@@ -63,9 +66,18 @@ export const buildAdminGroup = tr => ({
 });
 
 // Groups visible to the signed-in token (admin group for either admin role).
-export const accountGroupsFor = (token, tr) => hasRole(token, 'ADMIN') || hasRole(token, 'SUPER_ADMIN')
-  ? [...buildAccountGroups(tr), buildAdminGroup(tr)]
-  : buildAccountGroups(tr);
+export const accountGroupsFor = (token, tr) => {
+  const provider = hasRole(token, 'PROVIDER');
+  const groups = buildAccountGroups(tr).map(group => ({
+    ...group,
+    items: group.items.filter(item => provider || !['my-services', 'availability', 'verification-center', 'provider-profile', 'payout-settings'].includes(item.key)),
+  }));
+  if (!provider) {
+    groups[1].items.unshift(groups[2].items.find(item => item.key === 'provider-onboarding'));
+    groups[2].items = groups[2].items.filter(item => item.key !== 'provider-onboarding');
+  }
+  return hasRole(token, 'ADMIN') || hasRole(token, 'SUPER_ADMIN') ? [...groups, buildAdminGroup(tr)] : groups;
+};
 
 // Shell page keys go through onNavigate; items with `href` are separate routes.
 // The three wallet destinations open the Finance hub on the matching tab (Ví /

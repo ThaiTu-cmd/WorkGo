@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import axiosClient, { FORBIDDEN_CODES } from './axiosClient.js';
 import { optimizeImageFile } from './imageOptimize.js';
 
@@ -12,15 +13,27 @@ export const catalogApi = {
     axiosClient.get(`/catalog/categories/${parentId}/children`, { params: { page, size } }),
 
   getService: (serviceId) => axiosClient.get(`/catalog/services/${serviceId}`),
+  getFaqs: (id) => axiosClient.get(`/catalog/services/${id}/faqs`),
+  saveFaqs: (id, rows) => axiosClient.put(`/catalog/services/${id}/faqs`, rows),
+  getSavedServices: (page = 0, size = 12) => axiosClient.get('/catalog/services/saved', { params: { page, size } }),
+  isSaved: (id) => axiosClient.get(`/catalog/services/${id}/saved`),
+  saveService: (id, saved) => axiosClient.put(`/catalog/services/${id}/saved`, { saved }),
+  blockSlot: (id, blocked, expectedVersion) => axiosClient.put(`/catalog/slots/${id}/block`, { blocked, expectedVersion }),
 
   // PUBLISHED services; every filter is optional.
-  listServices: ({ keyword, categoryId, executionType, minPrice, maxPrice, page = 0, size = 50 } = {}) => {
+  /** @param {{ keyword?: string, categoryId?: string, providerId?: string, executionType?: string, minPrice?: number, maxPrice?: number, minRating?: number, maxDeliveryDays?: number, verifiedOnly?: boolean, sort?: string, page?: number, size?: number }} [filters] */
+  listServices: ({ keyword, categoryId, providerId, executionType, minPrice, maxPrice, minRating, maxDeliveryDays, verifiedOnly, sort, page = 0, size = 12 } = {}) => {
     const params = { page, size };
     if (keyword) params.keyword = keyword;
     if (categoryId) params.categoryId = categoryId;
+    if (providerId) params.providerId = providerId;
     if (executionType) params.executionType = executionType;
     if (minPrice !== undefined && minPrice !== null) params.minPrice = minPrice;
     if (maxPrice !== undefined && maxPrice !== null) params.maxPrice = maxPrice;
+    if (sort) params.sort = sort;
+    if (minRating != null) params.minRating = minRating;
+    if (maxDeliveryDays != null) params.maxDeliveryDays = maxDeliveryDays;
+    if (verifiedOnly) params.verifiedOnly = true;
     return axiosClient.get('/catalog/services', { params });
   },
 
@@ -78,21 +91,21 @@ export const catalogApi = {
 
 // catalog-service codes for rules, slots, service status and ownership.
 const CATALOG_MESSAGES = {
-  2901: 'Chưa kiểm tra được điều kiện xuất bản. Nội dung vẫn được giữ lại; vui lòng thử lại.',
-  2902: 'Provider chưa đủ điều kiện nhận việc mới. Kiểm tra trạng thái nhận đơn, xác minh và uy tín trong hồ sơ Provider.',
-  2903: 'Vui lòng bổ sung họ tên và số điện thoại trước khi đăng bài.',
-  1017: 'Giờ kết thúc phải sau giờ bắt đầu.',
-  1021: 'Khung giờ này không còn trống. Vui lòng chọn khung giờ khác.',
-  1022: 'Khung giờ này đã qua.',
-  1024: 'Khung giờ vừa có người đặt. Vui lòng chọn lại.',
-  1025: 'Bạn không phải chủ dịch vụ này.',
-  1026: 'Trạng thái dịch vụ không hợp lệ.',
-  1027: 'Thời lượng mỗi lượt phải lớn hơn 0.',
-  1028: 'Ngày trong tuần không hợp lệ.',
+  get 2901(){ return clientMessage('ccdfee2a3fd'); },
+  get 2902(){ return clientMessage('caed725cdd6'); },
+  get 2903(){ return clientMessage('cc8001fb2a5'); },
+  get 1017(){ return clientMessage('c9856e2af27'); },
+  get 1021(){ return clientMessage('c02182aa11c'); },
+  get 1022(){ return clientMessage('c51d3831ed3'); },
+  get 1024(){ return clientMessage('c0071e68cb2'); },
+  get 1025(){ return clientMessage('c7706b2c904'); },
+  get 1026(){ return clientMessage('ce9ba3a7aca'); },
+  get 1027(){ return clientMessage('c8db60be860'); },
+  get 1028(){ return clientMessage('caab93ca7f5'); },
 };
 
 export const catalogErrorMessage = (err) =>
-  (err?.code !== undefined && CATALOG_MESSAGES[err.code]) || err?.message || 'Không lưu được thay đổi. Vui lòng thử lại.';
+  (err?.code !== undefined && CATALOG_MESSAGES[err.code]) || err?.message || clientMessage('c3f9caee91b');
 
 export const isStoredCatalogMedia = (url) => typeof url === 'string' && /^\/medias\/[^/]+\/content$/.test(url);
 export const isStoredMediaRecord = (media) => Boolean(media?.sha256 || media?.sizeBytes || isStoredCatalogMedia(media?.url));

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import { communicationApi } from '@/api/communicationApi';
+import { trustApi } from '@/api/trustApi';
 import { pageItems } from '@/api/adapters';
 import { qk } from '@/api/queryKeys';
 import type { ContextType, ConversationDto, MessageDto, MessageSendReq, ParticipantDto } from '@/api/types';
@@ -85,6 +86,10 @@ function ChatSession({
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [downloading, setDownloading] = React.useState<string | null>(null);
   const [savedFile, setSavedFile] = React.useState<string | null>(null);
+  const [reportingId, setReportingId] = React.useState<string | null>(null);
+  const [reportReason, setReportReason] = React.useState('');
+  const [reportBusy, setReportBusy] = React.useState(false);
+  const [reportStatus, setReportStatus] = React.useState<string | null>(null);
   const [pendingChoice, setPendingChoice] = React.useState(false);
   const uploaded = React.useRef<{ uri: string; attachment: NonNullable<MessageSendReq['attachments']>[number] } | null>(null);
   const sending = React.useRef(false);
@@ -229,6 +234,20 @@ function ChatSession({
       } finally { downloadController.current = null; setDownloading(null); }
     })();
   };
+  const submitMessageReport = async (messageId: string) => {
+    const reason = reportReason.trim();
+    if (reportBusy || reason.length < 20 || reason.length > 150) return;
+    setReportBusy(true);
+    setReportStatus(null);
+    try {
+      const response = await trustApi.submitReport({ targetType: 'MESSAGE', targetId: messageId, reason });
+      if (!response?.result?.reportId) throw new Error(t('chat.report_error'));
+      setReportingId(null);
+      setReportReason('');
+      setReportStatus(t('chat.report_success'));
+    } catch (error) { setReportStatus(errorMessage(error)); }
+    finally { setReportBusy(false); }
+  };
 
   const messages = React.useMemo(() => {
     const byId = new Map<string, MessageDto>();
@@ -290,6 +309,16 @@ function ChatSession({
                   <Text style={[styles.timeText, isMine ? styles.myTimeText : styles.theirTimeText]}>
                     {formatDateTime(item.sentAt)}
                   </Text>
+                  {!isMine ? <Button title={t('chat.report_message')} variant="secondary"
+                    onPress={() => { setReportingId(item.id); setReportReason(''); setReportStatus(null); }} /> : null}
+                  {reportingId === item.id ? <View style={styles.reportForm}>
+                    <TextInput style={styles.reportInput} value={reportReason} maxLength={150} multiline
+                      placeholder={t('chat.report_reason')} onChangeText={setReportReason} />
+                    <Button title={t('chat.report_submit')} loading={reportBusy} disabled={reportReason.trim().length < 20}
+                      onPress={() => void submitMessageReport(item.id)} />
+                    <Button title={t('chat.report_cancel')} variant="secondary" disabled={reportBusy}
+                      onPress={() => setReportingId(null)} />
+                  </View> : null}
                 </View>
               </View>
             );
@@ -298,6 +327,7 @@ function ChatSession({
       )}
 
       {fileError && <Text accessibilityRole="alert">{fileError}</Text>}
+      {reportStatus && <Text accessibilityRole="alert">{reportStatus}</Text>}
       {savedFile && <Text>{t('chat.saved', { p0: savedFile })}</Text>}
       {pendingChoice && <View>
         <Text>{t('chat.pending_may_have_sent')}</Text>
@@ -371,6 +401,9 @@ const useStyles = makeStyles((colors) => ({
   bubbleText: { fontSize: font.body, lineHeight: 22 },
   myBubbleText: { color: colors.white },
   theirBubbleText: { color: colors.text },
+  reportForm: { gap: spacing.xs, marginTop: spacing.sm },
+  reportInput: { minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
+    padding: spacing.sm, color: colors.text },
   timeText: { fontSize: font.small - 2, marginTop: 2, alignSelf: 'flex-end' },
   myTimeText: { color: colors.white, opacity: 0.8 },
   theirTimeText: { color: colors.muted },

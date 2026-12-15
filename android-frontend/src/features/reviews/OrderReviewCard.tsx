@@ -8,9 +8,11 @@ import { qk } from '@/api/queryKeys';
 import type { OrderReviewStatusDto } from '@/api/types';
 import { errorMessage } from '@/api/errors';
 import { Badge, Button, Card, font, makeStyles, spacing, TextField, useColors } from '@/ui';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 export function OrderReviewCard({ orderId, serviceId }: { orderId: string; serviceId?: string }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -18,6 +20,8 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
 
   const [rating, setRating] = React.useState<number>(5);
   const [comment, setComment] = React.useState<string>('');
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
 
   const statusQuery = useQuery({
     queryKey: qk.orderReviewStatus(orderId),
@@ -45,6 +49,7 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
   });
 
   const reviewStatus: OrderReviewStatusDto | undefined = statusQuery.data;
+  const reviewWindowExpired = Boolean(reviewStatus?.reviewWindowExpiresAt && Date.parse(reviewStatus.reviewWindowExpiresAt) <= now);
 
   if (statusQuery.isPending) {
     return null;
@@ -59,6 +64,7 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
           <Text style={styles.title}>{t('reviews.danh_gia_dich_vu')}</Text>
           <Badge label={t('reviews.ban_da_danh_gia')} tone="success" />
         </View>
+        <Text style={styles.instruction}>{t(reviewStatus.isPublished ? 'reviews.published' : 'reviews.waitingPublication')}</Text>
         <View style={styles.starRow}>
           {[1, 2, 3, 4, 5].map((s) => (
             <Ionicons
@@ -79,6 +85,8 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
   return (
     <Card style={styles.card}>
       <Text style={styles.title}>{t('reviews.danh_gia_dich_vu')}</Text>
+      {reviewStatus?.reviewWindowExpiresAt ? <Text style={styles.instruction}>{t('reviews.window', { p0: new Date(reviewStatus.reviewWindowExpiresAt).toLocaleString() })}</Text> : null}
+      {reviewWindowExpired ? <Text style={styles.instruction}>{t('reviews.windowExpired')}</Text> : null}
       <Text style={styles.instruction}>{t('reviews.chon_so_sao')}</Text>
       <View style={styles.interactiveStarRow}>
         {[1, 2, 3, 4, 5].map((s) => (
@@ -101,13 +109,14 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
         label={t('reviews.nhan_xet_cua_ban')}
         value={comment}
         onChangeText={setComment}
-        placeholder="Chia sẻ trải nghiệm của bạn về dịch vụ..."
+        placeholder={uiCopy('ui.c30d5ee3722')}
         multiline
         numberOfLines={3}
       />
       <Button
         title={t('reviews.gui_danh_gia')}
         loading={submitMutation.isPending}
+        disabled={reviewWindowExpired || submitMutation.isPending}
         onPress={() => submitMutation.mutate()}
       />
     </Card>

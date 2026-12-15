@@ -4,37 +4,32 @@ import { providerApi } from '../api/providerApi.js';
 import { pageItems, toServiceCard } from '../api/adapters.js';
 import { countByRootCategory, listPublishedServices } from '../api/catalogListing.js';
 
-// Every PUBLISHED service as ServiceCard items, plus the root category id of
-// each (for per-category counts).
-async function fetchServiceCards() {
-  const { services, categories } = await listPublishedServices();
-  if (services.length === 0) return [];
+// Hydrate only the requested page; all filtering and counting stays on the server.
+async function fetchServiceCards(filters) {
+  const { services, categories, ...pagination } = await listPublishedServices(filters);
+  if (services.length === 0) return { services: [], ...pagination };
   const categoryById = Object.fromEntries(categories.map((c) => [c.categoryId, c]));
 
-  // Providers (name / verified badge), packages (delivery time for the
-  // "Thời gian giao" filter) and media (cover image; the list endpoint has
-  // none) are optional: a failure leaves them empty.
+  // Provider and cover metadata are optional; a failed image cannot hide a listing.
   const providerIds = [...new Set(services.map((s) => s.providerId).filter(Boolean))];
-  const [providers, packageLists, mediaLists] = await Promise.all([
+  const [providers, mediaLists] = await Promise.all([
     Promise.all(providerIds.map((id) => providerApi.getProvider(id).then((r) => r?.result ?? null, () => null))),
-    Promise.all(services.map((s) => catalogApi.getPackages(s.serviceId).then((r) => pageItems(r), () => null))),
     Promise.all(services.map((s) => catalogApi.getMedias(s.serviceId, 0, 10).then((r) => pageItems(r), () => null))),
   ]);
   const providerById = Object.fromEntries(providers.filter(Boolean).map((p) => [p.providerProfileId, p]));
 
-  return services.map((s, i) => {
+  return { ...pagination, services: services.map((s, i) => {
     const category = categoryById[s.categoryId];
     return {
       ...toServiceCard(s, {
         category,
         provider: providerById[s.providerId],
-        packages: packageLists[i],
         medias: mediaLists[i],
       }),
       rootCategoryId: category?.rootCategoryId ?? category?.parent ?? s.categoryId,
       rootCategorySlug: category?.rootCategorySlug ?? category?.slug ?? null,
     };
-  });
+  }) };
 }
 
 // One load shared by every component that mounts the hook at the same time
@@ -43,10 +38,11 @@ const SHARE_MS = 30_000;
 let shared = null; // { promise, at }
 // `force` (sign-in/out) skips the cache, but hooks reacting to the same event
 // within a second still share that one fresh load.
-function loadShared(force = false) {
-  if (shared && Date.now() - shared.at < (force ? 1000 : SHARE_MS)) return shared.promise;
-  const promise = fetchServiceCards();
-  shared = { promise, at: Date.now() };
+function loadShared(filters, force = false) {
+  const key = JSON.stringify(filters);
+  if (shared?.key === key && Date.now() - shared.at < (force ? 1000 : SHARE_MS)) return shared.promise;
+  const promise = fetchServiceCards(filters);
+  shared = { promise, key, at: Date.now() };
   promise.catch(() => {
     if (shared?.promise === promise) shared = null;
   });
@@ -61,8 +57,9 @@ export function invalidateServiceListCache() {
 }
 
 // status: 'loading' | 'ready' | 'needs-login' | 'error'
-export function useServiceList() {
-  const [state, setState] = useState({ status: 'loading', services: [] });
+export function useServiceList(filters = {}) {
+  const key = JSON.stringify(filters);
+  const [state, setState] = useState({ status: 'loading', services: [], totalPages: 0, totalElements: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -70,8 +67,8 @@ export function useServiceList() {
     const load = async (force = false) => {
       setState((s) => ({ ...s, status: 'loading' }));
       try {
-        const services = await loadShared(force);
-        if (!cancelled) setState({ status: 'ready', services });
+        const result = await loadShared(JSON.parse(key), force);
+        if (!cancelled) setState({ status: 'ready', ...result });
       } catch (err) {
         if (!cancelled) {
           setState({
@@ -93,7 +90,7 @@ export function useServiceList() {
       window.removeEventListener('workgo-auth-changed', onAuthChanged);
       window.removeEventListener('workgo-catalog-changed', onCatalogChanged);
     };
-  }, []);
+  }, [key]);
 
   return state;
 }
@@ -103,8 +100,7 @@ export { countByRootCategory };
 // Real per-category counts ({ [rootCategoryId]: n }), or null until the
 // services have loaded (callers then show no number).
 export function useCategoryCounts() {
-  const { status, services } = useServiceList();
-  return status === 'ready' ? countByRootCategory(services) : null;
+  return null;
 }
 
 export default useServiceList;

@@ -19,6 +19,7 @@ spring:
 app:
   storage:
     type: ${COMMUNICATION_STORAGE_TYPE:local}
+    public-base-url: ${COMMUNICATION_STORAGE_PUBLIC_BASE_URL:/api/v1/communication}
     r2:
       endpoint: ${COMMUNICATION_R2_ENDPOINT:}
       bucket: ${COMMUNICATION_R2_BUCKET:}

@@ -4,6 +4,10 @@ server:
     context-path: /job
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
   application:
     name: job-service
   datasource:

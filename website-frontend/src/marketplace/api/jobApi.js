@@ -38,9 +38,22 @@ export const jobApi = {
     if(!response?.result?.id || response.result.status!=='READY')throw new Error('Invalid attachment receipt');
     return response;
   },
+  downloadAttachment: async (jobId, attachmentId) => {
+    const id = encodeURIComponent(attachmentId);
+    const response = await axiosClient.get(`/job/jobs/${encodeURIComponent(jobId)}/attachments/${id}/download-url`);
+    const signedUrl = response?.result?.url;
+    const expected = `/api/v1/job/jobs/attachments/${id}/content`;
+    const parsed = new URL(signedUrl, 'http://workgo.local');
+    if (parsed.origin !== 'http://workgo.local' || parsed.pathname !== expected
+      || !/^\?expires=\d+&signature=[0-9a-f]{64}$/i.test(parsed.search)) {
+      throw new Error('Invalid attachment download URL');
+    }
+    return axiosClient.get(`/job/jobs/attachments/${id}/content${parsed.search}`, { responseType: 'blob' });
+  },
 
   // Update job (ROLE_CLIENT)
   updateJob: (jobId, body) => axiosClient.put(`/job/jobs/${jobId}`, body),
+  deleteJob: (jobId) => axiosClient.delete(`/job/jobs/${encodeURIComponent(jobId)}`),
 
   // Provider application
   applyJob: (jobId, body) => axiosClient.post(`/job/jobs/${jobId}/applications`, body),

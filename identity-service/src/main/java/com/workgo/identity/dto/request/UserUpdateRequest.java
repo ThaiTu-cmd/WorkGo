@@ -20,4 +20,9 @@ public class UserUpdateRequest {
     String phone;
 
     String avatarUrl;
+    String bio;
+    java.time.LocalDate dateOfBirth;
+    String gender;
+    String city;
+    String languages;
 }

@@ -28,6 +28,8 @@ import java.util.UUID;
 public class OrderFileController {
 
     OrderFileService orderFileService;
+    @GetMapping("/{orderId}/cancellation-files")
+    ApiResponse<java.util.List<StoredFileResponse>> cancellationFiles(@PathVariable UUID orderId){return ApiResponse.<java.util.List<StoredFileResponse>>builder().code(1000).result(orderFileService.cancellationFiles(orderId)).build();}
 
     @PostMapping(value = "/{orderId}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ApiResponse<StoredFileResponse> upload(

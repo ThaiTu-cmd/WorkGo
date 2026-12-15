@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from 'react';
 import { FileUp, Paperclip, Trash2 } from 'lucide-react';
 import { orderApi } from '../../../api/orderApi';
@@ -50,6 +50,8 @@ export function RequirementsDialog({
   onClose,
   onDone
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [description, setDescription] = useState('');
   const [links, setLinks] = useState('');
@@ -68,7 +70,7 @@ export function RequirementsDialog({
       </label>
       <label className={evidenceStyles.field}>
         <span className={evidenceStyles.label}>{tr("m785")}</span>
-        <textarea className={styles.input} rows={3} value={links} onChange={e => setLinks(e.target.value)} placeholder="https://..." />
+        <textarea className={styles.input} rows={3} value={links} onChange={e => setLinks(e.target.value)} placeholder={uiCopy('ce98a62ef23')} />
       </label>
       {badLink && <p className={styles.warn}>{tr("m1519")}{badLink}</p>}
       <p className={styles.note}>{tr("m787")}</p>
@@ -77,6 +79,8 @@ export function RequirementsDialog({
 
 // In-scope repairs are unlimited; new scope uses an agreement addendum.
 export function RevisionDialog({ order, onClose, onDone }) {
+  const uiCopy = useUiCopy('ui');
+
   const [reason, setReason] = useState('');
   const [context, setContext] = useState(null);
   const [criterion, setCriterion] = useState('');
@@ -88,25 +92,24 @@ export function RevisionDialog({ order, onClose, onDone }) {
       .catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [order.orderId]);
-  return <OrderFlowDialog title="Yêu cầu sửa lỗi trong phạm vi" submitLabel="Gửi yêu cầu sửa"
+  return <OrderFlowDialog title={uiCopy('c8d80723c75')} submitLabel={uiCopy('cc4c5e6651e')}
     canSubmit={!!context?.delivery && !!context?.agreement && !!criterion && !!reason.trim()}
     onSubmit={async () => {
       await orderApi.requestRevision(order.orderId, { reason: reason.trim(), deliveryVersion: context.delivery.versionNo,
         agreementVersion: context.agreement.versionNo, criterionRefs: [criterion], scopeChange: false });
-      onDone('Đã gửi yêu cầu sửa');
+      onDone(uiCopy('ce082817b50'));
     }} onClose={onClose}>
     {error && <p role="alert">{error}</p>}
-    <p>Sửa lỗi trong phạm vi không giới hạn lượt. Thay đổi phạm vi cần tạo phụ lục cam kết.</p>
-    {context && <p>Bản bàn giao {context.delivery?.versionNo} · Cam kết {context.agreement?.versionNo}</p>}
-    <label>Tiêu chí chưa đạt<select className={styles.input} value={criterion} onChange={e => setCriterion(e.target.value)}>
-      <option value="">Chọn tiêu chí cam kết</option>
-      {context?.agreement?.scope && <option value="scope">Phạm vi: {context.agreement.scope}</option>}
-      {context?.agreement?.acceptanceCriteria && <option value="acceptanceCriteria">Nghiệm thu: {context.agreement.acceptanceCriteria}</option>}
+    <p>{uiCopy('c4a9902ea75')}</p>
+    {context && <p>{uiCopy('c05e9153951')}{" "}{context.delivery?.versionNo} {" "}{uiCopy('cb6ea372a6d')}{" "}{context.agreement?.versionNo}</p>}
+    <label>{uiCopy('c438a2d92ff')}<select className={styles.input} value={criterion} onChange={e => setCriterion(e.target.value)}>
+      <option value="">{uiCopy('c48dc45cb2a')}</option>
+      {context?.agreement?.scope && <option value="scope">{uiCopy('ce4d5c73a45')}{" "}{context.agreement.scope}</option>}
+      {context?.agreement?.acceptanceCriteria && <option value="acceptanceCriteria">{uiCopy('cee045c3db7')}{" "}{context.agreement.acceptanceCriteria}</option>}
     </select></label>
-    <label className={evidenceStyles.field}>Mô tả cụ thể lỗi so với tiêu chí
-      <textarea className={styles.input} rows={5} maxLength={10000} value={reason} onChange={e => setReason(e.target.value)} />
+    <label className={evidenceStyles.field}>{uiCopy('c1378eb27e8')}<textarea className={styles.input} rows={5} maxLength={10000} value={reason} onChange={e => setReason(e.target.value)} />
     </label>
-    <p>Provider phản hồi trong 24 giờ; hai bên chốt hạn sửa trong 48 giờ.</p>
+    <p>{uiCopy('ceea9f05542')}</p>
   </OrderFlowDialog>;
 }
 

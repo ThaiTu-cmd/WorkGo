@@ -1,9 +1,9 @@
 "use client";
 
 // chế độ demo
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from "react";
-import { PUBLIC_INFO, PUBLIC_INFO_PAGE_KEYS } from "./publicInfoContent.js";
+import { PUBLIC_INFO_PAGE_KEYS } from "./publicInfoContent.js";
 import styles from "./PublicInfoPage.module.css";
 export type PublicInfoPageKey = (typeof PUBLIC_INFO_PAGE_KEYS)[number];
 export function isPublicInfoPageKey(key: string): key is PublicInfoPageKey {
@@ -65,25 +65,11 @@ interface PageContent {
   values?: CareerValue[];
   cards?: CommunityCard[];
 }
-const PUBLIC_INFO_TYPED = PUBLIC_INFO as unknown as Record<string, PageContent>;
+
 interface Props {
   pageKey: PublicInfoPageKey;
   onNavigate?: (page: string, params?: Record<string, unknown>) => void;
   onShowToast?: (msg: string) => void;
-}
-interface ContactRequest {
-  id: string;
-  name: string;
-  email: string;
-  topic: string;
-  message: string;
-  createdAt: string;
-  status: string;
-}
-interface JobApplication {
-  roleId: string;
-  roleTitle: string;
-  appliedAt: string;
 }
 function stripHtml(input: string): string {
   return input.replace(/<[^>]*>?/gm, "").trim();
@@ -93,8 +79,11 @@ export default function PublicInfoPage({
   onNavigate,
   onShowToast
 }: Props) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
-  const content = PUBLIC_INFO_TYPED[pageKey] || PUBLIC_INFO_TYPED["how-it-works"];
+  const publicTr=useTranslations("publicInfo");
+  const content=publicTr.raw(isPublicInfoPageKey(pageKey)?pageKey:"how-it-works") as PageContent;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   // Focus H1 without scrolling on pageKey change
@@ -116,10 +105,6 @@ export default function PublicInfoPage({
     email?: string;
     message?: string;
   }>({});
-  const [contactSuccessTicket, setContactSuccessTicket] = useState<string | null>(null);
-
-  // Careers Applied State
-  const [appliedRoles, setAppliedRoles] = useState<Record<string, boolean>>({});
 
   // Reset contact form when page changes
   useEffect(() => {
@@ -131,30 +116,7 @@ export default function PublicInfoPage({
       message: ""
     });
     setContactErrors({});
-    setContactSuccessTicket(null);
   }, [pageKey, content, tr]);
-
-  // Sync applied careers safely from localStorage in effect (avoid SSR mismatch)
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("workgo_job_applications");
-        if (raw) {
-          const list: JobApplication[] = JSON.parse(raw);
-          if (Array.isArray(list)) {
-            const map: Record<string, boolean> = {};
-            for (const item of list) {
-              if (item?.roleId) map[item.roleId] = true;
-            }
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setAppliedRoles(map);
-          }
-        }
-      } catch {
-        // storage disabled or invalid
-      }
-    }
-  }, []);
   const navigateTo = (target: string, params?: Record<string, unknown>) => {
     if (typeof onNavigate === "function") {
       onNavigate(target, params);
@@ -185,65 +147,15 @@ export default function PublicInfoPage({
       return;
     }
     setContactErrors({});
-    const ticketId = `WG-${Date.now().toString().slice(-6)}`;
-    const newRequest: ContactRequest = {
-      id: ticketId,
-      name: cleanName,
-      email: cleanEmail,
-      topic: contactForm.topic,
-      message: cleanMessage,
-      createdAt: new Date().toISOString(),
-      status: "RECEIVED"
-    };
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("workgo_contact_requests");
-        const existing: ContactRequest[] = raw ? JSON.parse(raw) : [];
-        existing.unshift(newRequest);
-        if (existing.length > 50) {
-          existing.length = 50;
-        }
-        localStorage.setItem("workgo_contact_requests", JSON.stringify(existing));
-      } catch {
-        if (onShowToast) {
-          onShowToast(tr("m1387"));
-        }
-      }
-    }
-    setContactSuccessTicket(ticketId);
-    if (onShowToast) {
-      onShowToast(tr("m889", {
-        p0: ticketId
-      }));
-    }
+    const subject = encodeURIComponent(contactForm.topic);
+    const body = encodeURIComponent(`${cleanName} (${cleanEmail})\n\n${cleanMessage}`);
+    window.location.href = `mailto:support@workgo.vn?subject=${subject}&body=${body}`;
   };
   const handleApplyCareer = (role: {
     id: string;
     title: string;
   }) => {
-    if (appliedRoles[role.id]) return;
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("workgo_job_applications");
-        const existing: JobApplication[] = raw ? JSON.parse(raw) : [];
-        if (!existing.some(r => r.roleId === role.id)) {
-          existing.unshift({
-            roleId: role.id,
-            roleTitle: role.title,
-            appliedAt: new Date().toISOString()
-          });
-          localStorage.setItem("workgo_job_applications", JSON.stringify(existing));
-        }
-      } catch {
-        if (onShowToast) {
-          onShowToast(tr("m1387"));
-        }
-      }
-    }
-    setAppliedRoles(prev => ({
-      ...prev,
-      [role.id]: true
-    }));
+    window.location.assign(`mailto:support@workgo.vn?subject=${encodeURIComponent(uiCopy('ca7a7d2a387', { p0: (role.title) }))}`);
     if (onShowToast) {
       onShowToast(tr("m890", {
         p0: role.title
@@ -252,7 +164,7 @@ export default function PublicInfoPage({
   };
   return <div className={styles.container}>
       {/* Breadcrumb */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={() => navigateTo("home")} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <span className={styles.breadcrumbSep}>/</span>
         <span className={styles.breadcrumbCurrent}>{content.title}</span>
@@ -309,21 +221,7 @@ export default function PublicInfoPage({
               {/* Form Card */}
               <div className={styles.formCard}>
                 <h2 className={styles.formTitle}>{tr("m1393")}</h2>
-                {contactSuccessTicket ? <div className={styles.successBox}>
-                    <span className={styles.successBadge}>{tr("m900")}</span>
-                    <h3 className={styles.successTitle}>{tr("m1394")}</h3>
-                    <p className={styles.successDesc}>{tr("m1395")}<strong className={styles.ticketHighlight}>{contactSuccessTicket}</strong>
-                      <br />{tr("m1396")}</p>
-                    <button type="button" onClick={() => {
-                setContactSuccessTicket(null);
-                setContactForm({
-                  name: "",
-                  email: "",
-                  topic: content?.topics?.[0] || tr("m1383"),
-                  message: ""
-                });
-              }} className={styles.btnSecondary}>{tr("m904")}</button>
-                  </div> : <form onSubmit={handleContactSubmit} className={styles.form} noValidate>
+                <form onSubmit={handleContactSubmit} className={styles.form} noValidate>
                     <div className={styles.formGroup}>
                       <label htmlFor="wg-contact-name" className={styles.label}>{tr("m905")}</label>
                       <input id="wg-contact-name" type="text" value={contactForm.name} onChange={e => setContactForm(prev => ({
@@ -338,7 +236,7 @@ export default function PublicInfoPage({
                       <input id="wg-contact-email" type="email" value={contactForm.email} onChange={e => setContactForm(prev => ({
                   ...prev,
                   email: e.target.value
-                }))} placeholder="email@example.com" className={styles.input} />
+                }))} placeholder={uiCopy('c2a539d6520')} className={styles.input} />
                       {contactErrors.email && <div className={styles.formError}>{contactErrors.email}</div>}
                     </div>
 
@@ -361,14 +259,14 @@ export default function PublicInfoPage({
                       {contactErrors.message && <div className={styles.formError}>{contactErrors.message}</div>}
                     </div>
 
-                    <button type="submit" className={styles.btnPrimary}>{tr("m1398")}</button>
+                    <button type="submit" className={styles.btnPrimary}>{tr("contactOpenEmail")}</button>
                     <p style={{
                 marginTop: "12px",
                 fontSize: "0.8rem",
                 color: "var(--wg-text-muted)",
                 fontStyle: "italic"
-              }}>{tr("m1399")}</p>
-                  </form>}
+              }}>{tr("contactEmailNotice")}</p>
+                  </form>
               </div>
 
               {/* Info & Channels */}
@@ -415,7 +313,7 @@ export default function PublicInfoPage({
                       </div>
                     </div>
                     <div>
-                      {appliedRoles[role.id] ? <button type="button" disabled className={styles.btnApplied}>{tr("m918")}</button> : <button type="button" onClick={() => handleApplyCareer(role)} className={styles.btnPrimary}>{tr("m919")}</button>}
+                      <button type="button" onClick={() => handleApplyCareer(role)} className={styles.btnPrimary}>{tr("contactOpenEmail")}</button>
                     </div>
                   </div>
                   <p className={styles.roleSummary}>{role.summary}</p>
@@ -427,7 +325,7 @@ export default function PublicInfoPage({
           color: "var(--wg-text-muted)",
           fontStyle: "italic",
           textAlign: "center"
-        }}>{tr("m1399")}</p>
+        }}>{tr("contactEmailNotice")}</p>
           </div>}
 
         {/* Kind: COMMUNITY */}
@@ -447,7 +345,7 @@ export default function PublicInfoPage({
           color: "var(--wg-text-muted)",
           fontStyle: "italic",
           textAlign: "center"
-        }}>{tr("m1399")}</p>
+        }}>{tr("contactEmailNotice")}</p>
           </div>}
 
         {/* Legal Disclaimer */}

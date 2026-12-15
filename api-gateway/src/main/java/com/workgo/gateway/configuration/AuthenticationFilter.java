@@ -42,6 +42,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             "/identity/support/security-access",
             "/identity/users/registration",
             "/identity/auth/token",
+            "/identity/auth/google/start", "/identity/auth/google/callback", "/identity/auth/google/exchange",
+            "/identity/auth/password-reset/request",
+            "/identity/auth/password-reset/confirm",
             "/identity/auth/introspect",
             "/identity/auth/logout",
             "/identity/auth/refresh"
@@ -61,16 +64,25 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             "/catalog/packages/**",
             "/catalog/addons/**",
             "/catalog/medias/**",
+            "/catalog/services/*/faqs",
             "/catalog/rules/**",
             "/catalog/slots/**",
             "/job/jobs", "/job/jobs/*",
             "/trust/providers/*/reviews",
-            "/trust/services/*/reviews"
+            "/trust/providers/*/reputation",
+            "/trust/clients/*/reviews",
+            "/trust/services/*/reviews",
+            "/identity/skills",
+            "/identity/providers/*/skills", "/identity/providers/*/portfolio",
+            "/identity/users/*/public-profile",
+            "/identity/profile-media/*/content"
     };
 
     // Matches PUBLIC_GET_ENDPOINTS but still needs the caller's identity.
     private final String[] PROTECTED_GET_ENDPOINTS = {
             "/catalog/services/my-services",
+            "/catalog/services/saved", "/catalog/services/*/saved",
+            "/identity/providers/myProfile/**",
             "/job/jobs/my-jobs", "/job/jobs/receipt"
     };
 
@@ -152,6 +164,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         if (relative.matches("/order/admin/preview-support(?:/.*)?")) return roles.contains("ROLE_ADMIN");
         if (relative.matches("/order/admin/(?:input-support|revision-support)(?:/.*)?")) return read && roles.contains("ROLE_ADMIN");
         if (relative.matches("/payment/admin/(?:payouts|reconciliation)(?:/.*)?")) return roles.contains("ROLE_ADMIN");
+        if (relative.matches("/catalog/admin/services(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/(identity|catalog|payment|order)/admin(?:/.*)?")) return roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/(job|trust|communication)/admin/audit-logs(?:/.*)?")) return read && roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/job/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");

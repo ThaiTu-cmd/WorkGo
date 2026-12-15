@@ -1,4 +1,6 @@
+import { useTranslations as useUiCopy } from 'next-intl';
 import { useTranslations } from "next-intl";
+import CatalogFaqEditor from './CatalogFaqEditor';
 import React, { useState, useEffect } from 'react';
 import { catalogApi, catalogErrorMessage, isNotProvider, isStoredCatalogMedia } from '../../api/catalogApi';
 import { NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
@@ -38,7 +40,10 @@ function ServiceFormContent({
   onSaveSuccess,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const validationTr=useTranslations("serviceValidation");
   const walletTr = useTranslations("orderWallet");
   const postingTr = useTranslations('posting');
   const posting = usePostingEligibility(true);
@@ -108,7 +113,7 @@ function ServiceFormContent({
             desc: p.description,
             days: p.deliveryDays || defaultFormData.packages[key].days,
             minutes: p.durationMinute || defaultFormData.packages[key].minutes,
-            rev: p.revisionLimit ? `${p.revisionLimit} lần` : tr("m1045"),
+            rev: p.revisionLimit ? uiCopy('c470b0ed095', { p0: (p.revisionLimit) }) : tr("m1045"),
             price: p.price
           };
         };
@@ -146,7 +151,7 @@ function ServiceFormContent({
     };
     // defaultFormData is rebuilt every render; only the target service matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, serviceId]);
+  }, [isEdit, serviceId, uiCopy]);
   const handleFieldChange = (field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -164,16 +169,16 @@ function ServiceFormContent({
   const validateStep = step => {
     const errs = {};
     if (step === 1) {
-      const titleErr = validateTitle(formData.title);
+      const titleErr = validateTitle(formData.title,validationTr);
       if (titleErr) errs.title = titleErr;
-      const descErr = validateDescription(formData.description);
+      const descErr = validateDescription(formData.description,validationTr);
       if (descErr) errs.description = descErr;
       if (!formData.categoryId) errs.categoryId = tr("m1118");
     }
     if (step === 2) {
-      const priceErr = validatePackagePrices(formData.packages);
+      const priceErr = validatePackagePrices(formData.packages,validationTr);
       if (priceErr) errs.price = priceErr;
-      const addonErr = validateAddons(formData.addons);
+      const addonErr = validateAddons(formData.addons,validationTr);
       if (addonErr) errs.addons = addonErr;
     }
     if (step === 3) {
@@ -344,7 +349,7 @@ function ServiceFormContent({
         }));
       }
       if (onShowToast) {
-        if (isNotProvider(err)) onShowToast(NOT_PROVIDER_MESSAGE);else {
+        if (isNotProvider(err)) onShowToast(NOT_PROVIDER_MESSAGE());else {
           const reason = Number(err?.code) === 1058 ? walletTr("publishRestricted") : catalogErrorMessage(err);
           if (publishing && id) {
             const message = postingTr('draftPublishFailed', { reason });
@@ -395,6 +400,7 @@ function ServiceFormContent({
 
       {/* Main Step Panels */}
       <main className={styles.contentContainer}>
+        {isEdit && <CatalogFaqEditor key={serviceId} serviceId={serviceId} />}
         <PostingRequirements key={posting.data?.personal?.userId ?? 'loading'} posting={posting} asProvider />
         {saveError && <p role="alert">{saveError}</p>}
         {canWork && currentStep === 1 && <Step1Info formData={formData} onChange={handleFieldChange} errors={errors} />}

@@ -7,12 +7,12 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
-import type { PayoutRequest, WalletDto } from '@/api/types';
+import type { PayoutRequest, PayoutDto, WalletDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import {
   Button,
   Card,
@@ -26,6 +26,7 @@ import {
 } from '@/ui';
 
 import { newIdempotencyKey } from './payment';
+import { BankVerificationCard } from './BankVerificationCard';
 
 const MIN_PAYOUT_AMOUNT = 50000;
 
@@ -42,6 +43,8 @@ export function PayoutSettingsScreen() {
 }
 
 function PayoutSettingsSession() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -57,6 +60,21 @@ function PayoutSettingsSession() {
 
   const [beneficiaryId,setBeneficiaryId]=React.useState('');
   const verifiedQuery=useQuery({queryKey:['verifiedBeneficiaries',userId],enabled:signedIn,queryFn:async()=>(await paymentApi.getBeneficiaries()).result});
+  const payoutsQuery = useQuery({ queryKey: ['payouts', userId], enabled: signedIn,
+    queryFn: async () => (await paymentApi.getPayouts()).result as PayoutDto[] });
+  const cancelPayout = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await paymentApi.cancelPayout(id);
+      if (response.result?.payoutId !== id || response.result.status !== 'CANCELLED') throw new Error(t('payout.cancel_failed'));
+      return response.result;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['payouts', userId] });
+      void queryClient.invalidateQueries({ queryKey: qk.wallet() });
+      void queryClient.invalidateQueries({ queryKey: qk.walletLedger() });
+    },
+    onError: (error) => Alert.alert(t('payout.cancel_failed'), (error as Error).message),
+  });
   const [bankName, setBankName] = React.useState('');
   const [accountName, setAccountName] = React.useState('');
   const [accountNumber, setAccountNumber] = React.useState('');
@@ -76,26 +94,26 @@ function PayoutSettingsSession() {
     AsyncStorage.getItem(storageKey).then(async raw=>{
       if(!active)return;setRestoring(true);setRestoreError(null);
       if(!raw)return;const saved=JSON.parse(raw);
-      if(typeof saved?.key!=='string'||!Number.isSafeInteger(saved.amount))throw new Error('Không đọc được lệnh rút đang chờ.');
+      if(typeof saved?.key!=='string'||!Number.isSafeInteger(saved.amount))throw new Error(uiCopy('ui.c28acb59c3e'));
       let result;
       try{const response=await paymentApi.getPayoutReceipt(saved.key);if(!response?.result?.payoutId)throw new Error('Invalid payout receipt');result=response.result;}
       catch(error){if((error as {status?:number}).status!==404)throw error;}
       if(!active)return;
       if(result){
-        if(!result.payoutId)throw new Error('Server chưa xác nhận receipt của lệnh rút.');
+        if(!result.payoutId)throw new Error(uiCopy('ui.c81ee705849'));
         setReceipt(result);setAttempt(null);setWithdrawAmount('');await AsyncStorage.removeItem(storageKey).catch(()=>{});return;
       }
       const b=verifiedQuery.data?.find(v=>v.id===saved.verifiedBeneficiaryId);
       if(!b){
-        if(verifiedQuery.isSuccess){await AsyncStorage.removeItem(storageKey).catch(()=>{});setAttempt(null);setWithdrawError('Tài khoản nhận tiền cần xác minh lại trước khi tạo lệnh mới.');}
+        if(verifiedQuery.isSuccess){await AsyncStorage.removeItem(storageKey).catch(()=>{});setAttempt(null);setWithdrawError(uiCopy('ui.c3988eaa1c9'));}
         return;
       }
       setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);setWithdrawAmount(String(saved.amount));
       setAttempt({key:saved.key,payload:JSON.stringify({verifiedBeneficiaryId:b.id,amount:saved.amount,bankCode:b.bankCode,accountName:b.accountName,accountNumber:b.accountNumber})});
-    }).catch(error=>{if(active)setRestoreError(error instanceof Error?error.message:'Chưa kiểm tra được lệnh rút đang chờ.');})
+    }).catch(error=>{if(active)setRestoreError(error instanceof Error?error.message:uiCopy('ui.c0a185405f7'));})
       .finally(()=>{if(active)setRestoring(false);});
     return()=>{active=false;};
-  },[storageKey,verifiedQuery.data,verifiedQuery.isSuccess,restoreRetry]);
+  },[storageKey,verifiedQuery.data,verifiedQuery.isSuccess,restoreRetry, uiCopy]);
 
   const isReplay = attempt?.payload === payload;
 
@@ -111,23 +129,23 @@ function PayoutSettingsSession() {
   const withdrawMutation = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
-      if(restoring||restoreError)throw new Error('Cần kiểm tra lệnh rút đang chờ trước khi tạo lệnh mới.');
-      if(!beneficiaryId)throw new Error('Chọn tài khoản đã xác minh');
+      if(restoring||restoreError)throw new Error(uiCopy('ui.c18fad16663'));
+      if(!beneficiaryId)throw new Error(uiCopy('ui.cf4d5534d9d'));
       let hasErr = false;
       if (!bankName.trim()) {
-        setBankError('Vui lòng nhập tên ngân hàng');
+        setBankError(uiCopy('ui.ca5d1a6a1ed'));
         hasErr = true;
       }
       if (!accountName.trim() || accountName.trim().length < 2) {
-        setNameError('Vui lòng nhập tên chủ tài khoản từ 2 ký tự');
+        setNameError(uiCopy('ui.cc4fffeed23'));
         hasErr = true;
       }
       const digits = accountNumber.trim();
       if (!/^\d{8,19}$/.test(digits)) {
-        setNumError('Số tài khoản phải gồm 8-19 chữ số');
+        setNumError(uiCopy('ui.caec404ad86'));
         hasErr = true;
       }
-      if (hasErr) throw new Error('Dữ liệu không hợp lệ');
+      if (hasErr) throw new Error(uiCopy('ui.c8492cb5d23'));
 
       const amt = Number(withdrawAmount.trim());
       const avail = walletQuery.data?.balance ?? 0;
@@ -135,15 +153,15 @@ function PayoutSettingsSession() {
 
       if (!/^\d+$/.test(withdrawAmount.trim()) || !Number.isSafeInteger(amt) || amt < MIN_PAYOUT_AMOUNT) {
         setWithdrawError(t('payout.minimum', { p0: formatVnd(MIN_PAYOUT_AMOUNT) }));
-        throw new Error('Số tiền không hợp lệ');
+        throw new Error(uiCopy('ui.c527410544f'));
       }
       if (!isReplay && amt > avail) {
-        setWithdrawError('Số tiền rút vượt quá số dư khả dụng');
-        throw new Error('Vượt số dư');
+        setWithdrawError(uiCopy('ui.cfddf456f5a'));
+        throw new Error(uiCopy('ui.c4074e8dcdf'));
       }
       if (!isReplay && debt > 0) {
-        setWithdrawError('Tài khoản có dư nợ, không thể rút tiền');
-        throw new Error('Có dư nợ');
+        setWithdrawError(uiCopy('ui.c287d005d8b'));
+        throw new Error(uiCopy('ui.c7384707532'));
       }
       const currentAttempt = attempt?.payload === payload ? attempt : { payload, key: newIdempotencyKey() };
       setAttempt(currentAttempt);
@@ -157,17 +175,17 @@ function PayoutSettingsSession() {
       void queryClient.invalidateQueries({ queryKey: qk.walletLedger() });
       setWithdrawAmount('');
       setAttempt(null);
-      Alert.alert('Thành công', 'Đã tạo lệnh rút tiền về tài khoản ngân hàng!');
+      Alert.alert(uiCopy('ui.c310313b649'), uiCopy('ui.ce4f226c8be'));
     },
     onError: (err) => {
-      Alert.alert('Lỗi', (err as Error)?.message || 'Không thể tạo yêu cầu rút tiền.');
+      Alert.alert(uiCopy('ui.ce68991b785'), (err as Error)?.message || uiCopy('ui.c2844f693a8'));
     },
   });
 
   if (!signedIn) {
     return (
       <Screen>
-        <LoginRequired message="Vui lòng đăng nhập để cài đặt tài khoản rút tiền." />
+        <LoginRequired message={uiCopy('ui.ce85040f6a5')} />
       </Screen>
     );
   }
@@ -179,16 +197,16 @@ function PayoutSettingsSession() {
     <Screen>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>Cài đặt rút tiền</Text>
+          <Text style={styles.title}>{uiCopy('ui.c7783feb65d')}</Text>
           <Text style={styles.sub}>
-            Tiền thu nhập trong ví sẽ được chuyển về tài khoản ngân hàng thụ hưởng này khi bạn yêu cầu rút.
-          </Text>
+            {uiCopy('ui.c669f626e79')}</Text>
         </View>
 
-        {receipt&&<Text>Receipt {receipt.payoutId}: {receipt.status}</Text>}
-        {restoreError&&<><Text>{restoreError}</Text><Button title="Kiểm tra lệnh đang chờ" onPress={()=>setRestoreRetry(v=>v+1)}/></>}
+        {receipt&&<Text>{uiCopy('ui.cdad5a96923')}{" "}{receipt.payoutId}: {receipt.status}</Text>}
+        {restoreError&&<><Text>{restoreError}</Text><Button title={uiCopy('ui.c8ef486326e')} onPress={()=>setRestoreRetry(v=>v+1)}/></>}
+        <BankVerificationCard onVerified={b=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);void verifiedQuery.refetch();}}/>
         <Card style={styles.formCard}>
-          <Text style={styles.cardTitle}>Thông tin tài khoản ngân hàng</Text>
+          <Text style={styles.cardTitle}>{uiCopy('ui.c38bc07aca7')}</Text>
 
           <TextField
             label={t('payout.bank_code')}
@@ -198,30 +216,30 @@ function PayoutSettingsSession() {
               setBankName(val);
               setBankError(null);
             }}
-            placeholder="VCB"
+            placeholder={uiCopy('ui.c961959cb32')}
             error={bankError ?? undefined}
           />
 
           <View style={styles.quickBanks}>
-            {(verifiedQuery.data??[]).map(b=><Chip key={b.id} label={`${b.bankCode} ? ${maskAccount(b.accountNumber)}`} selected={beneficiaryId===b.id} onPress={()=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);}}/>)}
-            {!verifiedQuery.data?.length&&<Text>Cần xác minh tài khoản ngân hàng trước khi rút tiền.</Text>}
+            {(verifiedQuery.data??[]).map(b=><Chip key={b.id} label={`${b.bankCode} · ${maskAccount(b.accountNumber)}`} selected={beneficiaryId===b.id} onPress={()=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);}}/>)}
+            {!verifiedQuery.data?.length&&<Text>{uiCopy('ui.c9ee8be8933')}</Text>}
           </View>
 
           <TextField
-            label="Tên chủ tài khoản (viết hoa không dấu)"
+            label={uiCopy('ui.c884f0f6a92')}
             editable={false}
             value={accountName}
             onChangeText={(val) => {
               setAccountName(val.toUpperCase());
               setNameError(null);
             }}
-            placeholder="NGUYEN VAN A"
+            placeholder={uiCopy('ui.cb197df2b3a')}
             autoCapitalize="characters"
             error={nameError ?? undefined}
           />
 
           <TextField
-            label="Số tài khoản ngân hàng"
+            label={uiCopy('ui.c72ba2b896d')}
             editable={false}
             value={accountNumber}
             onChangeText={(val) => {
@@ -237,9 +255,9 @@ function PayoutSettingsSession() {
 
         {/* Withdrawal request section */}
           <Card style={styles.withdrawCard}>
-            <Text style={styles.cardTitle}>Yêu cầu rút tiền về ngân hàng</Text>
+            <Text style={styles.cardTitle}>{uiCopy('ui.c127c04c87c')}</Text>
             <View style={styles.availBox}>
-              <Text style={styles.availLabel}>Số dư khả dụng có thể rút:</Text>
+              <Text style={styles.availLabel}>{uiCopy('ui.c8140d7f631')}</Text>
               <Text style={styles.availVal}>{formatVnd(avail)}</Text>
             </View>
 
@@ -247,8 +265,7 @@ function PayoutSettingsSession() {
               <View style={styles.debtAlert}>
                 <Ionicons name="warning" size={18} color={colors.danger} />
                 <Text style={styles.debtAlertText}>
-                  Tài khoản đang có dư nợ {formatVnd(debt)}. Vui lòng nạp bù trước khi rút tiền.
-                </Text>
+                  {uiCopy('ui.c22e45291f1')}{" "}{formatVnd(debt)}{uiCopy('ui.cad50e8aaeb')}</Text>
               </View>
             ) : null}
 
@@ -266,12 +283,21 @@ function PayoutSettingsSession() {
             />
 
             <Button
-              title="Tạo lệnh rút tiền"
+              title={uiCopy('ui.cc4aa6a739e')}
               variant="secondary"
               disabled={restoring || Boolean(restoreError) || !beneficiaryId || (!isReplay && (!walletQuery.data || avail < MIN_PAYOUT_AMOUNT || debt > 0))}
               loading={withdrawMutation.isPending}
               onPress={() => { void once(() => withdrawMutation.mutateAsync().catch(() => undefined)); }}
             />
+          </Card>
+          <Card style={styles.formCard}>
+            <Text style={styles.cardTitle}>{t('payout.history')}</Text>
+            {payoutsQuery.data?.map(payout => <View key={payout.payoutId} style={styles.formCard}>
+              <Text>{payout.payoutCode} · {formatVnd(payout.amount)} · {payout.status}</Text>
+              {payout.status === 'REQUESTED' && <Button title={t('payout.cancel')} variant="secondary"
+                loading={cancelPayout.isPending && cancelPayout.variables === payout.payoutId}
+                onPress={() => void cancelPayout.mutateAsync(payout.payoutId).catch(() => undefined)} />}
+            </View>)}
           </Card>
       </ScrollView>
     </Screen>

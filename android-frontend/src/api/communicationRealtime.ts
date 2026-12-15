@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { Client, type StompSubscription } from '@stomp/stompjs';
 import { API_BASE_URL } from '@/lib/env';
 
-export function createCommunicationRealtime(queries: QueryClient, userId: string, token: string) {
+export function createCommunicationRealtime(queries: QueryClient, userId: string, token: string, onNotification?: (item: { title?: string; content?: string }) => void) {
   const watchers = new Map<string, number>();
   const subscriptions = new Map<string, StompSubscription>();
   let active = false;
@@ -33,7 +33,10 @@ export function createCommunicationRealtime(queries: QueryClient, userId: string
     onConnect: () => {
       if (!active) return;
       subscriptions.clear();
-      socket.subscribe('/user/queue/notifications', () => invalidate(['notifications', userId]));
+      socket.subscribe('/user/queue/notifications', frame => {
+        invalidate(['notifications', userId]);
+        try { onNotification?.(JSON.parse(frame.body)); } catch { /* Cache still refreshes for an unexpected frame. */ }
+      });
       sync();
       invalidate(['conversations', userId]);
       invalidate(['notifications', userId]);

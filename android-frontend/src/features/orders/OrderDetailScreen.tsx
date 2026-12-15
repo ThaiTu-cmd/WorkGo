@@ -21,10 +21,14 @@ import { DigitalDeliveryCard } from './DigitalDeliveryCard';
 import { EvidenceGrid } from './EvidenceGrid';
 import { OrderAgreementCard } from './OrderAgreementCard';
 import { OrderInputCard } from './OrderInputCard';
+import { OrderTimerAndLatenessCard } from './OrderTimerAndLatenessCard';
+import { OnsiteIncidentCard } from './OnsiteIncidentCard';
+import { LivePreviewCard } from './LivePreviewCard';
 import { useOrderDetail } from './hooks';
 import { ONSITE_STATUS_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from './orderStatus';
 import { OrderReviewCard } from '@/features/reviews/OrderReviewCard';
 import { useT } from '@/i18n';
+import { ReportTargetCard } from '@/features/trust/ReportTargetCard';
 
 const money = (v: unknown) => formatVnd(Number(v ?? 0));
 
@@ -116,6 +120,10 @@ export function OrderDetailScreen({
           <Badge label={ORDER_STATUS_LABEL[o.orderStatus]} tone={ORDER_STATUS_TONE[o.orderStatus]} />
         </View>
         <Text style={styles.title}>{o.title}</Text>
+        {role === 'PROVIDER' && o.clientId ? <Button title={t('clientProfile.view')} variant="secondary"
+          onPress={() => router.push({ pathname: '/users/[id]', params: { id: o.clientId } })} /> : null}
+        {role === 'CLIENT' && o.providerId ? <Button title={t('providerProfile.view_profile')} variant="secondary"
+          onPress={() => router.push({ pathname: '/provider/[id]', params: { id: o.providerId } })} /> : null}
         {awaitingPayment ? <Text style={styles.muted}>{t('orderDetailScreen.don_dang_cho_thanh_toan')}</Text> : null}
         <View style={styles.actionRow}>
           {awaitingPayment && role === 'CLIENT' ? (
@@ -161,6 +169,9 @@ export function OrderDetailScreen({
 
       <OrderAgreementCard order={o} role={role} />
       <OrderInputCard order={o} role={role} />
+      {['IN_PROGRESS', 'DELIVERED'].includes(o.orderStatus) ? <OrderTimerAndLatenessCard order={o} role={role} /> : null}
+      {o.executionType === 'DIGITAL' && o.orderStatus === 'DELIVERED' ? <LivePreviewCard order={o} /> : null}
+      {o.executionType === 'ONSITE' ? <OnsiteIncidentCard order={o} role={role} /> : null}
 
       {o.executionType === 'DIGITAL' ? <DigitalDeliveryCard key={o.orderId} order={o} role={role} execution={execution.data?.digital} /> : null}
 
@@ -196,9 +207,9 @@ export function OrderDetailScreen({
               ? t('orderDetailScreen.cash_received_at', { p0: formatDateTime(onsite.cashReceivedAt) })
               : t('orderDetailScreen.cash_not_confirmed')}</Text>
           )}
-          {cash&&<><Text>Nghiệm thu: {onsite.clientAcceptedAt?'Đã nghiệm thu':'Đang chờ'} · Phí: {o.paymentStatus==='CASH_SETTLED'?'Đã ghi sổ':'Chờ receipt'}</Text><Text>Khách khai đã trả: {onsite.clientCashPaidAmount!=null?money(onsite.clientCashPaidAmount):'Chưa ghi nhận'} · Provider thực nhận: {onsite.actualReceivedAmount!=null?money(onsite.actualReceivedAmount):'Chưa ghi nhận'}</Text></>}
-          {(canConfirmCash||canClaimCash)&&<TextField label={role==='PROVIDER'?'Số tiền thực nhận (VND)':'Số tiền khách khai đã trả (VND)'} keyboardType="number-pad" value={cashAmount} onChangeText={setCashAmount}/>}
-          {canClaimCash&&<Button title="Ghi nhận số tiền tôi đã trả" disabled={!cashAmountValid} loading={onsiteAction.isPending} onPress={()=>runAction(()=>orderApi.recordCashPaid(id,Number(cashAmount)))}/>}
+          {cash&&<><Text>{t('cashFlow.status', { p0: onsite.clientAcceptedAt?t('cashFlow.accepted'):t('cashFlow.pending'), p1: onsite.clientCashPaidAmount!=null?t('cashFlow.recorded'):t('cashFlow.unrecorded'), p2: o.paymentStatus==='CASH_SETTLED'?t('cashFlow.recorded'):t('cashFlow.pending') })}</Text><Text>{t('cashFlow.amounts', { p0: onsite.clientCashPaidAmount!=null?money(onsite.clientCashPaidAmount):t('cashFlow.unrecorded'), p1: onsite.actualReceivedAmount!=null?money(onsite.actualReceivedAmount):t('cashFlow.unrecorded') })}</Text></>}
+          {(canConfirmCash||canClaimCash)&&<TextField label={t(role==='PROVIDER'?'cashFlow.receivedAmount':'cashFlow.paidAmount')} keyboardType="number-pad" value={cashAmount} onChangeText={setCashAmount}/>}
+          {canClaimCash&&<Button title={t('cashFlow.recordPaid')} disabled={!cashAmountValid} loading={onsiteAction.isPending} onPress={()=>runAction(()=>orderApi.recordCashPaid(id,Number(cashAmount)))}/>}
           {canConfirmCash && (
             <Button
               title={t('orderDetailScreen.confirm_cash_received')}
@@ -211,9 +222,11 @@ export function OrderDetailScreen({
         </Card>
       ) : null}
 
-      {cashReturn.data&&<Card><Text>Phí hủy: {money(cashReturn.data.feeAmount)} · Tiền mặt cần hoàn trực tiếp: {money(cashReturn.data.cashReturnDue)} · {cashReturn.data.status}</Text>{role==='CLIENT'&&cashReturn.data.status==='AWAITING_CASH_RETURN'&&<Button title="Tôi xác nhận đã nhận đủ tiền mặt hoàn lại" loading={returnMutation.isPending} onPress={()=>void once(()=>returnMutation.mutateAsync().catch(()=>undefined))}/>}</Card>}
+      {cashReturn.data&&<Card><Text>{t('cashFlow.returnSummary', { p0: money(cashReturn.data.feeAmount), p1: money(cashReturn.data.cashReturnDue), p2: cashReturn.data.status })}</Text>{role==='CLIENT'&&cashReturn.data.status==='AWAITING_CASH_RETURN'&&<Button title={t('cashFlow.confirmReturn')} loading={returnMutation.isPending} onPress={()=>void once(()=>returnMutation.mutateAsync().catch(()=>undefined))}/>}</Card>}
       {cashReturn.error&&(cashReturn.error as {status?:number}).status!==404&&<Text style={styles.error}>{orderErrorMessage(cashReturn.error)}</Text>}
       {returnMutation.error&&<Text style={styles.error}>{orderErrorMessage(returnMutation.error)}</Text>}
+      <Card><Button title={t('orderActions.dispute')} variant="secondary" onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: id } })} /></Card>
+      <ReportTargetCard targetType="ORDER" targetId={id} />
       <Card>
         <Text style={styles.section}>{t('orderDetailScreen.lich_su')}</Text>
         {(history.data ?? []).length === 0 ? (

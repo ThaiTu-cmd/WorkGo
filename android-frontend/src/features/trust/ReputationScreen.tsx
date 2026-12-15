@@ -8,7 +8,8 @@ import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { AppealReq, ReputationLedgerEntry } from '@/api/types';
 import { Badge, Button, Card, font, makeStyles, Screen, spacing, TextField, useColors } from '@/ui';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
+import { PrivateAttachments } from './PrivateAttachments';
 
 type Props = {
   providerId?: string;
@@ -16,6 +17,8 @@ type Props = {
 };
 
 export function ReputationScreen({ providerId: requestedProviderId, onBack }: Props) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const queryClient = useQueryClient();
   const {claims,status}=useAuth();
@@ -56,14 +59,14 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
       setAppealError(null);
     },
     onError: (err: Error) => {
-      setAppealError(err.message || 'Không gửi được đơn kháng nghị.');
+      setAppealError(err.message || uiCopy('ui.cff072745a8'));
     },
   });
 
   const handleAppealSubmit = () => {
     if (!appealRefId || appealMutation.isPending) return;
     if (appealReason.trim().length < 20) {
-      setAppealError('Lý do kháng nghị phải từ 20 ký tự trở lên!');
+      setAppealError(uiCopy('ui.c23a55a8eb7'));
       return;
     }
     setAppealError(null);
@@ -86,14 +89,14 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
   const ledger:ReputationLedgerEntry[]=(ledgerQuery.data?.content??[]).map(e=>({id:e.id,timestamp:e.createdAt,event:e.kind,source:e.kind,delta:e.appliedDelta,balance:e.afterScore,referenceId:e.orderId,note:e.reason}));
 
   const getTier = (s: number) => {
-    if (s >= 80) return { label: 'Hạng A — Xuất sắc', tone: 'success' as const, max: 'Tối đa 5 việc đồng thời sau giai đoạn Provider mới' };
-    if (s >= 60) return { label: 'Hạng B — Tốt', tone: 'info' as const, max: 'Tối đa 3 việc đồng thời' };
-    if (s >= 40) return { label: 'Hạng C — Trung bình', tone: 'warning' as const, max: 'Tối đa 2 việc đồng thời' };
-    if (s >= 20) return { label: 'Hạng D — Cảnh báo', tone: 'danger' as const, max: 'Tối đa 1 việc đồng thời' };
-    return { label: s < 5 ? 'Chờ xét điểm 0–4' : 'Phục hồi có giám sát', tone: 'danger' as const, max: 'Tạm dừng nhận việc mới; phục hồi cần quyết định SUPER_ADMIN' };
+    if (s >= 80) return { label: uiCopy('ui.c97f07ce4b4'), tone: 'success' as const, max: uiCopy('ui.cb5e4641ad4') };
+    if (s >= 60) return { label: uiCopy('ui.c48d71a1a3e'), tone: 'info' as const, max: uiCopy('ui.c622875a9cf') };
+    if (s >= 40) return { label: uiCopy('ui.cc826a4d47c'), tone: 'warning' as const, max: uiCopy('ui.cda51771bb3') };
+    if (s >= 20) return { label: uiCopy('ui.cff4f7b30fc'), tone: 'danger' as const, max: uiCopy('ui.c094fbd5695') };
+    return { label: s < 5 ? uiCopy('ui.c4e840d1e5a') : uiCopy('ui.c4a2d6d2df6'), tone: 'danger' as const, max: uiCopy('ui.c48958e4929') };
   };
 
-  const tier = score===null?{label:'Chưa có dữ liệu uy tín',tone:'neutral' as const,max:'Chờ server xác minh'}:getTier(score);
+  const tier = score===null?{label:uiCopy('ui.c9fba1e5033'),tone:'neutral' as const,max:uiCopy('ui.ca2999de40a')}:getTier(score);
 
   return (
     <Screen refreshing={repQuery.isRefetching || scoreReviews.isRefetching || sanctionQuery.isRefetching} onRefresh={() => {
@@ -101,16 +104,15 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
       if (isOwner) { void ledgerQuery.refetch(); void scoreReviews.refetch(); void sanctionQuery.refetch(); }
     }}>
       {onBack ? (
-        <Button title="← Quay lại" variant="secondary" onPress={onBack} />
+        <Button title={uiCopy('ui.cb742a87b01')} variant="secondary" onPress={onBack} />
       ) : null}
 
       {(repQuery.error||profile.error||ledgerQuery.error)&&<Text accessibilityRole="alert">{(repQuery.error??profile.error??ledgerQuery.error)?.message}</Text>}
       {/* Score Overview Card */}
       <Card style={styles.scoreCard}>
-        <Text style={styles.title}>Chỉ số tín nhiệm Provider</Text>
+        <Text style={styles.title}>{uiCopy('ui.c78e9245ee5')}</Text>
         <Text style={styles.subtitle}>
-          Hệ thống chấm điểm uy tín tự động phản ánh độ tin cậy và chất lượng dịch vụ của bạn trên WorkGo.
-        </Text>
+          {uiCopy('ui.ce5ed4741c3')}</Text>
 
         <View style={styles.scoreRow}>
           <View style={styles.scoreCircle}>
@@ -120,26 +122,25 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
           <View style={styles.tierInfo}>
             <Badge label={tier.label} tone={tier.tone} />
-            <Text style={styles.tierLimit}>Giới hạn theo điểm: {tier.max}. Provider mới tối đa 1 việc tới khi đủ 3 Order/3 CLIENT; server kiểm thêm nợ, chế tài và slot đang dùng.</Text>
+            <Text style={styles.tierLimit}>{uiCopy('ui.c15cf518bce')}{" "}{tier.max}{uiCopy('ui.cc0296fbe0e')}</Text>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Quy chế tính điểm WorkGo:</Text>
+        <Text style={styles.sectionTitle}>{uiCopy('ui.c56f8c92999')}</Text>
         <View style={styles.rulesGrid}>
-          <Text style={styles.ruleItem}>• Hoàn thành đơn hàng: <Text style={{ color: colors.success, fontWeight: '700' }}>Theo quote 2–5 điểm, có giới hạn</Text></Text>
-          <Text style={styles.ruleItem}>• Đánh giá sao: <Text style={{ color: colors.success, fontWeight: '700' }}>Không trực tiếp cộng uy tín</Text></Text>
-          <Text style={styles.ruleItem}>• Trễ hạn giao việc: <Text style={{ color: colors.danger, fontWeight: '700' }}>-n(n+1)/2 điểm</Text></Text>
-          <Text style={styles.ruleItem}>• Tự ý bỏ dở việc: <Text style={{ color: colors.danger, fontWeight: '700' }}>-50 điểm</Text></Text>
-          <Text style={styles.ruleItem}>• Kết luận lỗi năng lực: <Text style={{ color: colors.danger, fontWeight: '700' }}>-10 điểm</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c42029460be')}{" "}<Text style={{ color: colors.success, fontWeight: '700' }}>{uiCopy('ui.cc15eeecc12')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c5ddc48e7c5')}{" "}<Text style={{ color: colors.success, fontWeight: '700' }}>{uiCopy('ui.caead33851d')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c95e66171e8')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.cdd2a106a8a')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c4ba102b2b6')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.c608448c9d0')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c67824d8aca')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.c9bafa1bc90')}</Text></Text>
         </View>
       </Card>
 
       {/* History Ledger Card */}
       <Card style={styles.ledgerCard}>
-        <Text style={styles.cardTitle}>Sổ cái biến động uy tín (History Ledger)</Text>
+        <Text style={styles.cardTitle}>{uiCopy('ui.c1efc538756')}</Text>
         <Text style={styles.muted}>
-          Ghi vết minh bạch mọi giao dịch cộng/trừ điểm kèm mã tham chiếu đơn hàng.
-        </Text>
+          {uiCopy('ui.c5bd5adcca1')}</Text>
 
         <View style={styles.ledgerList}>
           {ledger.map((item) => (
@@ -152,8 +153,8 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
               </View>
 
               <View style={styles.row}>
-                <Text style={styles.metaText}>Mã: {item.referenceId} • {item.timestamp}</Text>
-                <Text style={styles.metaText}>Số dư: {item.balance}/100</Text>
+                <Text style={styles.metaText}>{uiCopy('ui.c17cee6e37a')}{" "}{item.referenceId} • {item.timestamp}</Text>
+                <Text style={styles.metaText}>{uiCopy('ui.cedaa3675e0')}{" "}{item.balance}/100</Text>
               </View>
 
               {item.note ? <Text style={styles.noteText}>{item.note}</Text> : null}
@@ -163,23 +164,23 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
       </Card>
 
       {isOwner && <Card style={styles.ledgerCard}>
-        <Text style={styles.cardTitle}>Lịch sử xét điểm 0–4</Text>
-        {scoreReviews.isPending ? <Text>Đang tải lịch sử…</Text> : scoreReviews.error ? <Text accessibilityRole="alert">{scoreReviews.error.message}</Text> : <>
-          {!scoreReviews.data?.length && <Text>Chưa có kết luận xét điểm.</Text>}
+        <Text style={styles.cardTitle}>{uiCopy('ui.c5ed9c712e2')}</Text>
+        {scoreReviews.isPending ? <Text>{uiCopy('ui.ced9a09cf4d')}</Text> : scoreReviews.error ? <Text accessibilityRole="alert">{scoreReviews.error.message}</Text> : <>
+          {!scoreReviews.data?.length && <Text>{uiCopy('ui.c2d15904799')}</Text>}
           {scoreReviews.data?.map(row => <View key={row.reviewId}>
-            <Text>{row.outcome === 'BAN_PROVIDER' ? 'Cấm hoạt động Provider' : 'Tiếp tục hạn chế nhận việc'}</Text>
-            <Text>Điểm {row.score} · Phiên bản {row.sourceVersion} · {row.reviewedAt}</Text>
-            <Text>{row.reason} · Hồ sơ: {row.reference}</Text>
-            {row.sanctionId && <Text>Chế tài: {row.sanctionId}</Text>}
+            <Text>{row.outcome === 'BAN_PROVIDER' ? uiCopy('ui.ce2e5d491ed') : uiCopy('ui.c391476939f')}</Text>
+            <Text>{uiCopy('ui.c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('ui.c9a0c5e4e53')}{" "}{row.sourceVersion} · {row.reviewedAt}</Text>
+            <Text>{row.reason} {" "}{uiCopy('ui.cf1296a6eb9')}{" "}{row.reference}</Text>
+            {row.sanctionId && <Text>{uiCopy('ui.c6650823176')}{" "}{row.sanctionId}</Text>}
           </View>)}
-          <Text>Kết luận không tự tăng điểm hoặc mở quyền nhận việc.</Text>
+          <Text>{uiCopy('ui.cdb2827e823')}</Text>
         </>}
       </Card>}
 
       {isOwner && <Card style={styles.sanctionCard}>
         <View style={styles.row}>
-          <Text style={styles.cardTitle}>Chế tài & Kháng nghị</Text>
-          <Badge label={sanctionQuery.isPending || sanctionQuery.error ? 'Chưa xác minh chế tài' : activeSanctions.length ? 'Có chế tài đang hiệu lực' : 'Không có chế tài đang hiệu lực'} tone={sanctionQuery.isPending || sanctionQuery.error ? 'neutral' : activeSanctions.length ? 'danger' : 'success'} />
+          <Text style={styles.cardTitle}>{uiCopy('ui.cacba141942')}</Text>
+          <Badge label={sanctionQuery.isPending || sanctionQuery.error ? uiCopy('ui.c7234bfeeb1') : activeSanctions.length ? uiCopy('ui.cbd525632f3') : uiCopy('ui.c3bfaff334b')} tone={sanctionQuery.isPending || sanctionQuery.error ? 'neutral' : activeSanctions.length ? 'danger' : 'success'} />
         </View>
         {sanctionQuery.error && <Text accessibilityRole="alert">{sanctionQuery.error.message}</Text>}
         <Text style={styles.sectionTitle}>{t('reputation.my_appeals')}</Text>
@@ -189,34 +190,34 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
           {appeal.decisionReason ? <Text>{appeal.decisionReason}</Text> : null}
         </View>)}
         {sanctionQuery.data?.map(row => <View key={row.id}>
-          <Text>{row.scope} · {row.reason}</Text><Text>Hồ sơ: {row.reference} · Hiệu lực: {row.effectiveAt}</Text>
-          <Text>{row.revokedAt ? `Đã gỡ: ${row.revokedAt}` : row.expiresAt ? `Hết hạn: ${row.expiresAt}` : 'Không có ngày hết hạn'}</Text>
-          {!row.revokedAt && now >= Date.parse(row.effectiveAt) && now <= Date.parse(row.effectiveAt) + 7 * 86400000 && <Button title="Kháng nghị chế tài này" variant="secondary" onPress={() => { setAppealRefId(row.id); setShowAppeal(true); setAppealError(null); setAppealSuccess(false); }} />}
+          <Text>{row.scope} · {row.reason}</Text><Text>{uiCopy('ui.c275a15b381')}{" "}{row.reference} {" "}{uiCopy('ui.c90e615cd60')}{" "}{row.effectiveAt}</Text>
+          <Text>{row.revokedAt ? uiCopy('ui.c7ace163b1b', { p0: (row.revokedAt) }) : row.expiresAt ? uiCopy('ui.c382554360b', { p0: (row.expiresAt) }) : uiCopy('ui.c8c4cabe2de')}</Text>
+          {!row.revokedAt && now >= Date.parse(row.effectiveAt) && now <= Date.parse(row.effectiveAt) + 7 * 86400000 && <Button title={uiCopy('ui.cd7262c4560')} variant="secondary" onPress={() => { setAppealRefId(row.id); setShowAppeal(true); setAppealError(null); setAppealSuccess(false); }} />}
         </View>)}
 
         {appealSuccess ? (
           <Text style={[styles.bodyText, { color: colors.success, fontWeight: '700' }]}>
-            ✓ Đã nhận biên nhận kháng nghị. Mục tiêu xem xét trong 3 ngày làm việc.
-          </Text>
+            {uiCopy('ui.cf7855928f6')}</Text>
         ) : null}
 
 
         {showAppeal ? (
           <View style={styles.appealForm}>
-            <Text style={styles.sectionTitle}>Đơn kháng nghị tới Ban Quản Trị:</Text>
+            <Text style={styles.sectionTitle}>{uiCopy('ui.c6f07a3f6f5')}</Text>
 
-            <Text>Chế tài: {appealRefId}</Text>
+            <Text>{uiCopy('ui.c6650823176')}{" "}{appealRefId}</Text>
+            {/^[0-9a-f-]{36}$/i.test(appealRefId) ? <PrivateAttachments kind="sanction" id={appealRefId} /> : null}
 
             <TextField
-              label="Lý do kháng nghị (tối thiểu 20 ký tự)"
-              placeholder="Lý do bạn không đồng ý với kết luận..."
+              label={uiCopy('ui.c9ee6f0c955')}
+              placeholder={uiCopy('ui.c6f83fd096c')}
               value={appealReason}
               onChangeText={setAppealReason}
             />
 
             <TextField
-              label="Giải trình chi tiết"
-              placeholder="Cung cấp diễn biến thực tế, nguyên nhân khách quan..."
+              label={uiCopy('ui.c8b4ddbf7c1')}
+              placeholder={uiCopy('ui.cf8163d53ff')}
               value={appealExplanation}
               onChangeText={setAppealExplanation}
               multiline
@@ -228,12 +229,12 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
             <View style={styles.row}>
               <Button
-                title="Gửi đơn kháng nghị"
+                title={uiCopy('ui.ca17657ff9d')}
                 loading={appealMutation.isPending}
                 onPress={handleAppealSubmit}
               />
               <Button
-                title="Hủy"
+                title={uiCopy('ui.c74fcd3522b')}
                 variant="secondary"
                 onPress={() => setShowAppeal(false)}
               />

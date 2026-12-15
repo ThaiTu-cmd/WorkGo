@@ -13,6 +13,7 @@ import java.util.UUID;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
+    Optional<User> findByGoogleSubject(String subject);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.userId=:id")
@@ -37,5 +38,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsAnyStatusByUserName(@Param("userName") String userName);
 
     Page<User> findAll(Pageable pageable);
+
+    @Query("select u from User u where lower(u.userName) like concat('%', :query, '%') " +
+            "or lower(u.email) like concat('%', :query, '%') or lower(u.firstName) like concat('%', :query, '%') " +
+            "or lower(u.lastName) like concat('%', :query, '%') or u.phone like concat('%', :query, '%')")
+    Page<User> searchForAdmin(@Param("query") String query, Pageable pageable);
 
 }

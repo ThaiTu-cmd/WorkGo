@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import { useEffect, useRef, useState } from "react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import ScoreReviewHistory, { type ScoreReviewReceipt, scoreReviewLabel } from "../pages/provider/ScoreReviewHistory";
 import { Notice, PageHeader, errorMessage } from "./ui";
+import styles from "./admin.module.css";
 
 type Pending = { providerId: string; score: number; sourceVersion: number; lowScoreSince?: string };
 type Command = { expectedReputationVersion: number; outcome: ScoreReviewReceipt["outcome"]; reason: string; reference: string };
@@ -14,6 +16,10 @@ export default function AdminScoreReviews() {
 }
 
 function Content() {
+  const t = useUiCopy('adminOperations');
+
+  const uiCopy = useUiCopy('ui');
+
   const [rows, setRows] = useState<Pending[]>([]);
   const [selected, setSelected] = useState<Pending | null>(null);
   const [error, setError] = useState("");
@@ -32,7 +38,7 @@ function Content() {
     try {
       const response = await adminApi.pendingScoreReviews();
       if (mounted.current) setRows(response.result);
-    } catch (e) { if (mounted.current) setError(errorMessage(e)); }
+    } catch (e) { if (mounted.current) setError(errorMessage(e, t)); }
     finally { if (mounted.current) setLoading(false); }
   }
   useEffect(() => {
@@ -40,10 +46,10 @@ function Content() {
     let active = true;
     adminApi.pendingScoreReviews().then(response => {
       if (active) setRows(response.result);
-    }).catch(e => { if (active) setError(errorMessage(e)); })
+    }).catch(e => { if (active) setError(errorMessage(e, t)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; mounted.current = false; };
-  }, []);
+  }, [t]);
 
   async function submit() {
     if (!selected || flight.current) return;
@@ -54,34 +60,34 @@ function Content() {
       if (!mounted.current) return;
       setReceipt(response.result); setRetry(null);
       await load();
-    } catch (e) { if (mounted.current) setError(errorMessage(e)); }
+    } catch (e) { if (mounted.current) setError(errorMessage(e, t)); }
     finally { flight.current = false; if (mounted.current) setBusy(false); }
   }
 
-  return <section>
-    <PageHeader title="Xét Provider điểm 0–4" />
-    <p>SUPER_ADMIN độc lập xét hồ sơ. Giữ hạn chế không cấp điểm hoặc quyền nhận việc; cấm Provider không khóa vai trò CLIENT.</p>
+  return <section className={styles.stack}>
+    <PageHeader title={uiCopy('cfe9ed91f58')} />
+    <p>{uiCopy('c188cc979ff')}</p>
     {error && <Notice tone="error">{error}</Notice>}
-    <button disabled={busy || loading} onClick={() => { setError(""); void load(); }}>Tải lại hàng chờ</button>
-    {loading ? <p role="status">Đang tải…</p> : rows.length === 0 ? <p>Không có Provider chờ xét.</p> : <ul>{rows.map(row =>
-      <li key={row.providerId}><button disabled={busy || retry !== null} onClick={() => {
+    <button type="button" className={styles.btn} disabled={busy || loading} onClick={() => { setError(""); void load(); }}>{uiCopy('c1867f0e7e6')}</button>
+    {loading ? <p role="status">{uiCopy('c42d77f3ae5')}</p> : rows.length === 0 ? <p>{uiCopy('c5675fea9ec')}</p> : <ul className={`${styles.card} ${styles.cardPad} ${styles.stack}`}>{rows.map(row =>
+      <li key={row.providerId}><button type="button" className={styles.btn} disabled={busy || retry !== null} onClick={() => {
         setSelected(row); setReceipt(null); setReason(""); setReference(""); setOutcome("KEEP_RESTRICTED"); setError("");
-      }}>{row.providerId} · Điểm {row.score} · Phiên bản {row.sourceVersion}</button></li>
+      }}>{row.providerId} {" "}{uiCopy('c1ad6a550e7')}{" "}{row.score} {" "}{uiCopy('c9a0c5e4e53')}{" "}{row.sourceVersion}</button></li>
     )}</ul>}
-    {selected && <section>
-      <h2>Hồ sơ {selected.providerId}</h2>
-      <p>Điểm {selected.score} · Phiên bản {selected.sourceVersion} · Bắt đầu điểm thấp: {selected.lowScoreSince ? new Date(selected.lowScoreSince).toLocaleString("vi-VN") : "Chưa ghi nhận"}</p>
-      {receipt ? <p role="status">Đã ghi kết luận: {scoreReviewLabel(receipt.outcome)} · Mã {receipt.reviewId}</p> : <form onSubmit={e => { e.preventDefault(); void submit(); }}>
+    {selected && <section className={`${styles.card} ${styles.cardPad} ${styles.stack}`}>
+      <h2>{uiCopy('c7f401d2e38')}{" "}{selected.providerId}</h2>
+      <p>{uiCopy('c19a81d3f2a')}{" "}{selected.score} {" "}{uiCopy('c9a0c5e4e53')}{" "}{selected.sourceVersion} {" "}{uiCopy('cc4c994e939')}{" "}{selected.lowScoreSince ? new Date(selected.lowScoreSince).toLocaleString("vi-VN") : uiCopy('cf7654da3ef')}</p>
+      {receipt ? <p role="status">{uiCopy('c64b38651dc')}{" "}{scoreReviewLabel(receipt.outcome,uiCopy)} {" "}{uiCopy('c5c07b5874e')}{" "}{receipt.reviewId}</p> : <form className={styles.form} onSubmit={e => { e.preventDefault(); void submit(); }}>
         <fieldset disabled={busy || retry !== null}>
-          <label>Kết luận <select value={outcome} onChange={e => setOutcome(e.target.value as Command["outcome"])}>
-            <option value="KEEP_RESTRICTED">Tiếp tục hạn chế nhận việc</option><option value="BAN_PROVIDER">Cấm hoạt động Provider</option>
+          <label className={styles.field}>{uiCopy('c1dfc4db949')}{" "}<select value={outcome} onChange={e => setOutcome(e.target.value as Command["outcome"])}>
+            <option value="KEEP_RESTRICTED">{uiCopy('c391476939f')}</option><option value="BAN_PROVIDER">{uiCopy('ce2e5d491ed')}</option>
           </select></label>
-          <label>Hồ sơ tham chiếu <input required maxLength={200} value={reference} onChange={e => setReference(e.target.value)} /></label>
-          <label>Lý do <textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <label className={styles.field}>{uiCopy('c5d29205550')}{" "}<input required maxLength={200} value={reference} onChange={e => setReference(e.target.value)} /></label>
+          <label className={styles.field}>{uiCopy('c1a51692b34')}{" "}<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
         </fieldset>
-        {retry && <p>Chưa nhận được xác nhận. Thử lại giữ nguyên quyết định để lấy biên nhận; nếu phiên bản đã đổi, tải lại hàng chờ trước khi xét lại.</p>}
-        <button disabled={busy || (!retry && (!reason.trim() || !reference.trim()))}>{busy ? "Đang ghi…" : retry ? "Thử lại cùng quyết định" : "Ghi kết luận"}</button>
-        {retry && <button type="button" disabled={busy} onClick={() => { setRetry(null); setSelected(null); void load(); }}>Đóng hồ sơ và tải lại</button>}
+        {retry && <p>{uiCopy('c1df41a337a')}</p>}
+        <button className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || (!retry && (!reason.trim() || !reference.trim()))}>{busy ? uiCopy('ce2bb716866') : retry ? uiCopy('c55bd45371a') : uiCopy('c49b9e2d686')}</button>
+        {retry && <button type="button" className={styles.btn} disabled={busy} onClick={() => { setRetry(null); setSelected(null); void load(); }}>{uiCopy('c74930d7e8d')}</button>}
       </form>}
       <ScoreReviewHistory providerId={selected.providerId} revision={receipt ? 1 : 0} />
     </section>}

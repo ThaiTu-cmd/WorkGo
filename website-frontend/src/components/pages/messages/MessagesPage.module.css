@@ -445,7 +445,19 @@
   background: var(--wg-surface-alt, rgba(0, 0, 0, 0.06));
   font-size: 0.85rem;
   overflow-wrap: anywhere;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+
+.attachment:disabled { cursor: default; opacity: 0.7; }
+
+.reportMessage { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; border: 0; background: none; color: var(--wg-text-muted, #62646a); cursor: pointer; font-size: 0.75rem; }
+.reportForm { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.reportForm input { flex: 1 1 180px; min-width: 0; padding: 7px; border: 1px solid var(--wg-border, #e4e5e7); border-radius: 7px; }
+.reportForm button { padding: 7px 10px; border: 1px solid var(--wg-border, #e4e5e7); border-radius: 7px; background: var(--wg-surface, #fff); cursor: pointer; }
 
 .bubbleMine .attachment {
   background: rgba(255, 255, 255, 0.2);
@@ -504,6 +516,33 @@
   align-items: flex-end;
   gap: 8px;
 }
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.attachBtn {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--wg-border, #e4e5e7);
+  border-radius: 12px;
+  background: var(--wg-surface, #ffffff);
+  color: var(--wg-text, #222325);
+  cursor: pointer;
+}
+
+.attachBtn:disabled { opacity: 0.5; cursor: default; }
+.attachBtn:focus-visible, .attachment:focus-visible { outline: 2px solid var(--wg-primary, #147a49); }
+.composerError { margin: 0 0 8px; color: var(--wg-danger, #dc2626); font-size: 0.85rem; }
+.closedNotice { margin: 0; padding: 12px 16px; text-align: center; color: var(--wg-text-secondary, #62646a); }
+.loadMoreConversations { margin: 8px; padding: 10px; border: 1px solid var(--wg-border, #e4e5e7); border-radius: 8px; background: var(--wg-surface, #ffffff); color: var(--wg-text, #222325); cursor: pointer; }
 
 .composerInput {
   flex: 1;

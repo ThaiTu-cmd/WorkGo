@@ -45,6 +45,8 @@ app:
 
 payment:
   payout:
+    beneficiary-verify-url: ${PAYOUT_BENEFICIARY_VERIFY_URL:}
+    beneficiary-verify-api-key: ${PAYOUT_BENEFICIARY_VERIFY_API_KEY:}
     verification-secret: ${PAYOUT_VERIFICATION_SECRET:}
     merchant: ${PAYOUT_MERCHANT:}
   expire-minutes: 15

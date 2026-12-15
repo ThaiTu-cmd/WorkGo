@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations , useTranslations as useUiCopy } from 'next-intl';
 import {
   Menu,
   X,
@@ -24,6 +24,8 @@ import LanguageSwitcher from '@/components/common/LanguageSwitcher';
 import NotificationBell from '@/components/common/NotificationBell';
 
 export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) {
+  const uiCopy = useUiCopy('ui');
+
   const t = useTranslations('header');
   const tMisc = useTranslations('misc');
   const [isScrolled, setIsScrolled] = useState(false);
@@ -125,8 +127,8 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
             onClick={handleLogoClick}
           >
             <span className={styles.logoText}>
-              <span className={styles.logoWork}>Work</span>
-              <span className={styles.logoGo}>Go</span>
+              <span className={styles.logoWork}>{uiCopy('c104ab9213e')}</span>
+              <span className={styles.logoGo}>{uiCopy('c6cc8519b91')}</span>
             </span>
           </a>
 
@@ -217,7 +219,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
             type="button"
             className={styles.menuToggle}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle navigation menu"
+            aria-label={uiCopy('c510648371e')}
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={26} /> : <Menu size={26} />}
@@ -254,14 +256,14 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
                 {label}
               </button>
             ))}
-            <a
-              href="#cta"
+            <button
+              type="button"
               className={styles.mobileNavLink}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => { setMobileMenuOpen(false); onNavigate?.('provider-onboarding'); }}
             >
               <Sparkles size={18} aria-hidden="true" />
               {t('becomeProvider')}
-            </a>
+            </button>
 
             {isLoggedIn ? (
               <>

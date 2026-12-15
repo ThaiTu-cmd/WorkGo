@@ -1,8 +1,36 @@
 import { http } from './client';
 import type { RewardQuoteDto, ApiResponse, CancellationBody, CancellationDto, ExecutionDto, OrderAgreementVersion, OrderAmendment, OrderAmendmentDraft, OrderCreationRequest, OrderDelivery, OrderDetailDto, OrderDto, OrderHistoryDto, OrderRevision, OrderRole, Paged } from './types';
 
+export type OrderTimerDto = { orderId: string; timerVersion: number; paused: boolean; resumeAt: string | null;
+  remainingSeconds: number; requiresNewDelivery: boolean; extensionUsed: boolean; extensionReason: string | null };
+export type LatenessDto = { orderId: string; digitalLatenessApplicable: boolean; late: boolean; deadlineAt: string | null;
+  responsibleLateHours: number; projectedPenaltyPoints: number; officialProgressResponded: boolean;
+  progressResponseDueAt: string | null; progressSummary: string | null; verificationOpened: boolean;
+  explanationDueAt: string | null; explanationSubmitted: boolean; explanationText: string | null };
+export type PreviewDto = { id: string; orderId: string; version: number; activeSlot?: number | null; requesterId: string;
+  hostUserId: string; scheduleProposerId: string; status: string; scheduledAt: string; pauseActive: boolean;
+  roomStatus: string; meetingUri?: string | null; spaceName?: string | null; lastError?: string | null };
+export type PreviewDetailDto = { session: PreviewDto; events: { id: string; type: string; actorId?: string; note?: string; occurredAt: string }[] };
+
 // order-service endpoints via gateway (/api/v1/order/**).
 export const orderApi = {
+  listPreviews: (id: string) => http.get<ApiResponse<PreviewDto[]>>(`/order/orders/${id}/previews`),
+  getPreview: (id: string, previewId: string) => http.get<ApiResponse<PreviewDetailDto>>(`/order/orders/${id}/previews/${previewId}`),
+  requestPreview: (id: string, body: { requestKey: string; expectedOrderVersion: number; scheduledAt: string }) => http.post<ApiResponse<PreviewDto>>(`/order/orders/${id}/previews`, body),
+  commandPreview: (id: string, previewId: string, body: { expectedVersion: number; action: string; scheduledAt?: string; note?: string }) => http.post<ApiResponse<PreviewDto>>(`/order/orders/${id}/previews/${previewId}/commands`, body),
+  createPreviewRoom: (id: string, previewId: string, expectedVersion: number) => http.post<ApiResponse<PreviewDto>>(`/order/orders/${id}/previews/${previewId}/room`, { expectedVersion }),
+  reconcilePreviewRoom: (id: string, previewId: string, expectedVersion: number, spaceName: string) => http.post<ApiResponse<PreviewDto>>(`/order/orders/${id}/previews/${previewId}/room/reconcile`, { expectedVersion, spaceName }),
+  startMeetAuthorization: () => http.post<ApiResponse<{ authorizationUrl: string }>>('/order/meet/authorization', {}),
+  completeMeetAuthorization: (state: string, code: string) => http.post<ApiResponse<boolean>>('/order/meet/authorization/complete', { state, code }),
+  disconnectMeetAuthorization: () => http.delete<ApiResponse<boolean>>('/order/meet/authorization'),
+  getTimer: (id: string) => http.get<ApiResponse<OrderTimerDto>>(`/order/orders/${id}/timer`),
+  extendTimer: (id: string, expectedVersion: number, reason: string) =>
+    http.post<ApiResponse<OrderTimerDto>>(`/order/orders/${id}/timer/extension`, { expectedVersion, reason }),
+  getLateness: (id: string) => http.get<ApiResponse<LatenessDto>>(`/order/orders/${id}/lateness`),
+  submitLateProgress: (id: string, body: { progressSummary: string; evidenceRef: string; proposedRemedy: string; proposedRemedyAt: string }) =>
+    http.post<ApiResponse<LatenessDto>>(`/order/orders/${id}/lateness/progress`, body),
+  submitLateExplanation: (id: string, body: { explanationText: string; evidenceRef?: string }) =>
+    http.post<ApiResponse<LatenessDto>>(`/order/orders/${id}/lateness/explanation`, body),
   getRewardQuote: (body:Pick<OrderCreationRequest,'serviceId'|'packageId'|'addonIds'>)=>http.post<ApiResponse<RewardQuoteDto>>('/order/orders/reward-quote',body),
   getAmendmentRewardQuote:(id:string,amendmentId:string)=>http.get<ApiResponse<RewardQuoteDto>>(`/order/orders/${id}/amendments/${amendmentId}/reward-quote`),
   getOrderRewardQuote: (id:string)=>http.get<ApiResponse<RewardQuoteDto>>(`/order/orders/${id}/reward-quote`),

@@ -128,7 +128,6 @@ export default function OrderAgreementPanel({ order, role, onUpdated }) {
         {amendment.oldScope && amendment.newScope && <p className={styles.text}>{amendment.oldScope} → {amendment.newScope}</p>}
         {amendment.oldPrice != null && amendment.newPrice != null && <p className={styles.note}>{price(amendment.oldPrice)} → {price(amendment.newPrice)}</p>}
         {amendment.oldDurationDays != null && amendment.newDurationDays != null && <p className={styles.note}>{t('days', { p0: amendment.oldDurationDays })} → {t('days', { p0: amendment.newDurationDays })}</p>}
-        {amendment.newScope && <p className={styles.text}>{amendment.newScope}</p>}
         {amendment.newPrice != null && <p className={styles.note}>{t('price', { p0: price(amendment.newPrice) })}</p>}
         {amendment.newDurationDays != null && <p className={styles.note}>{t('days', { p0: amendment.newDurationDays })}</p>}
         {pending && <div className={styles.versionHead}>

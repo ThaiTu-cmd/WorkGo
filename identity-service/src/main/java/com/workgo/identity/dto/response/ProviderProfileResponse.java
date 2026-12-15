@@ -23,6 +23,15 @@ public class ProviderProfileResponse {
     String businessName;
 
     String bio;
+    String headline;
+    String coverUrl;
+    String avatarUrl;
+    String serviceArea;
+    Integer yearsOfExperience;
+    String languages;
+    String workingHours;
+    String certificationsJson;
+    boolean isFinanciallyRestricted;
 
     VerificationStatus verificationStatus;
 

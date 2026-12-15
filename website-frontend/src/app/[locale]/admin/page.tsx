@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { BadgeCheck, FileCheck2, Hourglass, Users, type LucideIcon } from "lucide-react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { canAccessAdminPath } from "@/components/admin/adminPolicy";
@@ -10,13 +11,15 @@ import { adminHref } from "@/components/admin/adminNav";
 import { Notice, PageHeader, errorMessage } from "@/components/admin/ui";
 import styles from "@/components/admin/admin.module.css";
 
-type Stat = { key: string; label: string; hint: string; icon: LucideIcon; path: string; status?: string; load: () => Promise<{ result?: { totalElements?: number } }> };
+type Stat = { key: string; icon: LucideIcon; path: string; status?: string; load: () => Promise<{ result?: { totalElements?: number } }> };
 
 const STATS: Stat[] = [
+  { key: "inputSupport",  icon: Hourglass,
+    path: "order-support", load: () => adminApi.listInputSupport(0) },
+  { key: "revisionSupport",  icon: FileCheck2,
+    path: "order-support", load: () => adminApi.listRevisionSupport(0) },
   {
     key: "pendingProviders",
-    label: "Provider chờ duyệt",
-    hint: "Hồ sơ đăng ký mới",
     icon: Hourglass,
     path: "providers",
     status: "PENDING",
@@ -24,8 +27,6 @@ const STATS: Stat[] = [
   },
   {
     key: "verifiedProviders",
-    label: "Provider đã duyệt",
-    hint: "Đang có quyền PROVIDER",
     icon: BadgeCheck,
     path: "providers",
     status: "VERIFIED",
@@ -33,16 +34,12 @@ const STATS: Stat[] = [
   },
   {
     key: "pendingDocs",
-    label: "Giấy tờ chờ duyệt",
-    hint: "Hồ sơ xác minh",
     icon: FileCheck2,
     path: "verifications",
     load: () => adminApi.listVerifications({ status: "PENDING", size: 1 }),
   },
   {
     key: "users",
-    label: "Người dùng",
-    hint: "Tổng số tài khoản",
     icon: Users,
     path: "users",
     load: () => adminApi.listUsers({ size: 1 }),
@@ -50,6 +47,9 @@ const STATS: Stat[] = [
 ];
 
 export default function AdminDashboardPage() {
+  const uiCopy = useUiCopy('ui');
+
+  const t = useTranslations("adminOperations");
   const token = useAuthToken();
   const stats = useMemo(() => STATS.filter(item => canAccessAdminPath(token, item.path)), [token]);
   const { locale = "vi" } = useParams<{ locale: string }>() ?? {};
@@ -66,37 +66,37 @@ export default function AdminDashboardPage() {
       });
       setValues(next);
       const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-      setError(failed ? errorMessage(failed.reason) : null);
+      setError(failed ? errorMessage(failed.reason, t) : null);
     });
     return () => {
       alive = false;
     };
-  }, [stats]);
+  }, [stats, t]);
 
   return (
     <>
-      <PageHeader title="Tổng quan" sub="Tình hình hệ thống WorkGo." />
-      {error && <Notice tone="error">Một số số liệu không tải được: {error}</Notice>}
+      <PageHeader title={uiCopy('c120adc28a8')} sub={uiCopy('c5346e137db')} />
+      {error && <Notice tone="error">{uiCopy('c185aceca85')}{" "}{error}</Notice>}
       <div className={styles.stats}>
         {stats.map((s) => {
           const v = values[s.key];
           return (
             <Link key={s.key} href={`${adminHref(locale, s.path)}${s.status ? `?status=${s.status}` : ""}`} className={`${styles.card} ${styles.stat}`}>
               <span className={styles.statLabel}>
-                <s.icon size={16} aria-hidden="true" /> {s.label}
+                <s.icon size={16} aria-hidden="true" /> {t(s.key + "Stat")}
               </span>
               <span className={styles.statValue}>{v === undefined ? "…" : v === null ? "—" : v}</span>
-              <span className={styles.statHint}>{s.hint}</span>
+              <span className={styles.statHint}>{t(s.key + "Hint")}</span>
             </Link>
           );
         })}
       </div>
       <div className={`${styles.card} ${styles.cardPad}`}>
-        <h2 className={styles.dialogTitle}>Quy trình duyệt Provider</h2>
+        <h2 className={styles.dialogTitle}>{uiCopy('c0bd9e52ccd')}</h2>
         <ol className={styles.dialogBody} style={{ paddingLeft: 18, listStyle: "decimal" }}>
-          <li>Người dùng gửi hồ sơ ở mục &quot;Làm Provider&quot; → hồ sơ ở trạng thái Chờ duyệt.</li>
-          <li>Admin kiểm tra giấy tờ xác minh (nếu có) và duyệt hồ sơ ở mục Quản lý Provider.</li>
-          <li>Khi hồ sơ được duyệt, tài khoản được cấp quyền PROVIDER; người dùng cần đăng nhập lại.</li>
+          <li>{uiCopy('c3d56566fd5')}</li>
+          <li>{uiCopy('c4c1a75c2eb')}</li>
+          <li>{uiCopy('c197806b5f5')}</li>
         </ol>
       </div>
     </>

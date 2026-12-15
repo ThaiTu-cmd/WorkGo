@@ -13,6 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: 'automatic',
   android: {
     package: 'com.workgo.app',
+    ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     versionCode: 1,
     adaptiveIcon: {
       backgroundColor: '#1dbf73',
@@ -38,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-secure-store',
+    ...(process.env.EXPO_PUBLIC_ENABLE_FCM === 'true' ? ['expo-notifications'] : []),
     [
       'expo-image-picker',
       {

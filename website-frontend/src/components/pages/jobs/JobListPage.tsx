@@ -2,11 +2,11 @@
 
 // Chế độ Thử Nghiệm Sàn Việc Làm
 // Sàn Việc Làm - Server-side search, filtering, and pagination
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useState } from "react";
 import { BriefcaseBusiness, AlertCircle, RefreshCw, Eye } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
-import { jobApi, catalogApi } from "../../shell/backend";
+import { jobApi, catalogApi, hasRole, useAuthToken } from "../../shell/backend";
 import { JOB_TYPES, type JobSummary, type JobType } from "./types";
 import styles from "./JobListPage.module.css";
 
@@ -32,7 +32,14 @@ interface CategoryOption {
 export default function JobListPage({
   onNavigate
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const lifecycle = useTranslations("jobLifecycle");
+  const token = useAuthToken();
+  const [mode, setMode] = useState<"all" | "mine" | "applied">("all");
+  const [applications, setApplications] = useState<Array<{ applicationId: string; jobId: string; status: string }>>([]);
+  const clientTr = useTranslations('clientPublicProfile');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -83,17 +90,26 @@ export default function JobListPage({
 
     const fetchJobs = async () => {
       try {
-        const res = (await jobApi.searchJobs({
+        const res = (await (mode === "applied" ? jobApi.getMyApplications({ page, size: PAGE_SIZE })
+          : mode === "mine" ? jobApi.getMyJobs({ page, size: PAGE_SIZE, sort: sortOrder }) : jobApi.searchJobs({
           keyword: debounced || undefined,
           executionType: typeFilter !== "ALL" ? typeFilter : undefined,
           categoryId: categoryFilter !== "ALL" ? categoryFilter : undefined,
           page,
           size: PAGE_SIZE,
           sort: sortOrder,
-        })) as { result?: { data?: unknown[]; totalPages?: number; totalElements?: number; currentPage?: number } };
+        }))) as { result?: { data?: unknown[]; totalPages?: number; totalElements?: number; currentPage?: number } };
 
         if (cancelled) return;
         const pageResult = res?.result;
+        if (mode === "applied") {
+          setApplications((pageResult?.data ?? []) as Array<{ applicationId: string; jobId: string; status: string }>);
+          setJobs([]);
+          setTotalPages(Math.max(1, Number(pageResult?.totalPages ?? 1)));
+          setTotalElements(Number(pageResult?.totalElements ?? 0));
+          setError(null);
+          return;
+        }
         const apiList = (pageResult?.data || (Array.isArray(pageResult) ? pageResult : [])) as Array<{
           jobId: string;
           clientId?: string;
@@ -133,7 +149,7 @@ export default function JobListPage({
         setError(null);
       } catch {
         if (!cancelled) {
-          setError("Không thể kết nối đến máy chủ việc làm (job-service). Vui lòng thử lại sau.");
+          setError(uiCopy('cb973d3a1ff'));
           setJobs([]);
         }
       } finally {
@@ -146,7 +162,7 @@ export default function JobListPage({
     return () => {
       cancelled = true;
     };
-  }, [debounced, typeFilter, categoryFilter, page, sortOrder, tr, reloadKey]);
+  }, [debounced, typeFilter, categoryFilter, page, sortOrder, tr, reloadKey, mode, uiCopy]);
 
   return (
     <main className={styles.wrap}>
@@ -163,22 +179,14 @@ export default function JobListPage({
         </button>
       </div>
 
-      <div
-        style={{
-          padding: "10px 14px",
-          backgroundColor: "#fef3c7",
-          border: "1px solid #fde68a",
-          borderRadius: "8px",
-          color: "#92400e",
-          fontSize: "0.85rem",
-          marginBottom: "16px",
-          fontWeight: 500,
-        }}
-      >
-        {tr("m1164")}
+      <div className={styles.chips} role="tablist" aria-label={lifecycle("all")}>
+        {(["all", "mine", "applied"] as const).filter(value => value === "all" || value === "mine" && hasRole(token, "CLIENT") || value === "applied" && hasRole(token, "PROVIDER")).map(value =>
+          <button type="button" role="tab" key={value} aria-selected={mode === value}
+            className={mode === value ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => { setMode(value); setPage(0); setLoading(true); }}>{lifecycle(value)}</button>)}
       </div>
 
-      <div className={styles.toolbar}>
+      {mode === "all" && <div className={styles.toolbar}>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "100%" }}>
           <input
             type="search"
@@ -197,7 +205,7 @@ export default function JobListPage({
                 setCategoryFilter(e.target.value);
                 setPage(0);
               }}
-              aria-label="Lọc theo danh mục"
+              aria-label={uiCopy('ceac0441755')}
               style={{
                 minHeight: "44px",
                 border: "1px solid var(--wg-border)",
@@ -207,7 +215,7 @@ export default function JobListPage({
                 fontSize: "0.95rem"
               }}
             >
-              <option value="ALL">Tất cả ngành nghề</option>
+              <option value="ALL">{uiCopy('c58a7793ff9')}</option>
               {categories.map(c => (
                 <option key={c.categoryId} value={c.categoryId}>
                   {c.name}
@@ -222,7 +230,7 @@ export default function JobListPage({
               setSortOrder(e.target.value);
               setPage(0);
             }}
-            aria-label="Sắp xếp"
+            aria-label={uiCopy('c4dc94c5363')}
             style={{
               minHeight: "44px",
               border: "1px solid var(--wg-border)",
@@ -232,10 +240,10 @@ export default function JobListPage({
               fontSize: "0.95rem"
             }}
           >
-            <option value="createdAt,desc">Mới nhất</option>
-            <option value="createdAt,asc">Cũ nhất</option>
-            <option value="budgetMin,desc">Ngân sách cao nhất</option>
-            <option value="budgetMin,asc">Ngân sách thấp nhất</option>
+            <option value="createdAt,desc">{uiCopy('ce488c790f2')}</option>
+            <option value="createdAt,asc">{uiCopy('c61facdb4fe')}</option>
+            <option value="budgetMin,desc">{uiCopy('ca419bb76c2')}</option>
+            <option value="budgetMin,asc">{uiCopy('ce8fbd12ae6')}</option>
           </select>
         </div>
 
@@ -255,7 +263,7 @@ export default function JobListPage({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {loading ? (
         <div className={styles.grid} aria-busy="true" aria-label={tr("m1161")}>
@@ -284,16 +292,21 @@ export default function JobListPage({
             onClick={() => setReloadKey(k => k + 1)}
             style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
           >
-            <RefreshCw size={16} /> Thử lại
-          </button>
+            <RefreshCw size={16} /> {" "}{uiCopy('cc58d068c7e')}</button>
         </div>
-      ) : jobs.length === 0 ? (
+      ) : mode === "applied" ? <>
+        {applications.length === 0 ? <p className={styles.empty}>{tr("m1166")}</p> :
+          <ul className={styles.grid}>{applications.map(application => <li className={styles.card} key={application.applicationId}>
+            <p className={styles.jobTitle}>{application.jobId}</p><p>{application.status}</p>
+            <button type="button" className={styles.ghost} onClick={() => onNavigate("job-detail", { jobId: application.jobId })}>{lifecycle("back")}</button>
+          </li>)}</ul>}
+        <div className={styles.pager}><button disabled={page <= 0} onClick={() => setPage(v => v - 1)}>{tr("m426")}</button><span>{page + 1}/{totalPages}</span><button disabled={page + 1 >= totalPages} onClick={() => setPage(v => v + 1)}>{tr("m427")}</button></div>
+      </> : jobs.length === 0 ? (
         <p className={styles.empty}>{tr("m1166")}</p>
       ) : (
         <>
           <div style={{ marginTop: "12px", color: "var(--wg-text-secondary)", fontSize: "0.88rem" }}>
-            Tìm thấy {totalElements} công việc phù hợp
-          </div>
+            {uiCopy('c4dbb7732b7')}{" "}{totalElements} {" "}{uiCopy('c522384761e')}</div>
 
           <ul className={styles.grid}>
             {jobs.map(j => (
@@ -308,19 +321,19 @@ export default function JobListPage({
                     background: j.status === "OPEN" ? "#dcfce7" : "#f1f5f9",
                     color: j.status === "OPEN" ? "#166534" : "#64748b"
                   }}>
-                    {j.status === "OPEN" ? "Đang nhận đề xuất" : j.status}
+                    {j.status === "OPEN" ? uiCopy('c042008c929') : j.status}
                   </span>
                 </div>
                 <p className={styles.jobTitle}>{j.title}</p>
                 <p className={styles.desc}>{j.description}</p>
                 <p className={styles.budget}>{formatBudget(j.budgetMin, j.budgetMax)}</p>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.82rem", color: "var(--wg-text-muted)" }}>
-                  <span>{j.clientName} • {j.createdAt}</span>
-                  <span>{j.applicationCount} đề xuất</span>
+                  <span>{j.clientName} • {j.createdAt} {j.clientId ? <button type="button" className={styles.ghost} onClick={() => onNavigate('client-profile', { userId: j.clientId })}>{clientTr('view')}</button> : null}</span>
+                  <span>{j.applicationCount} {" "}{uiCopy('c555e43e064')}</span>
                 </div>
                 {j.deadlineAt && (
                   <div style={{ fontSize: "0.78rem", color: "#b45309" }}>
-                    Hạn: {j.deadlineAt}
+                    {uiCopy('c5316a04be8')}{" "}{j.deadlineAt}
                   </div>
                 )}
                 <div style={{ display: "flex", gap: "8px", marginTop: "auto" }}>
@@ -328,19 +341,19 @@ export default function JobListPage({
                     type="button"
                     className={styles.ghost}
                     style={{ flex: 1 }}
-                    onClick={() => onNavigate("submit-proposal", { jobId: j.jobId })}
+                    onClick={() => onNavigate("job-detail", { jobId: j.jobId })}
                   >
-                    {tr("m1167")}
+                    {lifecycle("description")}
                   </button>
-                  <button
+                  {mode === "mine" && <button
                     type="button"
                     className={styles.ghost}
                     style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
-                    title="Xem đề xuất công việc"
+                    title={uiCopy('c53d1486003')}
                     onClick={() => onNavigate("proposal-review", { jobId: j.jobId })}
                   >
                     <Eye size={16} />
-                  </button>
+                  </button>}
                 </div>
               </li>
             ))}
@@ -356,7 +369,7 @@ export default function JobListPage({
               {tr("m426")}
             </button>
             <span className={styles.pageInfo}>
-              Trang {page + 1}/{totalPages}
+              {uiCopy('cebbda8118f')}{" "}{page + 1}/{totalPages}
             </span>
             <button
               type="button"
@@ -364,8 +377,7 @@ export default function JobListPage({
               disabled={page + 1 >= totalPages}
               onClick={() => setPage(p => p + 1)}
             >
-              Sau
-            </button>
+              {uiCopy('c6f2ec8d670')}</button>
           </div>
         </>
       )}

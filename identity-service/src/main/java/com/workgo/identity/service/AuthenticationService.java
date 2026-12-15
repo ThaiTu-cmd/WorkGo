@@ -34,7 +34,7 @@ public class AuthenticationService {
         if (identifier.isEmpty()) throw new AppException(ErrorCode.USERNAME_INVALID);
         User user = userRepository.findByIdentifierIgnoreCase(identifier)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
-        if (request.getPassword() == null || user.getStatus() != UserStatus.ACTIVE
+        if (request.getPassword() == null || request.getPassword().getBytes(StandardCharsets.UTF_8).length>72 || user.getStatus() != UserStatus.ACTIVE
                 || !new BCryptPasswordEncoder(10).matches(request.getPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
@@ -107,6 +107,12 @@ public class AuthenticationService {
         jwt.sign(new MACSigner(SIGNER_KEY.getBytes(StandardCharsets.UTF_8)));
         return AuthenticationResponse.builder().token(jwt.serialize()).authenticated(true).expiresAt(expires)
                 .refreshToken(grant.refreshToken()).build();
+    }
+    @Transactional(rollbackFor=Exception.class)
+    public AuthenticationResponse authenticateGoogleUser(UUID id) throws JOSEException {
+        var user=userRepository.lockActiveById(id).orElseThrow(AuthenticationService::invalid);
+        if(user.getGoogleSubject()==null || user.getEmailVerifiedAt()==null)throw invalid();
+        return response(refreshSessions.start(user));
     }
     private static AppException invalid() { return new AppException(ErrorCode.UNAUTHENTICATED); }
 }

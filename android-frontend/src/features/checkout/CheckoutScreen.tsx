@@ -8,6 +8,7 @@ import { pageItems, toAddress } from '@/api/adapters';
 import { availabilityApi } from '@/api/availabilityApi';
 import { errorMessage, orderErrorMessage } from '@/api/errors';
 import { orderApi } from '@/api/orderApi';
+import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
 import type { AddressDto, BookingSlotDto, OrderCreationRequest, OrderPaymentMethod } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
@@ -21,9 +22,11 @@ import { useSingleFlight } from '@/lib/useSingleFlight';
 import { Button, Card, ErrorState, font, makeStyles, OptionRow, Screen, SkeletonList, spacing } from '@/ui';
 
 import { estimateTotal, validateCheckout } from './checkout';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 export function CheckoutScreen() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const signedIn = useRequireAuth();
@@ -45,6 +48,8 @@ export function CheckoutScreen() {
 
   const quote=useQuery({queryKey:['rewardQuote',params.serviceId,packageId,addonIds],enabled:signedIn&&Boolean(packageId),retry:false,
     queryFn:async()=>(await orderApi.getRewardQuote({serviceId:params.serviceId,packageId:packageId!,addonIds})).result});
+  const feePolicy = useQuery({ queryKey: ['currentFeePolicy'], enabled: signedIn, retry: false,
+    queryFn: async () => (await paymentApi.getCurrentFeePolicy()).result });
 
   const slots = useQuery({
     queryKey: qk.slots(params.serviceId),
@@ -62,7 +67,7 @@ export function CheckoutScreen() {
     mutationFn: (body: OrderCreationRequest) => {
       const base=JSON.stringify(body);
       if(attempt?.base===base)return orderApi.createOrder(JSON.parse(attempt.payload),attempt.key);
-      const q=quote.data;if(!q?.reference||Date.parse(q.expiresAt)<=Date.now())throw new Error('Quote chưa sẵn sàng hoặc hết hạn; hãy làm mới.');
+      const q=quote.data;if(!q?.reference||Date.parse(q.expiresAt)<=Date.now())throw new Error(uiCopy('ui.c267bed631a'));
       const outgoing={...body,rewardQuoteRef:q.reference};
       const next={base,payload:JSON.stringify(outgoing),key:newIdempotencyKey()};setAttempt(next);
       return orderApi.createOrder(outgoing,next.key);
@@ -180,9 +185,12 @@ export function CheckoutScreen() {
           </Text>
         </View>
         <Text style={styles.note}>{t(onsite && paymentMethod === 'CASH' ? 'checkoutScreen.cash_price_note' : 'checkoutScreen.gia_cuoi_cung_do_he')}</Text>
+        <Text style={styles.note}>{feePolicy.data
+          ? t('checkoutScreen.cancellationPolicy', { p0: feePolicy.data.cancellationFeeRate * 100, p1: formatVnd(feePolicy.data.cancellationFeeCap) })
+          : t('checkoutScreen.policyUnavailable')}</Text>
       </Card>
 
-      <Card><Text style={styles.section}>Thưởng dự kiến</Text>{quote.data?<Text>{quote.data.points} điểm · Còn cap cặp {quote.data.remainingPairCap}, Provider {quote.data.remainingProviderCap} · Model {quote.data.modelVersion}. Chỉ ghi thưởng khi hoàn tất đủ điều kiện.</Text>:<Text>{quote.error?.message??'Đang lấy quote từ server…'}</Text>}<Button title="Làm mới quote" variant="secondary" onPress={()=>void quote.refetch()}/></Card>
+      <Card><Text style={styles.section}>{uiCopy('ui.c7ce5c0f3ef')}</Text>{quote.data?<Text>{quote.data.points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{quote.data.remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{quote.data.remainingProviderCap} {" "}{uiCopy('ui.c326356ed95')}{" "}{quote.data.modelVersion}{uiCopy('ui.c1c679ce97d')}</Text>:<Text>{quote.error?.message??uiCopy('ui.cd04f69265c')}</Text>}<Button title={uiCopy('ui.cd4a9b96fba')} variant="secondary" onPress={()=>void quote.refetch()}/></Card>
       {!check.ok ? <Text style={styles.error}>{check.error}</Text> : null}
       {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
       <Button

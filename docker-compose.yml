@@ -19,8 +19,8 @@ x-app-env: &app-env
   JOB_SERVICE_URL: http://job-service:8085/job
   COMMUNICATION_SERVICE_URL: http://communication-service:8086/communication
   TRUST_SERVICE_URL: http://trust-service:8087/trust
-  JOB_PROPOSAL_ACCEPT_ENABLED: 'false'
-  TRUST_DECISION_EXECUTION_ENABLED: 'false'
+  JOB_PROPOSAL_ACCEPT_ENABLED: ${JOB_PROPOSAL_ACCEPT_ENABLED:-false}
+  TRUST_DECISION_EXECUTION_ENABLED: ${TRUST_DECISION_EXECUTION_ENABLED:-false}
 
 x-app: &app
   restart: unless-stopped
@@ -257,6 +257,18 @@ services:
     environment:
       <<: *app-env
       IDENTITY_PORT: '8081'
+      AUTH_EMAIL_ENABLED: ${AUTH_EMAIL_ENABLED:-false}
+      AUTH_EMAIL_SECRET: ${AUTH_EMAIL_SECRET:-}
+      AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      AUTH_WEB_ORIGIN: ${AUTH_WEB_ORIGIN:-}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-identity:5432/${IDENTITY_DB:-identity_db}
       ADMIN_BOOTSTRAP_ENABLED: ${ADMIN_BOOTSTRAP_ENABLED:-true}
       ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-localroot}
@@ -344,6 +356,10 @@ services:
     environment:
       <<: *app-env
       PAYMENT_PORT: '8084'
+      PAYOUT_MERCHANT: ${PAYOUT_MERCHANT:-}
+      PAYOUT_VERIFICATION_SECRET: ${PAYOUT_VERIFICATION_SECRET:-}
+      PAYOUT_BENEFICIARY_VERIFY_URL: ${PAYOUT_BENEFICIARY_VERIFY_URL:-}
+      PAYOUT_BENEFICIARY_VERIFY_API_KEY: ${PAYOUT_BENEFICIARY_VERIFY_API_KEY:-}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-payment:5432/${PAYMENT_DB:-payment_db}
       PAYMENT_PUBLIC_URL: ${PAYMENT_PUBLIC_URL:-http://localhost:8888/api/v1/payment}
       PAYMENT_RESULT_URL: ${PAYMENT_RESULT_URL:-http://localhost:3000/vi/payment/result}
@@ -411,6 +427,7 @@ services:
       COMMUNICATION_WS_ALLOWED_ORIGINS: ${COMMUNICATION_WS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       COMMUNICATION_STORAGE_DIR: /data/files
       COMMUNICATION_STORAGE_SIGNING_KEY: ${COMMUNICATION_STORAGE_SIGNING_KEY:-workgo-local-communication-storage-key-change-before-deploy}
+      COMMUNICATION_STORAGE_PUBLIC_BASE_URL: /api/v1/communication
     volumes:
       - communication_files:/data
     depends_on:

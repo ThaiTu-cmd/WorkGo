@@ -1,10 +1,13 @@
-import { useTranslations } from "next-intl";
-import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Loader2, Upload } from 'lucide-react';
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
 import OrderStatusBadge from '../OrderDashboard/components/OrderStatusBadge';
 import { orderApi, orderErrorMessage } from '../../api/orderApi';
+import { paymentApi } from '../../api/paymentApi';
+import { getCancelPolicy } from './cancelPolicy';
 import styles from './OrderCancelPage.module.css';
 import { orderLabel } from '../../utils/orderNumber';
+import PrivateAttachments from '@/components/common/PrivateAttachments';
 const NOTE_MIN = 20;
 const NOTE_MAX = 500;
 // `label` is a key of the "misc" dictionary, translated with tr() at render.
@@ -44,44 +47,7 @@ const REASONS = {
 };
 const formatPrice = num => new Intl.NumberFormat('vi-VN').format(num || 0) + ' ₫';
 
-// What cancelling means for this order/role. null → cancelling is not allowed
-// (order-service ErrorCode.ORDER_CANCEL_NOT_ALLOWED).
-export function getCancelPolicy(order, role) {
-  if (!order) return null;
-  const status = order.orderStatus;
-  if (role === 'PROVIDER') {
-    return status === 'CONFIRMED' || status === 'IN_PROGRESS' ? {
-      mode: 'request',
-      paid: order.totalAmount,
-      deducted: 0,
-      refund: order.totalAmount
-    } : null;
-  }
-  if (status === 'PENDING_PAYMENT') return {
-    mode: 'immediate',
-    paid: 0,
-    deducted: 0,
-    refund: 0
-  };
-  if (status === 'CONFIRMED') {
-    return {
-      mode: 'request',
-      paid: order.totalAmount,
-      deducted: 0,
-      refund: order.totalAmount
-    };
-  }
-  if (status === 'IN_PROGRESS') {
-    if (order.cancelRequest) return null;
-    return {
-      mode: 'request',
-      paid: order.totalAmount,
-      deducted: order.platformFee,
-      refund: order.subtotal
-    };
-  }
-  return null;
-}
+export { getCancelPolicy } from './cancelPolicy';
 export default function OrderCancelPage({
   order,
   role = 'CLIENT',
@@ -89,8 +55,20 @@ export default function OrderCancelPage({
   onSubmit,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
-  const policy = useMemo(() => getCancelPolicy(order, role), [order, role]);
+  const cancelTr = useTranslations('cancelFee');
+  const [feePolicy, setFeePolicy] = useState(null);
+  useEffect(() => {
+    if (role !== 'CLIENT' || order?.orderStatus !== 'IN_PROGRESS') return undefined;
+    let active = true;
+    paymentApi.getCurrentFeePolicy().then(response => {
+      if (active) setFeePolicy(response?.result ?? null);
+    }).catch(() => { if (active) setFeePolicy(null); });
+    return () => { active = false; };
+  }, [role, order?.orderStatus]);
+  const policy = useMemo(() => getCancelPolicy(order, role, feePolicy), [order, role, feePolicy]);
   const reasons = REASONS[role] || REASONS.CLIENT;
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
@@ -146,7 +124,7 @@ export default function OrderCancelPage({
       setIsSubmitting(false);
     }
   };
-  const breadcrumb = <nav className={styles.breadcrumbNav} aria-label="Breadcrumb">
+  const breadcrumb = <nav className={styles.breadcrumbNav} aria-label={uiCopy('c2bd873d6c7')}>
       <button type="button" className={styles.backBtn} onClick={onBack}>
         <ArrowLeft size={16} />{tr("m49")}</button>
       <span className={styles.sep}>/</span>
@@ -187,6 +165,7 @@ export default function OrderCancelPage({
       {breadcrumb}
       <h1 className={styles.pageTitle}>{title}</h1>
       <p className={styles.pageSubtitle}>{subtitle}</p>
+      <PrivateAttachments kind="cancellation" id={order.orderId} canUpload={!['CANCELLED','COMPLETED'].includes(order.orderStatus)} />
 
       <div className={styles.cancelGrid}>
         {/* ===== Form ===== */}
@@ -215,15 +194,6 @@ export default function OrderCancelPage({
               </span>
             </div>
           </div>
-
-          {isRequest && <div className={styles.field}>
-              <span className={styles.fieldLabel}>{tr("m663")}</span>
-              <label className={styles.upload}>
-                <input type="file" multiple accept="image/*,.pdf" className={styles.uploadInput} />
-                <Upload size={22} />
-                <span>{tr("m664")}<strong>{tr("m665")}</strong>{tr("m666")}</span>
-              </label>
-            </div>}
 
           <label className={styles.confirm}>
             <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
@@ -280,10 +250,11 @@ export default function OrderCancelPage({
                       <dt>{tr("m671")}</dt>
                       <dd>−{formatPrice(policy.deducted)}</dd>
                     </div>}
-                  <div className={styles.refundTotal}>
+                  {policy.refund == null && <p className={styles.refundNote}>{cancelTr('unavailable')}</p>}
+                  {policy.refund != null && <div className={styles.refundTotal}>
                     <dt>{isRequest ? tr("m652") : tr("m653")}</dt>
                     <dd>{formatPrice(policy.refund)}</dd>
-                  </div>
+                  </div>}
                 </dl>
                 {isRequest && <p className={styles.refundNote}>{tr("m673")}</p>}
               </>}

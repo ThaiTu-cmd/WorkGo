@@ -23,6 +23,7 @@ function Inbox({ className }: { className: string }) {
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [toast, setToast] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const version = useRef(0);
@@ -39,12 +40,21 @@ function Inbox({ className }: { className: string }) {
   }, []);
   useEffect(() => {
     alive.current = true;
-    const refresh = () => { void load(); };
+    const refresh = (event?: Event) => {
+      const item = (event as CustomEvent<NotificationItem> | undefined)?.detail;
+      if (item?.title && item?.id) setToast(item.title);
+      void load();
+    };
     queueMicrotask(refresh);
     const timer = setInterval(refresh, 30000);
     window.addEventListener("workgo-notification", refresh);
     return () => { alive.current = false; clearInterval(timer); window.removeEventListener("workgo-notification", refresh); };
   }, [load]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
@@ -71,6 +81,7 @@ function Inbox({ className }: { className: string }) {
   };
   return (
     <div className={`${styles.root} ${className}`} ref={root}>
+      {toast && <div role="status" className={styles.errorBox}>{toast}</div>}
       <button
         type="button"
         className={styles.bellBtn}
@@ -100,6 +111,9 @@ function Inbox({ className }: { className: string }) {
               <span>{t("readAll")}</span>
             </button>
           </div>
+          <button type="button" className={styles.readAllBtn} onClick={() => {
+            window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: { page: "notifications" } })); setOpen(false);
+          }}>{t("viewAll")}</button>
           {error && (
             <div className={styles.errorBox} role="alert">
               <span>{t("error")}</span>

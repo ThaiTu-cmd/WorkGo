@@ -87,13 +87,15 @@ public class ProviderProfileService {
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
-            VerificationStatus status, int page, int size) {
+              VerificationStatus status, int page, int size, String query) {
 
         Sort sort = Sort.by("joinedAt").descending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = providerProfileRepository.findAllByVerificationStatus(status, pageable);
+          String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+          var pageData = term.isEmpty() ? providerProfileRepository.findAllByVerificationStatus(status, pageable)
+                  : providerProfileRepository.searchForAdmin(status, term, pageable);
 
         return PageResponse.<ProviderProfileResponse>builder()
                 .currentPage(page)
@@ -108,6 +110,15 @@ public class ProviderProfileService {
 
 
     public ProviderProfileResponse updateMyProviderProfile(ProviderProfileUpdateRequest request) {
+        if (request == null || request.getHeadline() != null && request.getHeadline().length() > 160
+                || request.getBio() != null && request.getBio().length() > 5000
+                || request.getServiceArea() != null && request.getServiceArea().length() > 255
+                || request.getLanguages() != null && request.getLanguages().length() > 255
+                || request.getWorkingHours() != null && request.getWorkingHours().length() > 255
+                || request.getCertificationsJson() != null && request.getCertificationsJson().length() > 10000
+                || request.getYearsOfExperience() != null && (request.getYearsOfExperience() < 0 || request.getYearsOfExperience() > 80)
+                || request.getCoverUrl() != null && request.getCoverUrl().strip().toLowerCase(java.util.Locale.ROOT).startsWith("data:"))
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
         User user = attributeUtil.getCurrentUser();
 
         ProviderProfile providerProfile = providerProfileRepository

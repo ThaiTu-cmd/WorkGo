@@ -1,6 +1,6 @@
 // Seam between feature pages and the marketplace API layer: pages
 // import backend access from here, never from marketplace/ directly.
-export { authApi, splitFullName, joinFullName } from "@/marketplace/api/authApi";
+export { authApi, splitFullName, joinFullName, identityMediaUrl } from "@/marketplace/api/authApi";
 export { addressApi } from "@/marketplace/api/addressApi";
 export { providerApi } from "@/marketplace/api/providerApi";
 export { verificationApi } from "@/marketplace/api/verificationApi";

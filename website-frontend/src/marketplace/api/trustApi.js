@@ -26,6 +26,11 @@ function reputationLedger(response, providerId, requestedPage) {
 
 // trust-service endpoints via gateway (/api/v1/trust/**).
 export const trustApi = {
+  getOnsiteIncident: (orderId) => axiosClient.get(`/trust/disputes/orders/${encodeURIComponent(orderId)}/onsite-incident`),
+  recordOnsiteContact: (body) => axiosClient.post('/trust/disputes/onsite/contacts', body),
+  proposeOnsiteReschedule: (body) => axiosClient.post('/trust/disputes/onsite/reschedule/propose', body),
+  confirmOnsiteReschedule: (body) => axiosClient.post('/trust/disputes/onsite/reschedule/confirm', body),
+  reportOnsiteIncident: (body) => axiosClient.post('/trust/disputes/onsite/incidents', body),
   // Reviews
   submitReview: (body) => axiosClient.post('/trust/reviews', body),
 
@@ -63,6 +68,8 @@ export const trustApi = {
 
   // Reports
   submitReport: (body) => axiosClient.post('/trust/reports', body),
+  getMyReports: ({ page = 0, size = 50 } = {}) =>
+    axiosClient.get('/trust/reports/my-reports', { params: { page, size } }),
   // Evidence & Appeals
   supplementEvidence: async (disputeId, file) => {
     if (!(file instanceof Blob)) throw new Error('Select an evidence file');

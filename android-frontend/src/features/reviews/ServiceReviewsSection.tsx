@@ -7,17 +7,18 @@ import { reviewApi } from '@/api/reviewApi';
 import { qk } from '@/api/queryKeys';
 import type { ReviewDto } from '@/api/types';
 import { formatDateTime } from '@/lib/format';
-import { Avatar, Card, font, makeStyles, spacing, useColors } from '@/ui';
+import { Avatar, Button, Card, font, makeStyles, spacing, useColors } from '@/ui';
 import { useT } from '@/i18n';
 
 export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
+  const [page, setPage] = React.useState(0);
 
   const query = useQuery({
-    queryKey: qk.serviceReviews(serviceId),
-    queryFn: async () => (await reviewApi.getServiceReviews(serviceId)).result,
+    queryKey: [...qk.serviceReviews(serviceId), page],
+    queryFn: async () => (await reviewApi.getServiceReviews(serviceId, page, 10)).result,
   });
 
   const summary = query.data;
@@ -44,7 +45,7 @@ export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
       {reviews.length === 0 ? (
         <Text style={styles.mutedText}>{t('reviews.chua_co_danh_gia')}</Text>
       ) : (
-        reviews.slice(0, 5).map((rev) => (
+        reviews.map((rev) => (
           <View key={rev.reviewId} style={styles.reviewItem}>
             <View style={styles.reviewerRow}>
               <Avatar name={rev.reviewerId ? `User #${rev.reviewerId.slice(0, 4)}` : 'User'} size={32} />
@@ -68,6 +69,7 @@ export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
           </View>
         ))
       )}
+      {(summary?.reviews?.totalPages ?? 0) > 1 ? <View style={styles.headerRow}><Button title={t('reviews.previousPage')} variant="secondary" disabled={page === 0} onPress={() => setPage(p => p - 1)} /><Text>{page + 1}/{summary?.reviews?.totalPages}</Text><Button title={t('reviews.nextPage')} variant="secondary" disabled={page + 1 >= (summary?.reviews?.totalPages ?? 0)} onPress={() => setPage(p => p + 1)} /></View> : null}
     </Card>
   );
 }

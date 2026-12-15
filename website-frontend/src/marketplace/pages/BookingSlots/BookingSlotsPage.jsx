@@ -1,6 +1,9 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useState } from 'react';
 import { availabilityApi } from '../../api/availabilityApi';
+import { catalogApi } from '../../api/catalogApi';
+import { useAuthToken } from '../../hooks/useAuthToken';
+import { decodeToken } from '../../utils/jwt';
 import { listPublishedServices } from '../../api/catalogListing';
 import { Loader2 } from 'lucide-react';
 import styles from './BookingSlotsPage.module.css';
@@ -13,7 +16,12 @@ export default function BookingSlotsPage({
   onNavigate,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const extras = useTranslations('catalogExtras');
+  const token = useAuthToken();
+  const [blocking, setBlocking] = useState(false);
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [slots, setSlots] = useState([]);
@@ -111,6 +119,14 @@ export default function BookingSlotsPage({
       onNavigate(page);
     }
   };
+  const canManage = services.some(s => (s.serviceId || s.id) === selectedServiceId && s.providerId === decodeToken(token)?.providerId);
+  const toggleSlot = async slot => {
+    if (blocking) return;
+    setBlocking(true);
+    try { await catalogApi.blockSlot(slot.bookingSlotId, slot.status !== 'BLOCKED', slot.version); }
+    catch { onShowToast?.(extras('saveFailed')); }
+    finally { await loadSlots(); setBlocking(false); }
+  };
 
   // Gom nhóm slots theo ngày
   const slotsByDate = slots.reduce((acc, slot) => {
@@ -129,12 +145,12 @@ export default function BookingSlotsPage({
   };
   return <div className={styles.container}>
       {/* Breadcrumb */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={() => navigateTo('home')} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <span className={styles.breadcrumbSep}>/</span>
         <button type="button" onClick={() => navigateTo('catalog')} className={styles.breadcrumbLink}>{tr("m84")}</button>
         <span className={styles.breadcrumbSep}>/</span>
-        <span className={styles.breadcrumbCurrent}>Khung giờ (Booking Slots)</span>
+        <span className={styles.breadcrumbCurrent}>{uiCopy('cdb37f21d3a')}</span>
       </nav>
 
       {/* Header */}
@@ -219,11 +235,12 @@ export default function BookingSlotsPage({
 
                       {/* Status Tag */}
                       <div className={styles.slotStatusRow}>
+                        {slot.status === 'BLOCKED' && <span>{extras('blocked')}</span>}
+                        {canManage && ['AVAILABLE', 'BLOCKED'].includes(slot.status) && new Date(slot.startedAt).getTime() > nowTime && <button type="button" disabled={blocking} onClick={() => toggleSlot(slot)}>{extras(slot.status === 'BLOCKED' ? 'unblock' : 'block')}</button>}
                         {slot.status === 'AVAILABLE' && <span className={styles.badgeAvailable}>{tr("m316")}</span>}
                         {slot.status === 'HELD' && <span className={styles.badgeHeld}>{tr("m1481")}{remMinutes > 0 ? tr("m305", {
                     p0: remMinutes
-                  }) : tr("m306")}) (HELD)
-                          </span>}
+                  }) : tr("m306")}{uiCopy('cd7404136b6')}</span>}
                         {slot.status === 'BOOKED' && <span className={styles.badgeBooked}>{tr("m318")}</span>}
                       </div>
                     </div>;

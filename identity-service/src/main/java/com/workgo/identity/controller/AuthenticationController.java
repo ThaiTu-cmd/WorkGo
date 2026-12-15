@@ -7,9 +7,11 @@ import com.workgo.identity.dto.request.AuthenticationRequest;
 import com.workgo.identity.dto.request.IntrospectRequest;
 import com.workgo.identity.dto.request.LogoutRequest;
 import com.workgo.identity.dto.request.RefreshRequest;
+import com.workgo.identity.dto.request.PasswordChangeRequest;
 import com.workgo.identity.dto.response.AuthenticationResponse;
 import com.workgo.identity.dto.response.IntrospectResponse;
 import com.workgo.identity.service.AuthenticationService;
+import com.workgo.identity.service.PasswordChangeService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -28,6 +30,14 @@ import java.text.ParseException;
 public class AuthenticationController {
 
     AuthenticationService authenticationService;
+    PasswordChangeService passwordChangeService;
+
+    @PostMapping("/password")
+    ApiResponse<Void> changePassword(@RequestBody PasswordChangeRequest request) {
+        passwordChangeService.change(request.currentPassword(), request.newPassword());
+        return ApiResponse.<Void>builder().code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage()).build();
+    }
 
     @PostMapping("/token")
     ApiResponse<AuthenticationResponse> authenticate(

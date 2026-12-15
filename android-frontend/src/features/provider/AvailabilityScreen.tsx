@@ -4,7 +4,9 @@ import { Alert, Text, View } from 'react-native';
 
 import { instantToTime, timeToInstant, timeToMinutes, WEEK_DAYS } from '@/api/availabilityApi';
 import { catalogErrorMessage, errorMessage } from '@/api/errors';
-import type { RuleDto } from '@/api/types';
+import type { BookingSlotDto, RuleDto } from '@/api/types';
+import { catalogApi } from '@/api/catalogApi';
+import { useMutation } from '@tanstack/react-query';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatDateTime } from '@/lib/format';
@@ -14,11 +16,11 @@ import { isForbidden, useDeleteRule, useRules, useSaveRule, useSlots } from './h
 import { NotProviderNotice } from './NotProviderNotice';
 import { translate, useT } from '@/i18n';
 
-type Draft = { ruleId: string | null; dayOfWeek: number; start: string; end: string; duration: string };
-const NEW_RULE: Draft = { ruleId: null, dayOfWeek: 2, start: '08:00', end: '17:00', duration: '60' };
+type Draft = { ruleId: string | null; dayOfWeek: number; start: string; end: string; duration: string; status: 'ACTIVE' | 'INACTIVE' };
+const NEW_RULE: Draft = { ruleId: null, dayOfWeek: 2, start: '08:00', end: '17:00', duration: '60', status: 'ACTIVE' };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function validateRule(d: Draft): string | null {
+export function validateRule(d: Omit<Draft, 'status'>): string | null {
   if (!HHMM.test(d.start) || !HHMM.test(d.end)) return translate('availabilityScreen.gio_theo_dang_hh_mm');
   if (timeToMinutes(d.end) <= timeToMinutes(d.start)) return translate('availabilityScreen.gio_ket_thuc_phai_sau');
   const duration = Number(d.duration);
@@ -40,6 +42,10 @@ export function AvailabilityScreen() {
   const deleteRule = useDeleteRule(id);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const block = useMutation({ mutationFn: (slot: BookingSlotDto) => catalogApi.blockSlot(slot.bookingSlotId, slot.status !== 'BLOCKED', slot.version),
+    onSuccess: () => { setError(null); void slots.refetch(); }, onError: err => { setError(errorMessage(err)); void slots.refetch(); } });
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
 
@@ -50,6 +56,7 @@ export function AvailabilityScreen() {
       start: instantToTime(r.startTime),
       end: instantToTime(r.endTime),
       duration: String(r.slotDurationMinute),
+      status: r.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     });
 
   const submit = () => {
@@ -65,7 +72,7 @@ export function AvailabilityScreen() {
           startTime: timeToInstant(draft.start),
           endTime: timeToInstant(draft.end),
           slotDurationMinute: Number(draft.duration),
-          status: 'ACTIVE',
+          status: draft.status,
         },
       },
       { onSuccess: () => setDraft(null), onError: (err) => setError(catalogErrorMessage(err)) }
@@ -143,6 +150,7 @@ export function AvailabilityScreen() {
             </View>
           </View>
           <TextField label={t('availabilityScreen.moi_luot_phut_2')} keyboardType="number-pad" value={draft.duration} onChangeText={(duration) => setDraft({ ...draft, duration })} />
+          <View style={styles.row}><Chip label={t('availabilityScreen.active')} selected={draft.status === 'ACTIVE'} onPress={() => setDraft({ ...draft, status: 'ACTIVE' })} /><Chip label={t('availabilityScreen.inactive')} selected={draft.status === 'INACTIVE'} onPress={() => setDraft({ ...draft, status: 'INACTIVE' })} /></View>
           <Text style={styles.muted}>{t('availabilityScreen.luu_khung_gio_se_tu')}</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>
@@ -155,6 +163,7 @@ export function AvailabilityScreen() {
       )}
 
       <Text style={styles.section}>{t('availabilityScreen.lich_sap_toi')}</Text>
+      {error && !draft ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {slots.isPending ? (
         <SkeletonList count={2} height={48} />
       ) : (slots.data ?? []).length === 0 ? (
@@ -162,6 +171,7 @@ export function AvailabilityScreen() {
       ) : (
         (slots.data ?? []).slice(0, 20).map((s) => (
           <View key={s.bookingSlotId} style={styles.slot}>
+            {['AVAILABLE', 'BLOCKED'].includes(s.status) && new Date(s.startedAt).getTime() > now ? <Button title={t(s.status === 'BLOCKED' ? 'catalogExtras.unblock' : 'catalogExtras.block')} variant="secondary" disabled={block.isPending} onPress={() => block.mutate(s)} /> : null}
             <Text style={styles.text}>{formatDateTime(s.startedAt)}</Text>
             <Badge label={s.status === 'AVAILABLE' ? t('availabilityScreen.trong') : s.status === 'BOOKED' ? t('availabilityScreen.da_dat') : s.status === 'HELD' ? t('availabilityScreen.dang_giu') : t('availabilityScreen.khoa')} tone={s.status === 'AVAILABLE' ? 'success' : 'neutral'} />
           </View>

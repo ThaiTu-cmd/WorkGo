@@ -84,6 +84,7 @@ export type RuleDto = {
 };
 
 export type BookingSlotDto = {
+  version?: string | null;
   bookingSlotId: string;
   startedAt: string;
   endAt: string;
@@ -102,6 +103,19 @@ export type ProviderProfileDto = {
   userId?: string;
   isAcceptingOrders?: boolean;
   acceptingOrders?: boolean;
+  isFinanciallyRestricted?: boolean;
+  financiallyRestricted?: boolean;
+    avatarUrl?: string | null;
+    coverUrl?: string | null;
+    headline?: string | null;
+    serviceArea?: string | null;
+    yearsOfExperience?: number | null;
+    languages?: string | null;
+    workingHours?: string | null;
+    certificationsJson?: string | null;
+    ratingAvg?: number;
+    ratingCount?: number;
+    completedOrderCount?: number;
 };
 
 export type AddressDto = {
@@ -124,6 +138,7 @@ export type OrderPaymentMethod = 'WALLET' | 'CASH';
 
 export type OrderDto = {
   orderId: string;
+  version?: number;
   orderNumber?: string;
   clientId?: string;
   providerId?: string;

@@ -49,7 +49,7 @@ export function EvidenceGrid({ orderId, footer }: { orderId: string; footer?: Re
               accessibilityLabel={t('evidenceGrid.bang_chung', { p0: phaseOf(e.phase).label })}
               onPress={() => setOpen(e)}
               style={styles.tile}>
-              {e.fileUrl ? <Image source={{ uri: e.fileUrl }} style={styles.img} contentFit="cover" /> : null}
+              <EvidenceThumbnail orderId={orderId} item={e} token={token} />
               <Text style={styles.phase}>{phaseOf(e.phase).short}</Text>
             </Pressable>
           ))}
@@ -66,6 +66,23 @@ export function EvidenceGrid({ orderId, footer }: { orderId: string; footer?: Re
       />
     </View>
   );
+}
+
+function EvidenceThumbnail({ orderId, item, token }: { orderId: string; item: EvidenceDto; token: string | null }) {
+  const styles = useStyles();
+  const [visible, setVisible] = React.useState(false);
+  const signed = useQuery({
+    queryKey: ['evidence-thumb', orderId, item.storedFileId],
+    enabled: visible && !!item.storedFileId && !!token,
+    gcTime: 0,
+    queryFn: async () => (await orderApi.getDownloadUrl(orderId, item.storedFileId!)).result.url,
+  });
+  const url = item.storedFileId
+    ? signed.data?.startsWith('/orders/files/') ? `${API_BASE_URL}/order${signed.data}` : null
+    : item.fileUrl;
+  return <View onLayout={() => setVisible(true)} style={styles.img}>
+    {url ? <Image source={{ uri: url, headers: item.storedFileId && token ? { Authorization: `Bearer ${token}` } : undefined }} style={styles.img} contentFit="cover" /> : null}
+  </View>;
 }
 
 const useStyles = makeStyles((colors) => ({

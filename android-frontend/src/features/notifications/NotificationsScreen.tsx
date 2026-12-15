@@ -2,10 +2,11 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useRouter } from 'expo-router';
 import { Pressable, Text } from 'react-native';
 import { notificationApi, type NotificationDto } from '@/api/notificationApi';
+import { orderApi } from '@/api/orderApi';
 import { pageItems } from '@/api/adapters';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
-import { Button, Card, ErrorState, Screen } from '@/ui';
+import { Button, Card, ErrorState, Screen, SkeletonList } from '@/ui';
 import { useT } from '@/i18n';
 import { useEffect, useRef } from 'react';
 
@@ -14,6 +15,7 @@ export function NotificationsScreen() {
   return claims?.userId ? <Inbox key={claims.userId} userId={claims.userId} /> : <LoginRequired />;
 }
 function Inbox({ userId }: { userId: string }) {
+  const { claims } = useAuth();
   const t = useT();
   const router = useRouter();
   const client = useQueryClient();
@@ -31,21 +33,33 @@ function Inbox({ userId }: { userId: string }) {
       else if (!item.readAt) await notificationApi.markRead(item.id);
       return item;
     },
-    onSuccess: item => {
+    onSuccess: async item => {
       if (!alive.current) return;
       void client.invalidateQueries({ queryKey: key });
-      if (item?.referenceType === 'ORDER' && item.referenceId) router.push({ pathname: '/orders/[id]', params: { id: item.referenceId } });
+      if (item?.referenceType === 'ORDER' && item.referenceId) {
+        try {
+          const order = (await orderApi.getOrder(item.referenceId)).result;
+          const role = order.order.providerId === claims?.providerId ? 'PROVIDER' : order.order.clientId === userId ? 'CLIENT' : null;
+          if (role) router.push({ pathname: '/orders/[id]', params: { id: item.referenceId, role } });
+        } catch { /* The notification stays readable even if its order is unavailable. */ }
+      }
       if (item?.referenceType === 'SERVICE' && item.referenceId) router.push({ pathname: '/service/[id]', params: { id: item.referenceId } });
       if ((item?.referenceType === 'POST' || item?.referenceType === 'JOB') && item.referenceId) router.push({ pathname: '/jobs/[id]', params: { id: item.referenceId } });
       if (item?.referenceType === 'DISPUTE' && item.referenceId) router.push({ pathname: '/trust/disputes/[id]', params: { id: item.referenceId } });
+      if (item?.referenceId && ['PROPOSAL','REPORT','PAYOUT','SANCTION'].includes(item.referenceType)) {
+        router.push({pathname:'/notifications/[type]/[id]',params:{type:item.referenceType,id:item.referenceId}});
+      }
+      if (item?.referenceType === 'PAYMENT') router.push('/payment/wallet' as any);
+      if (item?.referenceType === 'REVIEW') router.push('/account/reviews' as any);
     },
   });
   const items = list.data?.pages.flatMap(page => pageItems<NotificationDto>(page)) ?? [];
-  return <Screen edges={['bottom']}>
+  return <Screen edges={['bottom']} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
     <Button title={t('notifications.readAll')} disabled={read.isPending} onPress={() => read.mutate(null)} />
+    {list.isPending && <SkeletonList />}
     {(list.isError || read.isError) && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => { read.reset(); void list.refetch(); }} />}
     {!list.isPending && !list.isError && !items.length && <Text>{t('notifications.empty')}</Text>}
-    {items.map(item => <Pressable key={item.id} accessibilityRole="button" disabled={read.isPending} onPress={() => read.mutate(item)}><Card><Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{item.title}</Text><Text>{item.content}</Text></Card></Pressable>)}
+    {items.map(item => <Pressable key={item.id} accessibilityRole="button" disabled={read.isPending} onPress={() => read.mutate(item)}><Card><Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{item.title}</Text><Text>{item.content}</Text><Text>{new Date(item.createdAt).toLocaleString()}</Text></Card></Pressable>)}
     {list.hasNextPage && <Button title={t('chat.older')} loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
   </Screen>;
 }

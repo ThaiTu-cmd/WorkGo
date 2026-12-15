@@ -10,6 +10,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { safeRedirect } from '@/auth/useRequireAuth';
 import { Button, font, makeStyles, Screen, TextField } from '@/ui';
 import { translate, useT } from '@/i18n';
+import { GoogleLoginButton } from './GoogleLoginButton';
 
 const schema = z.object({
   userName: z.string().trim().min(1, { error: () => translate('loginScreen.vui_long_nhap_ten_dang') }),
@@ -81,7 +82,10 @@ export function LoginScreen() {
         )}
       />
       <Button title={t('loginScreen.dang_nhap')} loading={isSubmitting} onPress={onSubmit} />
+      <Link href="/auth/password-reset" style={styles.link}>{t('authRecovery.forgotPassword')}</Link>
+      <GoogleLoginButton />
       <Link href={{ pathname: '/auth/register', params: { viaLogin: '1', ...(redirect ? { redirect } : {}) } }} style={styles.link}>{t('loginScreen.chua_co_tai_khoan_dang')}</Link>
+      <Link href="/auth/security-support" style={styles.link}>{t('securitySupport.link')}</Link>
     </Screen>
   );
 }

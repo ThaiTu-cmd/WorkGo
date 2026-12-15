@@ -10,10 +10,8 @@ import com.workgo.order.service.LatenessAssessmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -61,14 +59,12 @@ public class CancellationController {
     }
 
     @GetMapping("/{orderId}/lateness")
-    ApiResponse<LatenessAssessmentService.LatenessAssessment> assessLate(
-            @PathVariable UUID orderId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant asOf) {
+    ApiResponse<LatenessAssessmentService.LatenessAssessment> assessLate(@PathVariable UUID orderId) {
 
         return ApiResponse.<LatenessAssessmentService.LatenessAssessment>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(latenessAssessmentService.assessLate(orderId, asOf))
+                .result(latenessAssessmentService.assessLateForParticipant(orderId))
                 .build();
     }
 

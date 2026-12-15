@@ -34,7 +34,7 @@ public class SecurityConfig {
     // /services/my-services stays protected by its @PreAuthorize.
     private final String[] PUBLIC_GET_ENDPOINTS = {
         "/categories", "/categories/**",
-        "/services", "/services/*",
+        "/services", "/services/*", "/services/*/faqs",
         "/packages/**",
         "/addons/**",
         "/medias/**",

@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 // Shrinks a photo to a JPEG data URL small enough to send as JSON
 // (work evidence stores the image itself in `fileUrl`; there is no upload service).
 const MAX_EDGE = 1280;
@@ -14,7 +15,7 @@ const loadImage = (file) =>
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('Không đọc được ảnh. Vui lòng chọn file ảnh khác.'));
+      reject(new Error(clientMessage('c8c9e44ae17')));
     };
     img.src = url;
   });
@@ -23,7 +24,7 @@ const loadImage = (file) =>
 export const dataUrlBytes = (dataUrl) => Math.round(((dataUrl.length - dataUrl.indexOf(',') - 1) * 3) / 4);
 
 export async function compressImage(file) {
-  if (!file?.type?.startsWith('image/')) throw new Error('Vui lòng chọn file ảnh.');
+  if (!file?.type?.startsWith('image/')) throw new Error(clientMessage('cd2acc3e082'));
   const img = await loadImage(file);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');

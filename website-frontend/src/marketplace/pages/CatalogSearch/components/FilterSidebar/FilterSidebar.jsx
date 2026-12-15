@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useState } from 'react';
 import { Filter, RotateCcw, ChevronDown, ChevronUp, Check, Star, ShieldCheck, Clock, DollarSign, Grid, Sparkles, X } from 'lucide-react';
 import styles from './FilterSidebar.module.css';
@@ -57,6 +57,8 @@ export default function FilterSidebar({
   onResetFilters,
   hasActiveFilters
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [openSections, setOpenSections] = useState(() => ({
     category: true,
@@ -247,7 +249,7 @@ export default function FilterSidebar({
         </div>
         <form onSubmit={handleApplyPrice} className={styles.priceForm}>
           <div className={styles.priceInputsRow}>
-            <input type="number" placeholder="Từ (₫)" value={minInput} onChange={(e) => setMinInput(e.target.value)} className={styles.priceInput} min="0" aria-label={tr("filterPriceFrom")} />
+            <input type="number" placeholder={uiCopy('c70e8c6fe65')} value={minInput} onChange={(e) => setMinInput(e.target.value)} className={styles.priceInput} min="0" aria-label={tr("filterPriceFrom")} />
             <span className={styles.dash}>-</span>
             <input type="number" placeholder={tr("m408")} value={maxInput} onChange={(e) => setMaxInput(e.target.value)} className={styles.priceInput} min="0" aria-label={tr("filterPriceTo")} />
           </div>

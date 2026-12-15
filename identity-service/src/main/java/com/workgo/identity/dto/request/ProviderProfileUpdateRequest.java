@@ -14,6 +14,13 @@ public class ProviderProfileUpdateRequest {
     String businessName;
 
     String bio;
+    String headline;
+    String coverUrl;
+    String serviceArea;
+    Integer yearsOfExperience;
+    String languages;
+    String workingHours;
+    String certificationsJson;
 
     Boolean isAcceptingOrders;
 

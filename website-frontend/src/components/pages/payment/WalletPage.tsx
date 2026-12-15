@@ -1,7 +1,7 @@
 "use client";
 
 // transparency badge: chế độ giả lập
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import {
   Wallet,
@@ -19,6 +19,11 @@ import { paymentApi, useAuthToken } from "../../shell/backend";
 import type { WalletEntry, WalletState, WalletEntryType } from "./paymentTypes";
 import styles from "./WalletPage.module.css";
 import { walletHistory } from './walletHistory';
+import { orderApi } from '@/marketplace/api/orderApi';
+import { pageItems } from '@/marketplace/api/adapters';
+
+type EscrowRow = { orderId: string; status: string; heldAmount?: number; releasedAmount?: number; refundedAmount?: number };
+type PayoutRow = { payoutId: string; payoutCode: string; amount: number; status: string; bankCode: string; accountName: string; accountNumber: string };
 
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -61,28 +66,14 @@ const getBadgeClass = (type: WalletEntryType) => {
   }
 };
 
-const getTypeLabel = (type: WalletEntryType): string => {
-  switch (type) {
-    case "TOPUP":
-      return "Nạp tiền";
-    case "HOLD":
-      return "Ký quỹ";
-    case "RELEASE":
-      return "Giải ngân";
-    case "REFUND":
-      return "Hoàn tiền";
-    case "FEE_DEBT":
-      return "Nợ phí";
-    case "PAYOUT":
-      return "Rút tiền";
-    default:
-      return "Bút toán";
-  }
-};
+const getTypeLabel=(type:WalletEntryType,t:(key:string)=>string)=>t(['TOPUP','HOLD','RELEASE','REFUND','FEE_DEBT','PAYOUT'].includes(type)?type:'ENTRY');
 
 export default function WalletPage({
   onNavigate
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+  const typeTr=useTranslations('walletEntryTypes');
+
   const tr = useTranslations("misc");
   const historyTr = useTranslations('walletHistory');
   const token = useAuthToken();
@@ -90,6 +81,8 @@ export default function WalletPage({
   const [filter, setFilter] = useState<FilterType>("ALL");
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [escrows, setEscrows] = useState<EscrowRow[]>([]);
+  const [payoutDetail, setPayoutDetail] = useState<PayoutRow | null>(null);
   const [wallet, setWallet] = useState<WalletState>({
     available: 0,
     held: 0,
@@ -129,6 +122,10 @@ export default function WalletPage({
       });
       setLoaded(true);
       setLoadError('');
+      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role, 0, 20)));
+      const ids = [...new Set(orders.flatMap(result => result.status === 'fulfilled' ? pageItems(result.value).map((order: { orderId: string }) => order.orderId) : []))];
+      const escrowResults = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
+      setEscrows(escrowResults.flatMap(result => result.status === 'fulfilled' && result.value?.result ? [result.value.result as EscrowRow] : []));
     } catch {
       setLoadError(historyTr('loadError'));
     } finally {
@@ -165,10 +162,10 @@ export default function WalletPage({
             className={styles.refreshBtn}
             onClick={() => loadData(true)}
             disabled={isLoading}
-            aria-label="Cập nhật số dư"
+            aria-label={uiCopy('c78e2166ca4')}
           >
             <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
-            {isLoading ? "Đang đồng bộ..." : "Cập nhật"}
+            {isLoading ? uiCopy('c45bf02294a') : uiCopy('c5293d03c59')}
           </button>
         ) : null}
       </div>
@@ -178,10 +175,9 @@ export default function WalletPage({
       {!token ? (
         <div className={styles.authBanner}>
           <div>
-            <strong>Vui lòng đăng nhập</strong>
+            <strong>{uiCopy('cdc712a9ba9')}</strong>
             <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--wg-text-secondary)" }}>
-              Đăng nhập để xem số dư ví thực tế, tiền ký quỹ đơn hàng và lịch sử giao dịch.
-            </p>
+              {uiCopy('c728cf53427')}</p>
           </div>
           <button
             type="button"
@@ -189,8 +185,7 @@ export default function WalletPage({
             onClick={() => onNavigate("login")}
           >
             <LogIn size={16} />
-            Đăng nhập ngay
-          </button>
+            {uiCopy('c39b833c3ba')}</button>
         </div>
       ) : null}
 
@@ -198,18 +193,16 @@ export default function WalletPage({
         <div className={styles.debtBanner} role="alert">
           <AlertTriangle size={24} className={styles.debtIcon} />
           <div className={styles.debtContent}>
-            <strong>Tài khoản đang có dư nợ: {wallet.debt.toLocaleString("vi-VN")} ₫</strong>
+            <strong>{uiCopy('c2ffd0bf92f')}{" "}{wallet.debt.toLocaleString("vi-VN")} ₫</strong>
             <p>
-              Dư nợ phát sinh do phí dịch vụ từ các đơn ONSITE tiền mặt chưa được thanh toán. Bạn cần nạp bù tối thiểu số tiền này để gỡ hạn chế nhận việc và tạo đơn mới.
-            </p>
+              {uiCopy('c299bb94b98')}</p>
           </div>
           <button
             type="button"
             className={styles.debtButton}
             onClick={() => onNavigate("payment-gateway")}
           >
-            Nạp bù ngay
-          </button>
+            {uiCopy('c533c68dfc5')}</button>
         </div>
       ) : null}
 
@@ -221,8 +214,7 @@ export default function WalletPage({
               {loaded ? wallet.available.toLocaleString("vi-VN") + ' ₫' : '—'}
             </strong>
             <span className={styles.balanceDesc}>
-              Sẵn sàng để đặt dịch vụ hoặc rút về tài khoản ngân hàng
-            </span>
+              {uiCopy('c2df28e9f4e')}</span>
             <div className={styles.actions}>
               <button
                 type="button"
@@ -230,8 +222,7 @@ export default function WalletPage({
                 onClick={() => onNavigate("payment-gateway")}
               >
                 <PlusCircle size={16} />
-                Nạp tiền vào ví
-              </button>
+                {uiCopy('c2b52fb5d5d')}</button>
               <button
                 type="button"
                 className={styles.ghost}
@@ -258,20 +249,19 @@ export default function WalletPage({
                 onClick={() => onNavigate("orders")}
               >
                 <ShieldCheck size={16} />
-                Xem ký quỹ đơn hàng
-              </button>
+                {uiCopy('c5d2014eefa')}</button>
             </div>
           </section>
 
-          <section className={`${styles.balance} ${styles.balanceDebt}`} aria-label="Dư nợ tài khoản">
-            <span className={styles.balanceLabel}>Dư nợ tài khoản</span>
+          <section className={`${styles.balance} ${styles.balanceDebt}`} aria-label={uiCopy('ce7687469bd')}>
+            <span className={styles.balanceLabel}>{uiCopy('ce7687469bd')}</span>
             <strong className={`${styles.balanceValue} ${wallet.debt > 0 ? styles.balanceValueDebt : ""}`}>
               {loaded ? wallet.debt.toLocaleString("vi-VN") + ' ₫' : '—'}
             </strong>
             <span className={styles.balanceDesc}>
               {!loaded ? '—' : wallet.debt > 0
-                ? "Cần nạp bù để tiếp tục nhận việc hoặc tạo đơn mới"
-                : "Tài khoản sạch, không có dư nợ nợ phí"}
+                ? uiCopy('c0b9ba84cbe')
+                : uiCopy('cc7958f5536')}
             </span>
             {wallet.debt > 0 ? (
               <div className={styles.actions}>
@@ -281,7 +271,7 @@ export default function WalletPage({
                   onClick={() => onNavigate("payment-gateway")}
                 >
                   <ArrowUpRight size={16} />
-                  Nạp bù {wallet.debt.toLocaleString("vi-VN")} ₫
+                  {uiCopy('cebc1beda28')}{" "}{wallet.debt.toLocaleString("vi-VN")} ₫
                 </button>
               </div>
             ) : null}
@@ -291,13 +281,13 @@ export default function WalletPage({
         <section className={styles.historyCol} aria-label={tr("m1292")}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>{tr("m1292")}</h2>
-            <div className={styles.filterTabs} role="tablist" aria-label="Bộ lọc lịch sử ví">
+            <div className={styles.filterTabs} role="tablist" aria-label={uiCopy('c7302e91f16')}>
               {(
                 [
-                  { key: "ALL", label: "Tất cả" },
-                  { key: "TOPUP", label: "Nạp tiền" },
-                  { key: "FEE_DEBT", label: "Nợ phí" },
-                  { key: "PAYOUT", label: "Rút tiền" },
+                  { key: "ALL", label: uiCopy('c49c73a3150') },
+                  { key: "TOPUP", label: uiCopy('cf503fcdc1c') },
+                  { key: "FEE_DEBT", label: uiCopy('c8133139bb5') },
+                  { key: "PAYOUT", label: uiCopy('cd4db94756b') },
                 ] as const
               ).map(t => (
                 <button
@@ -339,14 +329,15 @@ export default function WalletPage({
                           <div style={{ fontWeight: 600 }}>{h.label}</div>
                           {h.referenceId ? (
                             <small style={{ color: "var(--wg-text-secondary)", fontSize: "0.75rem" }}>
-                              Mã: {h.referenceId}
+                              {uiCopy('c17cee6e37a')}{" "}{h.referenceId}
                             </small>
                           ) : null}
                           {h.type === 'TOPUP' && ['INITIATED', 'PENDING', 'UNKNOWN'].includes(h.status || '') && <button type="button" onClick={() => onNavigate('payment-gateway', { topUpId: h.id })}>{historyTr('resumeTopUp')}</button>}
+                          {h.type === 'PAYOUT' && <button type="button" onClick={() => void paymentApi.getPayout(h.id).then(response => setPayoutDetail(response.result as PayoutRow)).catch(() => setLoadError(historyTr('loadError')))}>{historyTr('payoutReceipt')}</button>}
                         </td>
                         <td>
                           <span className={getBadgeClass(h.type)}>
-                            {getTypeLabel(h.type)}
+                            {getTypeLabel(h.type,typeTr)}
                           </span>
                         </td>
                         <td>
@@ -373,6 +364,22 @@ export default function WalletPage({
           )}
         </section>
       </div>
+
+      {token && <section className={styles.historyCol} aria-label={historyTr('escrowTitle')}>
+        <h2 className={styles.sectionTitle}>{historyTr('escrowTitle')}</h2>
+        {!escrows.length && <p>{historyTr('escrowEmpty')}</p>}
+        {escrows.map(row => <div key={row.orderId} style={{ padding: 12, borderBottom: '1px solid #ddd' }}>
+          <button type="button" onClick={() => onNavigate('orders', { orderId: row.orderId })}>{row.orderId}</button>
+          <strong style={{ marginLeft: 12 }}>{row.status}</strong>
+          <span style={{ marginLeft: 12 }}>{Number(row.heldAmount ?? 0).toLocaleString('vi-VN')} ₫</span>
+        </div>)}
+      </section>}
+      {payoutDetail && <section className={styles.historyCol} aria-label={historyTr('payoutReceipt')}>
+        <h2 className={styles.sectionTitle}>{historyTr('payoutReceipt')}</h2>
+        <p>{payoutDetail.payoutCode} · {payoutDetail.status} · {payoutDetail.amount.toLocaleString('vi-VN')} ₫</p>
+        <p>{payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}</p>
+        <button type="button" onClick={() => setPayoutDetail(null)}>{historyTr('close')}</button>
+      </section>}
     </main>
   );
 }

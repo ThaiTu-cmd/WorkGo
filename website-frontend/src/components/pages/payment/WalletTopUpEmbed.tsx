@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import {
   Wallet,
   CheckCircle2,
@@ -55,6 +55,8 @@ function WalletTopUpContent({
   onShowToast,
   embedded = true
 }: WalletTopUpEmbedProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("orderWallet");
   const token = useAuthToken();
   const shortfall = Math.max(0, requiredAmount - currentBalance);
@@ -127,7 +129,7 @@ function WalletTopUpContent({
     setError("");
 
     if (!token) {
-      if (onShowToast) onShowToast("Vui lòng đăng nhập để nạp ví.");
+      if (onShowToast) onShowToast(uiCopy('c16e5c9ba6d'));
       if (onNavigate) onNavigate("login");
       return;
     }
@@ -163,7 +165,7 @@ function WalletTopUpContent({
 
 
       if (onShowToast) {
-        onShowToast("Đang kết nối cổng thanh toán...");
+        onShowToast(uiCopy('c80cf5243eb'));
       }
     } catch (err: unknown) {
       const msg = Number((err as { code?: number })?.code) === 3505 ? tr('topUpLimits') : paymentErrorMessage(err);
@@ -194,8 +196,7 @@ function WalletTopUpContent({
       <div className={styles.header}>
         <h3 className={styles.title}>
           <Wallet size={18} color="var(--wg-primary)" />
-          Nạp tiền ví để thanh toán đơn hàng
-        </h3>
+          {uiCopy('c4eccce0bad')}</h3>
         {onCancel ? (
           <button
             type="button"
@@ -212,26 +213,25 @@ function WalletTopUpContent({
             }}
             onClick={onCancel}
           >
-            Đóng
-          </button>
+            {uiCopy('c5d54c2a1a3')}</button>
         ) : null}
       </div>
 
       <div className={styles.balanceGrid}>
         <div className={styles.balanceItem}>
-          <span className={styles.balanceLabel}>Số dư khả dụng</span>
+          <span className={styles.balanceLabel}>{uiCopy('cd85b3b945a')}</span>
           <span className={styles.balanceVal}>
             {currentBalance.toLocaleString("vi-VN")} ₫
           </span>
         </div>
         <div className={styles.balanceItem}>
-          <span className={styles.balanceLabel}>Tổng đơn hàng</span>
+          <span className={styles.balanceLabel}>{uiCopy('c7622b20788')}</span>
           <span className={styles.balanceVal}>
             {requiredAmount.toLocaleString("vi-VN")} ₫
           </span>
         </div>
         <div className={styles.balanceItem}>
-          <span className={styles.balanceLabel}>Số tiền cần nạp thêm</span>
+          <span className={styles.balanceLabel}>{uiCopy('c8a46d7a322')}</span>
           <span className={`${styles.balanceVal} ${styles.balanceShortfall}`}>
             {shortfall.toLocaleString("vi-VN")} ₫
           </span>
@@ -243,7 +243,7 @@ function WalletTopUpContent({
         topUpStatus === "SUCCEEDED" ? (
           <div className={styles.successBox}>
             <CheckCircle2 size={20} color="var(--wg-primary)" />
-            <span>{simulated?'Thử nghiệm TEST_VND — không cộng số dư ví.':'Nạp tiền thành công. Số dư được lấy lại từ server.'}</span>
+            <span>{simulated?uiCopy('c20f5799a39'):uiCopy('c5968b17b07')}</span>
             {shortfall > 0 && <button type="button" onClick={() => {
               onTrackTopUp?.();
               setActiveTopUpId(null);
@@ -253,7 +253,7 @@ function WalletTopUpContent({
           </div>
         ) : topUpStatus === "FAILED" ? (
           <div className={styles.failedBox}>
-            <span>Giao dịch nạp tiền thất bại hoặc bị hủy.</span>
+            <span>{uiCopy('c6265190bcb')}</span>
             <button
               type="button"
               className={styles.chip}
@@ -263,21 +263,20 @@ function WalletTopUpContent({
                 setTopUpStatus(null);
               }}
             >
-              Thử lại
-            </button>
+              {uiCopy('cc58d068c7e')}</button>
           </div>
         ) : (
           <div className={styles.pollingBox}>
             <Loader2 size={28} color="var(--wg-primary)" className="animate-spin" />
             <h4 className={styles.pollingTitle}>
               {topUpStatus === "UNKNOWN"
-                ? "Giao dịch đang chờ đối soát (UNKNOWN)"
-                : `Đang xử lý nạp tiền qua ${gateway}`}
+                ? uiCopy('ceebbea2698')
+                : uiCopy('c82bfdd393f', { p0: (gateway) })}
             </h4>
             <p className={styles.pollingText}>
               {topUpStatus === "UNKNOWN"
-                ? "Hệ thống đang tự động kiểm tra trạng thái xác nhận từ ngân hàng..."
-                : `Vui lòng hoàn tất thanh toán trên cổng ${gateway}. Hệ thống đang kiểm tra kết quả (${pollCount + 1}/15)...`}
+                ? uiCopy('cedc6811636')
+                : uiCopy('cd07ce6e416', { p0: (gateway), p1: (pollCount + 1) })}
             </p>
             {hostedUrl && <a href={hostedUrl} target="_blank" rel="noopener noreferrer">{tr("openTopUpGateway")}</a>}
             <button type="button" onClick={() => { setPollCount(0); setRefreshAttempt(value => value + 1); }}>{tr('checkTopUp')}</button>
@@ -289,16 +288,14 @@ function WalletTopUpContent({
                   onClick={() => handleSimulateMock(true)}
                   disabled={isSubmitting}
                 >
-                  Giả lập nạp thành công (Dev)
-                </button>
+                  {uiCopy('c750b389b5b')}</button>
                 <button
                   type="button"
                   className={styles.chip}
                   onClick={() => handleSimulateMock(false)}
                   disabled={isSubmitting}
                 >
-                  Giả lập thất bại
-                </button>
+                  {uiCopy('cfe67e59dbd')}</button>
               </div>
             ) : null}
           </div>
@@ -312,23 +309,20 @@ function WalletTopUpContent({
               className={`${styles.gatewayBtn} ${gateway === "VNPAY" ? styles.gatewayBtnActive : ""}`}
               onClick={() => setGateway("VNPAY")}
             >
-              VNPay (QR/ATM)
-            </button>
+              {uiCopy('c9fd702bda7')}</button>
             <button
               type="button"
               className={`${styles.gatewayBtn} ${gateway === "MOMO" ? styles.gatewayBtnActive : ""}`}
               onClick={() => setGateway("MOMO")}
             >
-              Ví MoMo
-            </button>
+              {uiCopy('c4a7667226c')}</button>
             {MOCK_PAYMENT_ENABLED ? (
               <button
                 type="button"
                 className={`${styles.gatewayBtn} ${gateway === "MOCK" ? styles.gatewayBtnActive : ""}`}
                 onClick={() => setGateway("MOCK")}
               >
-                Cổng Test
-              </button>
+                {uiCopy('c3a5e0476ce')}</button>
             ) : null}
           </div>
 
@@ -341,7 +335,7 @@ function WalletTopUpContent({
                 }`}
                 onClick={() => setAmountRaw(String(shortfall))}
               >
-                Nạp đúng số thiếu: {shortfall.toLocaleString("vi-VN")} ₫
+                {uiCopy('c12789bc959')}{" "}{shortfall.toLocaleString("vi-VN")} ₫
               </button>
             ) : null}
             {[100000, 200000, 500000, 1000000].map(amt => (
@@ -358,8 +352,7 @@ function WalletTopUpContent({
 
           <div className={styles.inputGroup}>
             <label className={styles.inputLabel} htmlFor="embed-topup-amount">
-              Số tiền nạp (VND)
-            </label>
+              {uiCopy('cd1bdb7fd11')}</label>
             <input
               id="embed-topup-amount"
               className={styles.inputField}
@@ -385,13 +378,11 @@ function WalletTopUpContent({
             {isSubmitting ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                Đang khởi tạo...
-              </>
+                {uiCopy('c72cf6e3f28')}</>
             ) : (
               <>
                 <PlusCircle size={16} />
-                Nạp {Number(amountRaw) > 0 ? `${Number(amountRaw).toLocaleString("vi-VN")} ₫` : ""} ngay
-                <ArrowRight size={16} />
+                {uiCopy('c234b1265c8')}{" "}{Number(amountRaw) > 0 ? `${Number(amountRaw).toLocaleString("vi-VN")} ₫` : ""} {" "}{uiCopy('ca1e81b3813')}<ArrowRight size={16} />
               </>
             )}
           </button>

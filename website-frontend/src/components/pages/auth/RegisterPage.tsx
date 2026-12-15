@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -16,8 +16,11 @@ export default function RegisterPage({
   onNavigate,
   onShowToast
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const authTr = useTranslations("authUi");
+  const validationTr=useTranslations("authValidation");
   const token = useAuthToken();
   const [name, setName] = useState("");
   const [userName, setUserName] = useState("");
@@ -80,14 +83,12 @@ export default function RegisterPage({
             <UserPlus size={24} className={styles.titleIcon} aria-hidden="true" />
             {tr("m1152")}
           </h1>
-          <p className={styles.sub}>Bạn hiện đang đăng nhập trên hệ thống WorkGo.</p>
+          <p className={styles.sub}>{uiCopy('c974366cd0f')}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "20px" }}>
             <button type="button" className={styles.submit} onClick={() => onNavigate("profile-settings")}>
-              Quản lý hồ sơ cá nhân
-            </button>
+              {uiCopy('c35365f1558')}</button>
             <button type="button" className={styles.submit} style={{ background: "transparent", color: "var(--wg-primary-text)", border: "1px solid var(--wg-primary)" }} onClick={() => onNavigate("catalog")}>
-              Đến danh mục dịch vụ
-            </button>
+              {uiCopy('c562e1e1863')}</button>
           </div>
         </div>
       </main>
@@ -103,22 +104,22 @@ export default function RegisterPage({
           <label className={styles.field}>
             <span>{tr("m295")}</span>
             <input type="text" autoFocus autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder={tr("m66")} aria-invalid={errors.name ? true : undefined} />
-            {errors.name ? <em className={styles.error}>{errors.name}</em> : null}
+            {errors.name ? <em className={styles.error}>{validationTr(errors.name)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>{tr("m1154")}</span>
-            <input type="text" autoComplete="username" value={userName} onChange={e => setUserName(e.target.value)} placeholder="nguyenvana" aria-invalid={errors.userName ? true : undefined} />
-            {errors.userName ? <em className={styles.error}>{errors.userName}</em> : null}
+            <input type="text" autoComplete="username" value={userName} onChange={e => setUserName(e.target.value)} placeholder={uiCopy('ca4c5535dc7')} aria-invalid={errors.userName ? true : undefined} />
+            {errors.userName ? <em className={styles.error}>{validationTr(errors.userName)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>Email</span>
-            <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="ban@example.com" aria-invalid={errors.email ? true : undefined} />
-            {errors.email ? <em className={styles.error}>{errors.email}</em> : null}
+            <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={uiCopy('c3f6532f82f')} aria-invalid={errors.email ? true : undefined} />
+            {errors.email ? <em className={styles.error}>{validationTr(errors.email)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>{tr("m1155")}</span>
             <input type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="0901234567" aria-invalid={errors.phone ? true : undefined} />
-            {errors.phone ? <em className={styles.error}>{errors.phone}</em> : null}
+            {errors.phone ? <em className={styles.error}>{validationTr(errors.phone)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>{tr("m41")}</span>
@@ -131,7 +132,7 @@ export default function RegisterPage({
               showLabel={authTr("showPassword")}
               hideLabel={authTr("hidePassword")}
             />
-            {errors.password ? <em className={styles.error}>{errors.password}</em> : null}
+            {errors.password ? <em className={styles.error}>{validationTr(errors.password)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>{authTr("confirmPasswordLabel")}</span>
@@ -144,7 +145,7 @@ export default function RegisterPage({
               showLabel={authTr("showPassword")}
               hideLabel={authTr("hidePassword")}
             />
-            {errors.confirmPassword ? <em className={styles.error}>{errors.confirmPassword}</em> : null}
+            {errors.confirmPassword ? <em className={styles.error}>{validationTr(errors.confirmPassword)}</em> : null}
           </label>
           {errors.form ? <em className={styles.error} role="alert">
               {errors.form}

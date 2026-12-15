@@ -1,5 +1,9 @@
 // Runtime collections/indexes; no fixture data.
-// All domain collections and indexes are manual, replay-safe and have no TTL deletion.
+// Domain history has no TTL deletion. Device registrations expire after 30 days.
+for (const name of ['push_tokens','push_registration_locks']) if(!db.getCollectionNames().includes(name))db.createCollection(name);
+db.push_tokens.createIndex({tokenHash:1},{name:'uq_push_token',unique:true});
+db.push_tokens.createIndex({userId:1,expiresAt:1},{name:'idx_push_user'});
+db.push_tokens.createIndex({expiresAt:1},{name:'ttl_push_token',expireAfterSeconds:0});
 for (const collection of ['conversations','messages','notifications','inbox_events','outbox_events','chat_attachments','communication_admin_audit']) {
  if(!db.getCollectionNames().includes(collection))db.createCollection(collection);
  if(db.getCollection(collection).findOne({_id:{$type:'binData'}}))throw new Error('Legacy binary UUID mapping requires an explicit verified conversion before this version');

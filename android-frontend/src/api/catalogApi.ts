@@ -36,6 +36,12 @@ export const catalogApi = {
     http.get<Paged<CategoryDto>>(`/catalog/categories/${parentId}/children`, { params: { page, size } }),
 
   getService: (serviceId: string) => http.get<ApiResponse<ServiceDto>>(`/catalog/services/${serviceId}`),
+  getFaqs: (id: string) => http.get<ApiResponse<{ question: string; answer: string }[]>>(`/catalog/services/${id}/faqs`),
+  saveFaqs: (id: string, rows: { question: string; answer: string }[]) => http.put<ApiResponse<{ question: string; answer: string }[]>>(`/catalog/services/${id}/faqs`, rows),
+  isSaved: (id: string) => http.get<ApiResponse<boolean>>(`/catalog/services/${id}/saved`),
+  saveService: (id: string, saved: boolean) => http.put<ApiResponse<boolean>>(`/catalog/services/${id}/saved`, { saved }),
+  getSavedServices: (page = 0) => http.get<Paged<ServiceDto>>('/catalog/services/saved', { params: { page, size: 12 } }),
+  blockSlot: (id: string, blocked: boolean, expectedVersion?: string | null) => http.put<ApiResponse<import('./types').BookingSlotDto>>(`/catalog/slots/${id}/block`, { blocked, expectedVersion }),
 
   // PUBLISHED services; every filter is optional.
   listServices: ({
@@ -43,11 +49,17 @@ export const catalogApi = {
     executionType,
     minPrice,
     maxPrice,
+    providerId,
+    keyword,
+    sort,
+    minRating,
+    maxDeliveryDays,
+    verifiedOnly,
     page = 0,
-    size = 50,
-  }: { categoryId?: string; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; page?: number; size?: number } = {}) =>
+    size = 12,
+  }: { categoryId?: string; providerId?: string; keyword?: string; sort?: 'POPULAR' | 'RATING_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST'; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; minRating?: number; maxDeliveryDays?: number; verifiedOnly?: boolean; page?: number; size?: number } = {}) =>
     http.get<Paged<ServiceDto>>('/catalog/services', {
-      params: { page, size, categoryId, executionType, minPrice, maxPrice },
+      params: { page, size, categoryId, providerId, keyword, sort, executionType, minPrice, maxPrice, minRating, maxDeliveryDays, verifiedOnly },
     }),
 
   getMyServices: (page = 0, size = 50) =>
@@ -78,6 +90,11 @@ export const catalogApi = {
   uploadImage: async (serviceId: string, uri: string, cover: boolean) => {
     const body = await imageFormData(uri);
     return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover } });
+  },
+  uploadVideo: (serviceId: string, file: { uri: string; name: string }) => {
+    const body = new FormData();
+    body.append('file', { uri: file.uri, name: file.name, type: 'video/mp4' } as unknown as Blob);
+    return http.post<ApiResponse<MediaDto>>(`/catalog/medias/services/${serviceId}/upload`, body, { params: { cover: false } });
   },
 
   deleteMedia: (mediaId: string) => http.delete<ApiResponse<void>>(`/catalog/medias/${mediaId}`),

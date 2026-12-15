@@ -36,11 +36,19 @@ export const paymentApi = {
 
   // ---- Wallet & Ledger endpoints (FE-12) ----
   getWallet: () => http.get<ApiResponse<WalletDto>>('/payment/wallet'),
+  getCurrentFeePolicy: () => http.get<ApiResponse<{ cancellationFeeRate: number; cancellationFeeCap: number }>>('/payment/fee-policies/current'),
 
   getTopUps: () => http.get<ApiResponse<TopUpDto[]>>('/payment/wallet/top-ups'),
   getBeneficiaries: () => http.get<ApiResponse<{id:string;bankCode:string;accountName:string;accountNumber:string}[]>>('/payment/wallet/beneficiaries'),
+  verifyBeneficiary: (body: {verifiedBeneficiaryId:string;bankCode:string;accountName:string;accountNumber:string}) => http.post<ApiResponse<{id:string;bankCode:string;accountName:string;accountNumber:string}>>('/payment/wallet/beneficiaries/verify', body),
+  createBeneficiary: (body: { verifiedBeneficiaryId: string; bankCode: string; accountName: string; accountNumber: string; beneficiaryEvidence: Record<string, string> }) => {
+    if (!body.verifiedBeneficiaryId || !body.beneficiaryEvidence?.signature) throw new Error('Verified bank evidence is required');
+    return http.post<ApiResponse<{ id: string }>>('/payment/wallet/beneficiaries', body);
+  },
   getPayoutReceipt: (key:string) => http.get<ApiResponse<PayoutDto>>('/payment/wallet/payouts/receipt',{params:{key}}),
   getPayouts: () => http.get<ApiResponse<PayoutDto[]>>('/payment/wallet/payouts'),
+  getPayout: (payoutId: string) => http.get<ApiResponse<PayoutDto>>(`/payment/wallet/payouts/${encodeURIComponent(payoutId)}`),
+  cancelPayout: (payoutId: string) => http.post<ApiResponse<PayoutDto>>(`/payment/wallet/payouts/${encodeURIComponent(payoutId)}/cancel`),
   getFees: () => http.get<ApiResponse<FeeAssessmentDto[]>>('/payment/wallet/fees'),
 
   createTopUp: (body: TopUpCreationRequest, idempotencyKey: string) =>

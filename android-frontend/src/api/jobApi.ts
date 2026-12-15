@@ -12,6 +12,7 @@ export type JobAttachmentDto = {
   sha256?: string;
   fileUrl: string;
   fileName: string;
+  mimeType?: string;
   fileSize?: number;
 };
 
@@ -169,9 +170,12 @@ export const jobApi = {
   createDraft: (body:JobCreateRequest,key:string) => http.post<ApiResponse<JobDetailDto>>('/job/jobs/drafts',body,{headers:{'Idempotency-Key':key}}),
   getCreationReceipt: (key:string) => http.get<ApiResponse<JobDetailDto>>('/job/jobs/receipt',{params:{key}}),
   uploadAttachment: (id:string,body:FormData,signal?:AbortSignal) => http.post<ApiResponse<JobAttachmentDto>>(`/job/jobs/${encodeURIComponent(id)}/attachments`,body,{signal}),
+  getAttachmentDownloadUrl: (jobId: string, attachmentId: string) =>
+    http.get<ApiResponse<{ url: string; expiresAt: string }>>(`/job/jobs/${encodeURIComponent(jobId)}/attachments/${encodeURIComponent(attachmentId)}/download-url`),
   publishJob: (id:string) => http.put<ApiResponse<JobDetailDto>>(`/job/jobs/${encodeURIComponent(id)}`,{status:'OPEN'}),
 
   updateJob: (jobId: string, body: JobUpdateReq) => http.put<ApiResponse<JobDetailDto>>(`/job/jobs/${jobId}`, body),
+  deleteJob: (jobId: string) => http.delete<ApiResponse<void>>(`/job/jobs/${encodeURIComponent(jobId)}`),
 
   applyJob: (jobId: string, body: { message?: string } = {}) =>
     http.post<ApiResponse<ApplicationDto>>(`/job/jobs/${jobId}/applications`, body),

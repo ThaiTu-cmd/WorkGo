@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { ME } from "../../shell/backend";
@@ -13,16 +13,25 @@ type Props = {
   onSelect: (id: string) => void;
   // Loading / error block shown in place of the list.
   status?: ReactNode;
+  hasMore: boolean;
+  onLoadMore: () => Promise<unknown>;
 };
 export default function ConversationList({
   conversations,
   activeId,
   onSelect,
-  status
+  status,
+  hasMore,
+  onLoadMore,
 }: Props) {
+  const messageTr=useTranslations("chatFormat");
+  const messageLocale=useLocale();
+
   const tr = useTranslations("misc");
+  const chatTr = useTranslations("communication");
   const [query, setQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const q = query.trim().toLowerCase();
   const visible = conversations.filter(c => (!unreadOnly || c.unread > 0) && (q === "" || c.participantName.toLowerCase().includes(q) || c.context?.title.toLowerCase().includes(q) || c.lastMessage?.text.toLowerCase().includes(q)));
   return <aside className={styles.listPane} aria-label={tr("m1233")}>
@@ -57,11 +66,11 @@ export default function ConversationList({
                     <span className={styles.convTop}>
                       <strong className={styles.convName}>{c.participantName}</strong>
                       {time && <time className={styles.convTime} dateTime={time}>
-                          {formatListTime(time)}
+                          {formatListTime(time,messageTr,messageLocale)}
                         </time>}
                     </span>
                     {(c.participantRole || c.context) && <span className={styles.convRole}>
-                        {c.participantRole ? ROLE_LABEL[c.participantRole] : ""}
+                        {c.participantRole ? messageTr(ROLE_LABEL[c.participantRole]) : ""}
                         {c.context ? `${c.participantRole ? " · " : ""}${c.context.title}` : ""}
                       </span>}
                     <span className={styles.convBottom}>
@@ -79,5 +88,9 @@ export default function ConversationList({
               </li>;
       })}
         </ul>}
+      {hasMore && <button type="button" className={styles.loadMoreConversations} disabled={loadingMore} onClick={() => {
+        setLoadingMore(true);
+        onLoadMore().finally(() => setLoadingMore(false));
+      }}>{loadingMore ? chatTr("loading") : chatTr("loadMore")}</button>}
     </aside>;
 }

@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.localStorage = { getItem: () => 'payout-test-token' };
+const { paymentApi } = await import('../src/marketplace/api/paymentApi.js');
+
+test('cancellation addresses the payout receipt through the gateway', async () => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    calls.push([url, options.method]);
+    return new Response(JSON.stringify({ result: { payoutId: 'payout-id', status: 'CANCELLED' } }), { status: 200 });
+  };
+  try {
+    const result = await paymentApi.cancelPayout('payout-id');
+    assert.equal(result.result.status, 'CANCELLED');
+    assert.deepEqual(calls, [['/api/v1/payment/wallet/payouts/payout-id/cancel', 'POST']]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('wallet opens a payout receipt by payout ID through the gateway', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push([url, options.method]);
+    return new Response(JSON.stringify({ result: { payoutId: 'payout-id', status: 'PAID' } }), { status: 200 });
+  };
+  try {
+    const result = await paymentApi.getPayout('payout-id');
+    assert.equal(result.result.status, 'PAID');
+    assert.deepEqual(calls, [['/api/v1/payment/wallet/payouts/payout-id', 'GET']]);
+  } finally { globalThis.fetch = originalFetch; }
+});

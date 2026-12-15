@@ -1,6 +1,7 @@
 import { http } from './client';
 import type { ApiResponse } from './types';
 import { translate } from '@/i18n';
+import { imageFormData } from '@/lib/image';
 
 export type UserDto = {
   userId: string;
@@ -10,7 +11,18 @@ export type UserDto = {
   email?: string | null;
   phone?: string | null;
   avatarUrl?: string | null;
+  bio?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  city?: string | null;
+  languages?: string | null;
+  createdAt?: string | null;
+  status?: string | null;
+  roles?: { roleName: string }[];
 };
+
+export type PublicUserProfileDto = Pick<UserDto, 'userId' | 'userName' | 'firstName' | 'lastName' | 'avatarUrl' | 'bio' | 'city' | 'languages' | 'createdAt'>;
+export type ProfileMediaDto = { mediaId: string; url: string; context: string; status: string };
 
 export type RegisterBody = {
   firstName: string;
@@ -38,10 +50,15 @@ function tokenOf(res: TokenResult | null): AuthTokens {
 // identity-service via gateway (/api/v1/identity/**). token/registration/logout/refresh are public.
 // Unlike the web client, nothing here stores the token: AuthProvider owns the session.
 export const authApi = {
+  startGoogle: (challenge: string, locale: string) => http.post<ApiResponse<{ flowId: string; authorizationUrl: string }>>('/identity/auth/google/start', { challenge, locale, channel: 'ANDROID' }),
+  completeGoogle: (flowId: string, ticket: string, verifier: string) => http.post<TokenResult>('/identity/auth/google/exchange', { flowId, ticket, verifier }).then(tokenOf),
   login: async (userName: string, password: string): Promise<AuthTokens> =>
     tokenOf(await http.post<TokenResult>('/identity/auth/token', { userName, password })),
 
   register: (body: RegisterBody) => http.post<ApiResponse<UserDto>>('/identity/users/registration', body),
+
+  requestSecuritySupport: (body: { contact: string; description: string }) =>
+    http.post<ApiResponse<{ id: string; status: string }>>('/identity/support/security-access', body),
 
   logout: async (token: string | null, refreshToken: string | null): Promise<void> => {
     try {
@@ -55,8 +72,18 @@ export const authApi = {
     tokenOf(await http.post<TokenResult>('/identity/auth/refresh', { refreshToken, requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}` })),
 
   getMyInfo: () => http.get<ApiResponse<UserDto>>('/identity/users/myInfo'),
+  requestEmailChallenge: (email: string, verifyEmail = false) => http.post<ApiResponse<{ challengeId: string; expiresAt: string; resendAfterSeconds: number }>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
+  confirmEmailChallenge: (challengeId: string, code: string, newPassword: string, verifyEmail = false) => http.post<ApiResponse<void>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    http.post<ApiResponse<void>>('/identity/auth/password', { currentPassword, newPassword }),
+
+  getPublicUserProfile: (userId: string) =>
+    http.get<ApiResponse<PublicUserProfileDto>>(`/identity/users/${encodeURIComponent(userId)}/public-profile`),
+
+  uploadProfileMedia: async (uri: string, context: 'USER_AVATAR' | 'PROVIDER_COVER' | 'PORTFOLIO_MEDIA') =>
+    http.post<ApiResponse<ProfileMediaDto>>('/identity/profile-media/upload', await imageFormData(uri), { params: { context } }),
 
   // Partial update of the signed-in user: null fields are left as is.
-  updateMyInfo: (body: Partial<Pick<UserDto, 'firstName' | 'lastName' | 'email' | 'phone' | 'avatarUrl'>>) =>
+  updateMyInfo: (body: Partial<Pick<UserDto, 'firstName' | 'lastName' | 'email' | 'phone' | 'avatarUrl' | 'bio' | 'dateOfBirth' | 'gender' | 'city' | 'languages'>>) =>
     http.put<ApiResponse<UserDto>>('/identity/users/myInfo', body),
 };

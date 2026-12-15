@@ -8,6 +8,7 @@ import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,6 +51,10 @@ public class User {
 
     @Column(name = "email")
     String email;
+    @Column(name = "email_verified_at")
+    Instant emailVerifiedAt;
+    @Column(name="google_subject",length=255)
+    String googleSubject;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
@@ -57,6 +62,17 @@ public class User {
 
     @Column(name = "avatar_url")
     String avatarUrl;
+
+    @Column(name = "bio", columnDefinition = "text")
+    String bio;
+    @Column(name = "date_of_birth")
+    LocalDate dateOfBirth;
+    @Column(name = "gender", length = 20)
+    String gender;
+    @Column(name = "city", length = 120)
+    String city;
+    @Column(name = "languages")
+    String languages;
 
     @Builder.Default
     @Column(name = "authorization_version", nullable = false)

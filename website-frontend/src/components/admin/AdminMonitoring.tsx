@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { hasRole } from "@/marketplace/utils/jwt";
@@ -171,6 +171,8 @@ function MonitoredOrder({ orderId, onClose }: { orderId: string; onClose: () => 
 }
 
 export function AdminAudit() {
+  const uiCopy = useUiCopy('ui');
+
   const t = useTranslations("adminOperations");
   const locale = useLocale();
   const token = useAuthToken();
@@ -214,12 +216,12 @@ export function AdminAudit() {
         <label className={styles.field}>
           {t("source")}
           <select value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
-            <option value="identity">Identity</option>
-            <option value="catalog">Catalog</option>
-            <option value="payment">Payment</option>
-            <option value="communication">Communication</option>
-            <option value="job">Job</option>
-            <option value="trust">Trust</option>
+            <option value="identity">{uiCopy('c999f23fcd7')}</option>
+            <option value="catalog">{uiCopy('c3877d14889')}</option>
+            <option value="payment">{uiCopy('c7048f38b33')}</option>
+            <option value="communication">{uiCopy('c3981a2b9c1')}</option>
+            <option value="job">{uiCopy('cad617a0fdd')}</option>
+            <option value="trust">{uiCopy('cade9248e01')}</option>
           </select>
         </label>
         {isSuperAdmin && <label className={styles.field}>{t("actorId")}<input name="actorId" /></label>}

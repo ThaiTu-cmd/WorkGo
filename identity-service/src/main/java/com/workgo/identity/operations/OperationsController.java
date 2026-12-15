@@ -14,6 +14,7 @@ public class OperationsController {
         values.put("restriction_destination_lag", jdbc.queryForObject("select count(*) from sanction_projections where job_synced_version<source_version or catalog_synced_version<source_version or order_synced_version<source_version", Double.class));
         values.put("approval_outbox_oldest_seconds", jdbc.queryForObject("select greatest(0,coalesce(extract(epoch from now()-min(approved_at)),0)) from provider_trust_events where delivered_at is null", Double.class));
         values.put("outbox_failed", jdbc.queryForObject("select count(*) from provider_trust_events where delivered_at is null and last_error is not null", Double.class));
+  values.put("notification_outbox_oldest_seconds",jdbc.queryForObject("select greatest(0,coalesce(extract(epoch from now()-min(created_at)),0)) from notification_outbox where delivered_at is null",Double.class));
   return values;
  }
  @GetMapping("/ready") public Map<String,Double> ready(){try{return snapshot();}catch(RuntimeException unavailable){throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Operational source unavailable");}}

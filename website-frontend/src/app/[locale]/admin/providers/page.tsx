@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { adminApi } from "@/components/shell/backend";
 import {
   ConfirmDialog,
@@ -10,7 +11,6 @@ import {
   Notice,
   PageHeader,
   Pagination,
-  STATUS_LABEL,
   StatusBadge,
   StatusTabs,
   VERIFICATION_STATUSES,
@@ -37,42 +37,48 @@ type Provider = {
   userId?: string;
 };
 
-const ACTION: Record<string, { label: string; className: string; confirm: string }> = {
-  VERIFIED: {
-    label: "Duyệt",
-    className: styles.btnSuccess,
-    confirm: "Hồ sơ sẽ chuyển sang Đã duyệt và tài khoản được cấp quyền PROVIDER. Người dùng cần đăng nhập lại để dùng quyền mới.",
-  },
-  REJECTED: {
-    label: "Từ chối",
-    className: styles.btnDanger,
-    confirm: "Hồ sơ sẽ bị từ chối.",
-  },
-  SUSPENDED: {
-    label: "Tạm khoá",
-    className: styles.btnDanger,
-    confirm: "Hồ sơ sẽ chuyển sang Tạm khoá.",
-  },
-};
-
-const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: "Cá nhân", COMPANY: "Doanh nghiệp" };
-
 export default function AdminProvidersPage() {
   return <Suspense fallback={null}><ProvidersContent /></Suspense>;
 }
 
 function ProvidersContent() {
+  const uiCopy = useUiCopy('ui');
+const ACTION: Record<string, { label: string; className: string; confirm: string }> = {
+  VERIFIED: {
+    label: uiCopy('c272ec77cad'),
+    className: styles.btnSuccess,
+    confirm: uiCopy('c818dac4a3a'),
+  },
+  REJECTED: {
+    label: uiCopy('cb61a0ebc42'),
+    className: styles.btnDanger,
+    confirm: uiCopy('c74bc0058b8'),
+  },
+  SUSPENDED: {
+    label: uiCopy('cd339cc18e0'),
+    className: styles.btnDanger,
+    confirm: uiCopy('cfd313443f6'),
+  },
+};
+
+const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), COMPANY: uiCopy('cd4a964cc94') };
+
+
+
+  const t = useTranslations("adminOperations");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status");
   const status = requestedStatus && VERIFICATION_STATUSES.includes(requestedStatus) ? requestedStatus : "PENDING";
+  const [searchText, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
   const setStatus = (next: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("status", next);
     router.replace(`${pathname}?${params.toString()}`);
   };
-  const list = useAdminList<Provider>((page) => adminApi.listProviders({ status, page, size: 10 }), status);
+  const list = useAdminList<Provider>((page) => adminApi.listProviders({ status, page, size: 10, query }), `${status}:${query}`);
   const [pending, setPending] = useState<{ provider: Provider; next: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -84,11 +90,11 @@ function ProvidersContent() {
       await adminApi.setProviderStatus(pending.provider.providerProfileId, pending.next);
       setNotice({
         tone: "success",
-        text: `Đã chuyển "${pending.provider.businessName ?? "provider"}" sang trạng thái ${STATUS_LABEL[pending.next]}.`,
+        text: uiCopy('cfb7e979962', { p0: (pending.provider.businessName ?? "provider"), p1: (t("status"+pending.next)) }),
       });
       list.reload();
     } catch (err) {
-      setNotice({ tone: "error", text: errorMessage(err) });
+      setNotice({ tone: "error", text: errorMessage(err, t) });
     } finally {
       setBusy(false);
       setPending(null);
@@ -97,15 +103,18 @@ function ProvidersContent() {
 
   return (
     <>
-      <PageHeader title="Quản lý Provider" sub="Duyệt hồ sơ đăng ký và cấp quyền Provider.">
+      <PageHeader title={uiCopy('c2d1effdf5f')} sub={uiCopy('c539d63df01')}>
         <button type="button" className={styles.btn} onClick={list.reload}>
-          <RefreshCw size={14} /> Tải lại
-        </button>
+          <RefreshCw size={14} /> {" "}{uiCopy('c46140fa817')}</button>
       </PageHeader>
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <StatusTabs value={status} options={VERIFICATION_STATUSES} onChange={setStatus} />
+      <form onSubmit={event => { event.preventDefault(); setQuery(searchText.trim()); }} className={styles.actions} style={{ marginBottom: 12 }}>
+        <input aria-label={t("searchProviders")} placeholder={t("searchProviders")} value={searchText} onChange={event => setSearchText(event.target.value)} />
+        <button type="submit" className={styles.btn}>{t("search")}</button>
+      </form>
 
       <div className={styles.card}>
         <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
@@ -116,21 +125,21 @@ function ProvidersContent() {
                 <thead>
                   <tr>
                     <th>Provider</th>
-                    <th>Loại</th>
-                    <th>Đánh giá</th>
-                    <th>Tham gia</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
+                    <th>{uiCopy('c3bfbf92340')}</th>
+                    <th>{uiCopy('c5592bc3c9a')}</th>
+                    <th>{uiCopy('cb1bedfb576')}</th>
+                    <th>{uiCopy('ccb31de8160')}</th>
+                    <th>{uiCopy('cfc29e7e6df')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.items.map((p) => (
                     <tr key={p.providerProfileId}>
                       <td>
-                        <div className={styles.cellMain}>{p.businessName || "(chưa đặt tên)"}</div>
+                        <div className={styles.cellMain}>{p.businessName || uiCopy('c78f1901403')}</div>
                         {p.bio && <div className={styles.cellSub}>{p.bio.length > 90 ? `${p.bio.slice(0, 90)}…` : p.bio}</div>}
                         <div className={styles.cellSub}>
-                          Tài khoản:{" "}
+                          {uiCopy('c5ddf75c050')}{" "}
                           <span className={styles.mono} title={p.userId}>
                             {shortId(p.userId)}
                           </span>
@@ -139,7 +148,7 @@ function ProvidersContent() {
                       <td>{TYPE_LABEL[p.providerType ?? ""] ?? p.providerType ?? "—"}</td>
                       <td>
                         {p.ratingCount ? `${(p.ratingAvg ?? 0).toFixed(1)} ★ (${p.ratingCount})` : "—"}
-                        <div className={styles.cellSub}>{p.completedOrderCount ?? 0} đơn hoàn thành</div>
+                        <div className={styles.cellSub}>{p.completedOrderCount ?? 0} {" "}{uiCopy('c8f251a3335')}</div>
                       </td>
                       <td>{formatDate(p.joinedAt)}</td>
                       <td>

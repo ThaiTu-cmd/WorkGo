@@ -1,9 +1,10 @@
 "use client";
 
 // Trung Tâm Khiếu Nại Demo
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useState, useRef } from "react";
 import ScoreReviewHistory from "../provider/ScoreReviewHistory";
+import PrivateAttachments from "../../common/PrivateAttachments";
 import {
   ShieldAlert,
   FileText,
@@ -33,7 +34,6 @@ import type {
   ReputationLedgerEntry,
   ProviderSanction,
   SanctionAppeal,
-  SettlementStatus,
 } from "./types";
 import styles from "./DisputeCenterPage.module.css";
 
@@ -62,13 +62,15 @@ function isSafeHttpUrl(value: string): boolean {
   }
 }
 
-export const QUOTA_ERROR_MESSAGE = "Bộ nhớ trình duyệt bị đầy hoặc bị chặn — thay đổi chỉ được giữ trong phiên này.";
+export const QUOTA_ERROR_MESSAGE = "storageQuota";
 
 export default function DisputeCenterPage(props:PageProps){const token=useAuthToken();return <DisputeCenterContent key={String(decodeToken(token)?.userId??'guest')} {...props}/>;}
 function DisputeCenterContent({
   onShowToast,
   orderId: initialOrderId,
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const token = useAuthToken();
   const decoded = decodeToken(token);
@@ -127,8 +129,6 @@ function DisputeCenterContent({
 
   // Supplement evidence state (per dispute)
   const [supplementingTicket, setSupplementingTicket] = useState<string | null>(null);
-  const [supplementUrl, setSupplementUrl] = useState("");
-  const [supplementNote, setSupplementNote] = useState("");
   const [submittingSupplement, setSubmittingSupplement] = useState(false);
 
   // Reputation & Ledger state
@@ -140,7 +140,6 @@ function DisputeCenterContent({
   const [appealRefId, setAppealRefId] = useState("");
   const [appealReason, setAppealReason] = useState("");
   const [appealExplanation, setAppealExplanation] = useState("");
-  const [appealEvidence, setAppealEvidence] = useState("");
   const [submittingAppeal, setSubmittingAppeal] = useState(false);
   const [submittedAppeals, setSubmittedAppeals] = useState<SanctionAppeal[]>([]);
 
@@ -164,9 +163,10 @@ function DisputeCenterContent({
     if (!token) return undefined;
     let cancelled = false;
 
-    trustApi.getMyDisputes({ size: 50 })
-      .then((res: { result?: { data?: unknown[] } }) => {
+    Promise.allSettled([trustApi.getMyDisputes({ size: 50 }), trustApi.getMyReports({ size: 50 })])
+      .then(([disputesResponse, reportsResponse]) => {
         if (cancelled) return;
+        const res = disputesResponse.status === 'fulfilled' ? disputesResponse.value as { result?: { data?: unknown[] } } : null;
         const apiDisputes = (res?.result?.data || (Array.isArray(res?.result) ? res.result : [])) as Array<{
           disputeId?: string;
           orderId?: string;
@@ -182,24 +182,10 @@ function DisputeCenterContent({
         }>;
 
         if (Array.isArray(apiDisputes)) {
-          setItems(
-            apiDisputes
+          const disputeItems: Dispute[] = apiDisputes
               .filter(d => Boolean(d.disputeId))
               .map(d => {
                 const status = (d.status as DisputeStatus) || "OPEN";
-                let settlementStatus: SettlementStatus = "RECONCILIATION_PENDING";
-                let decisionType: "RELEASE" | "REFUND" | "SPLIT" = "RELEASE";
-
-                if (status === "RESOLVED" || status === "RESOLVED_CLIENT") {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "REFUND";
-                } else if (status === "RESOLVED_PROVIDER") {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "RELEASE";
-                } else if (status === "CLOSED" && d.resolution?.toLowerCase().includes("split")) {
-                  settlementStatus = "RECONCILIATION_PENDING";
-                  decisionType = "SPLIT";
-                }
 
                 return {
                   id: d.disputeId!,
@@ -215,23 +201,21 @@ function DisputeCenterContent({
                   resolution: d.resolution,
                   resolvedAt: d.resolvedAt,
                   createdAt: d.createdAt ? d.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-                  decision:
-                    status === "RESOLVED" ||
-                    status === "RESOLVED_CLIENT" ||
-                    status === "RESOLVED_PROVIDER" ||
-                    Boolean(d.resolution)
-                      ? {
-                          type: decisionType,
-                          reason: d.resolution || "Phán quyết chính thức từ Hội đồng Admin WorkGo.",
-                          decidedAt: d.resolvedAt ? d.resolvedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-                          settlementStatus,
-                          providerPercent: decisionType === "SPLIT" ? 50 : decisionType === "RELEASE" ? 100 : 0,
-                          clientPercent: decisionType === "SPLIT" ? 50 : decisionType === "REFUND" ? 100 : 0,
-                        }
-                      : undefined,
                 };
-              })
-          );
+              });
+          const reportResult = reportsResponse.status === 'fulfilled' ? reportsResponse.value as { result?: { data?: unknown[] } } : null;
+          const reports = (reportResult?.result?.data ?? []) as Array<{
+            reportId: string; targetType: ReportTargetType; targetId: string; reason: string;
+            description?: string; status: string; createdAt?: string; resolvedAt?: string;
+          }>;
+          const reportItems: Dispute[] = reports.filter(report => Boolean(report.reportId)).map(report => ({
+            id: report.reportId, ticketId: report.reportId, kind: 'REPORT',
+            orderId: `TARGET-${report.targetId}`, targetType: report.targetType, targetId: report.targetId,
+            reason: report.reason, description: report.description,
+            status: (report.status === 'PENDING' ? 'OPEN' : report.status === 'REVIEWING' ? 'UNDER_REVIEW' : report.status) as DisputeStatus,
+            createdAt: report.createdAt?.slice(0, 10) ?? '', resolvedAt: report.resolvedAt,
+          }));
+          setItems([...disputeItems, ...reportItems]);
         }
       })
       .catch(() => {
@@ -265,7 +249,7 @@ function DisputeCenterContent({
         source:'ADMIN_ADJUSTMENT',delta:e.appliedDelta,balance:e.afterScore,referenceId:e.orderId ?? '',note:e.reason})));
     }).catch(() => { if (!cancelled) setReputationLedger([]); });
 
-    trustApi.getMyAppeals().then((r:{result?:Array<{id:string;sanctionId:string;explanation:string;status:'PENDING'|'ACCEPTED'|'REJECTED';submittedAt:string}>})=>{if(!cancelled&&Array.isArray(r.result))setSubmittedAppeals(r.result.map(a=>({...a,reason:'Kháng nghị chế tài'})));}).catch(()=>undefined);
+    trustApi.getMyAppeals().then((r:{result?:Array<{id:string;sanctionId:string;explanation:string;status:'PENDING'|'ACCEPTED'|'REJECTED';submittedAt:string}>})=>{if(!cancelled&&Array.isArray(r.result))setSubmittedAppeals(r.result.map(a=>({...a,reason:uiCopy('cd191e6b2fe')})));}).catch(()=>undefined);
     // Fetch provider sanctions
     trustApi
       .getSanctions(providerId)
@@ -280,13 +264,13 @@ function DisputeCenterContent({
     return () => {
       cancelled = true;
     };
-  }, [token, providerId]);
+  }, [token, providerId, uiCopy]);
 
   const handleEvidenceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEvidenceFile(e.target.files?.[0] ?? null);
   };
-  const handleSupplementFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file=e.target.files?.[0] ?? null; setSupplementFile(file); setSupplementUrl(file?.name ?? '');
+  const handleSupplementFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSupplementFile(e.target.files?.[0] ?? null);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -297,7 +281,7 @@ function DisputeCenterContent({
     const cleanDesc = sanitizeText(description);
 
     if (!token) {
-      setError("Vui lòng đăng nhập để gửi khiếu nại.");
+      setError(uiCopy('c186afb3178'));
       return;
     }
 
@@ -307,13 +291,13 @@ function DisputeCenterContent({
         return;
       }
     } else if (cleanTargetId.length < 2) {
-      setError("Vui lòng nhập mã đối tượng báo cáo!");
+      setError(uiCopy('c92346c372f'));
       return;
     }
 
     // Reason must be >= 20 characters
     if (cleanReason.length < 20) {
-      setError("Vui lòng nhập lý do chi tiết từ 20 ký tự trở lên!");
+      setError(uiCopy('cc9190d916f'));
       return;
     }
 
@@ -364,7 +348,7 @@ function DisputeCenterContent({
         try {
           await trustApi.supplementEvidence(newId, evidenceFile);
         } catch (err) {
-          evidenceError = (err as Error)?.message || "Không tải được chứng cứ lên máy chủ.";
+          evidenceError = (err as Error)?.message || uiCopy('c752cb37592');
         }
       }
 
@@ -377,7 +361,7 @@ function DisputeCenterContent({
       setExpanded(newId);
 
       if (evidenceError) {
-        const msg = `Hồ sơ ${newId} đã được tạo nhưng chứng cứ chưa tải lên: ${evidenceError}. Vui lòng bổ sung chứng cứ trong chi tiết hồ sơ.`;
+        const msg = uiCopy('c072b140fe1', { p0: (newId), p1: (evidenceError) });
         setError(msg);
         onShowToast(msg);
         return;
@@ -395,22 +379,22 @@ function DisputeCenterContent({
   // Cancel dispute
   const cancelDispute = async (id: string) => {
     try {
-      await trustApi.cancelDispute(id, { reason: "Người dùng chủ động hủy yêu cầu khiếu nại" });
+      await trustApi.cancelDispute(id, { reason: uiCopy('c1046ae5735') });
       setItems(prev =>
         prev.map(d =>
           d.id === id
             ? {
                 ...d,
                 status: "CANCELLED",
-                resolution: "Người dùng chủ động rút đơn khiếu nại.",
+                resolution: uiCopy('ceebb761cac'),
                 resolvedAt: new Date().toISOString().slice(0, 10),
               }
             : d
         )
       );
-      onShowToast("Đã hủy đơn khiếu nại thành công.");
+      onShowToast(uiCopy('c6b7fbf90d4'));
     } catch (err: unknown) {
-      onShowToast((err as Error)?.message || "Không hủy được khiếu nại.");
+      onShowToast((err as Error)?.message || uiCopy('ca1a046ffd8'));
     }
   };
 
@@ -418,7 +402,7 @@ function DisputeCenterContent({
   const submitSupplement = async (ticketId: string) => {
 
     if (!supplementFile) {
-      onShowToast("Vui lòng đính kèm chứng cứ hoặc lời giải trình.");
+      onShowToast(uiCopy('c1aac17eb72'));
       return;
     }
 
@@ -426,14 +410,19 @@ function DisputeCenterContent({
     try {
       if (!supplementFile) throw new Error('Select an evidence file');
       await trustApi.supplementEvidence(ticketId, supplementFile);
-      await trustApi.listEvidence(ticketId);
+      const evidence = await trustApi.listEvidence(ticketId) as { result?: Array<{ id: string; originalName: string; createdAt: string }> };
+      if (!Array.isArray(evidence.result)) throw new Error(uiCopy('ca3035476db'));
+      setItems(old => old.map(dispute => dispute.id === ticketId ? {
+        ...dispute,
+        supplementaryEvidences: (evidence.result ?? []).map(file => ({
+          fileId: file.id, evidenceUrl: '', note: file.originalName, submittedAt: file.createdAt,
+        })),
+      } : dispute));
       setSupplementFile(null);
       setSupplementingTicket(null);
-      setSupplementUrl("");
-      setSupplementNote("");
-      onShowToast("Đã bổ sung chứng cứ thành công tới Ban Quản Trị.");
+      onShowToast(uiCopy('c7167ac8533'));
     } catch (err: unknown) {
-      onShowToast((err as Error)?.message || "Không gửi được chứng cứ bổ sung.");
+      onShowToast((err as Error)?.message || uiCopy('c0c27538fa2'));
     } finally {
       setSubmittingSupplement(false);
     }
@@ -445,10 +434,9 @@ function DisputeCenterContent({
     const cleanRef = sanitizeText(appealRefId);
     const cleanReason = sanitizeText(appealReason);
     const cleanExp = sanitizeText(appealExplanation);
-    const cleanEvidence = sanitizeText(appealEvidence);
 
     if (cleanReason.length < 20) {
-      onShowToast("Lý do kháng nghị phải từ 20 ký tự trở lên!");
+      onShowToast(uiCopy('c23a55a8eb7'));
       return;
     }
 
@@ -468,7 +456,6 @@ function DisputeCenterContent({
           sanctionId: cleanRef,
           reason: cleanReason,
           explanation: cleanExp,
-          evidenceUrl: cleanEvidence || undefined,
           status: "PENDING",
           submittedAt: res.result.submittedAt,
         },
@@ -478,10 +465,9 @@ function DisputeCenterContent({
       setAppealRefId("");
       setAppealReason("");
       setAppealExplanation("");
-      setAppealEvidence("");
-      onShowToast("Đã nhận biên nhận kháng nghị. Mục tiêu xem xét trong 3 ngày làm việc.");
+      onShowToast(uiCopy('c407045ae69'));
     } catch (err: unknown) {
-      onShowToast((err as Error)?.message || "Không gửi được đơn kháng nghị.");
+      onShowToast((err as Error)?.message || uiCopy('cff072745a8'));
     } finally {
       setSubmittingAppeal(false);
     }
@@ -491,14 +477,14 @@ function DisputeCenterContent({
 
   // Determine reputation tier
   const getReputationTier = (score: number) => {
-    if (score >= 80) return { label: "Hạng A — Xuất sắc (Uy tín cao)", cls: styles.tierA, maxOrders: "5 việc đồng thời sau giai đoạn Provider mới" };
-    if (score >= 60) return { label: "Hạng B — Tốt (Tiêu chuẩn)", cls: styles.tierB, maxOrders: "3 việc đồng thời" };
-    if (score >= 40) return { label: "Hạng C — Trung bình (Cần cải thiện)", cls: styles.tierC, maxOrders: "2 việc đồng thời" };
-    if (score >= 20) return { label: "Hạng D — Cảnh báo (Hạn chế nhận việc)", cls: styles.tierD, maxOrders: "1 việc đồng thời" };
-    return { label: score < 5 ? "Chờ xét điểm 0–4" : "Phục hồi có giám sát", cls: styles.tierE, maxOrders: "Dừng nhận việc mới; phục hồi cần quyết định SUPER_ADMIN" };
+    if (score >= 80) return { label: uiCopy('c5b85a1c20d'), cls: styles.tierA, maxOrders: uiCopy('cbf06a571c0') };
+    if (score >= 60) return { label: uiCopy('c4d4d13a9c4'), cls: styles.tierB, maxOrders: uiCopy('cb65a84d121') };
+    if (score >= 40) return { label: uiCopy('c03a89802b4'), cls: styles.tierC, maxOrders: uiCopy('cbc06a58967') };
+    if (score >= 20) return { label: uiCopy('ccc094d1e02'), cls: styles.tierD, maxOrders: uiCopy('c0b2dd73bc1') };
+    return { label: score < 5 ? uiCopy('c4e840d1e5a') : uiCopy('c4a2d6d2df6'), cls: styles.tierE, maxOrders: uiCopy('ccf02e11692') };
   };
 
-  const currentTier = reputationScore === null ? {label:"Chưa có dữ liệu uy tín",cls:styles.tierE,maxOrders:"Chờ xác minh từ server"} : getReputationTier(reputationScore);
+  const currentTier = reputationScore === null ? {label:uiCopy('c9fba1e5033'),cls:styles.tierE,maxOrders:uiCopy('c1ca3202d89')} : getReputationTier(reputationScore);
 
   return (
     <main className={styles.wrap}>
@@ -509,14 +495,14 @@ function DisputeCenterContent({
       <p className={styles.sub}>{tr("m1412")}</p>
 
       {/* Tabs */}
-      <nav className={styles.tabs} aria-label="Khu vực tin cậy">
+      <nav className={styles.tabs} aria-label={uiCopy('cc26d181ce4')}>
         <button
           type="button"
           className={`${styles.tabBtn} ${activeTab === "disputes" ? styles.tabBtnActive : ""}`}
           onClick={() => setActiveTab("disputes")}
         >
           <FileText size={18} />
-          Khiếu nại & Tranh chấp ({items.length})
+          {uiCopy('c419a62684c')}{items.length})
         </button>
         <button
           type="button"
@@ -524,7 +510,7 @@ function DisputeCenterContent({
           onClick={() => setActiveTab("reputation")}
         >
           <Award size={18} />
-          Điểm uy tín Provider ({reputationScore ?? "?"}/100)
+          {uiCopy('cb0cfc73f1e')}{reputationScore ?? "?"}/100)
         </button>
         <button
           type="button"
@@ -532,7 +518,7 @@ function DisputeCenterContent({
           onClick={() => setActiveTab("sanctions")}
         >
           <AlertTriangle size={18} />
-          Chế tài & Kháng nghị ({sanctions.length})
+          {uiCopy('c1554397fc3')}{sanctions.length})
         </button>
       </nav>
 
@@ -550,14 +536,14 @@ function DisputeCenterContent({
                   onClick={() => setFilter(s)}
                 >
                   {s === "ALL"
-                    ? "Tất cả"
+                    ? uiCopy('c49c73a3150')
                     : s === "OPEN"
-                    ? "Đang mở"
+                    ? uiCopy('c98235c77e6')
                     : s === "UNDER_REVIEW"
-                    ? "Đang thẩm định"
+                    ? uiCopy('c79928bd7d1')
                     : s === "RESOLVED"
-                    ? "Đã giải quyết"
-                    : "Đã hủy"}
+                    ? uiCopy('c1c5b11f283')
+                    : uiCopy('c2f777a90af')}
                 </button>
               ))}
             </div>
@@ -567,7 +553,7 @@ function DisputeCenterContent({
               className={styles.toggleBtn}
               onClick={() => setShowCreateForm(prev => !prev)}
             >
-              {showCreateForm ? "Đóng biểu mẫu" : "+ Gửi khiếu nại / Báo cáo"}
+              {showCreateForm ? uiCopy('c05f2c5c467') : uiCopy('cde54d019a9')}
             </button>
           </div>
 
@@ -576,7 +562,7 @@ function DisputeCenterContent({
             <form onSubmit={submit} noValidate className={styles.form}>
               <div className={styles.formHeader}>
                 <h2 className={styles.formTitle}>
-                  {kind === "DISPUTE" ? "Tạo phiếu khiếu nại đơn hàng" : "Gửi báo cáo vi phạm"}
+                  {kind === "DISPUTE" ? uiCopy('c5dce0419dd') : uiCopy('c2ac9037736')}
                 </h2>
               </div>
               <div className={styles.row}>
@@ -595,7 +581,7 @@ function DisputeCenterContent({
                       <input
                         value={orderId}
                         onChange={e => setOrderId(e.target.value)}
-                        placeholder="ORD-1042"
+                        placeholder={uiCopy('c20ebf597a4')}
                         disabled={Boolean(initialOrderId)}
                       />
                     ) : (
@@ -604,7 +590,7 @@ function DisputeCenterContent({
                         onChange={e => setOrderId(e.target.value)}
                         disabled={loadingDisputeOrders}
                       >
-                        <option value="">{loadingDisputeOrders ? "Đang tải đơn hàng..." : "Chọn đơn hàng"}</option>
+                        <option value="">{loadingDisputeOrders ? uiCopy('ca7f61c775a') : uiCopy('cef3c5fd865')}</option>
                         {eligibleDisputeOrders.map(id => (
                           <option key={id} value={id}>
                             {id}
@@ -615,24 +601,24 @@ function DisputeCenterContent({
                   </label>
                 ) : (
                   <label className={styles.field}>
-                    <span>Đối tượng vi phạm</span>
+                    <span>{uiCopy('cfc1303ea5c')}</span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <select
                         value={targetType}
                         onChange={e => setTargetType(e.target.value as ReportTargetType)}
                         style={{ maxWidth: "120px" }}
                       >
-                        <option value="USER">User</option>
-                        <option value="JOB">Job</option>
-                        <option value="SERVICE">Dịch vụ</option>
-                        <option value="ORDER">Đơn hàng</option>
-                        <option value="REVIEW">Đánh giá</option>
-                        <option value="MESSAGE">Tin nhắn</option>
+                        <option value="USER">{uiCopy('cb512d97e7c')}</option>
+                        <option value="JOB">{uiCopy('cad617a0fdd')}</option>
+                        <option value="SERVICE">{uiCopy('c99785e73d2')}</option>
+                        <option value="ORDER">{uiCopy('cdeb0a01de6')}</option>
+                        <option value="REVIEW">{uiCopy('c5592bc3c9a')}</option>
+                        <option value="MESSAGE">{uiCopy('c983ddc5027')}</option>
                       </select>
                       <input
                         value={targetId}
                         onChange={e => setTargetId(e.target.value)}
-                        placeholder="ID đối tượng (UUID / Code)"
+                        placeholder={uiCopy('cfbbcb8161f')}
                       />
                     </div>
                   </label>
@@ -644,12 +630,12 @@ function DisputeCenterContent({
                 <input
                   value={reason}
                   onChange={e => setReason(e.target.value)}
-                  placeholder="Lý do tóm tắt (tối thiểu 20 ký tự trở lên)..."
+                  placeholder={uiCopy('c3eb78c3306')}
                 />
               </label>
 
               <label className={styles.field}>
-                <span>Mô tả chi tiết sự việc</span>
+                <span>{uiCopy('c1c5cb5a073')}</span>
                 <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
@@ -663,9 +649,9 @@ function DisputeCenterContent({
                   <span>{tr("m1418")}</span>
                   <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                     <input
-                      value={evidenceFile?.name ?? "Chưa chọn tệp chứng cứ"}
+                      value={evidenceFile?.name ?? uiCopy('c08f35ed8c5')}
                       readOnly
-                      aria-label="Tên tệp chứng cứ đã chọn"
+                      aria-label={uiCopy('ce5ec08669a')}
                     />
                     <button
                       type="button"
@@ -674,8 +660,7 @@ function DisputeCenterContent({
                       disabled={submitting || kind !== "DISPUTE"}
                     >
                       <Upload size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 4 }} />
-                      Chọn file chứng cứ
-                    </button>
+                      {uiCopy('ccbddf25db8')}</button>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -684,22 +669,21 @@ function DisputeCenterContent({
                       onChange={handleEvidenceFile}
                     />
                   </div>
-                  <small>Chứng cứ được tải lên máy chủ sau khi hồ sơ được tạo; không dùng link hay ảnh nhúng làm bằng chứng.</small>
+                  <small>{uiCopy('cd4c8908152')}</small>
                 </label>
               </div>
 
               {error ? <em className={styles.error}>{error}</em> : null}
               <div style={{ display: "flex", gap: "10px" }}>
                 <button type="submit" className={styles.submit} disabled={submitting}>
-                  {submitting ? "Đang gửi..." : tr("m1419")}
+                  {submitting ? uiCopy('cabf01d43de') : tr("m1419")}
                 </button>
                 <button
                   type="button"
                   className={styles.ghost}
                   onClick={() => setShowCreateForm(false)}
                 >
-                  Hủy
-                </button>
+                  {uiCopy('c74fcd3522b')}</button>
               </div>
             </form>
           )}
@@ -723,17 +707,17 @@ function DisputeCenterContent({
                     >
                       {t.kind === "REPORT" ? tr("m1408") : tr("m59")}
                     </span>
-                    <span className={styles.order}>Đơn: {t.orderId}</span>
+                    <span className={styles.order}>{uiCopy('c1299159003')}{" "}{t.orderId}</span>
                     <span className={styles.status} data-status={t.status}>
                       {t.status === "OPEN"
-                        ? "Đang mở"
+                        ? uiCopy('c98235c77e6')
                         : t.status === "UNDER_REVIEW"
-                        ? "Đang thẩm định"
+                        ? uiCopy('c79928bd7d1')
                         : t.status === "RESOLVED" ||
                           t.status === "RESOLVED_CLIENT" ||
                           t.status === "RESOLVED_PROVIDER"
-                        ? "Đã giải quyết"
-                        : "Đã đóng / Hủy"}
+                        ? uiCopy('c1c5b11f283')
+                        : uiCopy('c062dcc5b62')}
                     </span>
                     {expanded === t.ticketId ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </button>
@@ -741,9 +725,9 @@ function DisputeCenterContent({
                   {expanded === t.ticketId && (
                     <div className={styles.detail}>
                       <div className={styles.detailMeta}>
-                        <span>Người mở: {t.openedByRole || "Thành viên"}</span>
-                        <span>Ngày tạo: {t.createdAt}</span>
-                        {t.resolvedAt && <span>Ngày giải quyết: {t.resolvedAt}</span>}
+                        <span>{uiCopy('c8d6e9f11af')}{" "}{t.openedByRole || uiCopy('c2dfff33ef9')}</span>
+                        <span>{uiCopy('c4572c8880b')}{" "}{t.createdAt}</span>
+                        {t.resolvedAt && <span>{uiCopy('c2ae2c3ceb3')}{" "}{t.resolvedAt}</span>}
                       </div>
 
                       <p className={styles.reason}>{t.reason}</p>
@@ -751,23 +735,23 @@ function DisputeCenterContent({
 
                       {t.evidenceUrl && isSafeHttpUrl(t.evidenceUrl) && (
                         <div className={styles.evidenceSection}>
-                          <strong>Minh chứng ban đầu: </strong>
+                          <strong>{uiCopy('ce318895633')}{" "}</strong>
                           <a href={t.evidenceUrl} target="_blank" rel="noreferrer" className={styles.evidenceLink}>
                             {t.evidenceUrl}
                           </a>
                         </div>
                       )}
 
-                      {t.progress&&<p>Kết luận: {t.progress.operation} · Tiền: {t.progress.paymentStatus} · Order: {t.progress.orderStatus} · Timer: {t.progress.timerStatus} · Thực thi: {t.progress.executionStatus} {t.progress.lastError}</p>}
+                      {t.progress&&<p>{uiCopy('c49552eede9')}{" "}{t.progress.operation} {" "}{uiCopy('c028cdc474b')}{" "}{t.progress.paymentStatus} {" "}{uiCopy('c9a544f86de')}{" "}{t.progress.orderStatus} {" "}{uiCopy('cc974d762d1')}{" "}{t.progress.timerStatus} {" "}{uiCopy('ce1b43b9ae8')}{" "}{t.progress.executionStatus} {t.progress.lastError}</p>}
                       {/* Supplementary Evidences List */}
                       {t.supplementaryEvidences && t.supplementaryEvidences.length > 0 && (
                         <div className={styles.evidenceSection}>
-                          <strong>Chứng cứ bổ sung đối chất:</strong>
+                          <strong>{uiCopy('c689d7b1113')}</strong>
                           <ul style={{ margin: "6px 0 0 16px", padding: 0 }}>
                             {t.supplementaryEvidences.map((ev, idx) => (
                               <li key={idx} style={{ marginBottom: 6 }}>
-                                <span>[{ev.submittedAt}] </span>{ev.fileId && <button type="button" onClick={async()=>{try{const blob=await trustApi.downloadEvidence(ev.fileId);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=ev.note??'evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(err){onShowToast((err as Error).message);}}}>Tải chứng cứ</button>}
-                                <em>{ev.note || "Bổ sung ảnh/tài liệu đối chiếu"}</em>
+                                <span>[{ev.submittedAt}] </span>{ev.fileId && <button type="button" onClick={async()=>{try{const blob=await trustApi.downloadEvidence(ev.fileId);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=ev.note??'evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(err){onShowToast((err as Error).message);}}}>{uiCopy('cdbe6d2b515')}</button>}
+                                <em>{ev.note || uiCopy('c6b12712907')}</em>
                               </li>
                             ))}
                           </ul>
@@ -777,15 +761,13 @@ function DisputeCenterContent({
                       {/* DISPUTE TIMELINE */}
                       <div className={styles.timelineCard}>
                         <h3 className={styles.timelineTitle}>
-                          <Clock size={16} /> Dòng thời gian tiến trình hòa giải
-                        </h3>
+                          <Clock size={16} /> {" "}{uiCopy('cf1ed56ed57')}</h3>
                         <div className={styles.timeline}>
                           <div className={styles.timelineItem}>
                             <span className={`${styles.timelineMarker} ${styles.markerDone}`} />
-                            <h4 className={styles.timelineStepTitle}>1. Tiếp nhận hồ sơ khiếu nại</h4>
+                            <h4 className={styles.timelineStepTitle}>{uiCopy('c8303aada60')}</h4>
                             <p className={styles.timelineStepDesc}>
-                              Hệ thống tự động kích hoạt bảo vệ: Tiền ký quỹ (Escrow) được đóng băng an toàn (FROZEN).
-                            </p>
+                              {uiCopy('c59ed5a8924')}</p>
                             <span className={styles.timelineStepTime}>{t.createdAt}</span>
                           </div>
 
@@ -795,10 +777,9 @@ function DisputeCenterContent({
                                 t.status !== "OPEN" ? styles.markerDone : styles.markerActive
                               }`}
                             />
-                            <h4 className={styles.timelineStepTitle}>2. Thẩm định & Xác minh</h4>
+                            <h4 className={styles.timelineStepTitle}>{uiCopy('c0349e41089')}</h4>
                             <p className={styles.timelineStepDesc}>
-                              Trọng tài viên kiểm tra phạm vi thỏa thuận đơn hàng, các tin nhắn và bằng chứng hiện trường.
-                            </p>
+                              {uiCopy('ca92a760798')}</p>
                           </div>
 
                           <div className={styles.timelineItem}>
@@ -811,10 +792,9 @@ function DisputeCenterContent({
                                   : ""
                               }`}
                             />
-                            <h4 className={styles.timelineStepTitle}>3. Yêu cầu & Bổ sung chứng cứ đối chất</h4>
+                            <h4 className={styles.timelineStepTitle}>{uiCopy('c9572a527e0')}</h4>
                             <p className={styles.timelineStepDesc}>
-                              Hai bên gửi thêm hợp đồng, biên bản nghiệm thu hoặc ảnh đối chứng nếu có phát sinh tranh luận.
-                            </p>
+                              {uiCopy('c17588a64fa')}</p>
                           </div>
 
                           <div className={styles.timelineItem}>
@@ -827,10 +807,9 @@ function DisputeCenterContent({
                                   : ""
                               }`}
                             />
-                            <h4 className={styles.timelineStepTitle}>4. Phán quyết giải quyết & Thực thi tài chính</h4>
+                            <h4 className={styles.timelineStepTitle}>{uiCopy('ca03611be24')}</h4>
                             <p className={styles.timelineStepDesc}>
-                              Ban Quản Trị ban hành 1 trong 3 kết quả hòa giải và tự động giải ngân / hoàn tiền.
-                            </p>
+                              {uiCopy('c77bdeda242')}</p>
                             {t.resolvedAt && <span className={styles.timelineStepTime}>{t.resolvedAt}</span>}
                           </div>
                         </div>
@@ -840,8 +819,7 @@ function DisputeCenterContent({
                       <div className={styles.decisionBox}>
                         <div className={styles.decisionHeader}>
                           <h4 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-                            <Scale size={18} /> Phán quyết hòa giải 3 chiều (Admin 3-Way Decision)
-                          </h4>
+                            <Scale size={18} /> {" "}{uiCopy('cee322becb0')}</h4>
                           {t.decision ? (
                             <span
                               className={`${styles.settlementBadge} ${
@@ -854,12 +832,11 @@ function DisputeCenterContent({
                                   : styles.settlementFROZEN
                               }`}
                             >
-                              Thực thi tài chính: {t.decision.settlementStatus}
+                              {uiCopy('c569c82cabe')}{" "}{t.decision.settlementStatus}
                             </span>
                           ) : (
                             <span className={`${styles.settlementBadge} ${styles.settlementFROZEN}`}>
-                              Ký quỹ: FROZEN (Tạm giữ an toàn)
-                            </span>
+                              {uiCopy('c274017e731')}</span>
                           )}
                         </div>
 
@@ -870,11 +847,9 @@ function DisputeCenterContent({
                             }`}
                           >
                             <span className={styles.decisionTypeTitle} style={{ color: "#16a34a" }}>
-                              <CheckCircle size={16} /> 1. RELEASE (Bên Cung Cấp)
-                            </span>
+                              <CheckCircle size={16} /> {" "}{uiCopy('cf4161cc792')}</span>
                             <span className={styles.decisionTypeDesc}>
-                              Giải phóng 100% tiền ký quỹ cho Provider khi công việc hoàn thành đúng thỏa thuận.
-                            </span>
+                              {uiCopy('c6c2eb105fb')}</span>
                           </div>
 
                           <div
@@ -883,11 +858,9 @@ function DisputeCenterContent({
                             }`}
                           >
                             <span className={styles.decisionTypeTitle} style={{ color: "#0284c7" }}>
-                              <RefreshCw size={16} /> 2. REFUND (Khách Hàng)
-                            </span>
+                              <RefreshCw size={16} /> {" "}{uiCopy('ce8fc9f3339')}</span>
                             <span className={styles.decisionTypeDesc}>
-                              Nghĩa vụ hoàn và phí theo receipt nguồn; tiền mặt được xác nhận riêng, không cộng giả vào ví.
-                            </span>
+                              {uiCopy('c01e9dde168')}</span>
                           </div>
 
                           <div
@@ -896,26 +869,23 @@ function DisputeCenterContent({
                             }`}
                           >
                             <span className={styles.decisionTypeTitle} style={{ color: "#9333ea" }}>
-                              <Scale size={16} /> 3. REJECT (Từ Chối Khiếu Nại)
-                            </span>
+                              <Scale size={16} /> {" "}{uiCopy('c1041e83610')}</span>
                             <span className={styles.decisionTypeDesc}>
-                              Từ chối khiếu nại; mở lại xử lý công việc theo ACK nguồn, không tự chuyển tiền.
-                            </span>
+                              {uiCopy('ca87e1a7290')}</span>
                           </div>
                         </div>
 
                         {t.decision ? (
                           <div style={{ marginTop: 10, padding: "10px 12px", background: "#ffffff", borderRadius: 8, border: "1px solid var(--wg-border)" }}>
-                            <strong>Kết luận chính thức ({t.decision.type}): </strong>
+                            <strong>{uiCopy('ce2c4c5f86e')}{t.decision.type}): </strong>
                             <span>{t.decision.reason}</span>
                             <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: 4 }}>
-                              Ngày ban hành: {t.decision.decidedAt}
+                              {uiCopy('cb8b14ca210')}{" "}{t.decision.decidedAt}
                             </div>
                           </div>
                         ) : (
                           <div style={{ fontSize: "0.85rem", color: "#64748b", fontStyle: "italic", marginTop: 6 }}>
-                            Đang trong quá trình thẩm định. Admin sẽ đối chiếu và ra phán quyết cuối cùng theo 3 phương án trên.
-                          </div>
+                            {uiCopy('c08a9fd702c')}</div>
                         )}
                       </div>
 
@@ -924,30 +894,15 @@ function DisputeCenterContent({
                         <div className={styles.supplementBox}>
                           <h4 className={styles.supplementTitle}>
                             <Send size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 6 }} />
-                            Bổ sung chứng cứ đối chất theo yêu cầu Admin
-                          </h4>
-                          <textarea
-                            value={supplementNote}
-                            onChange={e => setSupplementNote(e.target.value)}
-                            rows={3}
-                            placeholder="Nhập giải trình bổ sung hoặc giải đáp yêu cầu của chuyên viên..."
-                            style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #bfdbfe" }}
-                          />
+                            {uiCopy('cb571f4f8a4')}</h4>
                           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                            <input
-                              value={supplementUrl.startsWith("data:") ? "[Đã đính kèm ảnh chụp]" : supplementUrl}
-                              onChange={e => setSupplementUrl(e.target.value)}
-                              placeholder="URL chứng cứ bổ sung (nếu có)"
-                              style={{ flex: 1, padding: "8px 12px", borderRadius: 8, border: "1px solid #bfdbfe" }}
-                              readOnly={supplementUrl.startsWith("data:")}
-                            />
+                            {supplementFile && <span>{supplementFile.name}</span>}
                             <button
                               type="button"
                               className={styles.uploadBtn}
                               onClick={() => supplementFileInputRef.current?.click()}
                             >
-                              Tải ảnh
-                            </button>
+                              {uiCopy('c68de73a59c')}</button>
                             <input
                               ref={supplementFileInputRef}
                               type="file"
@@ -963,15 +918,14 @@ function DisputeCenterContent({
                               onClick={() => submitSupplement(t.ticketId)}
                               disabled={submittingSupplement}
                             >
-                              {submittingSupplement ? "Đang gửi..." : "Gửi bổ sung"}
+                              {submittingSupplement ? uiCopy('cabf01d43de') : uiCopy('c9c5552ca9a')}
                             </button>
                             <button
                               type="button"
                               className={styles.ghost}
                               onClick={() => setSupplementingTicket(null)}
                             >
-                              Đóng
-                            </button>
+                              {uiCopy('c5d54c2a1a3')}</button>
                           </div>
                         </div>
                       ) : null}
@@ -985,15 +939,13 @@ function DisputeCenterContent({
                               className={styles.ghost}
                               onClick={() => setSupplementingTicket(t.ticketId)}
                             >
-                              + Bổ sung chứng cứ đối chất
-                            </button>
+                              {uiCopy('c4a5955514b')}</button>
                             <button
                               type="button"
                               className={styles.dangerBtn}
                               onClick={() => cancelDispute(t.id)}
                             >
-                              Rút khiếu nại này
-                            </button>
+                              {uiCopy('c521e620770')}</button>
                           </>
                         ) : null}
                       </div>
@@ -1014,41 +966,40 @@ function DisputeCenterContent({
           <div className={styles.reputationCard}>
             <div className={styles.scoreCircle}>
               <span className={styles.scoreNum}>{reputationScore ?? "?"}</span>
-              <span className={styles.scoreMax}>/ 100 điểm</span>
+              <span className={styles.scoreMax}>{uiCopy('c4e300788ec')}</span>
             </div>
 
             <div className={styles.reputationDetails}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>Chỉ số tín nhiệm Provider</h2>
+                <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>{uiCopy('c78e9245ee5')}</h2>
                 <span className={`${styles.tierBadge} ${currentTier.cls}`}>
                   {currentTier.label}
                 </span>
               </div>
               <p style={{ margin: "4px 0 0 0", color: "var(--wg-text-secondary)", fontSize: "0.9rem" }}>
-                Giới hạn theo điểm: <strong>{currentTier.maxOrders}</strong>. Provider mới tối đa 1 việc tới khi đủ 3 Order/3 CLIENT; server kiểm thêm nợ, chế tài và slot đang dùng.
-              </p>
+                {uiCopy('c15cf518bce')}{" "}<strong>{currentTier.maxOrders}</strong>{uiCopy('cc0296fbe0e')}</p>
 
               {/* Policy Quick Cards */}
               <div className={styles.policyGrid}>
                 <div className={styles.policyItem}>
-                  <span>Hoàn thành đơn hàng:</span>
-                  <strong style={{ color: "#16a34a" }}>Theo quote 2–5 điểm, có giới hạn</strong>
+                  <span>{uiCopy('c1bc92ecd88')}</span>
+                  <strong style={{ color: "#16a34a" }}>{uiCopy('cc15eeecc12')}</strong>
                 </div>
                 <div className={styles.policyItem}>
-                  <span>Đánh giá 5 sao:</span>
-                  <strong>Không trực tiếp cộng uy tín</strong>
+                  <span>{uiCopy('c37a66b244b')}</span>
+                  <strong>{uiCopy('caead33851d')}</strong>
                 </div>
                 <div className={styles.policyItem}>
-                  <span>Trễ hạn n ngày:</span>
-                  <strong style={{ color: "#dc2626" }}>-n(n+1)/2 điểm</strong>
+                  <span>{uiCopy('cb244989539')}</span>
+                  <strong style={{ color: "#dc2626" }}>{uiCopy('cdd2a106a8a')}</strong>
                 </div>
                 <div className={styles.policyItem}>
-                  <span>Tự ý bỏ việc:</span>
-                  <strong style={{ color: "#dc2626" }}>-50 điểm</strong>
+                  <span>{uiCopy('c252fb0ca22')}</span>
+                  <strong style={{ color: "#dc2626" }}>{uiCopy('c608448c9d0')}</strong>
                 </div>
                 <div className={styles.policyItem}>
-                  <span>Lỗi tranh chấp:</span>
-                  <strong style={{ color: "#dc2626" }}>-10 điểm</strong>
+                  <span>{uiCopy('cc92e089c8f')}</span>
+                  <strong style={{ color: "#dc2626" }}>{uiCopy('c9bafa1bc90')}</strong>
                 </div>
               </div>
             </div>
@@ -1057,20 +1008,18 @@ function DisputeCenterContent({
           {/* History Ledger Table */}
           <div className={styles.ledgerCard}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>
-              Sổ cái lịch sử biến động điểm uy tín (Reputation Ledger)
-            </h3>
+              {uiCopy('c591cce7df3')}</h3>
             <p style={{ margin: "4px 0 12px 0", color: "var(--wg-text-secondary)", fontSize: "0.85rem" }}>
-              Mỗi biến động điểm đều được ghi vết bất biến kèm mã tham chiếu đơn hàng hoặc quyết định trọng tài.
-            </p>
+              {uiCopy('c203ba41c6e')}</p>
 
             <table className={styles.ledgerTable}>
               <thead>
                 <tr>
-                  <th>Thời gian</th>
-                  <th>Sự kiện ghi nhận</th>
-                  <th>Mã tham chiếu</th>
-                  <th>Biến động</th>
-                  <th>Số dư sau</th>
+                  <th>{uiCopy('cb295fd620d')}</th>
+                  <th>{uiCopy('c56d0748695')}</th>
+                  <th>{uiCopy('cf235d93f10')}</th>
+                  <th>{uiCopy('c8882206cbf')}</th>
+                  <th>{uiCopy('ce3c491da64')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1121,13 +1070,13 @@ function DisputeCenterContent({
                 <div>
                   <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>
                     {sanctions.length === 0
-                      ? "Trạng thái tài khoản: Trong sạch (Good Standing)"
-                      : "Tài khoản đang có chế tài kỷ luật hoạt động"}
+                      ? uiCopy('c7edc79c199')
+                      : uiCopy('c1324ca17f7')}
                   </h3>
                   <p style={{ margin: "2px 0 0 0", color: "var(--wg-text-secondary)", fontSize: "0.85rem" }}>
                     {sanctions.length === 0
-                      ? "Không có án phạt, giới hạn nhận việc hay hạn chế tài khoản nào đang áp dụng."
-                      : "Chế tài được ban hành bởi SUPER_ADMIN theo quy chế hoạt động WorkGo."}
+                      ? uiCopy('c185e7fc79f')
+                      : uiCopy('c48026257f7')}
                   </p>
                 </div>
               </div>
@@ -1138,12 +1087,12 @@ function DisputeCenterContent({
                 {sanctions.map(s => (
                   <div key={s.id} style={{ padding: 12, border: "1px solid var(--wg-border)", borderRadius: 10, background: "#fef2f2" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "0.95rem" }}>
-                      <span>Mã chế tài: {s.id}</span>
-                      <span style={{ color: "#b91c1c" }}>Loại: {s.type} (Phạm vi: {s.scope})</span>
+                      <span>{uiCopy('ca6b0862f73')}{" "}{s.id}</span>
+                      <span style={{ color: "#b91c1c" }}>{uiCopy('ce860692be4')}{" "}{s.type} {" "}{uiCopy('cf8a1766198')}{" "}{s.scope})</span>
                     </div>
-                    <p style={{ margin: "6px 0", fontSize: "0.9rem" }}>Lý do: {s.reason}</p>
+                    <p style={{ margin: "6px 0", fontSize: "0.9rem" }}>{uiCopy('c3596071bbe')}{" "}{s.reason}</p>
                     <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                      Ngày ban hành: {s.issuedAt} {s.expiresAt ? `| Hết hiệu lực: ${s.expiresAt}` : "| Vô thời hạn"} | Người ra lệnh: {s.issuedBy}
+                      {uiCopy('cb8b14ca210')}{" "}{s.issuedAt} {s.expiresAt ? uiCopy('cc6455d1487', { p0: (s.expiresAt) }) : uiCopy('c6492eb0430')} {" "}{uiCopy('c6ecdc7588f')}{" "}{s.issuedBy}
                     </div>
                   </div>
                 ))}
@@ -1154,70 +1103,60 @@ function DisputeCenterContent({
           {/* Sanction Appeal Form */}
           <div className={styles.appealCard}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-              <Scale size={20} color="var(--wg-primary)" /> Đơn kháng nghị chế tài / Phán quyết trọng tài
-            </h3>
+              <Scale size={20} color="var(--wg-primary)" /> {" "}{uiCopy('c6e06fdbb67')}</h3>
             <p style={{ margin: "4px 0 16px 0", color: "var(--wg-text-secondary)", fontSize: "0.88rem" }}>
-              Nếu bạn nhận thấy phán quyết trọng tài hoặc quyết định chế tài không thỏa đáng, bạn có quyền gửi đơn kháng nghị kèm tài liệu chứng minh để SUPER_ADMIN tái thẩm tra.
-            </p>
+              {uiCopy('c0a898e5a54')}</p>
 
+            {/^[0-9a-f-]{36}$/i.test(appealRefId) && <PrivateAttachments key={appealRefId} kind="sanction" id={appealRefId} />}
             <form onSubmit={submitAppeal} noValidate className={styles.form} style={{ marginTop: 0, boxShadow: "none", border: "none", padding: 0 }}>
               <div className={styles.row}>
                 <label className={styles.field}>
-                  <span>Mã chế tài hoặc Mã tranh chấp cần khiếu nại</span>
+                  <span>{uiCopy('c183d0648fd')}</span>
                   <input
                     value={appealRefId}
                     onChange={e => setAppealRefId(e.target.value)}
-                    placeholder="Ví dụ: SNC-001 hoặc DISP-101"
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Link tài liệu chứng cứ kèm theo</span>
-                  <input
-                    value={appealEvidence}
-                    onChange={e => setAppealEvidence(e.target.value)}
-                    placeholder="https://..."
-                    inputMode="url"
+                    placeholder={uiCopy('c113cf14d4b')}
                   />
                 </label>
               </div>
 
               <label className={styles.field}>
-                <span>Lý do kháng nghị (tối thiểu 20 ký tự)</span>
+                <span>{uiCopy('c9ee6f0c955')}</span>
                 <input
                   value={appealReason}
                   onChange={e => setAppealReason(e.target.value)}
-                  placeholder="Nhập lý do phản biện chính từ 20 ký tự trở lên..."
+                  placeholder={uiCopy('ceba8e690db')}
                 />
               </label>
 
               <label className={styles.field}>
-                <span>Giải trình chi tiết và cam kết khắc phục</span>
+                <span>{uiCopy('c577245c91b')}</span>
                 <textarea
                   value={appealExplanation}
                   onChange={e => setAppealExplanation(e.target.value)}
                   rows={4}
-                  placeholder="Cung cấp diễn biến thực tế, nguyên nhân khách quan, đối chiếu tin nhắn..."
+                  placeholder={uiCopy('c634b9bfcad')}
                 />
               </label>
 
               <button type="submit" className={styles.submit} disabled={submittingAppeal}>
-                {submittingAppeal ? "Đang gửi đơn..." : "Gửi đơn kháng nghị tới SUPER_ADMIN"}
+                {submittingAppeal ? uiCopy('c7a1ff20ae8') : uiCopy('c1c357dad89')}
               </button>
             </form>
 
             {/* List of submitted appeals */}
             {submittedAppeals.length > 0 && (
               <div style={{ marginTop: 20 }}>
-                <h4 style={{ margin: "0 0 10px 0", fontSize: "0.95rem" }}>Đơn kháng nghị đã gửi gần đây:</h4>
+                <h4 style={{ margin: "0 0 10px 0", fontSize: "0.95rem" }}>{uiCopy('c48b918977c')}</h4>
                 <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
                   {submittedAppeals.map(a => (
                     <li key={a.id} style={{ padding: 12, border: "1px solid var(--wg-border)", borderRadius: 8, background: "#f8fafc" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "0.9rem" }}>
-                        <span>Đơn #{a.id} (Tham chiếu: {a.sanctionId || "Chế tài"})</span>
-                        <span style={{ color: "#d97706" }}>Trạng thái: {a.status}</span>
+                        <span>{uiCopy('ce8e7011c9d')}{a.id} {" "}{uiCopy('cd49e2fa6ab')}{" "}{a.sanctionId || uiCopy('c4162aa31ad')})</span>
+                        <span style={{ color: "#d97706" }}>{uiCopy('c7c5bb10db3')}{" "}{a.status}</span>
                       </div>
                       <p style={{ margin: "4px 0", fontSize: "0.88rem" }}>{a.reason}</p>
-                      <small style={{ color: "#94a3b8" }}>Ngày gửi: {a.submittedAt}</small>
+                      <small style={{ color: "#94a3b8" }}>{uiCopy('c450468ba11')}{" "}{a.submittedAt}</small>
                     </li>
                   ))}
                 </ul>

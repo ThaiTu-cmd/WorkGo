@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useState } from 'react';
 import { ArrowLeft, CalendarClock, Info, Loader2 } from 'lucide-react';
 import { useAvailability } from '../../hooks/useAvailability';
@@ -17,6 +17,8 @@ export default function AvailabilityPage({
   onGoBack,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const {
     status,
@@ -101,8 +103,7 @@ export default function AvailabilityPage({
           <>
             <div className={styles.summaryRow}>
               <span>
-                <strong>{rules.length}</strong> khung giờ
-              </span>
+                <strong>{rules.length}</strong> {" "}{uiCopy('c401949f465')}</span>
               <span>
                 <strong>{activeHours}</strong>{tr("m181")}</span>
               <span className={isLive ? styles.liveDot : styles.mockDot}>{isLive ? tr("m170") : tr("m171")}</span>

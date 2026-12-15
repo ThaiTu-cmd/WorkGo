@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import { useCallback, useEffect, useState } from 'react';
 import { availabilityApi, instantToTime, timeToInstant } from '../api/availabilityApi';
 import { getAccessToken } from '../api/axiosClient';
@@ -91,14 +92,14 @@ export function useAvailability() {
   }, [reload, status]);
 
   const saveRule = async (rule) => {
-    if (!isLive) throw new Error('chưa kết nối được máy chủ');
+    if (!isLive) throw new Error(clientMessage('c86b5d827e9'));
     if (rule.id) await availabilityApi.updateRule(rule.id, toApiBody(rule));
     else await availabilityApi.createRule(serviceId, toApiBody(rule));
     await reload();
   };
 
   const deleteRule = async (ruleId) => {
-    if (!isLive) throw new Error('chưa kết nối được máy chủ');
+    if (!isLive) throw new Error(clientMessage('c86b5d827e9'));
     await availabilityApi.deleteRule(ruleId);
     await reload();
   };

@@ -4,7 +4,9 @@ import { Alert, Text, View } from 'react-native';
 
 import { instantToTime, timeToInstant, timeToMinutes, WEEK_DAYS } from '@/api/availabilityApi';
 import { catalogErrorMessage, errorMessage } from '@/api/errors';
-import type { RuleDto } from '@/api/types';
+import type { BookingSlotDto, RuleDto } from '@/api/types';
+import { catalogApi } from '@/api/catalogApi';
+import { useMutation } from '@tanstack/react-query';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatDateTime } from '@/lib/format';
@@ -40,6 +42,10 @@ export function AvailabilityScreen() {
   const deleteRule = useDeleteRule(id);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const block = useMutation({ mutationFn: (slot: BookingSlotDto) => catalogApi.blockSlot(slot.bookingSlotId, slot.status !== 'BLOCKED', slot.version),
+    onSuccess: () => { setError(null); void slots.refetch(); }, onError: err => { setError(errorMessage(err)); void slots.refetch(); } });
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
 
@@ -157,6 +163,7 @@ export function AvailabilityScreen() {
       )}
 
       <Text style={styles.section}>{t('availabilityScreen.lich_sap_toi')}</Text>
+      {error && !draft ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {slots.isPending ? (
         <SkeletonList count={2} height={48} />
       ) : (slots.data ?? []).length === 0 ? (
@@ -164,6 +171,7 @@ export function AvailabilityScreen() {
       ) : (
         (slots.data ?? []).slice(0, 20).map((s) => (
           <View key={s.bookingSlotId} style={styles.slot}>
+            {['AVAILABLE', 'BLOCKED'].includes(s.status) && new Date(s.startedAt).getTime() > now ? <Button title={t(s.status === 'BLOCKED' ? 'catalogExtras.unblock' : 'catalogExtras.block')} variant="secondary" disabled={block.isPending} onPress={() => block.mutate(s)} /> : null}
             <Text style={styles.text}>{formatDateTime(s.startedAt)}</Text>
             <Badge label={s.status === 'AVAILABLE' ? t('availabilityScreen.trong') : s.status === 'BOOKED' ? t('availabilityScreen.da_dat') : s.status === 'HELD' ? t('availabilityScreen.dang_giu') : t('availabilityScreen.khoa')} tone={s.status === 'AVAILABLE' ? 'success' : 'neutral'} />
           </View>

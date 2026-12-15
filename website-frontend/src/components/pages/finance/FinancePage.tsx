@@ -53,7 +53,7 @@ export default function FinancePage({
       return;
     }
     if (page === "payment-gateway") {
-      onOpenTab("deposit");
+      onNavigate("finance", { ...params, tab: "deposit" });
       return;
     }
     if (page === "payout-settings") {
@@ -87,7 +87,7 @@ export default function FinancePage({
       {/* Only one panel mounts at a time, so the visible <main> landmark stays single. */}
       <div role="tabpanel" id={`finance-panel-${activeTab}`} aria-labelledby={`finance-tab-${activeTab}`}>
         {activeTab === "wallet" && <WalletPage onNavigate={navigateWithin} onShowToast={onShowToast} />}
-        {activeTab === "deposit" && <PaymentGatewayPage onNavigate={navigateWithin} onShowToast={onShowToast} params={{ topUpId, amount }} onTrackTopUp={onTrackTopUp} />}
+        {activeTab === "deposit" && <PaymentGatewayPage key={`${topUpId ?? 'new'}:${amount ?? ''}`} onNavigate={navigateWithin} onShowToast={onShowToast} params={{ topUpId, amount }} onTrackTopUp={onTrackTopUp} />}
         {activeTab === "payout" && <PayoutSettingsPage onNavigate={navigateWithin} onShowToast={onShowToast} />}
       </div>
     </div>;

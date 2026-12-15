@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import styles from './Step2Pricing.module.css';
@@ -9,6 +9,8 @@ export default function Step2Pricing({
   onChange,
   errors = {}
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const isDigital = (formData.executionType || 'DIGITAL') === 'DIGITAL';
   const packages = formData.packages || defaultPackages(tr);
@@ -149,22 +151,22 @@ export default function Step2Pricing({
             <tr>
               <td className={styles.tdFeature}>{tr("m1082")}</td>
               <td>
-                <select className={styles.select} value={packages.basic?.rev || '2 lần'} onChange={e => handlePackageChange('basic', 'rev', e.target.value)}>
-                  <option value="1 lần">1 lần</option>
-                  <option value="2 lần">2 lần</option>
-                  <option value="3 lần">3 lần</option>
+                <select className={styles.select} value={packages.basic?.rev || uiCopy('cfe5937e516')} onChange={e => handlePackageChange('basic', 'rev', e.target.value)}>
+                  <option value={uiCopy('cbe53aedd9b')}>{uiCopy('cbe53aedd9b')}</option>
+                  <option value={uiCopy('cfe5937e516')}>{uiCopy('cfe5937e516')}</option>
+                  <option value={uiCopy('cb023676a9b')}>{uiCopy('cb023676a9b')}</option>
                 </select>
               </td>
               <td>
-                <select className={styles.select} value={packages.standard?.rev || '5 lần'} onChange={e => handlePackageChange('standard', 'rev', e.target.value)}>
-                  <option value="3 lần">3 lần</option>
-                  <option value="5 lần">5 lần</option>
+                <select className={styles.select} value={packages.standard?.rev || uiCopy('c4f9c27c9bc')} onChange={e => handlePackageChange('standard', 'rev', e.target.value)}>
+                  <option value={uiCopy('cb023676a9b')}>{uiCopy('cb023676a9b')}</option>
+                  <option value={uiCopy('c4f9c27c9bc')}>{uiCopy('c4f9c27c9bc')}</option>
                   <option value={tr("m1045")}>{tr("m1045")}</option>
                 </select>
               </td>
               <td>
                 <select className={styles.select} value={packages.premium?.rev || tr("m1045")} onChange={e => handlePackageChange('premium', 'rev', e.target.value)}>
-                  <option value="5 lần">5 lần</option>
+                  <option value={uiCopy('c4f9c27c9bc')}>{uiCopy('c4f9c27c9bc')}</option>
                   <option value={tr("m1045")}>{tr("m1045")}</option>
                 </select>
               </td>

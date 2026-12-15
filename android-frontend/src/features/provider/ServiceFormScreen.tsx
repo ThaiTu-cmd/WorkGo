@@ -13,6 +13,7 @@ import type { AddonDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { useCategories, useServiceDetail } from '@/features/catalog/hooks';
+import { CatalogFaqEditor } from '@/features/catalog/CatalogExtras';
 import { pickImage } from '@/lib/image';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { Button, Chip, ErrorState, font, makeStyles, radius, Screen, SkeletonList, spacing, TextField } from '@/ui';
@@ -287,7 +288,7 @@ function ServiceForm({
             </View>
           ))}
           {packages.length < 3 ? <Button title={t('serviceFormScreen.them_goi')} variant="secondary" onPress={() => setPackages((l) => [...l, EMPTY_PACKAGE])} /> : null}
-          {serviceId ? <ServiceAddonEditor serviceId={serviceId} /> : <>
+          {serviceId ? <><ServiceAddonEditor serviceId={serviceId} /><CatalogFaqEditor key={serviceId} id={serviceId} /></> : <>
             <Text style={styles.label}>{t('serviceFormScreen.addons')}</Text>
             {addons.map((addon, i) => <View key={i} style={styles.pkg}>
               <TextField label={t('serviceFormScreen.addon_name')} value={addon.name} onChangeText={(name) => setAddons((items) => items.map((item, j) => j === i ? { ...item, name } : item))} />

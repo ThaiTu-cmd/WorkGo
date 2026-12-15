@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatusCode;
 @NoArgsConstructor
 @AllArgsConstructor
 public enum ErrorCode {
+    BENEFICIARY_VERIFICATION_UNAVAILABLE(3720,"Bank verification is not configured or unavailable",HttpStatus.SERVICE_UNAVAILABLE),
+    BENEFICIARY_RATE_LIMITED(3721,"Too many bank verification requests",HttpStatus.TOO_MANY_REQUESTS),
     //=============SYSTEM====================
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorize Exception", HttpStatus.INTERNAL_SERVER_ERROR),
     SUCCESS(1000, "Success", HttpStatus.ACCEPTED),

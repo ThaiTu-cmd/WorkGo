@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { catalogApi } from '@/api/catalogApi';
 import { jobApi, type JobCreateRequest } from '@/api/jobApi';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { qk } from '@/api/queryKeys';
 import type { CategoryDto } from '@/api/types';
 import { Button, Card, Chip, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
@@ -35,6 +35,8 @@ function JobPostContent({
 }: {
   onSuccess?: (jobId: string) => void;
 } = {}) {
+  const uiCopy = useUiCopy();
+
   const styles = useStyles();
   const colors = useColors();
   const t = useT();
@@ -64,12 +66,12 @@ function JobPostContent({
       const b=saved.body as JobCreateRequest;
       if(b.executionType !== 'DIGITAL')return;
       pending.current=saved;
-      if(saved.files?.length)setFileNotice('Chọn lại các tệp gốc nếu tin vẫn là bản nháp. Tin đã đăng sẽ được lấy lại từ server.');
+      if(saved.files?.length)setFileNotice(uiCopy('ui.cd1511b94fc'));
       setTitle(b.title);setDescription(b.description);setCategoryId(b.categoryId);setBudgetMinRaw(String(b.budgetMin));
       setBudgetMaxRaw(String(b.budgetMax));setDeadline(b.deadlineAt??'');
     }).catch(()=>{/* Stored input is never accepted as a server receipt. */}).finally(()=>{if(active)setRestoring(false);});
     return()=>{active=false;};
-  },[storageKey]);
+  },[storageKey, uiCopy]);
 
   // Fetch categories
   const categoriesQuery = useQuery({
@@ -101,47 +103,41 @@ function JobPostContent({
 
   const createMutation = useMutation({
     mutationFn: async ({payload,saveOnly}: {payload: JobCreateRequest; saveOnly: boolean}) => {
-      if(!userId||restoring||!mounted.current)throw new Error('Vui lòng đăng nhập và chờ khôi phục lệnh.');
+      if(!userId||restoring||!mounted.current)throw new Error(uiCopy('ui.c70497701f5'));
       const descriptors=files.map(f=>({name:f.name,size:f.size??null,type:f.mimeType??'application/octet-stream'}));
       const identity=files.length?JSON.stringify({body:payload,files:descriptors}):JSON.stringify(payload);
-      if(pending.current&&JSON.stringify(pending.current.body)!==JSON.stringify(payload))throw new Error('Khôi phục đúng nội dung lệnh đang chờ trước khi thử lại.');
+      if(pending.current&&JSON.stringify(pending.current.body)!==JSON.stringify(payload))throw new Error(uiCopy('ui.c0488d3518e'));
       pending.current??={key:newIdempotencyKey(),identity,body:payload,files:descriptors};
       await AsyncStorage.setItem(storageKey,JSON.stringify(pending.current));
       let res;
       try{res=await jobApi.getCreationReceipt(pending.current.key);}catch(error){if((error as {status?:number}).status!==404)throw error;}
       if(!mounted.current)throw new Error('Session changed');
-      if(saveOnly){
-        res??=await jobApi.createDraft(payload,pending.current.key);
-        if(!res?.result?.jobId||res.result.clientId!==userId||!['PAUSED','OPEN'].includes(res.result.status))throw new Error('Server chưa xác nhận bản nháp của tài khoản hiện tại.');
-        await AsyncStorage.removeItem(storageKey).catch(()=>{});pending.current=null;
-        return res.result;
-      }
       if(res?.result?.status!=='OPEN'){
-        if(pending.current.identity!==identity)throw new Error('Chọn lại đúng các tệp gốc để tiếp tục bản nháp đang chờ.');
-        if(files.length){
+        if(pending.current.identity!==identity)throw new Error(uiCopy('ui.cc2f48d992f'));
+        if(saveOnly || files.length){
           res??=await jobApi.createDraft(payload,pending.current.key);
           if(!res?.result?.jobId||res.result.clientId!==userId)throw new Error('Missing owner draft receipt');
           if(res.result.status!=='OPEN'){
-            if(res.result.status!=='PAUSED')throw new Error('Bản nháp không còn cho phép đăng. Tải lại dữ liệu server.');
+            if(res.result.status!=='PAUSED')throw new Error(uiCopy('ui.c67f35297c3'));
             const id=res.result.jobId;
             setUploading(true);
             try{
             for(const f of files){
-              if(!mounted.current||cancelled.current)throw new Error('Đã dừng tải; bản nháp được giữ để thử lại.');
+              if(!mounted.current||cancelled.current)throw new Error(uiCopy('ui.c3f878d998d'));
               const form=new FormData();if(f.file)form.append('file',f.file,f.name);
               else form.append('file',{uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'} as unknown as Blob);
               uploadAbort.current=new AbortController();
               const uploaded=await jobApi.uploadAttachment(id,form,uploadAbort.current.signal);
-              if(uploaded?.result?.status!=='READY'||!(uploaded.result.attachmentId??uploaded.result.id))throw new Error('Server chưa xác nhận tệp READY.');
+              if(uploaded?.result?.status!=='READY'||!(uploaded.result.attachmentId??uploaded.result.id))throw new Error(uiCopy('ui.c1cf9354f84'));
             }
             }finally{uploadAbort.current=null;if(mounted.current)setUploading(false);}
-            if(!mounted.current||cancelled.current)throw new Error('Đã dừng tải; bản nháp được giữ để thử lại.');
-            res=await jobApi.publishJob(id);
+            if(!mounted.current||cancelled.current)throw new Error(uiCopy('ui.c3f878d998d'));
+            if(!saveOnly)res=await jobApi.publishJob(id);
           }
         }else res=res?.result?.status==='PAUSED' ? await jobApi.publishJob(res.result.jobId)
           : res??await jobApi.createJob(payload,pending.current.key);
       }
-      if(!res?.result?.jobId||res.result.status!=='OPEN'||res.result.clientId!==userId)throw new Error('Server chưa xác nhận tin việc của tài khoản hiện tại.');
+      if(!res?.result?.jobId||!(saveOnly ? ['PAUSED','OPEN'] : ['OPEN']).includes(res.result.status)||res.result.clientId!==userId)throw new Error(uiCopy('ui.cbd298f7f16'));
       if(!mounted.current)throw new Error('Session changed');
       await AsyncStorage.removeItem(storageKey).catch(()=>{});pending.current=null;
       return res.result;
@@ -149,7 +145,7 @@ function JobPostContent({
     onSuccess: (created) => {
       if(!mounted.current)return;
       void queryClient.invalidateQueries({ queryKey: ['jobs'] });
-      Alert.alert('Thành công', created.status === 'PAUSED' ? t('jobLifecycle.draftSaved') : 'Đã đăng tin việc làm mới!');
+      Alert.alert(uiCopy('ui.c310313b649'), created.status === 'PAUSED' ? t('jobLifecycle.draftSaved') : uiCopy('ui.c93af9dfa66'));
       if (onSuccess) {
         onSuccess(created.jobId);
       } else {
@@ -158,7 +154,7 @@ function JobPostContent({
     },
     onError: (err: any) => {
       if(!mounted.current)return;
-      Alert.alert('Lỗi đăng việc', err?.message || 'Không thể đăng tin việc làm. Vui lòng thử lại.');
+      Alert.alert(uiCopy('ui.c6f065e3af7'), err?.message || uiCopy('ui.c7d6a01e894'));
     },
     onSettled:()=>{flight.current=false;uploadAbort.current=null;},
   });
@@ -166,7 +162,7 @@ function JobPostContent({
   const handleSubmit = (saveOnly = false) => {
     if(flight.current||restoring||!userId)return;
     if (!isAllValid) {
-      Alert.alert('Thông tin chưa hợp lệ', 'Vui lòng kiểm tra lại các mục trong danh sách kiểm tra.');
+      Alert.alert(uiCopy('ui.cbdd33c14eb'), uiCopy('ui.c1c41804cc3'));
       return;
     }
 
@@ -186,14 +182,14 @@ function JobPostContent({
     <SafeAreaView edges={['top']} style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.headerTitle}>Đăng Việc Làm Mới</Text>
-          <Text style={styles.headerSub}>Mô tả công việc chi tiết để chuyên gia gửi báo giá phù hợp nhất.</Text>
+          <Text style={styles.headerTitle}>{uiCopy('ui.cb969ddc0c8')}</Text>
+          <Text style={styles.headerSub}>{uiCopy('ui.c4cecda0804')}</Text>
 
           {/* Interactive Input Checklist Widget */}
           <Card style={styles.checklistCard}>
             <View style={styles.checklistTitleRow}>
               <Ionicons name="checkbox-outline" size={18} color={colors.primary} />
-              <Text style={styles.checklistTitle}>Tiêu chuẩn đăng việc</Text>
+              <Text style={styles.checklistTitle}>{uiCopy('ui.c0f00b33d19')}</Text>
             </View>
             <View style={styles.checkItem}>
               <Ionicons
@@ -202,7 +198,7 @@ function JobPostContent({
                 color={isTitleValid ? colors.success : colors.muted}
               />
               <Text style={isTitleValid ? styles.checkTextValid : styles.checkText}>
-                Tiêu đề từ 15 đến 100 ký tự ({cleanTitle.length}/100)
+                {uiCopy('ui.c29cc46dee2')}{cleanTitle.length}/100)
               </Text>
             </View>
 
@@ -213,7 +209,7 @@ function JobPostContent({
                 color={isDescValid ? colors.success : colors.muted}
               />
               <Text style={isDescValid ? styles.checkTextValid : styles.checkText}>
-                Mô tả chi tiết ít nhất 20 ký tự ({cleanDesc.length})
+                {uiCopy('ui.c7802dadf7c')}{cleanDesc.length})
               </Text>
             </View>
 
@@ -224,8 +220,7 @@ function JobPostContent({
                 color={isCategoryValid ? colors.success : colors.muted}
               />
               <Text style={isCategoryValid ? styles.checkTextValid : styles.checkText}>
-                Đã chọn ngành nghề phù hợp
-              </Text>
+                {uiCopy('ui.c5eca9cc0ca')}</Text>
             </View>
 
             <View style={styles.checkItem}>
@@ -235,24 +230,23 @@ function JobPostContent({
                 color={isBudgetValid ? colors.success : colors.muted}
               />
               <Text style={isBudgetValid ? styles.checkTextValid : styles.checkText}>
-                Ngân sách từ 50.000 ₫ đến 100.000.000 ₫
-              </Text>
+                {uiCopy('ui.c02ef51de43')}</Text>
             </View>
 
           </Card>
 
           {/* Form Fields */}
           <TextField editable={!createMutation.isPending}
-            label="Tiêu đề việc làm *"
-            placeholder="Ví dụ: Thiết kế bộ logo nhận diện thương hiệu"
+            label={uiCopy('ui.c3adf19778b')}
+            placeholder={uiCopy('ui.c5b50e32024')}
             value={title}
             onChangeText={setTitle}
             maxLength={TITLE_MAX}
           />
 
           <TextField editable={!createMutation.isPending}
-            label="Mô tả chi tiết *"
-            placeholder="Mô tả cụ thể yêu cầu công việc, phạm vi bàn giao..."
+            label={uiCopy('ui.cdcb89d43e5')}
+            placeholder={uiCopy('ui.c133e81887b')}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -263,7 +257,7 @@ function JobPostContent({
 
           {categories.length > 0 ? (
             <View style={styles.fieldSection}>
-              <Text style={styles.fieldLabel}>Chọn ngành nghề *</Text>
+              <Text style={styles.fieldLabel}>{uiCopy('ui.c914845c3e5')}</Text>
               <View style={styles.chipRow}>
                 {categories.map((cat) => (
                   <Chip
@@ -280,7 +274,7 @@ function JobPostContent({
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <TextField editable={!createMutation.isPending}
-                label="Ngân sách tối thiểu *"
+                label={uiCopy('ui.ceb6406f557')}
                 placeholder="2500000"
                 keyboardType="numeric"
                 value={budgetMinRaw}
@@ -289,7 +283,7 @@ function JobPostContent({
             </View>
             <View style={{ flex: 1 }}>
               <TextField editable={!createMutation.isPending}
-                label="Tối đa (tuỳ chọn)"
+                label={uiCopy('ui.c1a557da027')}
                 placeholder="5000000"
                 keyboardType="numeric"
                 value={budgetMaxRaw}
@@ -300,28 +294,28 @@ function JobPostContent({
 
 
           <TextField editable={!createMutation.isPending}
-            label="Hạn chót hoàn thành (YYYY-MM-DD, tuỳ chọn)"
-            placeholder="Ví dụ: 2026-12-31"
+            label={uiCopy('ui.c8e9965afac')}
+            placeholder={uiCopy('ui.cda8ff2a4ce')}
             value={deadline}
             onChangeText={setDeadline}
           />
 
           <Button
-            title="Chọn tệp đính kèm"
+            title={uiCopy('ui.cc95e39fe08')}
             disabled={createMutation.isPending||restoring}
             onPress={async()=>{try{
               const selection=await getDocumentAsync({copyToCacheDirectory:true,multiple:true});
               if(selection.canceled||!mounted.current)return;
               const selected=selection.assets;
-              if(selected.length>10||selected.some(f=>(f.size??0)>20*1024*1024)||selected.reduce((n,f)=>n+(f.size??0),0)>100*1024*1024)throw new Error('Tối đa 10 tệp, 20 MB/tệp và 100 MB/tin.');
+              if(selected.length>10||selected.some(f=>(f.size??0)>20*1024*1024)||selected.reduce((n,f)=>n+(f.size??0),0)>100*1024*1024)throw new Error(uiCopy('ui.c1aa7b16176'));
               setFiles(selected);setFileNotice('');
-            }catch(error){if(mounted.current)setFileNotice(error instanceof Error?error.message:'Không chọn được tệp.');}}}
+            }catch(error){if(mounted.current)setFileNotice(error instanceof Error?error.message:uiCopy('ui.cb4b0e1c333'));}}}
           />
           {fileNotice?<Text>{fileNotice}</Text>:null}
           {files.map((f,index)=><Text key={f.uri+index}>{f.name}</Text>)}
-          {uploading?<Button title="Dừng tải tệp" onPress={()=>{cancelled.current=true;uploadAbort.current?.abort();}}/>:null}
+          {uploading?<Button title={uiCopy('ui.c568d2f8aba')} onPress={()=>{cancelled.current=true;uploadAbort.current?.abort();}}/>:null}
           <Button
-            title="Đăng Tin Việc Làm"
+            title={uiCopy('ui.c9a8c0d2f99')}
             loading={createMutation.isPending}
             disabled={!isAllValid || createMutation.isPending || restoring || !userId}
             onPress={() => handleSubmit(false)}

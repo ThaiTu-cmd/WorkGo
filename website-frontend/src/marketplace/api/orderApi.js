@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import axiosClient from './axiosClient.js';
 
 const newIdempotencyKey = () => {
@@ -38,7 +39,7 @@ export const orderApi = {
   getWorkspaceOrder: async (orderId) => {
     const res = await orderApi.getOrder(orderId);
     const order = res?.result?.order;
-    if (!order || order.orderId !== orderId) throw new Error('Không tìm thấy đơn hàng.');
+    if (!order || order.orderId !== orderId) throw new Error(clientMessage('c36c9df820d'));
     return order;
   },
 
@@ -139,42 +140,42 @@ export const orderApi = {
 export const ORDERABLE_EXECUTION_TYPES = ['DIGITAL', 'ONSITE'];
 export const isOrderable = (executionType) => ORDERABLE_EXECUTION_TYPES.includes(executionType);
 export const NOT_ORDERABLE_MESSAGE =
-  'Hiện WorkGo chỉ hỗ trợ đặt dịch vụ online (Digital) và tại nhà (Onsite).';
+  clientMessage('c85fc7cc51d');
 
 // order-service error codes of the execution flows → messages the user can act on.
 const ERROR_MESSAGES = {
-  1008: 'Bạn không có quyền thực hiện thao tác này trên đơn.',
-  2002: 'Trạng thái hiện tại của đơn không cho phép thao tác này.',
-  2004: 'Thao tác này không áp dụng cho loại dịch vụ của đơn.',
-  2005: 'Không thể hủy đơn ở trạng thái hiện tại.',
-  2020: 'Đơn chưa có thông tin thực hiện.',
-  3001: 'Vui lòng chọn khung giờ hẹn.',
-  3002: 'Vui lòng chọn địa chỉ thực hiện.',
-  3003: 'Mã check-in không đúng. Hãy hỏi lại khách hàng.',
-  3004: 'Chưa tới giờ check-in (chỉ được check-in sớm tối đa 30 phút).',
-  3005: 'Cần ít nhất một ảnh "Sau khi làm" trước khi báo hoàn thành.',
-  3006: 'Yêu cầu của đơn này đã được gửi.',
-  3007: 'Cần ít nhất một file bàn giao.',
-  3008: 'Chưa có bản bàn giao nào.',
-  3009: 'Đơn đã dùng hết lượt chỉnh sửa.',
-  3010: 'Không tìm thấy khung giờ đã chọn.',
-  3011: 'Khung giờ này vừa có người đặt. Vui lòng chọn khung giờ khác.',
-  3012: 'Khung giờ không thuộc dịch vụ này.',
-  3013: 'Khung giờ đã hết hạn giữ chỗ. Vui lòng đặt lại đơn mới.',
-  3014: 'Vui lòng chọn lý do hủy.',
-  3015: 'Đơn này đã có yêu cầu hủy.',
-  3016: 'Đơn này chưa có yêu cầu hủy.',
-  3017: 'Yêu cầu hủy này đã được xử lý.',
-  3018: 'Bạn không thể tự phản hồi yêu cầu hủy của mình.',
-  3019: 'Vui lòng chọn đồng ý hoặc từ chối.',
-  3020: 'Mã check-in chưa sẵn sàng. Mã có sau khi thanh toán được xác nhận.',
-  3021: 'Thiếu mã giao dịch thanh toán.',
-  3022: 'Yêu cầu tạo đơn từ đề xuất không hợp lệ.',
-  3023: 'Đề xuất này đã được tạo đơn với nội dung khác.',
-  3024: 'Dịch vụ việc làm đang bận. Vui lòng thử lại sau.',
+  get 1008(){ return clientMessage('cd00dda2503'); },
+  get 2002(){ return clientMessage('cb52a9e61bd'); },
+  get 2004(){ return clientMessage('ccc0f87e45a'); },
+  get 2005(){ return clientMessage('cfd9098ba48'); },
+  get 2020(){ return clientMessage('c40eb7529be'); },
+  get 3001(){ return clientMessage('c4da481d583'); },
+  get 3002(){ return clientMessage('cb53bea919d'); },
+  get 3003(){ return clientMessage('cd18ab8e087'); },
+  get 3004(){ return clientMessage('cb73112b43e'); },
+  get 3005(){ return clientMessage('c5ddd4c9fc8'); },
+  get 3006(){ return clientMessage('c8603997289'); },
+  get 3007(){ return clientMessage('c8c25b0aafc'); },
+  get 3008(){ return clientMessage('ce31b784382'); },
+  get 3009(){ return clientMessage('c938670907e'); },
+  get 3010(){ return clientMessage('c342b0931e7'); },
+  get 3011(){ return clientMessage('ca5b13ce750'); },
+  get 3012(){ return clientMessage('c6084b1ef00'); },
+  get 3013(){ return clientMessage('ccf95734f2c'); },
+  get 3014(){ return clientMessage('c86b0b239c3'); },
+  get 3015(){ return clientMessage('c1a55396618'); },
+  get 3016(){ return clientMessage('c30998f6bf7'); },
+  get 3017(){ return clientMessage('ce28100ae2b'); },
+  get 3018(){ return clientMessage('c1449b66265'); },
+  get 3019(){ return clientMessage('c309c88a898'); },
+  get 3020(){ return clientMessage('ccf445a15cd'); },
+  get 3021(){ return clientMessage('c6e0262c25a'); },
+  get 3022(){ return clientMessage('cfc6313ce2b'); },
+  get 3023(){ return clientMessage('cdb085d90e6'); },
+  get 3024(){ return clientMessage('c1eb628e7ca'); },
 };
 
 export const orderErrorMessage = (err) =>
-  ERROR_MESSAGES[err?.code] || err?.message || 'Không thực hiện được thao tác. Vui lòng thử lại.';
+  ERROR_MESSAGES[err?.code] || err?.message || clientMessage('c1adf154292');
 
 export default orderApi;

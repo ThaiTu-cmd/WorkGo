@@ -60,7 +60,7 @@ public class TrustAdminService {
             if(r.getStatus()==ReportStatus.RESOLVED||r.getStatus()==ReportStatus.REJECTED||r.getStatus()==target)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             log(id,"REPORT_RESOLUTION",reason,r.getStatus().name(),target.name());r.setStatus(target);
             if(r.getHandledBy()==null)r.setHandledBy(token.getCurrentUserId());
-            if(target==ReportStatus.RESOLVED||target==ReportStatus.REJECTED){r.setResolvedAt(Instant.now());r.setResolvedBy(token.getCurrentUserId());r.setResolutionNote(reason.strip());}reports.flush();return r;
+            if(target==ReportStatus.RESOLVED||target==ReportStatus.REJECTED){r.setResolvedAt(Instant.now());r.setResolvedBy(token.getCurrentUserId());r.setResolutionNote(reason.strip());}reports.flush();outbox.notify(r.getReporterId(),null,"REPORT_STATUS_CHANGED","REPORT",r.getReportId());return r;
         });
     }
     public Dispute take(UUID id,String reason,long version) {

@@ -8,6 +8,7 @@ import type { CancellationDto, OrderDto, OrderRole } from '@/api/types';
 
 import { CancellationCard } from '../CancellationCard';
 import { fetchCancellation } from '../hooks';
+jest.mock('@/auth/AuthProvider',()=>({useAuth:()=>({status:'signedIn',token:'session',claims:{userId:'client'}})}));
 
 jest.mock('@/api/orderApi', () => ({
   orderApi: { cancelOrder: jest.fn(), respondCancellation: jest.fn(), getCancellation: jest.fn() },

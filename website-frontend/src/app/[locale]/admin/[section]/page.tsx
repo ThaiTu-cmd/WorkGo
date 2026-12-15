@@ -8,6 +8,7 @@ import AdminEscrow from "@/components/admin/AdminEscrow";
 import AdminScoreReviews from "@/components/admin/AdminScoreReviews";
 import AdminRewardReviews from "@/components/admin/AdminRewardReviews";
 import AdminOrderSupport from "@/components/admin/AdminOrderSupport";
+import AdminServices from "@/components/admin/AdminServices";
 
 export default async function AdminSection({ params }: { params: Promise<{ locale: string; section: string }> }) {
   const { section } = await params;
@@ -22,5 +23,6 @@ export default async function AdminSection({ params }: { params: Promise<{ local
   if (section === "score-reviews") return <AdminScoreReviews />;
   if (section === "reward-reviews") return <AdminRewardReviews />;
   if (section === "order-support") return <AdminOrderSupport />;
+  if (section === "services") return <AdminServices />;
   notFound();
 }

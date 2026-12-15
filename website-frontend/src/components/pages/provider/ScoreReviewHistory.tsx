@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import { useEffect, useState } from "react";
 import { adminApi, useAuthToken } from "../../shell/backend";
 
@@ -15,8 +16,8 @@ export type ScoreReviewReceipt = {
   sanctionId?: string | null;
 };
 
-export function scoreReviewLabel(outcome: ScoreReviewReceipt["outcome"]) {
-  return outcome === "BAN_PROVIDER" ? "Cấm hoạt động Provider" : "Tiếp tục hạn chế nhận việc";
+export function scoreReviewLabel(outcome: ScoreReviewReceipt["outcome"],t:(key:string)=>string) {
+  return t(outcome === "BAN_PROVIDER" ? "ce2e5d491ed" : "c391476939f");
 }
 
 export default function ScoreReviewHistory({ providerId, revision = 0 }: { providerId: string; revision?: number }) {
@@ -25,6 +26,8 @@ export default function ScoreReviewHistory({ providerId, revision = 0 }: { provi
 }
 
 function History({ providerId }: { providerId: string }) {
+  const uiCopy = useUiCopy('ui');
+
   const [rows, setRows] = useState<ScoreReviewReceipt[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -33,21 +36,21 @@ function History({ providerId }: { providerId: string }) {
     adminApi.providerScoreReviews(providerId).then(response => {
       if (active) setRows(response.result);
     }).catch((e: unknown) => {
-      if (active) setError(e instanceof Error ? e.message : "Không tải được lịch sử xét điểm.");
+      if (active) setError(e instanceof Error ? e.message : uiCopy('c1da91915ae'));
     });
     return () => { active = false; };
-  }, [providerId, attempt]);
-  return <section aria-label="Lịch sử xét điểm thấp">
-    <h2>Lịch sử xét điểm 0–4</h2>
-    <p>Kết luận không tự tăng điểm hoặc mở lại quyền nhận việc. Chế tài Provider có thể được kháng nghị tại mục chế tài.</p>
-    {error ? <p role="alert">{error} <button onClick={() => { setError(""); setAttempt(n => n + 1); }}>Thử lại</button></p>
-      : rows === null ? <p role="status">Đang tải lịch sử…</p>
-      : rows.length === 0 ? <p>Chưa có kết luận xét điểm.</p>
+  }, [providerId, attempt, uiCopy]);
+  return <section aria-label={uiCopy('cf34e635b44')}>
+    <h2>{uiCopy('c5ed9c712e2')}</h2>
+    <p>{uiCopy('c4ca574b4bc')}</p>
+    {error ? <p role="alert">{error} <button onClick={() => { setError(""); setAttempt(n => n + 1); }}>{uiCopy('cc58d068c7e')}</button></p>
+      : rows === null ? <p role="status">{uiCopy('ced9a09cf4d')}</p>
+      : rows.length === 0 ? <p>{uiCopy('c2d15904799')}</p>
       : <ul>{rows.map(row => <li key={row.reviewId}>
-        <strong>{scoreReviewLabel(row.outcome)}</strong>
-        <p>Điểm {row.score} · Phiên bản {row.sourceVersion} · {new Date(row.reviewedAt).toLocaleString("vi-VN")}</p>
-        <p>{row.reason}</p><p>Hồ sơ tham chiếu: {row.reference}</p>
-        {row.sanctionId && <p>Chế tài: {row.sanctionId}</p>}
+        <strong>{scoreReviewLabel(row.outcome,uiCopy)}</strong>
+        <p>{uiCopy('c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('c9a0c5e4e53')}{" "}{row.sourceVersion} · {new Date(row.reviewedAt).toLocaleString("vi-VN")}</p>
+        <p>{row.reason}</p><p>{uiCopy('c6f5ac2c739')}{" "}{row.reference}</p>
+        {row.sanctionId && <p>{uiCopy('c6650823176')}{" "}{row.sanctionId}</p>}
       </li>)}</ul>}
   </section>;
 }

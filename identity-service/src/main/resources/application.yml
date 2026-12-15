@@ -4,6 +4,18 @@ server:
     context-path: /identity
 
 spring:
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   application:
     name: identity-service
   servlet:
@@ -31,8 +43,20 @@ spring:
 jwt:
   signerKey: ${JWT_SIGNER_KEY}
 
+auth:
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:}
+    web-origin: ${AUTH_WEB_ORIGIN:}
+  email:
+    enabled: ${AUTH_EMAIL_ENABLED:false}
+    secret: ${AUTH_EMAIL_SECRET:}
+    from: ${AUTH_EMAIL_FROM:}
+
 app:
   services:
+    communication: ${COMMUNICATION_SERVICE_URL:http://communication-service:8086/communication}
     job: ${JOB_SERVICE_URL:http://localhost:8085/job}
     catalog: ${CATALOG_SERVICE_URL:http://localhost:8082/catalog}
     trust: ${TRUST_SERVICE_URL:http://localhost:8087/trust}

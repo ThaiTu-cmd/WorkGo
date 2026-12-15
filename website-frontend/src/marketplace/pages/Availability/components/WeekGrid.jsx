@@ -13,6 +13,7 @@ export default function WeekGrid({
   onSelectRule,
   onAddAt
 }) {
+  const uiCopy = useTranslations('ui');
   const tr = useTranslations("misc");
   const hours = [];
   for (let h = GRID_START_HOUR; h < GRID_END_HOUR; h += 1) hours.push(h);
@@ -37,7 +38,7 @@ export default function WeekGrid({
         const totalHours = dayRules.filter(r => r.status === 'ACTIVE').reduce((sum, r) => sum + (timeToMinutes(r.end) - timeToMinutes(r.start)) / 60, 0);
         return <div key={day.value} className={styles.dayCol}>
               <div className={styles.dayHead}>
-                <span className={styles.dayName}>{day.label}</span>
+                <span className={styles.dayName}>{uiCopy(day.label)}</span>
                 <span className={styles.dayMeta}>{totalHours ? tr("m206", {
                 p0: totalHours
               }) : tr("m207")}</span>
@@ -61,7 +62,7 @@ export default function WeekGrid({
                 height: minutesToPx(end) - minutesToPx(start),
                 backgroundSize: `100% ${slotPx}px`
               }} onClick={() => onSelectRule(rule)} aria-label={tr("m209", {
-                p0: day.label,
+                p0: uiCopy(day.label),
                 p1: rule.start,
                 p2: rule.end,
                 p3: rule.slotDurationMinute

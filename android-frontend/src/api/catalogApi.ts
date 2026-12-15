@@ -36,6 +36,12 @@ export const catalogApi = {
     http.get<Paged<CategoryDto>>(`/catalog/categories/${parentId}/children`, { params: { page, size } }),
 
   getService: (serviceId: string) => http.get<ApiResponse<ServiceDto>>(`/catalog/services/${serviceId}`),
+  getFaqs: (id: string) => http.get<ApiResponse<{ question: string; answer: string }[]>>(`/catalog/services/${id}/faqs`),
+  saveFaqs: (id: string, rows: { question: string; answer: string }[]) => http.put<ApiResponse<{ question: string; answer: string }[]>>(`/catalog/services/${id}/faqs`, rows),
+  isSaved: (id: string) => http.get<ApiResponse<boolean>>(`/catalog/services/${id}/saved`),
+  saveService: (id: string, saved: boolean) => http.put<ApiResponse<boolean>>(`/catalog/services/${id}/saved`, { saved }),
+  getSavedServices: (page = 0) => http.get<Paged<ServiceDto>>('/catalog/services/saved', { params: { page, size: 12 } }),
+  blockSlot: (id: string, blocked: boolean, expectedVersion?: string | null) => http.put<ApiResponse<import('./types').BookingSlotDto>>(`/catalog/slots/${id}/block`, { blocked, expectedVersion }),
 
   // PUBLISHED services; every filter is optional.
   listServices: ({
@@ -46,11 +52,14 @@ export const catalogApi = {
     providerId,
     keyword,
     sort,
+    minRating,
+    maxDeliveryDays,
+    verifiedOnly,
     page = 0,
-    size = 50,
-  }: { categoryId?: string; providerId?: string; keyword?: string; sort?: 'POPULAR' | 'RATING_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST'; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; page?: number; size?: number } = {}) =>
+    size = 12,
+  }: { categoryId?: string; providerId?: string; keyword?: string; sort?: 'POPULAR' | 'RATING_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST'; executionType?: ExecutionType; minPrice?: number; maxPrice?: number; minRating?: number; maxDeliveryDays?: number; verifiedOnly?: boolean; page?: number; size?: number } = {}) =>
     http.get<Paged<ServiceDto>>('/catalog/services', {
-      params: { page, size, categoryId, providerId, keyword, sort, executionType, minPrice, maxPrice },
+      params: { page, size, categoryId, providerId, keyword, sort, executionType, minPrice, maxPrice, minRating, maxDeliveryDays, verifiedOnly },
     }),
 
   getMyServices: (page = 0, size = 50) =>

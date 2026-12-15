@@ -5,7 +5,7 @@ import { Alert, Linking, Text, View } from 'react-native';
 import { orderApi, type PreviewDto } from '@/api/orderApi';
 import type { OrderDto } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { Button, Card, TextField } from '@/ui';
 
@@ -16,6 +16,8 @@ const requestKey = () => typeof crypto !== 'undefined' && crypto.randomUUID ? cr
   });
 
 export function LivePreviewCard({ order }: { order: OrderDto }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const { claims } = useAuth();
   const userId = claims?.userId;
@@ -85,7 +87,7 @@ export function LivePreviewCard({ order }: { order: OrderDto }) {
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     {previews.isError ? <Button title={t('livePreview.reload')} onPress={() => void refresh()} /> : null}
     {!active && order.orderStatus === 'DELIVERED' ? <>
-      <TextField label={t('livePreview.schedule')} placeholder="2026-12-14T10:00" value={schedule} onChangeText={setSchedule} />
+      <TextField label={t('livePreview.schedule')} placeholder={uiCopy('ui.c49a71031e0')} value={schedule} onChangeText={setSchedule} />
       <Button title={t('livePreview.request')} disabled={busy || !schedule} onPress={request} />
     </> : null}
     {active ? <View style={{ gap: 8 }}>
@@ -93,7 +95,7 @@ export function LivePreviewCard({ order }: { order: OrderDto }) {
       {active.meetingUri ? <Button title={t('livePreview.join')} onPress={() => void Linking.openURL(active.meetingUri!)} /> : null}
       <TextField label={t('livePreview.note')} value={note} onChangeText={setNote} multiline />
       {canConfirm ? <Button title={t('livePreview.confirm')} disabled={busy} onPress={() => command('CONFIRM')} /> : null}
-      <TextField label={t('livePreview.newSchedule')} placeholder="2026-12-14T10:00" value={schedule} onChangeText={setSchedule} />
+      <TextField label={t('livePreview.newSchedule')} placeholder={uiCopy('ui.c49a71031e0')} value={schedule} onChangeText={setSchedule} />
       <Button title={t('livePreview.reschedule')} disabled={busy || !note.trim() || !Number.isFinite(Date.parse(schedule))} onPress={() => command('RESCHEDULE')} />
       {active.status === 'REQUESTED' && active.scheduleProposerId !== userId ? <Button title={t('livePreview.reject')} disabled={busy || !note.trim()} onPress={() => command('REJECT')} /> : null}
       <Button title={t('livePreview.cancel')} disabled={busy || !note.trim()} onPress={() => command('CANCEL')} />

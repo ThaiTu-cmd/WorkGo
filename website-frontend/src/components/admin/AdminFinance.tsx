@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { adminApi } from "@/components/shell/backend";
 import { AdminTable, ConfirmDialog, Notice, PageHeader, StatusBadge, cx, errorMessage, formatDate, formatMoney, useAdminArray } from "./ui";
@@ -268,6 +268,8 @@ function PaymentOperation({
   onCancel: () => void;
   onDone: () => void;
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const t = useTranslations("adminOperations");
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
@@ -314,8 +316,7 @@ function PaymentOperation({
             <option value="FAILED">{t("gatewayFailed")}</option>
           </select>
         </label>}
-        {requireEvidence && <label className={styles.field}>Xác nhận có chữ ký từ ngân hàng/đối tác
-          <input type="file" accept="application/json,.json" disabled={busy} onChange={async e=>{setSourceEvidence(null);try{
+        {requireEvidence && <label className={styles.field}>{uiCopy('c1e2f14a857')}<input type="file" accept="application/json,.json" disabled={busy} onChange={async e=>{setSourceEvidence(null);try{
             const file=e.target.files?.[0];if(!file||file.size>65536)throw new Error('Invalid evidence file');const value=JSON.parse(await file.text());
             if(!value||Array.isArray(value)||typeof value!=='object'||Object.values(value).some(v=>typeof v!=='string'))throw new Error('Invalid signed evidence');setSourceEvidence(value);
           }catch(err){setError(errorMessage(err,t));}}}/></label>}

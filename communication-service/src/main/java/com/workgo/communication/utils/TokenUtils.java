@@ -12,6 +12,7 @@ import java.util.UUID;
 
 @Component
 public class TokenUtils {
+    public UUID getCurrentSessionId(){UUID id=uuidClaim("sessionId");if(id==null)throw new BadCredentialsException("Session identity required");return id;}
     public UUID getCurrentUserId() {
         UUID userId = uuidClaim("userId");
         if (userId == null) throw new BadCredentialsException("Missing user identity");

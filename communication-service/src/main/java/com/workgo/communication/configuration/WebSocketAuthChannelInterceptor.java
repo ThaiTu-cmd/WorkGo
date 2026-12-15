@@ -29,10 +29,10 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         if (accessor == null) throw new AccessDeniedException("STOMP frame required");
         String id = accessor.getSessionId();
         StompCommand command = accessor.getCommand();
+        // Spring also publishes immutable DISCONNECT frames during transport cleanup.
+        if (command == StompCommand.DISCONNECT) return message;
         var headers = accessor.getNativeHeader("Authorization");
         accessor.removeNativeHeader("Authorization");
-        // Spring also publishes DISCONNECT while tearing down an already removed transport.
-        if (command == StompCommand.DISCONNECT) return message;
         if (command == StompCommand.CONNECT || command == StompCommand.STOMP) {
             if (headers == null || headers.size() != 1 || !headers.getFirst().startsWith("Bearer ")) {
                 throw new AccessDeniedException("Bearer credentials required");

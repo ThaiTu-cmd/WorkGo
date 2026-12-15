@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations, useLocale , useTranslations as useUiCopy } from "next-intl";
 import { useState } from "react";
 import { LogIn } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -8,6 +8,7 @@ import { authApi, useAuthToken } from "../../shell/backend";
 import { loginSchema } from "./authValidation";
 import PasswordInput from "./PasswordInput";
 import styles from "./LoginPage.module.css";
+import GoogleLoginButton from './GoogleLoginButton';
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
   onShowToast: (message: string) => void;
@@ -16,8 +17,11 @@ export default function LoginPage({
   onNavigate,
   onShowToast
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const authTr = useTranslations("authUi");
+  const validationTr=useTranslations("authValidation");
   const locale=useLocale();
   const token = useAuthToken();
   const [userName, setUserName] = useState("");
@@ -80,17 +84,14 @@ export default function LoginPage({
             <LogIn size={24} className={styles.titleIcon} aria-hidden="true" />
             {tr("m1145")}
           </h1>
-          <p className={styles.sub}>Bạn hiện đang đăng nhập trên hệ thống WorkGo.</p>
+          <p className={styles.sub}>{uiCopy('c974366cd0f')}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "20px" }}>
             <button type="button" className={styles.submit} onClick={() => onNavigate("profile-settings")}>
-              Quản lý hồ sơ cá nhân
-            </button>
+              {uiCopy('c35365f1558')}</button>
             <button type="button" className={styles.secondaryBtn} onClick={() => onNavigate("catalog")}>
-              Đến danh mục dịch vụ
-            </button>
+              {uiCopy('c562e1e1863')}</button>
             <button type="button" className={styles.link} style={{ marginTop: "12px", textAlign: "center" }} onClick={handleLogout}>
-              Đăng xuất khỏi tài khoản hiện tại
-            </button>
+              {uiCopy('c62c549df94')}</button>
           </div>
         </div>
       </main>
@@ -103,11 +104,11 @@ export default function LoginPage({
           <LogIn size={24} className={styles.titleIcon} aria-hidden="true" />{tr("m1145")}</h1>
         <p className={styles.sub}>{tr("m1146")}</p>
         <form onSubmit={submit} noValidate className={styles.form}>
-          <a href={`/${locale}/security-support`}>Không truy cập được tài khoản?</a>
+          <a href={`/${locale}/security-support`}>{uiCopy('cf132a9037d')}</a>
           <label className={styles.field}>
             <span>{tr("m22")}</span>
             <input type="text" autoFocus autoComplete="username" value={userName} onChange={e => setUserName(e.target.value)} placeholder={tr("m24")} aria-invalid={errors.userName ? true : undefined} />
-            {errors.userName ? <em className={styles.error}>{errors.userName}</em> : null}
+            {errors.userName ? <em className={styles.error}>{validationTr(errors.userName)}</em> : null}
           </label>
           <label className={styles.field}>
             <span>{tr("m41")}</span>
@@ -120,7 +121,7 @@ export default function LoginPage({
               showLabel={authTr("showPassword")}
               hideLabel={authTr("hidePassword")}
             />
-            {errors.password ? <em className={styles.error}>{errors.password}</em> : null}
+            {errors.password ? <em className={styles.error}>{validationTr(errors.password)}</em> : null}
           </label>
           {errors.form ? <em className={styles.error} role="alert">
               {errors.form}
@@ -129,6 +130,8 @@ export default function LoginPage({
             {submitting ? tr("m1143") : tr("m32")}
           </button>
         </form>
+        <button type="button" className={styles.link} onClick={() => onNavigate('password-reset')}>{authTr('forgotPassword')}</button>
+        <GoogleLoginButton />
         <p className={styles.swap}>{tr("m29")}{" "}
           <button type="button" className={styles.link} onClick={() => onNavigate("register")}>{tr("m31")}</button>
         </p>

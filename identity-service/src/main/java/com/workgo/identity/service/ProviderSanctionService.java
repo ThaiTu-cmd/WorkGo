@@ -24,7 +24,14 @@ public class ProviderSanctionService {
     private final ProviderRecoveryGrantRepository recoveries;
     private final SanctionProjectionService projections;
     private final PostingEligibilityService postingEligibility;
+    private final NotificationOutbox notifications;
     public record Create(String scope,String reason,String reference,Instant effectiveAt,Instant expiresAt) {}
+    @Transactional(readOnly=true)
+    public ProviderSanction get(UUID id) {
+        var sanction=sanctions.findById(id).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
+        if(!sanction.getUserId().equals(actor())) throw new org.springframework.security.access.AccessDeniedException("Sanction owner required");
+        return sanction;
+    }
     public record Admission(UUID providerId,boolean mayReceiveNewOrders,boolean payoutAllowed,long sourceVersion,UUID recoveryGrantId,List<String> reasons) {}
     public UUID actor(){var auth=SecurityContextHolder.getContext().getAuthentication();if(auth==null||!(auth.getPrincipal() instanceof Jwt jwt)||jwt.getClaimAsString("userId")==null)throw new AppException(ErrorCode.UNAUTHENTICATED);return UUID.fromString(jwt.getClaimAsString("userId"));}
     @Transactional @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -38,7 +45,7 @@ public class ProviderSanctionService {
         profiles.lockFinancialRestriction(p.userId()).orElseThrow();
         var s=new ProviderSanction();s.setProviderId(provider);s.setUserId(p.userId());s.setActorId(actor());s.setScope(req.scope());
         s.setReason(req.reason().strip());s.setReference(req.reference().strip());s.setEffectiveAt(req.effectiveAt());s.setExpiresAt(req.expiresAt());
-        s=sanctions.saveAndFlush(s);projections.refresh(provider);log(s,"SANCTION_CREATED",req.reason());return s;
+        s=sanctions.saveAndFlush(s);projections.refresh(provider);log(s,"SANCTION_CREATED",req.reason());notifications.enqueue(s.getUserId(),"SANCTION_CREATED","SANCTION",s.getId(),"A sanction decision is available",null);return s;
     }
     @Transactional
     public SanctionAppeal appeal(UUID id,String explanation) {
@@ -61,7 +68,7 @@ public class ProviderSanctionService {
         if(actor().equals(s.getUserId())||actor().equals(s.getActorId()))throw new org.springframework.security.access.AccessDeniedException("Independent reviewer required");
         a.setStatus(accepted?"ACCEPTED":"REJECTED");a.setReviewedBy(actor());a.setReviewedAt(Instant.now());a.setDecisionReason(reason.strip());
         if(accepted){s.setRevokedAt(Instant.now());s.setRevokedBy(actor());s.setRevocationReason(reason.strip());sanctions.save(s);}
-        projections.refresh(s.getProviderId());log(s,accepted?"SANCTION_REVOKED":"APPEAL_REJECTED",reason);return appeals.save(a);
+        projections.refresh(s.getProviderId());log(s,accepted?"SANCTION_REVOKED":"APPEAL_REJECTED",reason);notifications.enqueue(s.getUserId(),"SANCTION_APPEAL_REVIEWED","SANCTION",s.getId(),"Your sanction appeal has been reviewed",null);return appeals.save(a);
     }
     @Transactional(readOnly=true)
     public Admission admission(UUID provider) {

@@ -30,8 +30,8 @@ export const DEFAULT_MINUTES = { basic: 60, standard: 120, premium: 240 };
 // Starting values for the three packages of a new service: neutral tier names,
 // no description (the inputs show examples as placeholders) and rising prices.
 export const defaultPackages = (tr) => ({
-  basic: { title: tr('m1764'), desc: '', days: 3, minutes: DEFAULT_MINUTES.basic, rev: '2 lần', price: 2500000 },
-  standard: { title: tr('m1765'), desc: '', days: 5, minutes: DEFAULT_MINUTES.standard, rev: '5 lần', price: 5000000 },
+  basic: { title: tr('m1764'), desc: '', days: 3, minutes: DEFAULT_MINUTES.basic, rev: '2', price: 2500000 },
+  standard: { title: tr('m1765'), desc: '', days: 5, minutes: DEFAULT_MINUTES.standard, rev: '5', price: 5000000 },
   premium: { title: tr('m1766'), desc: '', days: 10, minutes: DEFAULT_MINUTES.premium, rev: tr('m1045'), price: 8500000 },
 });
 

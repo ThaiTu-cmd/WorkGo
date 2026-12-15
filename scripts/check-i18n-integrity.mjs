@@ -49,6 +49,7 @@ const compare = (label, vi, en) => {
 compare('web', flatten(JSON.parse(read('website-frontend/src/dictionaries/vi.json'))),
   flatten(JSON.parse(read('website-frontend/src/dictionaries/en.json'))));
 compare('android', androidStrings('android-frontend/src/i18n/vi.ts'), androidStrings('android-frontend/src/i18n/en.ts'));
+compare('web-client', JSON.parse(read('website-frontend/src/marketplace/i18n/client-vi.json')), JSON.parse(read('website-frontend/src/marketplace/i18n/client-en.json')));
 if (errors.length) {
   for (const error of errors) console.error(error);
   console.error(`${errors.length} i18n integrity errors`);

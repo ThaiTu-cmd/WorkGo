@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatusCode;
 @NoArgsConstructor
 @AllArgsConstructor
 public enum ErrorCode {
+    AUTH_INTEGRATION_UNAVAILABLE(1091,"Authentication integration is not configured or unavailable",HttpStatus.SERVICE_UNAVAILABLE),
+    OTP_INVALID(1092,"Code is invalid, expired or already used",HttpStatus.BAD_REQUEST),
+    OTP_RATE_LIMITED(1093,"Too many requests; try again later",HttpStatus.TOO_MANY_REQUESTS),
     SECURITY_SUPPORT_RATE_LIMIT(1090,"Too many support requests; try again later",HttpStatus.TOO_MANY_REQUESTS),
     //=============SYSTEM====================
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorize Exception", HttpStatus.INTERNAL_SERVER_ERROR),
@@ -17,8 +20,8 @@ public enum ErrorCode {
 
     //===============USER====================
     USER_EXISTED(1001, "User existed", HttpStatus.BAD_REQUEST),
-    PASSWORD_INVALID(1002,"Password must be at least 8 characters", HttpStatus.BAD_REQUEST),
-    USERNAME_INVALID(1003, "Username must be at least 5 characters", HttpStatus.BAD_REQUEST),
+    PASSWORD_INVALID(1002,"Password must contain at least 8 characters and at most 72 UTF-8 bytes", HttpStatus.BAD_REQUEST),
+    USERNAME_INVALID(1003, "Username must contain 3–50 letters, digits, dots, underscores or hyphens", HttpStatus.BAD_REQUEST),
     INVALID_KEY(1004, "Invalid message key", HttpStatus.BAD_REQUEST),
     UNAUTHENTICATED(1005, "Unauthenticated", HttpStatus.UNAUTHORIZED),
     USER_NOT_EXISTED(1006, "User dose not exist", HttpStatus.NOT_FOUND),

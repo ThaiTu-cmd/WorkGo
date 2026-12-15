@@ -45,10 +45,12 @@ public class OrderFileService {
 
     static Map<FileContext, Long> MAX_SIZE = Map.of(
             FileContext.WORK_EVIDENCE, 10L * 1024 * 1024,
+            FileContext.CANCELLATION, 10L * 1024 * 1024,
             FileContext.DELIVERY, 50L * 1024 * 1024);
 
     static Map<FileContext, Set<String>> ALLOWED_TYPES = Map.of(
             FileContext.WORK_EVIDENCE, Set.of("image/jpeg", "image/png", "image/webp"),
+            FileContext.CANCELLATION, Set.of("image/jpeg", "image/png", "image/webp", "application/pdf"),
             FileContext.DELIVERY, Set.of("image/jpeg", "image/png", "image/webp", "application/pdf",
                     "application/zip", "video/mp4"));
 
@@ -76,10 +78,12 @@ public class OrderFileService {
         this.signingKey = signingKey.isBlank() ? randomKey() : signingKey.getBytes(StandardCharsets.UTF_8);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public StoredFileResponse upload(UUID orderId, FileContext context, MultipartFile file) {
         return upload(orderId, context, file, null);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public StoredFileResponse upload(UUID orderId, FileContext context, MultipartFile file, String expectedSha256) {
 
         if (context == null) throw new AppException(ErrorCode.ORDER_FILE_CONTEXT_INVALID);
@@ -88,9 +92,11 @@ public class OrderFileService {
             throw new AppException(ErrorCode.ORDER_FILE_TYPE_NOT_ALLOWED);
         }
 
-        Order order = loadOrder(orderId);
+        Order order = orderRepository.findByIdForUpdate(orderId).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
         tokenUtils.assertParticipant(order);
-        assertIsProvider(order);
+        if(context==FileContext.CANCELLATION){
+            if(Set.of(com.workgo.order.enumeration.OrderStatus.CANCELLED,com.workgo.order.enumeration.OrderStatus.COMPLETED).contains(order.getOrderStatus()))throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+        }else assertIsProvider(order);
 
         byte[] content = readContent(file);
 
@@ -120,7 +126,7 @@ public class OrderFileService {
         }
 
         long count = storedFileRepository.countByOrderIdAndContextAndUploadedBy(orderId, context.name(), currentUserId);
-        if (count >= MAX_FILES_PER_CONTEXT) {
+        if (count >= (context==FileContext.CANCELLATION?10:MAX_FILES_PER_CONTEXT)) {
             throw new AppException(ErrorCode.ORDER_FILE_TOO_LARGE);
         }
 
@@ -148,7 +154,7 @@ public class OrderFileService {
                     .sha256(digest)
                     .storageKey(storageKey)
                     .status("READY")
-                    .evidenceHold(context == FileContext.WORK_EVIDENCE)
+                    .evidenceHold(context != FileContext.DELIVERY)
                     .retentionUntil(Instant.now().plus(RETENTION_AFTER_CLOSE))
                     .build());
 
@@ -180,6 +186,11 @@ public class OrderFileService {
                         + "&signature=" + sign(storedFile.getStoredFileId(), expires))
                 .expiresAt(expiresAt)
                 .build();
+    }
+    public java.util.List<StoredFileResponse> cancellationFiles(UUID orderId){
+        tokenUtils.assertParticipant(loadOrder(orderId));
+        return storedFileRepository.findByOrderIdAndContextOrderByCreatedAtAsc(orderId,FileContext.CANCELLATION.name()).stream()
+            .filter(file->"READY".equals(file.getStatus())).map(storedFileMapper::toStoredFileResponse).toList();
     }
 
     //link co chu ky la bearer trong 5 phut, khong can token

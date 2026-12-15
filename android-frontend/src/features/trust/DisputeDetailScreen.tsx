@@ -8,7 +8,7 @@ import { trustApi, type PrivateEvidence } from '@/api/trustApi';
 import type { DisputeDto } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { errorMessage } from '@/api/errors';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { saveSignedFile } from '@/lib/signedFile';
 import { Badge, Button, Card, ErrorState, font, makeStyles, Screen, spacing, useColors } from '@/ui';
 
@@ -19,6 +19,8 @@ type Props = {
 };
 
 export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props) {
+  const uiCopy = useUiCopy();
+
   const styles = useStyles();
   const colors = useColors();
   const queryClient = useQueryClient();
@@ -49,7 +51,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   const dispute = disputeQuery.data?.result ?? initialDispute;
 
   const cancelMutation = useMutation({
-    mutationFn: () => trustApi.cancelDispute(disputeId, { reason: 'Người dùng rút đơn khiếu nại' }),
+    mutationFn: () => trustApi.cancelDispute(disputeId, { reason: uiCopy('ui.c1830520d6c') }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.dispute(disputeId) });
       void queryClient.invalidateQueries({ queryKey: ['disputes'] });
@@ -70,13 +72,13 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
       setSupplementError(null);
     },
     onError: (err: Error) => {
-      setSupplementError(err.message || 'Không gửi được chứng cứ bổ sung.');
+      setSupplementError(err.message || uiCopy('ui.c0c27538fa2'));
     },
   });
 
   const handleSupplementSubmit = () => {
     if (!evidenceFile) {
-      setSupplementError('Vui lòng chọn file chứng cứ bổ sung.');
+      setSupplementError(uiCopy('ui.c76303cd64f'));
       return;
     }
     setSupplementError(null);
@@ -109,7 +111,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
     return (
       <Screen>
         {disputeQuery.isError ? <ErrorState message={errorMessage(disputeQuery.error)} onRetry={() => void disputeQuery.refetch()} />
-          : <Text style={styles.muted}>Đang tải chi tiết khiếu nại...</Text>}
+          : <Text style={styles.muted}>{uiCopy('ui.c7c16043832')}</Text>}
       </Screen>
     );
   }
@@ -124,7 +126,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   return (
     <Screen refreshing={disputeQuery.isRefetching} onRefresh={() => void disputeQuery.refetch()}>
       {onBack ? (
-        <Button title="← Quay lại danh sách" variant="secondary" onPress={onBack} />
+        <Button title={uiCopy('ui.c1f21d91284')} variant="secondary" onPress={onBack} />
       ) : null}
 
       <Card style={styles.mainCard}>
@@ -133,12 +135,12 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
           <Badge
             label={
               dispute.status === 'OPEN'
-                ? 'Đang mở'
+                ? uiCopy('ui.c98235c77e6')
                 : dispute.status === 'UNDER_REVIEW'
-                ? 'Đang thẩm định'
+                ? uiCopy('ui.c79928bd7d1')
                 : isResolved
-                ? 'Đã giải quyết'
-                : 'Đã đóng'
+                ? uiCopy('ui.c1c5b11f283')
+                : uiCopy('ui.c6b9194983f')
             }
             tone={
               dispute.status === 'OPEN'
@@ -152,24 +154,24 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
           />
         </View>
 
-        <Text style={styles.label}>Đơn hàng liên quan: {dispute.orderId}</Text>
+        <Text style={styles.label}>{uiCopy('ui.c5c7664bc21')}{" "}{dispute.orderId}</Text>
         <Text style={styles.metaText}>
-          Bên khiếu nại: {dispute.openedByRole || 'Thành viên'} • Ngày tạo: {dispute.createdAt?.slice(0, 10)}
+          {uiCopy('ui.c79f4c84c0d')}{" "}{dispute.openedByRole || uiCopy('ui.c2dfff33ef9')} {" "}{uiCopy('ui.c118f4b6d59')}{" "}{dispute.createdAt?.slice(0, 10)}
         </Text>
 
-        <Text style={styles.sectionHeader}>Lý do khiếu nại:</Text>
+        <Text style={styles.sectionHeader}>{uiCopy('ui.c992d05c271')}</Text>
         <Text style={styles.reasonText}>{dispute.reason}</Text>
 
         {dispute.description ? (
           <>
-            <Text style={styles.sectionHeader}>Mô tả chi tiết:</Text>
+            <Text style={styles.sectionHeader}>{uiCopy('ui.c48e5b255f6')}</Text>
             <Text style={styles.bodyText}>{dispute.description}</Text>
           </>
         ) : null}
 
         {dispute.evidenceUrl ? (
           <>
-            <Text style={styles.sectionHeader}>Minh chứng ban đầu:</Text>
+            <Text style={styles.sectionHeader}>{uiCopy('ui.ce318895633')}</Text>
             <Text style={styles.linkText}>{dispute.evidenceUrl}</Text>
           </>
         ) : null}
@@ -189,15 +191,14 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
 
       {/* 4-Step Timeline */}
       <Card style={styles.timelineCard}>
-        <Text style={styles.cardTitle}>Tiến trình hòa giải & Xử lý</Text>
+        <Text style={styles.cardTitle}>{uiCopy('ui.cdc44f3ead0')}</Text>
 
         <View style={styles.timeline}>
           <View style={styles.timelineStep}>
             <View style={[styles.stepDot, styles.stepDotDone]} />
-            <Text style={styles.stepTitle}>1. Mở hồ sơ & Đóng băng Escrow</Text>
+            <Text style={styles.stepTitle}>{uiCopy('ui.c62889f3fd6')}</Text>
             <Text style={styles.stepDesc}>
-              Trạng thái phong tỏa và thanh toán được xác nhận riêng theo tiến độ từ server.
-            </Text>
+              {uiCopy('ui.c9fb0e491ba')}</Text>
           </View>
 
           <View style={styles.timelineStep}>
@@ -207,10 +208,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
                 dispute.status !== 'OPEN' ? styles.stepDotDone : styles.stepDotActive,
               ]}
             />
-            <Text style={styles.stepTitle}>2. Ban quản trị thẩm định</Text>
+            <Text style={styles.stepTitle}>{uiCopy('ui.c667bcb4f16')}</Text>
             <Text style={styles.stepDesc}>
-              Trọng tài viên kiểm tra hợp đồng, sản phẩm bàn giao và thỏa thuận.
-            </Text>
+              {uiCopy('ui.c72ecb70e87')}</Text>
           </View>
 
           <View style={styles.timelineStep}>
@@ -224,10 +224,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
                   : null,
               ]}
             />
-            <Text style={styles.stepTitle}>3. Bổ sung chứng cứ đối chất</Text>
+            <Text style={styles.stepTitle}>{uiCopy('ui.cfb001f9502')}</Text>
             <Text style={styles.stepDesc}>
-              Hai bên cung cấp thêm bằng chứng đối soát theo yêu cầu.
-            </Text>
+              {uiCopy('ui.c780e0fc61f')}</Text>
           </View>
 
           <View style={styles.timelineStep}>
@@ -237,10 +236,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
                 isResolved ? styles.stepDotDone : null,
               ]}
             />
-            <Text style={styles.stepTitle}>4. Phán quyết & Giải ngân</Text>
+            <Text style={styles.stepTitle}>{uiCopy('ui.c7e505630c6')}</Text>
             <Text style={styles.stepDesc}>
-              Kết luận, thanh toán và trạng thái Order có tiến độ xử lý riêng.
-            </Text>
+              {uiCopy('ui.ce9368747f6')}</Text>
           </View>
         </View>
       </Card>
@@ -248,9 +246,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
       {/* 3-Way Admin Decision & Financial Settlement */}
       <Card style={styles.decisionCard}>
         <View style={styles.row}>
-          <Text style={styles.cardTitle}>Kết luận giải quyết</Text>
+          <Text style={styles.cardTitle}>{uiCopy('ui.c1c7221c9c6')}</Text>
           <Badge
-            label={`Tài chính: ${settlementStatus}`}
+            label={uiCopy('ui.c5786b6184c', { p0: (settlementStatus) })}
             tone={
               settlementStatus === 'SETTLED'
                 ? 'success'
@@ -271,10 +269,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
                 ? styles.decisionBoxSelected
                 : null,
             ]}>
-            <Text style={[styles.decisionTitle, { color: colors.success }]}>1. RELEASE</Text>
+            <Text style={[styles.decisionTitle, { color: colors.success }]}>{uiCopy('ui.cb69c4617f0')}</Text>
             <Text style={styles.decisionDesc}>
-              Thực hiện nghĩa vụ thanh toán theo kết luận và phương thức thanh toán của Order.
-            </Text>
+              {uiCopy('ui.cd4dd0a051c')}</Text>
           </View>
 
           <View
@@ -284,10 +281,9 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
                 ? styles.decisionBoxSelected
                 : null,
             ]}>
-            <Text style={[styles.decisionTitle, { color: colors.primary }]}>2. REFUND</Text>
+            <Text style={[styles.decisionTitle, { color: colors.primary }]}>{uiCopy('ui.cef53512020')}</Text>
             <Text style={styles.decisionDesc}>
-              Hoàn trả theo kết luận. Tiền mặt chỉ hoàn tất khi bên nhận xác nhận đã nhận lại tiền.
-            </Text>
+              {uiCopy('ui.c5f38c3a06a')}</Text>
           </View>
 
           <View
@@ -295,38 +291,36 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
               styles.decisionBox,
               dispute.decision?.type === 'REJECT' ? styles.decisionBoxSelected : null,
             ]}>
-            <Text style={[styles.decisionTitle, { color: colors.warning }]}>3. REJECT</Text>
+            <Text style={[styles.decisionTitle, { color: colors.warning }]}>{uiCopy('ui.c0b6d60d82b')}</Text>
             <Text style={styles.decisionDesc}>
-              Bác yêu cầu; tiến độ gỡ phong tỏa và tiếp tục Order được xác nhận riêng.
-            </Text>
+              {uiCopy('ui.c7dfa705f81')}</Text>
           </View>
         </View>
 
-        {dispute.decision?.type === 'SPLIT' ? <Text style={styles.muted}>Kết luận SPLIT lịch sử; xem tiến độ thực thi đã ghi nhận.</Text> : null}
+        {dispute.decision?.type === 'SPLIT' ? <Text style={styles.muted}>{uiCopy('ui.cfa1178cda0')}</Text> : null}
 
         {dispute.resolution || dispute.decision?.reason ? (
           <View style={styles.resolutionBox}>
-            <Text style={styles.resolutionTitle}>Kết luận của Ban Quản Trị:</Text>
+            <Text style={styles.resolutionTitle}>{uiCopy('ui.c0c598a1a9d')}</Text>
             <Text style={styles.resolutionText}>
               {dispute.decision?.reason ?? dispute.resolution}
             </Text>
           </View>
         ) : (
           <Text style={styles.muted}>
-            Hồ sơ đang trong thời hạn xem xét. Kết luận và lệnh chuyển tiền sẽ cập nhật tại đây.
-          </Text>
+            {uiCopy('ui.c2116856a01')}</Text>
         )}
       </Card>
 
       {/* Supplementary Evidences List */}
       {dispute.supplementaryEvidences && dispute.supplementaryEvidences.length > 0 ? (
         <Card>
-          <Text style={styles.cardTitle}>Chứng cứ bổ sung đã gửi:</Text>
+          <Text style={styles.cardTitle}>{uiCopy('ui.cbb10572c1a')}</Text>
           {dispute.supplementaryEvidences.map((ev, idx) => (
             <View key={idx} style={styles.supplementItem}>
-              <Text style={styles.metaText}>Thời gian: {ev.submittedAt}</Text>
-              {ev.note ? <Text style={styles.bodyText}>Ghi chú: {ev.note}</Text> : null}
-              {ev.evidenceUrl ? <Text style={styles.linkText}>URL: {ev.evidenceUrl}</Text> : null}
+              <Text style={styles.metaText}>{uiCopy('ui.cfbe0ffb4dd')}{" "}{ev.submittedAt}</Text>
+              {ev.note ? <Text style={styles.bodyText}>{uiCopy('ui.c9b223cea94')}{" "}{ev.note}</Text> : null}
+              {ev.evidenceUrl ? <Text style={styles.linkText}>{uiCopy('ui.c734fd77b36')}{" "}{ev.evidenceUrl}</Text> : null}
             </View>
           ))}
         </Card>
@@ -335,7 +329,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
       {/* Supplement Evidence Form */}
       {(dispute.status === 'OPEN' || dispute.status === 'UNDER_REVIEW') && !showSupplementForm ? (
         <Button
-          title="+ Bổ sung chứng cứ đối chất"
+          title={uiCopy('ui.c4a5955514b')}
           variant="secondary"
           onPress={() => setShowSupplementForm(true)}
         />
@@ -344,20 +338,20 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
 
       {showSupplementForm ? (
         <Card style={styles.formCard}>
-          <Text style={styles.cardTitle}>Bổ sung chứng cứ theo yêu cầu Admin</Text>
+          <Text style={styles.cardTitle}>{uiCopy('ui.c0edfeda618')}</Text>
 
-      <Button title={evidenceFile?.name??'Chọn file chứng cứ'} onPress={async()=>{const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(!result.canceled){const f=result.assets[0];if(!f.size || f.size > 10 * 1024 * 1024){setSupplementError(t('dispute.evidence_size'));return;}setEvidenceFile({uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'});setSupplementError(null);}}}/>
+      <Button title={evidenceFile?.name??uiCopy('ui.ccbddf25db8')} onPress={async()=>{const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(!result.canceled){const f=result.assets[0];if(!f.size || f.size > 10 * 1024 * 1024){setSupplementError(t('dispute.evidence_size'));return;}setEvidenceFile({uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'});setSupplementError(null);}}}/>
 
           {supplementError ? <Text style={styles.errorText}>{supplementError}</Text> : null}
 
           <View style={styles.row}>
             <Button
-              title="Gửi bổ sung"
+              title={uiCopy('ui.c9c5552ca9a')}
               loading={supplementMutation.isPending}
               onPress={handleSupplementSubmit}
             />
             <Button
-              title="Hủy"
+              title={uiCopy('ui.c74fcd3522b')}
               variant="secondary"
               onPress={() => setShowSupplementForm(false)}
             />
@@ -368,7 +362,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
       {/* Cancel Action */}
       {dispute.status === 'OPEN' ? (
         <Button
-          title="Rút đơn khiếu nại này"
+          title={uiCopy('ui.c26fe81299d')}
           variant="danger"
           loading={cancelMutation.isPending}
           onPress={() => cancelMutation.mutate()}

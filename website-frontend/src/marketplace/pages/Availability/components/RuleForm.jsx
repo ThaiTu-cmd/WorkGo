@@ -21,6 +21,7 @@ export default function RuleForm({
   onDelete,
   onCancel
 }) {
+  const uiCopy = useTranslations('ui');
   const tr = useTranslations("misc");
   const [draft, setDraft] = useState(rule);
   const [error, setError] = useState(null);
@@ -63,7 +64,7 @@ export default function RuleForm({
         <span>{tr("m193")}</span>
         <div className={styles.dayPicker}>
           {WEEK_DAYS.map(d => <button key={d.value} type="button" className={`${styles.dayChip} ${draft.dayOfWeek === d.value ? styles.dayChipActive : ''}`} onClick={() => set('dayOfWeek', d.value)} aria-pressed={draft.dayOfWeek === d.value}>
-              {d.short}
+              {uiCopy(d.short)}
             </button>)}
         </div>
       </label>

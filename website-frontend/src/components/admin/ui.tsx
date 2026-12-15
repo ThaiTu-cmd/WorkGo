@@ -36,11 +36,11 @@ export function AdminTable({
   );
 }
 
-export function errorMessage(err: unknown, t?: (key: "forbidden" | "failedRequest") => string): string {
+export function errorMessage(err: unknown, t: (key: "forbidden" | "failedRequest") => string): string {
   if (err instanceof ApiError && err.status === 403) {
-    return t ? t("forbidden") : "Tài khoản không có quyền thực hiện thao tác này.";
+    return t("forbidden");
   }
-  return err instanceof Error ? err.message : t ? t("failedRequest") : "Đã có lỗi xảy ra.";
+  return err instanceof Error ? err.message : t("failedRequest");
 }
 
 export function formatDate(value?: string | null, locale = "vi-VN"): string {
@@ -71,14 +71,7 @@ export function shortId(id?: string | null): string {
 
 // ---------- Status ----------
 
-export const STATUS_LABEL: Record<string, string> = {
-  PENDING: "Chờ duyệt",
-  VERIFIED: "Đã duyệt",
-  REJECTED: "Từ chối",
-  SUSPENDED: "Tạm khoá",
-  ACTIVE: "Hoạt động",
-  DISABLE: "Vô hiệu",
-};
+export const STATUS_LABEL = Object.fromEntries(["PENDING", "VERIFIED", "REJECTED", "SUSPENDED", "ACTIVE", "DISABLE"].map(status => [status, status]));
 
 const STATUS_TONE: Record<string, string> = {
   PENDING: styles.badgeWarning,

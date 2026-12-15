@@ -11,9 +11,11 @@ import { qk } from '@/api/queryKeys';
 import { formatVnd } from '@/lib/format';
 import { hasRole } from '@/auth/jwt';
 import { Avatar, Badge, Button, Card, font, makeStyles, Screen, spacing, useColors } from '@/ui';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 export function AccountScreen() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const { status, claims, signOut, refresh } = useAuth();
@@ -69,9 +71,10 @@ export function AccountScreen() {
         <MenuItem icon="add-circle-outline" label={t('jobs.post')} href="/jobs/new" />
         <MenuItem icon="person-outline" label={t('accountScreen.thong_tin_ca_nhan')} href="/account/profile" />
         <MenuItem icon="location-outline" label={t('accountScreen.so_dia_chi')} href="/account/addresses" />
-        <MenuItem icon="wallet-outline" label="Ví & Ký quỹ" href="/payment/wallet" />
+        <MenuItem icon="wallet-outline" label={uiCopy('ui.c0c0079ccf5')} href="/payment/wallet" />
         <MenuItem icon="shield-checkmark-outline" label={t('trust.disputes')} href="/trust/disputes" />
         <MenuItem icon="star-outline" label={t('reviews.myReviews')} href="/account/reviews" />
+        <MenuItem icon="heart-outline" label={t('catalogExtras.wishlist')} href="/account/saved-services" />
       </Card>
 
       <Card style={styles.menu}>
@@ -91,6 +94,7 @@ export function AccountScreen() {
       <Card style={styles.menu}>
         <MenuItem icon="settings-outline" label={t('accountScreen.cai_dat')} href="/account/settings" />
         <MenuItem icon="key-outline" label={t('changePassword.title')} href="/account/change-password" />
+        <MenuItem icon="mail-outline" label={t('authRecovery.verifyTitle')} href="/account/email-verification" />
       </Card>
 
       <Button title={t('accountScreen.cap_nhat_quyen')} variant="secondary" loading={refreshing} onPress={() => void updateRoles()} />

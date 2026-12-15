@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React from 'react';
 import { SlidersHorizontal, ChevronRight, X, ArrowUpDown, LayoutGrid } from 'lucide-react';
 import styles from './SearchToolbar.module.css';
@@ -15,6 +15,8 @@ export default function SearchToolbar({
   activeFilters,
   onRemoveFilter
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const sortOptions = [{
     value: 'POPULAR',
@@ -34,7 +36,7 @@ export default function SearchToolbar({
   }];
   return <div className={styles.toolbarContainer}>
       {/* Breadcrumb Row */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={onGoHome} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <ChevronRight size={14} className={styles.breadcrumbSep} />
         <span className={styles.breadcrumbCurrent}>{categoryName || tr("m432")}</span>

@@ -16,6 +16,7 @@ import java.util.UUID;
 public class StoredFileResponse {
 
     UUID storedFileId;
+    UUID orderId;
 
     String context;
 

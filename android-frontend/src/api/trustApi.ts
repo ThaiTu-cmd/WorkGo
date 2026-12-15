@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import { http } from './client';
 import type {
   AppealReq,
@@ -108,7 +109,7 @@ export const trustApi = {
       || !Number.isSafeInteger(row.sourceVersion) || row.sourceVersion < 0
       || !['KEEP_RESTRICTED', 'BAN_PROVIDER'].includes(row.outcome) || !row.reason || !row.reference
       || !Number.isFinite(Date.parse(row.reviewedAt)) || row.outcome === 'BAN_PROVIDER' && !row.sanctionId)) {
-      throw new Error('Lịch sử xét điểm không hợp lệ.');
+      throw new Error(translate('api.invalidScoreHistory'));
     }
     return response;
   },
@@ -117,7 +118,7 @@ export const trustApi = {
     if (response?.code !== 1000 || !Array.isArray(response.result) || response.result.some(row =>
       row.providerId !== providerId || !row.id || !['PROVIDER', 'ACCOUNT', 'SECURITY'].includes(row.scope)
       || !Number.isFinite(Date.parse(row.effectiveAt)) || row.expiresAt != null && !Number.isFinite(Date.parse(row.expiresAt))
-      || row.revokedAt != null && !Number.isFinite(Date.parse(row.revokedAt)))) throw new Error('Dữ liệu chế tài không hợp lệ.');
+      || row.revokedAt != null && !Number.isFinite(Date.parse(row.revokedAt)))) throw new Error(translate('api.invalidSanctions'));
     return response;
   },
   getProviderReputation: (providerId: string) =>

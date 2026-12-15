@@ -40,6 +40,7 @@ export const paymentApi = {
 
   getTopUps: () => http.get<ApiResponse<TopUpDto[]>>('/payment/wallet/top-ups'),
   getBeneficiaries: () => http.get<ApiResponse<{id:string;bankCode:string;accountName:string;accountNumber:string}[]>>('/payment/wallet/beneficiaries'),
+  verifyBeneficiary: (body: {verifiedBeneficiaryId:string;bankCode:string;accountName:string;accountNumber:string}) => http.post<ApiResponse<{id:string;bankCode:string;accountName:string;accountNumber:string}>>('/payment/wallet/beneficiaries/verify', body),
   createBeneficiary: (body: { verifiedBeneficiaryId: string; bankCode: string; accountName: string; accountNumber: string; beneficiaryEvidence: Record<string, string> }) => {
     if (!body.verifiedBeneficiaryId || !body.beneficiaryEvidence?.signature) throw new Error('Verified bank evidence is required');
     return http.post<ApiResponse<{ id: string }>>('/payment/wallet/beneficiaries', body);

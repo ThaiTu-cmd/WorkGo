@@ -13,6 +13,7 @@ public enum ErrorCode {
     //=============SYSTEM====================
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorize Exception", HttpStatus.INTERNAL_SERVER_ERROR),
     SUCCESS(1000, "Success", HttpStatus.ACCEPTED),
+    CATALOG_STATE_CONFLICT(2904,"The record changed. Reload before trying again.",HttpStatus.CONFLICT),
     PROVIDER_ELIGIBILITY_UNAVAILABLE(2901,"Provider eligibility is unavailable",HttpStatus.SERVICE_UNAVAILABLE),
     PROVIDER_RECEIVING_RESTRICTED(2902,"Provider is restricted from new work",HttpStatus.CONFLICT),
     POSTING_PROFILE_INCOMPLETE(2903,"Complete your full name and phone number before posting",HttpStatus.CONFLICT),

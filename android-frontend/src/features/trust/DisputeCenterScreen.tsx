@@ -7,7 +7,7 @@ import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { DisputeCreateReq, DisputeDto, DisputeKind, DisputeStatus, ReportReq, ReportTargetType } from '@/api/types';
 import { Badge, Button, Card, Chip, font, makeStyles, Screen, spacing, TextField } from '@/ui';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 type Props = {
   onSelectDispute?: (dispute: DisputeDto) => void;
@@ -15,6 +15,8 @@ type Props = {
 };
 
 export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const queryClient = useQueryClient();
@@ -71,21 +73,21 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
       setFormError(null);
     },
     onError: (err: Error) => {
-      setFormError(err.message || 'Không gửi được yêu cầu. Vui lòng thử lại.');
+      setFormError(err.message || uiCopy('ui.c23a55c6ed9'));
     },
   });
 
   const handleSubmit = () => {
     if (kind === 'DISPUTE' && orderId.trim().length < 2) {
-      setFormError('Vui lòng nhập mã đơn hàng!');
+      setFormError(uiCopy('ui.c7edf8ecbe7'));
       return;
     }
     if (kind === 'REPORT' && targetId.trim().length < 2) {
-      setFormError('Vui lòng nhập mã đối tượng bị báo cáo!');
+      setFormError(uiCopy('ui.c5a78b7f2f6'));
       return;
     }
     if (reason.trim().length < 20) {
-      setFormError('Vui lòng nhập lý do chi tiết từ 20 ký tự trở lên!');
+      setFormError(uiCopy('ui.cc9190d916f'));
       return;
     }
     setFormError(null);
@@ -97,22 +99,21 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
   return (
     <Screen refreshing={disputesQuery.isRefetching || reportsQuery.isRefetching} onRefresh={() => { void disputesQuery.refetch(); void reportsQuery.refetch(); }}>
       <View style={styles.header}>
-        <Text style={styles.title}>Trung tâm khiếu nại & Báo cáo</Text>
+        <Text style={styles.title}>{uiCopy('ui.c8b66b9f31b')}</Text>
         <Text style={styles.subtitle}>
-          Hỗ trợ hòa giải tranh chấp đơn hàng và tiếp nhận báo cáo vi phạm tiêu chuẩn cộng đồng.
-        </Text>
+          {uiCopy('ui.c94ecaa1b6d')}</Text>
       </View>
 
       <View style={styles.topActions}>
         {onOpenReputation ? (
           <Button
-            title="Điểm uy tín Provider"
+            title={uiCopy('ui.cab835db1af')}
             variant="secondary"
             onPress={onOpenReputation}
           />
         ) : null}
         <Button
-          title={showForm ? 'Đóng biểu mẫu' : '+ Mở khiếu nại / Báo cáo'}
+          title={showForm ? uiCopy('ui.c05f2c5c467') : uiCopy('ui.cf8d3c41c03')}
           onPress={() => setShowForm((prev) => !prev)}
         />
       </View>
@@ -120,17 +121,17 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
       {showForm ? (
         <Card style={styles.formCard}>
           <Text style={styles.formTitle}>
-            {kind === 'DISPUTE' ? 'Tạo phiếu khiếu nại đơn hàng' : 'Gửi báo cáo vi phạm'}
+            {kind === 'DISPUTE' ? uiCopy('ui.c5dce0419dd') : uiCopy('ui.c2ac9037736')}
           </Text>
 
           <View style={styles.kindSelector}>
             <Chip
-              label="Tranh chấp đơn"
+              label={uiCopy('ui.c4d6d1cbfa4')}
               selected={kind === 'DISPUTE'}
               onPress={() => setKind('DISPUTE')}
             />
             <Chip
-              label="Báo cáo vi phạm"
+              label={uiCopy('ui.c991c72214c')}
               selected={kind === 'REPORT'}
               onPress={() => setKind('REPORT')}
             />
@@ -138,14 +139,14 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
 
           {kind === 'DISPUTE' ? (
             <TextField
-              label="Mã đơn hàng"
-              placeholder="ORD-1042"
+              label={uiCopy('ui.ca82bf35a41')}
+              placeholder={uiCopy('ui.c20ebf597a4')}
               value={orderId}
               onChangeText={setOrderId}
             />
           ) : (
             <>
-              <Text style={styles.label}>Loại đối tượng</Text>
+              <Text style={styles.label}>{uiCopy('ui.c298d69f616')}</Text>
               <View style={styles.kindSelector}>
                 {(['USER', 'JOB', 'SERVICE', 'ORDER'] as const).map((t) => (
                   <Chip
@@ -157,8 +158,8 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
                 ))}
               </View>
               <TextField
-                label="Mã đối tượng vi phạm"
-                placeholder="ID đối tượng"
+                label={uiCopy('ui.cd667be97b4')}
+                placeholder={uiCopy('ui.c77f90d42e3')}
                 value={targetId}
                 onChangeText={setTargetId}
               />
@@ -166,15 +167,15 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
           )}
 
           <TextField
-            label="Lý do tóm tắt (tối thiểu 20 ký tự)"
-            placeholder="Lý do chi tiết sự việc..."
+            label={uiCopy('ui.c0664452eb4')}
+            placeholder={uiCopy('ui.c01c266f933')}
             value={reason}
             onChangeText={setReason}
           />
 
           <TextField
-            label="Mô tả chi tiết"
-            placeholder="Cung cấp thêm thông tin hỗ trợ đối soát..."
+            label={uiCopy('ui.c4f0ba0d837')}
+            placeholder={uiCopy('ui.c4ab39aa4ff')}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -182,13 +183,12 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
           />
 
           <Text style={styles.muted}>
-            Sau khi hồ sơ được tạo, hãy mở chi tiết để đính kèm chứng cứ (tệp thật, tải lên máy chủ).
-          </Text>
+            {uiCopy('ui.c27e8effc59')}</Text>
 
           {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
 
           <Button
-            title="Gửi phiếu yêu cầu"
+            title={uiCopy('ui.c920e947682')}
             loading={createMutation.isPending}
             onPress={handleSubmit}
           />
@@ -201,14 +201,14 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
             key={s}
             label={
               s === 'ALL'
-                ? 'Tất cả'
+                ? uiCopy('ui.c49c73a3150')
                 : s === 'OPEN'
-                ? 'Đang mở'
+                ? uiCopy('ui.c98235c77e6')
                 : s === 'UNDER_REVIEW'
-                ? 'Thẩm định'
+                ? uiCopy('ui.c496f741082')
                 : s === 'RESOLVED'
-                ? 'Đã xử lý'
-                : 'Đã hủy'
+                ? uiCopy('ui.c6023373b15')
+                : uiCopy('ui.c2f777a90af')
             }
             selected={filter === s}
             onPress={() => setFilter(s)}
@@ -218,30 +218,30 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
 
       <View style={styles.list}>
         {disputesQuery.isLoading ? (
-          <Text style={styles.muted}>Đang tải danh sách khiếu nại...</Text>
+          <Text style={styles.muted}>{uiCopy('ui.c37fb2113f5')}</Text>
         ) : disputesQuery.isError ? (
           <Button title={t('disputeCenter.reload_disputes')} onPress={() => void disputesQuery.refetch()} />
         ) : disputesList.length === 0 ? (
           <Card>
-            <Text style={styles.emptyText}>Chưa có phiếu khiếu nại nào ở trạng thái này.</Text>
+            <Text style={styles.emptyText}>{uiCopy('ui.ce4779933bf')}</Text>
           </Card>
         ) : (
           disputesList.map((d) => (
             <Card
               key={d.disputeId}
               onPress={() => onSelectDispute?.(d)}
-              accessibilityLabel={`Khiếu nại ${d.disputeId}`}>
+              accessibilityLabel={uiCopy('ui.cecab2b64f7', { p0: (d.disputeId) })}>
               <View style={styles.cardHeader}>
                 <Text style={styles.ticketId}>{d.disputeId}</Text>
                 <Badge
                   label={
                     d.status === 'OPEN'
-                      ? 'Đang mở'
+                      ? uiCopy('ui.c98235c77e6')
                       : d.status === 'UNDER_REVIEW'
-                      ? 'Đang thẩm định'
+                      ? uiCopy('ui.c79928bd7d1')
                       : d.status.startsWith('RESOLVED')
-                      ? 'Đã giải quyết'
-                      : 'Đã đóng'
+                      ? uiCopy('ui.c1c5b11f283')
+                      : uiCopy('ui.c6b9194983f')
                   }
                   tone={
                     d.status === 'OPEN'
@@ -255,11 +255,11 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
                 />
               </View>
 
-              <Text style={styles.orderText}>Đơn hàng: {d.orderId}</Text>
+              <Text style={styles.orderText}>{uiCopy('ui.cb9a3222770')}{" "}{d.orderId}</Text>
               <Text style={styles.reasonText} numberOfLines={2}>
                 {d.reason}
               </Text>
-              <Text style={styles.dateText}>Ngày tạo: {d.createdAt?.slice(0, 10)}</Text>
+              <Text style={styles.dateText}>{uiCopy('ui.c4572c8880b')}{" "}{d.createdAt?.slice(0, 10)}</Text>
             </Card>
           ))
         )}

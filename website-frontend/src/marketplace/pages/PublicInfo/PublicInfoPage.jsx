@@ -1,6 +1,6 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from 'react';
-import { PUBLIC_INFO } from './publicInfoContent.js';
+import { PUBLIC_INFO_PAGE_KEYS } from './publicInfoContent.js';
 import styles from './PublicInfoPage.module.css';
 
 /**
@@ -12,8 +12,11 @@ export default function PublicInfoPage({
   onNavigate,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
-  const content = PUBLIC_INFO[pageKey] || PUBLIC_INFO['how-it-works'];
+  const publicTr=useTranslations('publicInfo');
+  const content=publicTr.raw(PUBLIC_INFO_PAGE_KEYS.includes(pageKey)?pageKey:'how-it-works');
   const headingRef = useRef(null);
 
   // Cuộn trang lên đầu khi chuyển sang trang thông tin công khai
@@ -110,7 +113,7 @@ export default function PublicInfoPage({
   };
   return <div className={styles.container}>
       {/* Breadcrumb điều hướng */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={() => navigateTo('home')} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <span className={styles.breadcrumbSep}>/</span>
         <span className={styles.breadcrumbCurrent}>{content.title}</span>
@@ -194,7 +197,7 @@ export default function PublicInfoPage({
 
                     <div className={styles.formGroup}>
                       <label htmlFor="contact-email" className={styles.label}>{tr("m906")}</label>
-                      <input id="contact-email" type="email" className={styles.input} placeholder="example@workgo.vn" value={contactForm.email} onChange={e => setContactForm({
+                      <input id="contact-email" type="email" className={styles.input} placeholder={uiCopy('cd8ca4fb1a6')} value={contactForm.email} onChange={e => setContactForm({
                   ...contactForm,
                   email: e.target.value
                 })} />

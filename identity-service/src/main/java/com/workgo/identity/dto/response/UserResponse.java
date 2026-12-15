@@ -25,6 +25,7 @@ public class UserResponse {
     String userName;
 
     String email;
+    Instant emailVerifiedAt;
 
     String phone;
 

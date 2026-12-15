@@ -2,7 +2,7 @@
 
 // Chế độ Thử Nghiệm Sàn Việc Làm
 // Đăng việc làm mới - Create Job with DTO & Input Checklist
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { FilePlus2, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -69,6 +69,8 @@ function JobPostContent({
   onNavigate,
   onShowToast
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const lifecycle = useTranslations("jobLifecycle");
   const token = useAuthToken();
@@ -107,11 +109,11 @@ function JobPostContent({
         const b=saved.body;setTitle(b.title);setDescription(b.description);setCategoryId(b.categoryId);
         setBudgetMinRaw(String(b.budgetMin));setBudgetMaxRaw(String(b.budgetMax));
         setDeadline(b.deadlineAt?.slice(0,10)??'');
-        setErrors({form:saved.hasFiles?'Đã khôi phục lệnh đang chờ. Chọn lại các tệp gốc rồi thử lại; trạng thái tin lấy từ server.':'Đã khôi phục lệnh đang chờ. Thử lại để kiểm tra kết quả từ server.'});
+        setErrors({form:saved.hasFiles?uiCopy('c02b679cdd9'):uiCopy('ceee51ef734')});
       }catch{/* A stored command is only retry input; it is never a server receipt. */}
     },0);
     return()=>clearTimeout(timer);
-  },[storageKey]);
+  },[storageKey, uiCopy]);
 
   // Initialize minDateStr asynchronously on mount
   useEffect(() => {
@@ -132,12 +134,12 @@ function JobPostContent({
         setCategoryId(current=>current||list[0].categoryId);
       }
     }).catch(() => {
-      if(!cancelled)setErrors(current=>({...current,category:"Không tải được danh mục. Tải lại trang để thử lại."}));
+      if(!cancelled)setErrors(current=>({...current,category:uiCopy('cc6f6bb469e')}));
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [uiCopy]);
 
   // Real-time Checklist state
   const checklist = useMemo(() => {
@@ -179,16 +181,16 @@ function JobPostContent({
     };
 
     if (budgetMaxRaw && maxBudgetVal < minBudgetVal) {
-      next.budget = "Ngân sách tối đa không được nhỏ hơn ngân sách tối thiểu.";
+      next.budget = uiCopy('c04e836dde2');
     }
 
     if (!categoryId) {
-      next.category = "Vui lòng chọn danh mục công việc.";
+      next.category = uiCopy('ca58861d80e');
     }
 
 
     if (deadline && new Date(deadline).getTime() <= Date.now()) {
-      next.deadline = "Hạn chót hoàn thành phải ở trong tương lai.";
+      next.deadline = uiCopy('c63e0235bc3');
     }
 
     setErrors(next);
@@ -197,7 +199,7 @@ function JobPostContent({
     }
 
     if (!token) {
-      onShowToast("Vui lòng đăng nhập để đăng tin việc làm.");
+      onShowToast(uiCopy('c5bbf81d574'));
       return;
     }
 
@@ -219,7 +221,7 @@ function JobPostContent({
         deadlineAt: deadline ? new Date(deadline).toISOString() : undefined,
       };
       const identity=JSON.stringify({body,files:files.map(f=>({name:f.name,size:f.size,type:f.type,lastModified:f.lastModified}))});
-      if(command.current&&JSON.stringify(command.current.body)!==JSON.stringify(body))throw new Error('Lệnh đang chờ có nội dung khác. Khôi phục đúng nội dung trước khi thử lại.');
+      if(command.current&&JSON.stringify(command.current.body)!==JSON.stringify(body))throw new Error(uiCopy('c375b0b66ad'));
 
       if(files.length>10||files.some(f=>f.size>20*1024*1024)||files.reduce((n,f)=>n+f.size,0)>100*1024*1024)throw new Error('Attachments exceed upload limits');
       flight.current=true;
@@ -231,19 +233,19 @@ function JobPostContent({
       let receipt;
       try{receipt=await jobApi.getCreationReceipt(key);}catch(error){if((error as {status?:number}).status!==404)throw error;}
       if(!mounted.current)return;
-      if(receipt?.result?.status!=='OPEN'&&(command.current.identity!==identity||draft.current&&draftPayload.current!==identity))throw new Error('Chọn lại đúng các tệp gốc để tiếp tục bản nháp.');
-      if(saveOnly){
+      if(receipt?.result?.status!=='OPEN'&&(command.current.identity!==identity||draft.current&&draftPayload.current!==identity))throw new Error(uiCopy('c91f479ccdf'));
+      if(saveOnly || files.length){
         const created=receipt??await jobApi.createDraft(body,key);
         if(!created?.result?.jobId || created.result.clientId!==decodeToken(token)?.userId || !['PAUSED','OPEN'].includes(created.result.status))throw new Error('Missing owner draft receipt');
-      }else if(files.length){
-        const created=receipt??await jobApi.createDraft(body,key);if(!created?.result?.jobId)throw new Error('Missing draft receipt');
         draft.current=created.result.jobId;draftPayload.current=identity;
         if(created.result.status!=='OPEN'){
           if(created.result.status!=='PAUSED')throw new Error('Draft is no longer publishable; reload the server job.');
           for(const file of files){if(!mounted.current)return;await jobApi.uploadAttachment(draft.current,file);}
           if(!mounted.current)return;
-          const published=await jobApi.updateJob(draft.current,{status:'OPEN'});
-          if(published?.result?.status!=='OPEN')throw new Error('Publish not acknowledged');
+          if(!saveOnly){
+            const published=await jobApi.updateJob(draft.current,{status:'OPEN'});
+            if(published?.result?.status!=='OPEN')throw new Error('Publish not acknowledged');
+          }
         }
       }else{
         const created=receipt?.result?.status==='PAUSED' ? await jobApi.updateJob(receipt.result.jobId,{status:'OPEN'})
@@ -276,38 +278,37 @@ function JobPostContent({
         <p className={styles.sub}>{tr("m1183")}</p>
 
         {/* Input Checklist Widget */}
-        <div className={styles.checklist} aria-label="Danh sách kiểm tra tiêu chuẩn đăng việc">
+        <div className={styles.checklist} aria-label={uiCopy('c492de29987')}>
           <div className={styles.checklistTitle}>
-            <AlertCircle size={16} /> Tiêu chuẩn nội dung đăng việc (Input Checklist)
-          </div>
+            <AlertCircle size={16} /> {" "}{uiCopy('cdccc095a99')}</div>
           <div className={styles.checklistGrid}>
             <div className={`${styles.checkItem} ${checklist.title ? styles.checkItemValid : styles.checkItemInvalid}`}>
               {checklist.title ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-              <span>Tiêu đề từ 15 đến 100 ký tự (hiện có: {checklist.titleLength}/100)</span>
+              <span>{uiCopy('cae65cc166f')}{" "}{checklist.titleLength}/100)</span>
             </div>
             <div className={`${styles.checkItem} ${checklist.desc ? styles.checkItemValid : styles.checkItemInvalid}`}>
               {checklist.desc ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-              <span>Mô tả công việc chi tiết ít nhất 20 ký tự (hiện có: {checklist.descLength})</span>
+              <span>{uiCopy('c81fe40d099')}{" "}{checklist.descLength})</span>
             </div>
             <div className={`${styles.checkItem} ${checklist.category ? styles.checkItemValid : styles.checkItemInvalid}`}>
               {checklist.category ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-              <span>Chọn danh mục ngành nghề phù hợp</span>
+              <span>{uiCopy('c57a8aa0f3d')}</span>
             </div>
             <div className={`${styles.checkItem} ${checklist.budget ? styles.checkItemValid : styles.checkItemInvalid}`}>
               {checklist.budget ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-              <span>Ngân sách dự kiến hợp lệ (50.000 ₫ - 100.000.000 ₫)</span>
+              <span>{uiCopy('cc15d0aa673')}</span>
             </div>
             {deadline && (
               <div className={`${styles.checkItem} ${checklist.deadline ? styles.checkItemValid : styles.checkItemInvalid}`}>
                 {checklist.deadline ? <CheckCircle2 size={16} color="#16a34a" /> : <Circle size={16} />}
-                <span>Thời hạn hoàn thành trong tương lai</span>
+                <span>{uiCopy('ceb596984e2')}</span>
               </div>
             )}
           </div>
         </div>
 
         <form onSubmit={submit} noValidate className={styles.form}>
-          <label>Files (maximum 10, 20 MiB each)<input type="file" multiple disabled={submitting} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
+          <label>{uiCopy('c70c449ecb1')}<input type="file" multiple disabled={submitting} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
           <label className={styles.field}>
             <span>{tr("m1184")} *</span>
             <input disabled={submitting}
@@ -373,7 +374,7 @@ function JobPostContent({
 
           <div className={styles.row}>
             <label className={styles.field}>
-              <span>Danh mục ngành nghề *</span>
+              <span>{uiCopy('cf1b2bfc00f')}</span>
               <select disabled={submitting}
                 value={categoryId}
                 onChange={e => {
@@ -382,7 +383,7 @@ function JobPostContent({
                 }}
               >
                 {categories.length === 0 ? (
-                  <option value="">Đang tải danh mục...</option>
+                  <option value="">{uiCopy('ca206e38bf9')}</option>
                 ) : (
                   categories.map(c => (
                     <option key={c.categoryId} value={c.categoryId}>
@@ -396,12 +397,12 @@ function JobPostContent({
               )}
             </label>
 
-            <div className={styles.field}><span>{tr("m1187")}: DIGITAL</span><p>{tr("jobDigitalOnly")}</p></div>
+            <div className={styles.field}><span>{tr("m1187")}{uiCopy('cd6c8e258fc')}</span><p>{tr("jobDigitalOnly")}</p></div>
           </div>
 
           <div className={styles.row}>
             <label className={styles.field}>
-              <span>{tr("m1186")} (tối thiểu) *</span>
+              <span>{tr("m1186")} {" "}{uiCopy('c547c7b3079')}</span>
               <input disabled={submitting}
                 type="text"
                 value={budgetMinRaw}
@@ -428,12 +429,12 @@ function JobPostContent({
             </label>
 
             <label className={styles.field}>
-              <span>Ngân sách tối đa (tùy chọn)</span>
+              <span>{uiCopy('cc6df63af95')}</span>
               <input disabled={submitting}
                 type="text"
                 value={budgetMaxRaw}
                 onChange={e => setBudgetMaxRaw(e.target.value)}
-                placeholder="Để trống nếu bằng tối thiểu"
+                placeholder={uiCopy('c61262cb040')}
                 inputMode="numeric"
               />
             </label>
@@ -446,7 +447,7 @@ function JobPostContent({
 
 
           <label className={styles.field}>
-            <span>Thời hạn hoàn thành mong muốn (tùy chọn)</span>
+            <span>{uiCopy('c3b408d104e')}</span>
             <input disabled={submitting}
               type="date"
               min={minDateStr}

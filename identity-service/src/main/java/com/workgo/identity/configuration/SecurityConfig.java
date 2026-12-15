@@ -34,6 +34,9 @@ public class SecurityConfig {
             "/support/security-access",
             "/users/registration" ,
             "/auth/token",
+            "/auth/google/start", "/auth/google/callback", "/auth/google/exchange",
+            "/auth/password-reset/request",
+            "/auth/password-reset/confirm",
             "/auth/introspect",
             "/auth/logout",
             "/auth/refresh"

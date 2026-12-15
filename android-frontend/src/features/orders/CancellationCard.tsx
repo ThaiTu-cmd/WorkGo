@@ -7,6 +7,7 @@ import type { CancellationDto, OrderDto, OrderRole } from '@/api/types';
 import { formatDateTime, formatVnd } from '@/lib/format';
 import { paymentApi } from '@/api/paymentApi';
 import { useSingleFlight } from '@/lib/useSingleFlight';
+import { PrivateAttachments } from '@/features/trust/PrivateAttachments';
 import { Badge, Button, Card, font, makeStyles, OptionRow, radius, spacing, TextField } from '@/ui';
 
 import {
@@ -76,6 +77,7 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
 
   return (
     <Card>
+      <PrivateAttachments kind="cancellation" id={order.orderId} canUpload={false} />
       <View style={styles.titleRow}>
         <Text style={styles.section}>{cancellationTitle(request.status)}</Text>
         {request.status === 'PENDING' ? <Badge label={t('cancellationCard.cho_phan_hoi')} tone="warning" /> : null}
@@ -150,6 +152,7 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
           </Text>
           {role === 'CLIENT' && order.orderStatus === 'IN_PROGRESS' ? <Text style={styles.muted}>{estimatedFee == null ? t('cashFlow.feeUnavailable') : t('cashFlow.estimatedFee', { p0: formatVnd(estimatedFee) })}</Text> : null}
           <Text style={styles.label}>{t('cancellationCard.ly_do')}</Text>
+          <PrivateAttachments kind="cancellation" id={order.orderId} />
           {CANCEL_REASONS[role].map((r) => (
             <OptionRow key={r.code} kind="radio" label={r.label} selected={reasonCode === r.code} onPress={() => setReasonCode(r.code)} />
           ))}

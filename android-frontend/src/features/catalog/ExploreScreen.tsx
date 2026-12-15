@@ -9,8 +9,8 @@ import { Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, s
 
 import { filtersFromParams } from './exploreParams';
 import { FilterSheet } from './FilterSheet';
-import { filterServices, type ServiceFilters } from './filterServices';
-import { useCategories, useServices } from './hooks';
+import { type ServiceFilters } from './filterServices';
+import { useCategories, useServiceSearch } from './hooks';
 import { ServiceCardView } from './ServiceCardView';
 import { useT } from '@/i18n';
 
@@ -23,7 +23,9 @@ export function ExploreScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; executionType?: string; focus?: string; t?: string }>();
   const [filters, setFilters] = React.useState<ServiceFilters>(() => filtersFromParams(params));
   const [sheetOpen, setSheetOpen] = React.useState(false);
-  const services = useServices();
+  const [query, setQuery] = React.useState(filters.query);
+  React.useEffect(() => { const timer = setTimeout(() => setQuery(filters.query), 250); return () => clearTimeout(timer); }, [filters.query]);
+  const services = useServiceSearch({ ...filters, query });
   const categories = useCategories();
   const searchRef = React.useRef<TextInput>(null);
 
@@ -40,7 +42,7 @@ export function ExploreScreen() {
     if (params.focus === '1') searchRef.current?.focus();
   }, [params.focus, params.t]);
 
-  const results = React.useMemo(() => filterServices(services.data ?? [], filters), [services.data, filters]);
+  const results = services.data?.pages.flatMap(page => page.services) ?? [];
   const filterCount = [filters.executionType, filters.minPrice, filters.maxPrice].filter((v) => v !== undefined).length;
 
   return (
@@ -86,6 +88,9 @@ export function ExploreScreen() {
         <FlatList
           data={results}
           keyExtractor={(s) => s.serviceId}
+          onEndReached={() => { if (services.hasNextPage && !services.isFetchingNextPage) void services.fetchNextPage(); }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={services.isFetchingNextPage ? <SkeletonList count={1} /> : null}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={services.isRefetching} onRefresh={() => void services.refetch()} />}
           renderItem={({ item }) => <ServiceCardView service={item} onPress={() => router.push(`/service/${item.serviceId}`)} />}

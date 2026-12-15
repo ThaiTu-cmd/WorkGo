@@ -23,6 +23,10 @@ import java.util.UUID;
 @RestController
 @RequiredArgsConstructor
 public class PrivateEvidenceController {
+    @PostMapping(value="/reports/{id}/evidence",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<PrivateEvidence> uploadReport(@PathVariable UUID id,@RequestPart("file") MultipartFile file){return ApiResponse.<PrivateEvidence>builder().result(service.uploadReport(id,file,null)).build();}
+    @GetMapping("/reports/{id}/evidence")
+    public ApiResponse<List<PrivateEvidence>> listReport(@PathVariable UUID id){return ApiResponse.<List<PrivateEvidence>>builder().result(service.listReport(id)).build();}
     private final PrivateEvidenceService service;
 
     @PostMapping(value = "/disputes/{id}/evidence", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

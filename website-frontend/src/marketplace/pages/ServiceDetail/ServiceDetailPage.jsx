@@ -10,6 +10,8 @@ import PackageSidebar from './components/PackageSidebar';
 import PackageComparisonTable from './components/PackageComparisonTable';
 import ProviderCard from './components/ProviderCard';
 import FaqAccordion from './components/FaqAccordion';
+import SaveServiceButton from './SaveServiceButton';
+import PrivateAttachments from '@/components/common/PrivateAttachments';
 import ReviewsSection from './components/ReviewsSection';
 import { ChevronRight, Star, CheckCircle2, MapPin, Laptop, Truck, ShieldCheck, ArrowLeft, Share2, Calendar, Clock } from 'lucide-react';
 import styles from './ServiceDetailPage.module.css';
@@ -21,7 +23,8 @@ export default function ServiceDetailPage({
   onShowToast,
   onCheckout,
   onContactSeller,
-  onOpenProvider
+  onOpenProvider,
+  onRequireAuth
 }) {
   const tr = useTranslations("misc");
   const {
@@ -33,6 +36,7 @@ export default function ServiceDetailPage({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reporting, setReporting] = useState(false);
+  const [reportId, setReportId] = useState('');
   const [onsiteSlots, setOnsiteSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   useEffect(() => {
@@ -119,6 +123,7 @@ export default function ServiceDetailPage({
     try {
       const response = await trustApi.submitReport({ targetType: 'SERVICE', targetId: service.serviceId, reason: reportReason.trim() });
       if (!response?.result?.reportId) throw new Error(tr('serviceReportFailed'));
+      setReportId(response.result.reportId);
       setReportOpen(false);
       setReportReason('');
       onShowToast?.(tr('serviceReportSent'));
@@ -180,6 +185,7 @@ export default function ServiceDetailPage({
           </div>
 
           <div className={styles.topActions}>
+            <SaveServiceButton key={serviceId} serviceId={serviceId} onRequireAuth={onRequireAuth} />
             <button type="button" className={styles.actionBtn} onClick={handleShare} title={tr("m977")}>
               <Share2 size={16} />
               <span>{tr("m977")}</span>
@@ -190,6 +196,7 @@ export default function ServiceDetailPage({
         {reportOpen && <div className={styles.descriptionSection}><label>{tr('serviceReportReason')}<textarea value={reportReason} maxLength={150} onChange={event => setReportReason(event.target.value)} /></label><button type="button" disabled={reporting || !reportReason.trim()} onClick={submitReport}>{tr('serviceReportSubmit')}</button></div>}
 
         {/* Service Header Info */}
+        {reportId && <PrivateAttachments key={reportId} kind="report" id={reportId} />}
         <div className={styles.serviceHeader}>
           <div className={styles.badgeRow}>
             {getExecutionTypeBadge(service.executionType)}

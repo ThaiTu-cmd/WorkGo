@@ -14,6 +14,7 @@ public class OperationsController {
         values.put("callback_unknown", jdbc.queryForObject("select count(*) from wallet_top_ups where status='UNKNOWN'", Double.class));
         values.put("restriction_destination_lag", jdbc.queryForObject("select count(*) from financial_restrictions where identity_synced_version<version or catalog_synced_version<version or job_synced_version<version", Double.class));
         values.put("ledger_imbalanced_transactions", jdbc.queryForObject("select count(*) from (select wallet_transaction_id from wallet_ledger_entries group by wallet_transaction_id having sum(amount)<>0) x", Double.class));
+  values.put("notification_outbox_oldest_seconds",jdbc.queryForObject("select greatest(0,coalesce(extract(epoch from now()-min(created_at)),0)) from notification_outbox where delivered_at is null",Double.class));
   return values;
  }
  @GetMapping("/ready") public Map<String,Double> ready(){try{return snapshot();}catch(RuntimeException unavailable){throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Operational source unavailable");}}

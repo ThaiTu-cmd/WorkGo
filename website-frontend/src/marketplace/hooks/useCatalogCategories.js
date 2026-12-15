@@ -1,3 +1,5 @@
+import { useLocale } from 'next-intl';
+import { clientMessage } from '../i18n/clientMessages.js';
 import { useEffect, useState } from 'react';
 import { catalogApi } from '../api/catalogApi';
 
@@ -22,7 +24,7 @@ export const CATEGORY_META = {
     accentColor: '#0f766e',
     executionType: 'DIGITAL',
     executionLabel: 'Online',
-    popularTags: ['Bài viết chuẩn SEO', 'Dịch thuật', 'Content Marketing'],
+    get popularTags(){ return [clientMessage('cb3f58cd61a'), clientMessage('ca9a4df9c2d'), 'Content Marketing']; },
   },
   'marketing-quang-cao': {
     iconName: 'Megaphone',
@@ -35,29 +37,29 @@ export const CATEGORY_META = {
     iconName: 'Wrench',
     accentColor: '#b45309',
     executionType: 'ONSITE',
-    executionLabel: 'Tại nhà',
-    popularTags: ['Điện nước dân dụng', 'Điện lạnh', 'Sửa máy giặt'],
+    get executionLabel(){ return clientMessage('c5ff2b9c146'); },
+    get popularTags(){ return [clientMessage('c46f0c6a2af'), clientMessage('c36811a4b99'), clientMessage('c6fd1a6baec')]; },
   },
   've-sinh-don-dep': {
     iconName: 'Sparkles',
     accentColor: '#15803d',
     executionType: 'ONSITE',
-    executionLabel: 'Tại nhà',
-    popularTags: ['Dọn dẹp theo giờ', 'Giặt sofa nệm', 'Vệ sinh công nghiệp'],
+    get executionLabel(){ return clientMessage('c5ff2b9c146'); },
+    get popularTags(){ return [clientMessage('c96d568ea54'), clientMessage('cc833a991c6'), clientMessage('c794eaee488')]; },
   },
   'van-chuyen-giao-hang': {
     iconName: 'Truck',
     accentColor: '#0e7490',
     executionType: 'ONSITE',
-    executionLabel: 'Giao nhận',
-    popularTags: ['Giao hàng hỏa tốc', 'Chuyển nhà trọn gói', 'Bốc xếp xe tải'],
+    get executionLabel(){ return clientMessage('c3033a8b25a'); },
+    get popularTags(){ return [clientMessage('c67c1f1ca6f'), clientMessage('c6927d22b0f'), clientMessage('cc61f435d4a')]; },
   },
   'giao-duc-gia-su': {
     iconName: 'GraduationCap',
     accentColor: '#147a49',
     executionType: 'DIGITAL',
-    executionLabel: 'Đặt lịch',
-    popularTags: ['Luyện thi IELTS', 'Gia sư Toán', 'Dạy kèm 1-1'],
+    get executionLabel(){ return clientMessage('c729e485ca5'); },
+    get popularTags(){ return [clientMessage('c87a7447e75'), clientMessage('c6bfb86d28d'), clientMessage('c3dcbe8372d')]; },
   },
 };
 
@@ -65,6 +67,7 @@ export const CATEGORY_META = {
 // All categories are loaded strictly from the real backend database.
 // status: 'loading' | 'api' | 'needs-login' | 'error' | 'empty'
 export function useCatalogCategories() {
+  const locale=useLocale();
   const [state, setState] = useState({ categories: [], status: 'loading' });
 
   useEffect(() => {
@@ -107,7 +110,7 @@ export function useCatalogCategories() {
       cancelled = true;
       window.removeEventListener('workgo-auth-changed', load);
     };
-  }, []);
+  }, [locale]);
 
   return state;
 }

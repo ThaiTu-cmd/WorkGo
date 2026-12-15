@@ -44,13 +44,13 @@ export const timeToMinutes = (hhmm) => {
 
 // catalog AvailableRule.dayOfWeek: 2 = Monday … 8 = Sunday.
 export const WEEK_DAYS = [
-  { value: 2, label: 'Thứ 2', short: 'T2' },
-  { value: 3, label: 'Thứ 3', short: 'T3' },
-  { value: 4, label: 'Thứ 4', short: 'T4' },
-  { value: 5, label: 'Thứ 5', short: 'T5' },
-  { value: 6, label: 'Thứ 6', short: 'T6' },
-  { value: 7, label: 'Thứ 7', short: 'T7' },
-  { value: 8, label: 'Chủ nhật', short: 'CN' },
+  { value: 2, label: "cfe6231fdc1", short: 'weekdayShort2' },
+  { value: 3, label: "cc5e68032c0", short: 'weekdayShort3' },
+  { value: 4, label: "c6cc9452367", short: 'weekdayShort4' },
+  { value: 5, label: "c62ec0a8886", short: 'weekdayShort5' },
+  { value: 6, label: "cae51f61687", short: 'weekdayShort6' },
+  { value: 7, label: "c5b930566f1", short: 'weekdayShort7' },
+  { value: 8, label: "cd79bedd43c", short: 'weekdayShort8' },
   ];
 
 export default availabilityApi;

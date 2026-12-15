@@ -50,6 +50,8 @@ function tokenOf(res: TokenResult | null): AuthTokens {
 // identity-service via gateway (/api/v1/identity/**). token/registration/logout/refresh are public.
 // Unlike the web client, nothing here stores the token: AuthProvider owns the session.
 export const authApi = {
+  startGoogle: (challenge: string, locale: string) => http.post<ApiResponse<{ flowId: string; authorizationUrl: string }>>('/identity/auth/google/start', { challenge, locale, channel: 'ANDROID' }),
+  completeGoogle: (flowId: string, ticket: string, verifier: string) => http.post<TokenResult>('/identity/auth/google/exchange', { flowId, ticket, verifier }).then(tokenOf),
   login: async (userName: string, password: string): Promise<AuthTokens> =>
     tokenOf(await http.post<TokenResult>('/identity/auth/token', { userName, password })),
 
@@ -70,6 +72,8 @@ export const authApi = {
     tokenOf(await http.post<TokenResult>('/identity/auth/refresh', { refreshToken, requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}` })),
 
   getMyInfo: () => http.get<ApiResponse<UserDto>>('/identity/users/myInfo'),
+  requestEmailChallenge: (email: string, verifyEmail = false) => http.post<ApiResponse<{ challengeId: string; expiresAt: string; resendAfterSeconds: number }>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
+  confirmEmailChallenge: (challengeId: string, code: string, newPassword: string, verifyEmail = false) => http.post<ApiResponse<void>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
   changePassword: (currentPassword: string, newPassword: string) =>
     http.post<ApiResponse<void>>('/identity/auth/password', { currentPassword, newPassword }),
 

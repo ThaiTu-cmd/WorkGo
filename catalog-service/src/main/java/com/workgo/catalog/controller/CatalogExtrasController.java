@@ -1,0 +1,25 @@
+package com.workgo.catalog.controller;
+import com.workgo.catalog.dto.*;
+import com.workgo.catalog.dto.response.*;
+import com.workgo.catalog.service.CatalogExtrasService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+@RestController @RequiredArgsConstructor
+public class CatalogExtrasController {
+    private final CatalogExtrasService extras;
+    public record Save(@NotNull Boolean saved){}
+    public record Moderation(@NotNull Boolean hidden,@NotNull Long expectedVersion,String reason){}
+    public record Slot(@NotNull Boolean blocked,String expectedVersion){}
+    @GetMapping("/services/{id}/faqs") public ApiResponse<List<CatalogExtrasService.Faq>> faqs(@PathVariable UUID id){return ok(extras.faqs(id));}
+    @PutMapping("/services/{id}/faqs") public ApiResponse<List<CatalogExtrasService.Faq>> faqs(@PathVariable UUID id,@RequestBody List<CatalogExtrasService.Faq> body){return ok(extras.saveFaqs(id,body));}
+    @GetMapping("/services/{id}/saved") public ApiResponse<Boolean> saved(@PathVariable UUID id){return ok(extras.saved(id));}
+    @PutMapping("/services/{id}/saved") public ApiResponse<Boolean> saved(@PathVariable UUID id,@Valid @RequestBody Save body){return ok(extras.save(id,body.saved()));}
+    @GetMapping("/services/saved") public ApiResponse<PageResponse<ServiceResponse>> saved(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="12") int size){return ok(extras.savedList(page,size));}
+    @GetMapping("/admin/services") public ApiResponse<PageResponse<ServiceResponse>> moderation(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="12") int size){return ok(extras.moderationQueue(page,size));}
+    @PutMapping("/admin/services/{id}/moderation") public ApiResponse<ServiceResponse> moderate(@PathVariable UUID id,@Valid @RequestBody Moderation body){return ok(extras.moderate(id,body.hidden(),body.expectedVersion(),body.reason()));}
+    @PutMapping("/slots/{id}/block") public ApiResponse<BookingSlotResponse> block(@PathVariable UUID id,@Valid @RequestBody Slot body){return ok(extras.blockSlot(id,body.blocked(),body.expectedVersion()));}
+    private <T> ApiResponse<T> ok(T result){return ApiResponse.<T>builder().code(1000).result(result).build();}
+}

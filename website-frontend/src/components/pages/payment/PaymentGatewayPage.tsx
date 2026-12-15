@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import {
   CreditCard,
@@ -42,6 +42,8 @@ export default function PaymentGatewayPage({
   params,
   onTrackTopUp
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const walletTr = useTranslations("orderWallet");
   const token = useAuthToken();
@@ -159,7 +161,7 @@ export default function PaymentGatewayPage({
     setError("");
 
     if (!token) {
-      onShowToast("Vui lòng đăng nhập để thực hiện nạp tiền vào ví.");
+      onShowToast(uiCopy('c619296c15d'));
       onNavigate("login");
       return;
     }
@@ -201,7 +203,7 @@ export default function PaymentGatewayPage({
         return;
       }
 
-      onShowToast("Yêu cầu nạp tiền đã được khởi tạo. Đang xử lý giao dịch...");
+      onShowToast(uiCopy('c64fd250246'));
     } catch (err: unknown) {
       const code = Number((err as { code?: number })?.code);
       const msg = code === 3505 ? walletTr('topUpLimits')
@@ -264,10 +266,9 @@ export default function PaymentGatewayPage({
           <div className={styles.debtBanner} role="alert">
             <AlertTriangle size={20} style={{ flexShrink: 0 }} />
             <div>
-              <strong>Tài khoản đang có dư nợ: {debtAmount.toLocaleString("vi-VN")} ₫</strong>
+              <strong>{uiCopy('c2ffd0bf92f')}{" "}{debtAmount.toLocaleString("vi-VN")} ₫</strong>
               <div style={{ fontSize: "0.82rem", marginTop: "2px" }}>
-                Số tiền này cần nạp bù để tiếp tục nhận việc hoặc tạo đơn mới.
-              </div>
+                {uiCopy('c4f08c2bc90')}</div>
             </div>
           </div>
         ) : null}
@@ -288,9 +289,9 @@ export default function PaymentGatewayPage({
             {topUpStatus === "PENDING" || topUpStatus === "INITIATED" ? (
               <>
                 <Loader2 size={36} color="var(--primary, #1677FF)" className="animate-spin" />
-                <h2 className={styles.statusTitle}>Đang xử lý giao dịch nạp tiền</h2>
+                <h2 className={styles.statusTitle}>{uiCopy('c5b71f67d6a')}</h2>
                 <p className={styles.statusDesc}>
-                  Hệ thống đang kết nối với cổng thanh toán {tab}. Vui lòng không đóng trình duyệt trong khi giao dịch đang được thực hiện (Lần kiểm tra: {pollCount + 1}/20).
+                  {uiCopy('ceb5cfc6d7f')}{" "}{tab}{uiCopy('cd8efc6a059')}{" "}{pollCount + 1}/20).
                 </p>
                 {hostedUrl && <a href={hostedUrl} target="_blank" rel="noopener noreferrer">{walletTr('openTopUpGateway')}</a>}
                 <button type="button" onClick={() => setRefreshAttempt(value => value + 1)}>{walletTr('checkTopUp')}</button>
@@ -302,16 +303,14 @@ export default function PaymentGatewayPage({
                       onClick={() => handleSimulateMock(true)}
                       disabled={isSubmitting}
                     >
-                      Giả lập nạp thành công (Dev)
-                    </button>
+                      {uiCopy('c750b389b5b')}</button>
                     <button
                       type="button"
                       className={styles.secondaryBtn}
                       onClick={() => handleSimulateMock(false)}
                       disabled={isSubmitting}
                     >
-                      Giả lập thất bại
-                    </button>
+                      {uiCopy('cfe67e59dbd')}</button>
                   </div>
                 ) : null}
               </>
@@ -319,11 +318,9 @@ export default function PaymentGatewayPage({
               <>
                 <AlertTriangle size={36} color="var(--warning)" />
                 <h2 className={styles.statusTitle} style={{ color: "var(--warning)" }}>
-                  Giao dịch đang chờ đối soát (UNKNOWN)
-                </h2>
+                  {uiCopy('ceebbea2698')}</h2>
                 <p className={styles.statusDesc}>
-                  Kết quả giao dịch từ cổng thanh toán chưa được xác nhận hoàn tất. Hệ thống WorkGo đang tự động đối soát với ngân hàng để bảo đảm không trừ tiền 2 lần. Số dư ví sẽ được cập nhật tự động ngay khi nhận được xác nhận từ phía đối tác.
-                </p>
+                  {uiCopy('cee2589d604')}</p>
                 <div className={styles.statusActions}>
                   <button
                     type="button"
@@ -331,28 +328,24 @@ export default function PaymentGatewayPage({
                     onClick={() => setRefreshAttempt(value => value + 1)}
                   >
                     <RefreshCw size={14} style={{ marginRight: "4px" }} />
-                    Kiểm tra lại trạng thái
-                  </button>
+                    {uiCopy('c438465731f')}</button>
                   <button
                     type="button"
                     className={styles.submit}
                     onClick={() => onNavigate("wallet")}
                   >
                     <Wallet size={16} />
-                    Quay lại ví
-                  </button>
+                    {uiCopy('c9c13a6eb10')}</button>
                 </div>
               </>
             ) : topUpStatus === "SUCCEEDED" ? (
               <>
                 <CheckCircle2 size={36} color="var(--success)" />
                 <h2 className={styles.statusTitle}>
-                  Nạp tiền thành công
-                </h2>
+                  {uiCopy('cca18347b84')}</h2>
                 <p className={styles.statusDesc}>
-                  Đã nạp thành công{" "}
-                  <strong>{topUpAmount.toLocaleString("vi-VN")} ₫</strong> vào ví WorkGo của bạn.
-                </p>
+                  {uiCopy('ce80fca7f21')}{" "}
+                  <strong>{topUpAmount.toLocaleString("vi-VN")} ₫</strong> {" "}{uiCopy('caf7fe6bea3')}</p>
                 <div className={styles.statusActions}>
                   <button
                     type="button"
@@ -360,41 +353,35 @@ export default function PaymentGatewayPage({
                     onClick={() => onNavigate("wallet")}
                   >
                     <Wallet size={16} />
-                    Vào xem số dư ví
-                  </button>
+                    {uiCopy('c0fadd445d1')}</button>
                   <button
                     type="button"
                     className={styles.secondaryBtn}
                     onClick={resetForm}
                   >
-                    Nạp tiếp
-                  </button>
+                    {uiCopy('c0504e51cfc')}</button>
                 </div>
               </>
             ) : (
               <>
                 <XCircle size={36} color="var(--danger)" />
                 <h2 className={styles.statusTitle} style={{ color: "var(--danger)" }}>
-                  Giao dịch không thành công
-                </h2>
+                  {uiCopy('cca15568a6b')}</h2>
                 <p className={styles.statusDesc}>
-                  Giao dịch nạp tiền đã bị hủy hoặc không nhận được xác nhận thanh toán hợp lệ.
-                </p>
+                  {uiCopy('ceb2e79c052')}</p>
                 <div className={styles.statusActions}>
                   <button
                     type="button"
                     className={styles.submit}
                     onClick={resetForm}
                   >
-                    Thử nạp lại
-                  </button>
+                    {uiCopy('c2ddf41d8eb')}</button>
                   <button
                     type="button"
                     className={styles.secondaryBtn}
                     onClick={() => onNavigate("wallet")}
                   >
-                    Về trang ví
-                  </button>
+                    {uiCopy('c1429365d03')}</button>
                 </div>
               </>
             )}
@@ -408,8 +395,8 @@ export default function PaymentGatewayPage({
               {(
                 [
                   { id: "VNPAY", label: "VNPay (QR/ATM)" },
-                  { id: "MOMO", label: "Ví MoMo" },
-                  ...(MOCK_PAYMENT_ENABLED ? [{ id: "MOCK", label: "Cổng Thử Nghiệm (Mock)" }] : [])
+                  { id: "MOMO", label: uiCopy('c4a7667226c') },
+                  ...(MOCK_PAYMENT_ENABLED ? [{ id: "MOCK", label: uiCopy('cd15db587d8') }] : [])
                 ] as const
               ).map(t => (
                 <button
@@ -437,7 +424,7 @@ export default function PaymentGatewayPage({
             >
               <ShieldCheck size={32} color="var(--wg-primary)" style={{ marginBottom: "6px" }} />
               <p style={{ fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: "2px" }}>
-                Thanh toán bảo mật qua {tab === "VNPAY" ? "VNPay" : tab === "MOMO" ? "MoMo" : "Cổng Sandbox"}
+                {uiCopy('c5482825374')}{" "}{tab === "VNPAY" ? "VNPay" : tab === "MOMO" ? "MoMo" : uiCopy('c823d400e95')}
               </p>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted, #64748b)", margin: 0 }}>
                 {walletTr('gatewayInstructions')}
@@ -445,7 +432,7 @@ export default function PaymentGatewayPage({
             </div>
 
             <div className={styles.field}>
-              <span>Chọn nhanh số tiền nạp:</span>
+              <span>{uiCopy('cfb9a42fe7f')}</span>
               <div className={styles.chips}>
                 {debtAmount > 0 ? (
                   <button
@@ -455,7 +442,7 @@ export default function PaymentGatewayPage({
                     }`}
                     onClick={() => handlePresetSelect(debtAmount)}
                   >
-                    Nạp bù dư nợ: {debtAmount.toLocaleString("vi-VN")} ₫
+                    {uiCopy('ce4b482e63e')}{" "}{debtAmount.toLocaleString("vi-VN")} ₫
                   </button>
                 ) : null}
                 {PRESET_AMOUNTS.map(amt => (
@@ -474,7 +461,7 @@ export default function PaymentGatewayPage({
             </div>
 
             <label className={styles.field} htmlFor="wg-payment-amount">
-              <span>{tr("m1276")} (VND)</span>
+              <span>{tr("m1276")} {" "}{uiCopy('c6052b7ca5d')}</span>
               <input
                 id="wg-payment-amount"
                 value={amountRaw}
@@ -498,12 +485,11 @@ export default function PaymentGatewayPage({
               {isSubmitting ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  Đang khởi tạo giao dịch...
-                </>
+                  {uiCopy('c41488ab1dc')}</>
               ) : (
                 <>
                   {debtAmount > 0 && amountRaw === String(debtAmount)
-                    ? `Nạp bù nợ ${Number(amountRaw).toLocaleString("vi-VN")} ₫`
+                    ? uiCopy('c0d0add424e', { p0: (Number(amountRaw).toLocaleString("vi-VN")) })
                     : `${tr("m1277")} ${
                         Number(amountRaw) > 0 ? `${Number(amountRaw).toLocaleString("vi-VN")} ₫` : ""
                       }`}

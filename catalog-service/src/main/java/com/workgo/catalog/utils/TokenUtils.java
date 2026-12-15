@@ -17,6 +17,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class TokenUtils {
+    public UUID getCurrentUserId(){
+        var auth=SecurityContextHolder.getContext().getAuthentication();
+        if(auth==null || !(auth.getPrincipal() instanceof Jwt jwt) || jwt.getClaimAsString("userId")==null) throw new AppException(ErrorCode.UNAUTHENTICATED);
+        return UUID.fromString(jwt.getClaimAsString("userId"));
+    }
 
     //lay providerId tu token
     public UUID getCurrentProviderId() {

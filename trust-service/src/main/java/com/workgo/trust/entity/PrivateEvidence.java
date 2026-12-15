@@ -17,8 +17,10 @@ public class PrivateEvidence {
     @Id
     private UUID id;
 
-    @Column(nullable = false, updatable = false)
+    @Column(updatable = false)
     private UUID disputeId;
+    @Column(updatable=false)
+    private UUID reportId;
 
     @Column(nullable = false, updatable = false)
     private UUID uploaderId;
@@ -36,6 +38,7 @@ public class PrivateEvidence {
     private Instant createdAt;
 
     @Column(name = "storage_key")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String storageKey;
 
     @Column(name = "original_name")
@@ -86,6 +89,7 @@ public class PrivateEvidence {
         return checksum;
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getEffectiveStorageKey() {
         return storageKey == null || storageKey.isBlank() ? id.toString() : storageKey;
     }

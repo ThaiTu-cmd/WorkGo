@@ -8,6 +8,7 @@ import type { ReportTargetType } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { Button, Card, TextField } from '@/ui';
+import { PrivateAttachments } from './PrivateAttachments';
 
 export function ReportTargetCard({ targetType, targetId }: { targetType: ReportTargetType; targetId: string }) {
   const t = useT();
@@ -33,6 +34,7 @@ export function ReportTargetCard({ targetType, targetId }: { targetType: ReportT
   };
 
   return <Card>
+    {receipt ? <PrivateAttachments kind="report" id={receipt} /> : null}
     {receipt ? <Text selectable>{t('reportTarget.receipt', { p0: receipt })}</Text> : <>
       <Button title={t('reportTarget.open')} variant="secondary" onPress={() => status === 'signedIn' ? setOpen(value => !value) : router.push('/auth/login')} />
       {open && <>

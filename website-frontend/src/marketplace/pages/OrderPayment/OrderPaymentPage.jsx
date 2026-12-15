@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, CreditCard, FlaskConical, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import checkoutStyles from '../Checkout/CheckoutPage.module.css';
@@ -55,9 +55,11 @@ function PageFrame({
   onBack,
   children
 }) {
+  const uiCopy = useUiCopy('ui');
+
   return <div className={checkoutStyles.pageContainer}>
       <div className={checkoutStyles.contentWrapper}>
-        <nav className={checkoutStyles.breadcrumbNav} aria-label="Breadcrumb">
+        <nav className={checkoutStyles.breadcrumbNav} aria-label={uiCopy('c2bd873d6c7')}>
           <button type="button" className={checkoutStyles.backBtn} onClick={onBack}>
             <ArrowLeft size={16} />{tr("m475")}</button>
           <span className={checkoutStyles.sep}>/</span>

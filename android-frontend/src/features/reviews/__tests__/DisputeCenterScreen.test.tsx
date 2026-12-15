@@ -279,7 +279,7 @@ describe('ReputationScreen', () => {
     expect(screen.getByText('/ 100')).toBeTruthy();
     expect(screen.getByText('Hạng A — Xuất sắc')).toBeTruthy();
     expect(screen.getByText('Sổ cái biến động uy tín (History Ledger)')).toBeTruthy();
-    expect(screen.getByText('Đơn hàng xuất sắc')).toBeTruthy();
+    expect(await screen.findByText('Đơn hàng xuất sắc')).toBeTruthy();
   });
 
   test('allows submitting sanction appeal', async () => {

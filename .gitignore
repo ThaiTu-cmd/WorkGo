@@ -140,6 +140,12 @@ vitest.config.*
 /.github/workflows/tu-backend.yml
 
 # Editor backups and Python tool output.
+!**/src/test/
+!**/src/test/**/
+!**/src/test/**/*.java
+!android-frontend/src/**/__tests__/
+!android-frontend/src/**/*.test.ts
+!android-frontend/src/**/*.test.tsx
 *.bak
 *.bak[0-9]*
 __pycache__/
@@ -149,3 +155,10 @@ __pycache__/
 /WorkGo.sql
 /android-frontend/dist-local-test/
 /docker/LOW_MEMORY.md
+
+# Selected plan deliverables are versioned; other internal notes remain local.
+!/docs/
+/docs/*
+!/docs/FIX-FE-FULLSTACK-PLAN.md
+!/docs/FIX-FE-FULLSTACK-AUDIT.md
+!/docs/FIX-FE-INTEGRATIONS.md

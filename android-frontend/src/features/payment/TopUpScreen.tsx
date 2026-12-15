@@ -13,7 +13,7 @@ import { qk } from '@/api/queryKeys';
 import type { PaymentGateway, TopUpDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import {
@@ -40,6 +40,8 @@ export function TopUpScreen() {
 }
 
 function TopUpSession() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -151,20 +153,19 @@ function TopUpSession() {
   if (!signedIn) {
     return (
       <Screen>
-        <LoginRequired message="Vui lòng đăng nhập để nạp tiền vào ví." />
+        <LoginRequired message={uiCopy('ui.c0c1786402a')} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      {topUp.data?.gateway==='MOCK'&&<Text>Sandbox TEST_VND: no spendable wallet credit.</Text>}
+      {topUp.data?.gateway==='MOCK'&&<Text>{uiCopy('ui.ce12de652e1')}</Text>}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>Nạp tiền vào ví</Text>
+          <Text style={styles.title}>{uiCopy('ui.c2b52fb5d5d')}</Text>
           <Text style={styles.sub}>
-            Tiền nạp được cộng trực tiếp vào số dư khả dụng và dùng để thanh toán dịch vụ hoặc nạp bù dư nợ.
-          </Text>
+            {uiCopy('ui.cb4168fcffd')}</Text>
         </View>
 
         {activeTopUpId ? (
@@ -172,7 +173,7 @@ function TopUpSession() {
             {topUpStatus === 'PENDING' || topUpStatus === 'INITIATED' ? (
               <View style={styles.centerBox}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.statusTitle}>Đang xử lý giao dịch nạp tiền</Text>
+                <Text style={styles.statusTitle}>{uiCopy('ui.c5b71f67d6a')}</Text>
                 <Text style={styles.statusDesc}>
                   {t('paymentScreen.gateway_connecting', { p0: topUp.data?.gateway ?? gateway })}
                 </Text>
@@ -183,8 +184,8 @@ function TopUpSession() {
                 {error && <Text accessibilityLiveRegion="polite">{error}</Text>}
                 {MOCK_PAYMENT_ENABLED && topUp.data?.gateway === 'MOCK' ? (
                   <View style={styles.mockActions}>
-                    <Button title="Giả lập nạp thành công (Dev)" loading={simulate.isPending} onPress={() => topUp.data && simulate.mutate({ item: topUp.data, success: true })} />
-                    <Button title="Giả lập thất bại" disabled={simulate.isPending} variant="secondary" onPress={() => topUp.data && simulate.mutate({ item: topUp.data, success: false })} />
+                    <Button title={uiCopy('ui.c750b389b5b')} loading={simulate.isPending} onPress={() => topUp.data && simulate.mutate({ item: topUp.data, success: true })} />
+                    <Button title={uiCopy('ui.cfe67e59dbd')} disabled={simulate.isPending} variant="secondary" onPress={() => topUp.data && simulate.mutate({ item: topUp.data, success: false })} />
                   </View>
                 ) : null}
               </View>
@@ -192,30 +193,28 @@ function TopUpSession() {
               <View style={styles.centerBox}>
                 <Ionicons name="alert-circle" size={48} color={colors.warning} />
                 <Text style={[styles.statusTitle, { color: colors.warning }]}>
-                  Giao dịch đang chờ đối soát (UNKNOWN)
-                </Text>
+                  {uiCopy('ui.ceebbea2698')}</Text>
                 <Text style={styles.statusDesc}>
-                  Kết quả từ ngân hàng đang được kiểm tra tự động để tránh trừ tiền 2 lần. Số dư ví sẽ được cập nhật sớm nhất.
-                </Text>
+                  {uiCopy('ui.cc0ed9b11a9')}</Text>
                 <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => void topUp.refetch()} />
-                <Button title={params.orderId ? t('paymentScreen.return_to_order_payment') : 'Quay lại ví'} onPress={returnAfterTopUp} />
+                <Button title={params.orderId ? t('paymentScreen.return_to_order_payment') : uiCopy('ui.c9c13a6eb10')} onPress={returnAfterTopUp} />
               </View>
             ) : topUpStatus === 'SUCCEEDED' ? (
               <View style={styles.centerBox}>
                 <Ionicons name="checkmark-circle" size={52} color={colors.success} />
-                <Text style={[styles.statusTitle, { color: colors.success }]}>Nạp tiền thành công!</Text>
+                <Text style={[styles.statusTitle, { color: colors.success }]}>{uiCopy('ui.c7fde823546')}</Text>
                 <Text style={styles.statusDesc}>
                   {t('paymentScreen.top_up_credited', { p0: formatVnd(Number(topUp.data?.amount)) })}
                 </Text>
-                <Button title={params.orderId ? t('paymentScreen.return_to_order_payment') : 'Xem số dư ví'} onPress={returnAfterTopUp} />
+                <Button title={params.orderId ? t('paymentScreen.return_to_order_payment') : uiCopy('ui.c1890e45f87')} onPress={returnAfterTopUp} />
               </View>
             ) : topUpStatus === 'FAILED' ? (
               <View style={styles.centerBox}>
                 <Ionicons name="close-circle" size={52} color={colors.danger} />
-                <Text style={[styles.statusTitle, { color: colors.danger }]}>Giao dịch không thành công</Text>
-                <Text style={styles.statusDesc}>Giao dịch nạp tiền đã bị hủy hoặc không được xử lý.</Text>
+                <Text style={[styles.statusTitle, { color: colors.danger }]}>{uiCopy('ui.cca15568a6b')}</Text>
+                <Text style={styles.statusDesc}>{uiCopy('ui.cc03c5496e0')}</Text>
                 <Button
-                  title="Thử nạp lại"
+                  title={uiCopy('ui.c2ddf41d8eb')}
                   onPress={() => {
                     setActiveTopUpId('');
                     router.setParams({ topUpId: '' });
@@ -233,7 +232,7 @@ function TopUpSession() {
         ) : (
           <>
             <Card style={styles.gatewaysCard}>
-              <Text style={styles.cardTitle}>Chọn cổng thanh toán</Text>
+              <Text style={styles.cardTitle}>{uiCopy('ui.cb85dfe0683')}</Text>
               <View style={styles.gatewayRow}>
                 <Pressable
                   accessibilityRole="button"
@@ -241,8 +240,7 @@ function TopUpSession() {
                   onPress={() => setGateway('VNPAY')}
                 >
                   <Text style={[styles.gatewayLabel, gateway === 'VNPAY' && styles.gatewayLabelActive]}>
-                    VNPay (QR/ATM)
-                  </Text>
+                    {uiCopy('ui.c9fd702bda7')}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -250,8 +248,7 @@ function TopUpSession() {
                   onPress={() => setGateway('MOMO')}
                 >
                   <Text style={[styles.gatewayLabel, gateway === 'MOMO' && styles.gatewayLabelActive]}>
-                    Ví MoMo
-                  </Text>
+                    {uiCopy('ui.c4a7667226c')}</Text>
                 </Pressable>
                 {MOCK_PAYMENT_ENABLED ? (
                   <Pressable
@@ -260,15 +257,14 @@ function TopUpSession() {
                     onPress={() => setGateway('MOCK')}
                   >
                     <Text style={[styles.gatewayLabel, gateway === 'MOCK' && styles.gatewayLabelActive]}>
-                      Cổng Test
-                    </Text>
+                      {uiCopy('ui.c3a5e0476ce')}</Text>
                   </Pressable>
                 ) : null}
               </View>
             </Card>
 
             <Card style={styles.amountCard}>
-              <Text style={styles.cardTitle}>Chọn nhanh số tiền nạp</Text>
+              <Text style={styles.cardTitle}>{uiCopy('ui.c0480d48eec')}</Text>
               <View style={styles.presetsGrid}>
                 {PRESET_AMOUNTS.map((amt) => (
                   <Chip
@@ -297,8 +293,8 @@ function TopUpSession() {
               <Button
                 title={
                   Number(amountRaw) > 0
-                    ? `Nạp ${formatVnd(Number(amountRaw))} ngay`
-                    : 'Tiến hành nạp tiền'
+                    ? uiCopy('ui.c3ee8f81b43', { p0: (formatVnd(Number(amountRaw))) })
+                    : uiCopy('ui.c45131562bf')
                 }
                 loading={topUpMutation.isPending}
                 onPress={() => void once(() => topUpMutation.mutateAsync().catch(() => undefined))}

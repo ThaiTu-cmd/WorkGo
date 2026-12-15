@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React from 'react';
 import { Clock, RotateCcw, Check, Plus, ShieldCheck, MessageSquare, ArrowRight } from 'lucide-react';
 import styles from './PackageSidebar.module.css';
@@ -12,6 +12,8 @@ export default function PackageSidebar({
   onOrder,
   onContactSeller
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   if (!packages || packages.length === 0) return null;
   const currentPackage = packages.find(p => p.id === selectedPackageId) || packages[0];
@@ -47,7 +49,7 @@ export default function PackageSidebar({
         <div className={styles.metaRow}>
           <div className={styles.metaItem}>
             <Clock size={16} className={styles.metaIcon} />
-            <span>Giao trong <strong>{currentPackage.deliveryDays}{tr("m1465")}</strong></span>
+            <span>{uiCopy('cdcd81e7a8d')}{" "}<strong>{currentPackage.deliveryDays}{tr("m1465")}</strong></span>
           </div>
           <div className={styles.metaItem}>
             <RotateCcw size={16} className={styles.metaIcon} />

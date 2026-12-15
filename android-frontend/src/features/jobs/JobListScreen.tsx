@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { jobApi, type ApplicationDto, type JobExecutionType, type JobSummaryDto } from '@/api/jobApi';
 import { useAuth } from '@/auth/AuthProvider';
 import { hasRole } from '@/auth/jwt';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { qk } from '@/api/queryKeys';
 import { formatVnd } from '@/lib/format';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, TextField } from '@/ui';
@@ -19,6 +19,8 @@ export function JobListScreen({
   onSelectJob?: (jobId: string) => void;
   onCreateJob?: () => void;
 } = {}) {
+  const uiCopy = useUiCopy();
+
   const styles = useStyles();
   const router = useRouter();
   const { claims } = useAuth();
@@ -70,16 +72,16 @@ export function JobListScreen({
     <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>Sàn Việc Làm</Text>
+          <Text style={styles.title}>{uiCopy('ui.c414a327a66')}</Text>
           <Button
-            title="Đăng việc"
+            title={uiCopy('ui.c166379a7d9')}
             onPress={handleCreateJob}
           />
         </View>
 
         <TextField
-          label="Tìm kiếm"
-          placeholder="Tìm kiếm công việc..."
+          label={uiCopy('ui.c87ae432c9f')}
+          placeholder={uiCopy('ui.c1f73e09d83')}
           value={keyword}
           onChangeText={setKeyword}
           returnKeyType="search"
@@ -91,9 +93,9 @@ export function JobListScreen({
           {hasRole(claims, 'PROVIDER') ? <Chip label={t('jobLifecycle.applied')} selected={mode === 'applied'} onPress={() => {setMode('applied');setPage(0);}} /> : null}
         </View>
         {mode === 'all' ? <View style={styles.chipRow}>
-          <Chip label="Tất cả" selected={typeFilter === 'ALL'} onPress={() => setTypeFilter('ALL')} />
-          <Chip label="Trực tuyến" selected={typeFilter === 'DIGITAL'} onPress={() => setTypeFilter('DIGITAL')} />
-          <Chip label="Tại chỗ" selected={typeFilter === 'ONSITE'} onPress={() => setTypeFilter('ONSITE')} />
+          <Chip label={uiCopy('ui.c49c73a3150')} selected={typeFilter === 'ALL'} onPress={() => setTypeFilter('ALL')} />
+          <Chip label={uiCopy('ui.c2bc355c8ad')} selected={typeFilter === 'DIGITAL'} onPress={() => setTypeFilter('DIGITAL')} />
+          <Chip label={uiCopy('ui.c68afbf567e')} selected={typeFilter === 'ONSITE'} onPress={() => setTypeFilter('ONSITE')} />
         </View> : null}
       </View>
 
@@ -103,7 +105,7 @@ export function JobListScreen({
         </View>
       ) : jobsQuery.isError ? (
         <ErrorState
-          message="Không thể tải danh sách việc làm. Vui lòng thử lại."
+          message={uiCopy('ui.c17714b02ac')}
           onRetry={() => void jobsQuery.refetch()}
         />
       ) : mode === 'applied' ? <View style={styles.content}>
@@ -114,9 +116,9 @@ export function JobListScreen({
           <Text>{page + 1}/{totalPages}</Text><Button title={t('jobLifecycle.next')} disabled={page + 1 >= totalPages} onPress={() => setPage(v => v + 1)} /></View>
       </View> : jobs.length === 0 ? (
         <EmptyState
-          title="Chưa có việc làm nào phù hợp"
-          hint="Hãy thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm thêm công việc."
-          action={<Button title="Tải lại" variant="secondary" onPress={() => void jobsQuery.refetch()} />}
+          title={uiCopy('ui.cf6d3726397')}
+          hint={uiCopy('ui.c9ce2563abc')}
+          action={<Button title={uiCopy('ui.c46140fa817')} variant="secondary" onPress={() => void jobsQuery.refetch()} />}
         />
       ) : (
         <FlatList
@@ -138,11 +140,11 @@ export function JobListScreen({
               <Card style={styles.jobCard}>
                 <View style={styles.cardHeader}>
                   <Badge
-                    label={item.executionType === 'DIGITAL' ? 'Trực tuyến' : 'Tại chỗ'}
+                    label={item.executionType === 'DIGITAL' ? uiCopy('ui.c2bc355c8ad') : uiCopy('ui.c68afbf567e')}
                     tone={item.executionType === 'DIGITAL' ? 'info' : 'warning'}
                   />
                   <Text style={styles.statusLabel}>
-                    {item.status === 'OPEN' ? 'Đang nhận đề xuất' : item.status}
+                    {item.status === 'OPEN' ? uiCopy('ui.c042008c929') : item.status}
                   </Text>
                 </View>
 
@@ -158,12 +160,11 @@ export function JobListScreen({
 
                 <View style={styles.cardFooter}>
                   <Text style={styles.budget}>
-                    {item.budgetMin ? formatVnd(item.budgetMin) : 'Thoả thuận'}
+                    {item.budgetMin ? formatVnd(item.budgetMin) : uiCopy('ui.cb0db186616')}
                     {item.budgetMax && item.budgetMax !== item.budgetMin ? ` - ${formatVnd(item.budgetMax)}` : ''}
                   </Text>
                   <Text style={styles.appCount}>
-                    {item.applicationCount ?? 0} đề xuất
-                  </Text>
+                    {item.applicationCount ?? 0} {" "}{uiCopy('ui.c555e43e064')}</Text>
                 </View>
               </Card>
             </Pressable>

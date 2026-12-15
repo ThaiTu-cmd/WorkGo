@@ -6,6 +6,8 @@ import { authApi, type AuthTokens } from '@/api/authApi';
 import { configureClient } from '@/api/client';
 import { ApiError } from '@/api/errors';
 import { clearPendingChatMessages } from '@/lib/pendingChatMessage';
+import { googleLogin } from './googleLogin';
+import { unregisterPushOnLogout } from '@/features/notifications/pushTokens';
 
 import { decodeToken, isExpired, needsRefresh, type JwtClaims } from './jwt';
 import { clearToken, readSession, writeSession } from './tokenStore';
@@ -17,6 +19,7 @@ export type AuthState = {
   token: string | null;
   claims: JwtClaims | null;
   signIn: (userName: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<boolean>;
 };
@@ -170,16 +173,19 @@ export function AuthProvider({ children, queryClient }: { children: React.ReactN
 
   const signOut = React.useCallback(async () => {
     const current = tokenRef.current;
+    const pushCleanup=unregisterPushOnLogout(current);
     const credential = refreshRef.current;
     dropSession();
     queryClient?.clear();
     await storageWork.current;
     if (current || credential) await authApi.logout(current, credential);
+    await pushCleanup;
   }, [dropSession, queryClient]);
+  const signInWithGoogle=React.useCallback(async()=>{dropSession();const version=generation.current;await adopt(await googleLogin(),version);},[adopt,dropSession]);
 
   const value = React.useMemo<AuthState>(
-    () => ({ status, token, claims: decodeToken(token), signIn, signOut, refresh }),
-    [status, token, signIn, signOut, refresh]
+    () => ({ status, token, claims: decodeToken(token), signIn, signInWithGoogle, signOut, refresh }),
+    [status, token, signIn, signInWithGoogle, signOut, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

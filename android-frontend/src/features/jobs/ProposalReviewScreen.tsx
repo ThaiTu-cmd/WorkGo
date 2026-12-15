@@ -10,7 +10,7 @@ import type {RewardQuoteDto} from '@/api/types';
 import { qk } from '@/api/queryKeys';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { formatDate, formatVnd } from '@/lib/format';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
 
@@ -28,6 +28,8 @@ export function ProposalReviewScreen({
 }
 
 function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?: string; onNavigateToOrder?: (orderId: string) => void }) {
+  const uiCopy = useUiCopy();
+
   const styles = useStyles();
   const t = useT();
   const colors = useColors();
@@ -87,8 +89,8 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
   }, [acceptedIds]);
 
   const preview=useMutation({mutationFn:async(id:string)=>({id,quote:(await jobApi.getProposalRewardQuote(id)).result}),
-    onSuccess:({id,quote})=>{if(!quote?.reference||!Number.isInteger(quote.points)){Alert.alert('Lỗi','Invalid reward quote');return;}setRewardQuotes(old=>({...old,[id]:quote}));},
-    onError:(e:Error)=>Alert.alert('Lỗi',e.message)});
+    onSuccess:({id,quote})=>{if(!quote?.reference||!Number.isInteger(quote.points)){Alert.alert(uiCopy('ui.ce68991b785'),'Invalid reward quote');return;}setRewardQuotes(old=>({...old,[id]:quote}));},
+    onError:(e:Error)=>Alert.alert(uiCopy('ui.ce68991b785'),e.message)});
 
   // Accept Mutation
   const acceptMutation = useMutation({
@@ -104,13 +106,13 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
         [proposalId]: { status: initialStatus, orderId: acceptance.orderId },
       }));
       void queryClient.invalidateQueries({ queryKey: qk.jobProposals(activeJobId) });
-      Alert.alert('Thành công', 'Đã chấp nhận đề xuất! Hệ thống đang khởi tạo đơn hàng.');
+      Alert.alert(uiCopy('ui.c310313b649'), uiCopy('ui.c8e75e50471'));
 
       // Check sync status
       pollSync(proposalId);
     },
     onError: (err: any) => {
-      Alert.alert('Lỗi', err?.code === 3020 ? t('jobs.acceptanceDisabled') : err?.message || 'Không thể chấp nhận đề xuất.');
+      Alert.alert(uiCopy('ui.ce68991b785'), err?.code === 3020 ? t('jobs.acceptanceDisabled') : err?.message || uiCopy('ui.c50f38b65ef'));
     },
     onSettled: () => {
       setProcessingId(null);
@@ -126,10 +128,10 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.jobProposals(activeJobId) });
-      Alert.alert('Đã từ chối', 'Đã từ chối đề xuất này.');
+      Alert.alert(uiCopy('ui.c29bbbe234b'), uiCopy('ui.c88c3421a26'));
     },
     onError: (err: any) => {
-      Alert.alert('Lỗi', err?.message || 'Không thể từ chối đề xuất.');
+      Alert.alert(uiCopy('ui.ce68991b785'), err?.message || uiCopy('ui.c4a1934c224'));
     },
     onSettled: () => {
       setProcessingId(null);
@@ -152,7 +154,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
       pollSync(proposalId);
     },
     onError: (err: any) => {
-      Alert.alert('Lỗi', err?.message || 'Không thể thử lại tạo đơn.');
+      Alert.alert(uiCopy('ui.ce68991b785'), err?.message || uiCopy('ui.c1f02b93a3e'));
     },
     onSettled: () => {
       setProcessingId(null);
@@ -189,7 +191,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
   if (!activeJobId) {
     return (
       <SafeAreaView edges={['top']} style={styles.safe}>
-        <EmptyState title="Không tìm thấy việc" hint="Vui lòng kiểm tra lại mã công việc." />
+        <EmptyState title={uiCopy('ui.c07c69c1215')} hint={uiCopy('ui.c12a61d675d')} />
       </SafeAreaView>
     );
   }
@@ -197,8 +199,8 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.header}>
-        <Text style={styles.title}>Đề Xuất & Báo Giá Nhận Được</Text>
-        <Text style={styles.subTitle}>Xem xét năng lực và chấp thuận chuyên gia phù hợp.</Text>
+        <Text style={styles.title}>{uiCopy('ui.cadef759dd6')}</Text>
+        <Text style={styles.subTitle}>{uiCopy('ui.c5e191c2d70')}</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label={t('jobLifecycle.proposals')} selected={section === 'proposals'} onPress={() => setSection('proposals')} />
           <Chip label={t('jobLifecycle.applications')} selected={section === 'applications'} onPress={() => setSection('applications')} />
@@ -218,14 +220,14 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
         </View>
       ) : proposalsQuery.isError ? (
         <ErrorState
-          message="Không thể tải danh sách đề xuất. Vui lòng thử lại."
+          message={uiCopy('ui.c72aab53987')}
           onRetry={() => void proposalsQuery.refetch()}
         />
       ) : proposals.length === 0 ? (
         <EmptyState
-          title="Chưa có đề xuất nào"
-          hint="Công việc đang mở nhận báo giá từ các chuyên gia."
-          action={<Button title="Tải lại" variant="secondary" onPress={() => void proposalsQuery.refetch()} />}
+          title={uiCopy('ui.caae7a158f7')}
+          hint={uiCopy('ui.c54d6f38e2c')}
+          action={<Button title={uiCopy('ui.c46140fa817')} variant="secondary" onPress={() => void proposalsQuery.refetch()} />}
         />
       ) : (
         <FlatList
@@ -247,17 +249,17 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                 <View style={styles.cardHeader}>
                   <View>
                     <Text style={styles.providerName}>
-                      {(item.providerId && providerNameByProviderId.get(item.providerId)) || item.provider?.businessName || 'Chuyên gia WorkGo'}
+                      {(item.providerId && providerNameByProviderId.get(item.providerId)) || item.provider?.businessName || uiCopy('ui.c08000fab4d')}
                     </Text>
-                    <Text style={styles.dateText}>Gửi ngày: {formatDate(item.createdAt)}</Text>
+                    <Text style={styles.dateText}>{uiCopy('ui.c60359bfe92')}{" "}{formatDate(item.createdAt)}</Text>
                   </View>
                   <Badge
                     label={
                       item.status === 'ACCEPTED'
-                        ? 'Đã chấp nhận'
+                        ? uiCopy('ui.c7846e1ac56')
                         : item.status === 'REJECTED'
-                        ? 'Đã từ chối'
-                        : 'Đang chờ duyệt'
+                        ? uiCopy('ui.c29bbbe234b')
+                        : uiCopy('ui.c1f3977950b')
                     }
                     tone={
                       item.status === 'ACCEPTED'
@@ -271,14 +273,14 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
 
                 <View style={styles.bidRow}>
                   <Text style={styles.priceText}>{formatVnd(item.price)}</Text>
-                  <Text style={styles.durationText}>Hoàn thành trong: {item.estimatedDays} ngày</Text>
+                  <Text style={styles.durationText}>{uiCopy('ui.c05a747bf92')}{" "}{item.estimatedDays} {" "}{uiCopy('ui.cd3c54f9122')}</Text>
                 </View>
 
                 <Text style={styles.messageText}>{item.message}</Text>
 
                 {item.terms ? (
                   <View style={styles.termsBox}>
-                    <Text style={styles.termsLabel}>Cam kết:</Text>
+                    <Text style={styles.termsLabel}>{uiCopy('ui.c9596c0a356')}</Text>
                     <Text style={styles.termsText}>{item.terms}</Text>
                   </View>
                 ) : null}
@@ -290,11 +292,11 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                       <View style={styles.syncSuccessRow}>
                         <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                         <Text style={styles.syncSuccessText}>
-                          Đã tạo đơn hàng thành công! {sync.orderId ? `(#${sync.orderId.slice(0, 8)})` : ''}
+                          {uiCopy('ui.cffb8b53feb')}{" "}{sync.orderId ? `(#${sync.orderId.slice(0, 8)})` : ''}
                         </Text>
                         {sync.orderId ? (
                           <Button
-                            title="Xem đơn"
+                            title={uiCopy('ui.ce1fb0c0552')}
                             variant="primary"
                             onPress={() => handleOpenOrder(sync.orderId!)}
                           />
@@ -303,9 +305,9 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                     ) : sync?.status === 'FAILED' ? (
                       <View style={styles.syncFailedRow}>
                         <Ionicons name="alert-circle" size={18} color={colors.danger} />
-                        <Text style={styles.syncFailedText}>Đồng bộ tạo đơn hàng chưa thành công.</Text>
+                        <Text style={styles.syncFailedText}>{uiCopy('ui.c1a28277241')}</Text>
                         <Button
-                          title="Thử lại"
+                          title={uiCopy('ui.cc58d068c7e')}
                           loading={retryOrderMutation.isPending && isItemProcessing}
                           disabled={Boolean(processingId)}
                           onPress={() => retryOrderMutation.mutate(item.proposalId)}
@@ -314,7 +316,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                     ) : (
                       <View style={styles.syncPendingRow}>
                         <ActivityIndicator size="small" color={colors.primary} />
-                        <Text style={styles.syncPendingText}>Đang đồng bộ tạo đơn hàng qua outbox...</Text>
+                        <Text style={styles.syncPendingText}>{uiCopy('ui.c3a3b6035bf')}</Text>
                       </View>
                     )}
                   </View>
@@ -324,9 +326,9 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                 {item.status === 'PENDING' && !hasAccepted ? (
                   <View style={styles.actionsRow}>
                     <View style={{ flex: 1 }}>
-                      {rewardQuotes[item.proposalId]&&<Text>Thưởng dự kiến {rewardQuotes[item.proposalId].points} điểm · Còn cap cặp {rewardQuotes[item.proposalId].remainingPairCap}, Provider {rewardQuotes[item.proposalId].remainingProviderCap}.</Text>}
+                      {rewardQuotes[item.proposalId]&&<Text>{uiCopy('ui.c7ce5c0f3ef')}{" "}{rewardQuotes[item.proposalId].points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{rewardQuotes[item.proposalId].remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{rewardQuotes[item.proposalId].remainingProviderCap}.</Text>}
                       <Button
-                        title={rewardQuotes[item.proposalId]?"Chấp nhận":"Xem quote trước khi chấp nhận"}
+                        title={rewardQuotes[item.proposalId]?uiCopy('ui.cf516c46885'):uiCopy('ui.c6143fea77c')}
                         variant="primary"
                         loading={acceptMutation.isPending && isItemProcessing}
                         disabled={Boolean(processingId)}
@@ -335,7 +337,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                     </View>
                     <View style={{ flex: 1 }}>
                       <Button
-                        title="Từ chối"
+                        title={uiCopy('ui.cb61a0ebc42')}
                         variant="secondary"
                         loading={rejectMutation.isPending && isItemProcessing}
                         disabled={Boolean(processingId)}

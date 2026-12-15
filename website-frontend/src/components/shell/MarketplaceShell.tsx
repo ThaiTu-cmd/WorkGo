@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Header from "@/marketplace/components/common/Header/Header";
 import HeroBanner from "@/marketplace/components/home/HeroBanner/HeroBanner";
@@ -13,6 +14,9 @@ import Footer from "@/marketplace/components/common/Footer/Footer";
 import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
 import CatalogSearchPage from "@/marketplace/pages/CatalogSearch/CatalogSearchPage";
 import ServiceDetailPage from "@/marketplace/pages/ServiceDetail/ServiceDetailPage";
+import EmailChallengePage from '../pages/auth/EmailChallengePage';
+import GoogleCallbackPage from '../pages/auth/GoogleCallbackPage';
+import SavedServicesPage from "@/marketplace/pages/ServiceDetail/SavedServicesPage";
 import MyServicesPage from "@/marketplace/pages/MyServices/MyServicesPage";
 import ServiceSetupPage from "@/marketplace/pages/ServiceForm/ServiceSetupPage";
 import { serviceEntryPage } from "@/marketplace/utils/postingEligibility";
@@ -35,6 +39,7 @@ import ProviderProfilePage from "../pages/provider/ProviderProfilePage";
 import JobListPage from "../pages/jobs/JobListPage";
 import JobDetailPage from "../pages/jobs/JobDetailPage";
 import NotificationsCenterPage from "../pages/notifications/NotificationsCenterPage";
+import NotificationDetailPage from "../pages/notifications/NotificationDetailPage";
 import JobPostPage from "../pages/jobs/JobPostPage";
 import SubmitProposalPage from "../pages/jobs/SubmitProposalPage";
 import ProposalReviewPage from "../pages/jobs/ProposalReviewPage";
@@ -59,6 +64,8 @@ import ScrollEnhancements from "../common/ScrollEnhancements";
 import styles from "./MarketplaceShell.module.css";
 
 export type CatalogFilterParams = {
+  referenceType?: string;
+  referenceId?: string;
   category?: string;
   executionType?: string;
   query?: string;
@@ -104,6 +111,11 @@ export type PageKey =
   | "job-list"
   | "job-detail"
   | "notifications"
+  | "saved-services"
+  | "password-reset"
+  | "google-callback"
+  | "email-verification"
+  | "notification-detail"
   | "job-post"
   | "submit-proposal"
   | "proposal-review"
@@ -139,6 +151,11 @@ const SECONDARY_PAGE_KEYS = new Set<string>([
   "job-list",
   "job-detail",
   "notifications",
+  "saved-services",
+  "password-reset",
+  "google-callback",
+  "email-verification",
+  "notification-detail",
   "job-post",
   "submit-proposal",
   "proposal-review",
@@ -185,6 +202,8 @@ export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}):
   if (params.paymentId) q.set("paymentId", params.paymentId);
   if (params.amount) q.set("amount", String(params.amount));
   if (params.topUpId) q.set("topUpId", params.topUpId);
+  if (params.referenceType) q.set("referenceType", params.referenceType);
+  if (params.referenceId) q.set("referenceId", params.referenceId);
   if (params.tab) q.set("tab", params.tab);
 
   const pathname = window.location.pathname;
@@ -215,6 +234,8 @@ export function parseUrlParams(search: string = typeof window !== "undefined" ? 
     amount: searchParams.get("amount") || undefined,
     topUpId: searchParams.get("topUpId") || undefined,
     tab: searchParams.get("tab") || "wallet",
+    referenceType: searchParams.get("referenceType") || "",
+    referenceId: searchParams.get("referenceId") || "",
   };
 
   return { page: serviceEntryPage(targetPage, params.serviceId) as PageKey, params };
@@ -275,6 +296,8 @@ export default function MarketplaceShell({ initialPage, initialServiceId }: Init
 }
 
 function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
+  const uiCopy = useUiCopy('ui');
+
   const [currentPage, setCurrentPage] = useState<PageKey>(() => {
     if (typeof window !== "undefined") return parseUrlParams(window.location.search).page;
     if (initialPage && KNOWN_PAGE_KEYS.has(initialPage)) return serviceEntryPage(initialPage, initialServiceId) as PageKey;
@@ -284,6 +307,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const [financeTab, setFinanceTab] = useState<FinanceTab>("wallet");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
+  const [reference, setReference] = useState(()=>parseUrlParams().params);
   const [selectedProviderId, setSelectedProviderId] = useState("");
   const [selectedClientUserId, setSelectedClientUserId] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState("");
@@ -401,19 +425,19 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
     if (hasPageParam && KNOWN_PAGE_KEYS.has(targetPage)) {
       if ((targetPage === "messages" || targetPage === "finance") && !getAccessToken()) {
-        showToast(targetPage === "messages" ? "Vui lòng đăng nhập để nhắn tin." : "Vui lòng đăng nhập để dùng Tài chính.");
+        showToast(targetPage === "messages" ? uiCopy('c95a55948f6') : uiCopy('ce73fc3737a'));
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setAuthModal("login");
         setCurrentPage("home");
         return;
       }
       if ((targetPage === "service-form" || targetPage === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-        showToast(NOT_PROVIDER_MESSAGE);
+        showToast(NOT_PROVIDER_MESSAGE());
         setCurrentPage("provider-onboarding");
         return;
       }
       if (targetPage === "detail" && !parsedParams.serviceId) {
-        showToast("Vui lòng chọn dịch vụ để xem chi tiết.");
+        showToast(uiCopy('cf6df5998f9'));
         setCurrentPage("catalog");
         return;
       }
@@ -456,7 +480,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       }
       setCurrentPage("catalog");
     }
-  }, [showToast]);
+  }, [showToast, uiCopy]);
 
   // 2. Popstate effect: Listen to browser Back / Forward buttons
   useEffect(() => {
@@ -464,6 +488,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
     const onPopState = () => {
       const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
+      setReference(parsedParams);
       setCurrentPage(targetPage);
       if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
       if (targetPage === "service-form" && parsedParams.serviceId) {
@@ -529,19 +554,19 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     page = serviceEntryPage(page, params.serviceId) as PageKey;
     // Conversations belong to an account: ask for sign-in first.
     if (page === "messages" && !getAccessToken()) {
-      showToast("Vui lòng đăng nhập để nhắn tin.");
+      showToast(uiCopy('c95a55948f6'));
       setAuthModal("login");
       return;
     }
     // Same for the Finance hub: wallet / top-up / payout are account features.
     if (page === "finance" && !getAccessToken()) {
-      showToast("Vui lòng đăng nhập để dùng Tài chính.");
+      showToast(uiCopy('ce73fc3737a'));
       setAuthModal("login");
       return;
     }
     // Gating for provider-only management pages
     if ((page === "service-form" || page === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-      showToast(NOT_PROVIDER_MESSAGE);
+      showToast(NOT_PROVIDER_MESSAGE());
       if (!getAccessToken()) {
         setAuthModal("login");
       } else {
@@ -572,6 +597,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     if (page === "provider-profile") setSelectedProviderId(params.providerId || "");
     if (page === "client-profile") setSelectedClientUserId(params.userId || "");
     if (page === "job-detail" && params.jobId) setSelectedJobId(params.jobId);
+    if (page === "notification-detail") setReference(params);
     if (page === "submit-proposal" && params.jobId) setSelectedJobId(params.jobId);
     if (page === "proposal-review" && params.jobId) setSelectedJobId(params.jobId);
     setSelectedOrderId(previous => selectOrderId(page, params, previous));
@@ -655,7 +681,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       executionType: executionType || "ALL",
       query: keyword || "",
     });
-    showToast(`Đang tìm: "${keyword || "Tất cả dịch vụ"}"`);
+    showToast(uiCopy('c333b9bfe6e', { p0: (keyword || uiCopy('cfc09ca98d4')) }));
   };
 
   // Select category from Home Category Grid
@@ -665,7 +691,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       executionType: category.executionType || "ALL",
       query: "",
     });
-    showToast(`Xem danh mục: ${category.name}`);
+    showToast(uiCopy('cf5a1a4ca9e', { p0: (category.name) }));
   };
 
   const handleSelectService = (service: ServiceSelection) => {
@@ -695,8 +721,8 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const handleServiceFormSuccess = (savedService: SavedService, isEdit: boolean) => {
     showToast(
       isEdit
-        ? `Đã cập nhật dịch vụ "${savedService.title}"!`
-        : `Đã tạo thành công dịch vụ mới "${savedService.title}"!`
+        ? uiCopy('c994e155827', { p0: (savedService.title) })
+        : uiCopy('c51ff251f52', { p0: (savedService.title) })
     );
     handleNavigate("my-services");
   };
@@ -708,7 +734,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       {/* S4: offline banner — local data keeps working, user must know why */}
       {!isOnline && (
         <div className={styles.offlineBanner} role="status">
-          <span>Bạn đang ngoại tuyến — cần kết nối mạng để tải và lưu dữ liệu.</span>
+          <span>{uiCopy('caa6e572ee4')}</span>
         </div>
       )}
       {/* Toast queue (max 3, each auto-dismisses + manual close) */}
@@ -722,7 +748,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
                 type="button"
                 className={styles.toastClose}
                 onClick={() => dismissToast(t.id)}
-                aria-label="Đóng thông báo"
+                aria-label={uiCopy('c8af6ba927e')}
               >
                 ×
               </button>
@@ -788,6 +814,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onGoHome={() => handleNavigate("home")}
           onShowToast={showToast}
           onContactSeller={(chat: ChatTarget) => handleNavigate("messages", { chat })}
+          onRequireAuth={() => setAuthModal("login")}
           onOpenProvider={(providerId: string) => handleNavigate("provider-profile", { providerId })}
           onCheckout={(order: Record<string, unknown>) => {
             setCheckoutOrder(order);
@@ -951,6 +978,10 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         <JobDetailPage jobId={selectedJobId} onNavigate={handleNavigate} />
       )}
       {currentPage === "notifications" && <NotificationsCenterPage />}
+      {currentPage === "password-reset" && <EmailChallengePage onNavigate={handleNavigate} />}
+      {currentPage === "google-callback" && <GoogleCallbackPage onNavigate={handleNavigate} />}
+      {currentPage === "email-verification" && <EmailChallengePage verifyEmail onNavigate={handleNavigate} />}
+      {currentPage === "saved-services" && <SavedServicesPage onOpen={(serviceId: string) => handleNavigate("detail", { serviceId })} />}
 
       {currentPage === "job-post" && (
         <JobPostPage onNavigate={handleNavigate} onShowToast={showToast} />
@@ -1001,6 +1032,9 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onTrackTopUp={trackTopUp}
         />
       )}
+      {currentPage === "notification-detail" && <NotificationDetailPage
+        key={`${reference.referenceType}|${reference.referenceId}`}
+        referenceType={reference.referenceType ?? ''} referenceId={reference.referenceId ?? ''} onNavigate={handleNavigate} />}
 
       {currentPage === "review-form" && (
         <ReviewFormPage

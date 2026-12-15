@@ -36,7 +36,7 @@ export default function AdminOrderSupport() {
       setNotice({ tone: "success", text: t("supportClosed") });
       preview.reload();
     } catch (err) {
-      setNotice({ tone: "error", text: errorMessage(err) });
+      setNotice({ tone: "error", text: errorMessage(err, t) });
       preview.reload();
     } finally {
       setBusy(false);

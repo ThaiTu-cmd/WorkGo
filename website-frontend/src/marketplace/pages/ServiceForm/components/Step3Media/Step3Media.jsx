@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from 'react';
 import { CloudUpload, Film, ImagePlus, Sparkles, X } from 'lucide-react';
 import { initialAvatar, placeholderCover } from '../../../../api/adapters';
@@ -83,6 +83,8 @@ function GalleryThumb({ item, removeLabel, onRemove }) {
 }
 
 export default function Step3Media({ formData, onChange, errors = {} }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const mediaTr = useTranslations("catalogUpload");
   // The preview shows the signed-in provider, not a sample person.
@@ -237,7 +239,7 @@ export default function Step3Media({ formData, onChange, errors = {} }) {
             </div>
 
             <div className={styles.mockCard}>
-              <img src={coverUrl} alt="Thumbnail" className={styles.mockCardImg} />
+              <img src={coverUrl} alt={uiCopy('cf3fe2c93b3')} className={styles.mockCardImg} />
               <div className={styles.mockCardBody}>
                 <div className={styles.mockProvider}>
                   <img src={initialAvatar(providerName)} alt="" className={styles.mockAvatar} />

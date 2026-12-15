@@ -47,6 +47,15 @@ test('sends bearer token and JSON body to API_BASE_URL + path with params', asyn
   expect(init.headers['Content-Type']).toBe('application/json');
   expect(init.body).toBe(JSON.stringify({ title: 'x' }));
 });
+test('password and email verification attach JWT while public recovery does not', async()=>{
+ token='session';
+ for(const path of ['/identity/auth/password','/identity/auth/email-verification/request','/identity/auth/email-verification/confirm']){
+  respond(200,{code:1000});await http.post(path,{});expect(fetchMock.mock.calls.at(-1)[1].headers.Authorization).toBe('Bearer session');
+ }
+ for(const path of ['/identity/auth/password-reset/request','/identity/auth/google/start','/identity/auth/google/exchange']){
+  respond(200,{code:1000});await http.post(path,{});expect(fetchMock.mock.calls.at(-1)[1].headers.Authorization).toBeUndefined();
+ }
+});
 
 test('builds the query string from params', async () => {
   respond(200, {});

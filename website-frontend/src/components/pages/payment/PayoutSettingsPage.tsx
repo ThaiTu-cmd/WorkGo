@@ -1,11 +1,12 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Landmark, ArrowDownToLine, AlertCircle, Loader2 } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { paymentApi, useAuthToken, decodeToken } from "../../shell/backend";
 import styles from "./PayoutSettingsPage.module.css";
+import BankVerificationForm from './BankVerificationForm';
 
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -51,6 +52,8 @@ export function validatePayoutAmount(amount: number, available: number, debt: nu
 
 export default function PayoutSettingsPage(props:PageProps){const token=useAuthToken();return <PayoutSettingsContent key={String(decodeToken(token)?.userId??'guest')} {...props}/>;}
 function PayoutSettingsContent({ onShowToast }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const t = useTranslations("payout");
   const locale = useLocale();
@@ -118,7 +121,7 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
                 // Explicit404 establishes no original command. A new verified target requires a new command.
                 request.current=null;
                 try{sessionStorage.removeItem(storageKey);}catch{/* No server success is inferred from local input. */}
-                setWithdrawError('Tài khoản nhận tiền đã hết hạn xác minh. Chọn tài khoản được xác minh lại để tạo lệnh mới.');
+                setWithdrawError(uiCopy('c3646044689'));
               }
             }
           }
@@ -129,7 +132,7 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
       .catch(() => { if (alive) setLoadError(t("loadFailed")); })
       .finally(()=>{if(alive)setRestoring(false);});
     return () => { alive = false; };
-  }, [token, reload, t, storageKey]);
+  }, [token, reload, t, storageKey, uiCopy]);
 
   const handleRequestPayout = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -201,12 +204,12 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
               <span className={styles.withdrawBalanceVal}>{money(wallet.balance)}</span>
             </div>}
             {wallet && wallet.outstandingFee > 0 && <p className={styles.error} role="status"><AlertCircle size={16} />{t("hasDebt")}</p>}
+            <BankVerificationForm onVerified={b=>{setBeneficiaries(old=>[b,...old.filter(row=>row.id!==b.id)]);setBeneficiaryId(b.id);setBank(b);}} />
             <form onSubmit={handleRequestPayout} noValidate className={styles.form}>
-              <label className={styles.field}>Tài khoản đã xác minh
-                <select value={beneficiaryId} disabled={busy} onChange={e=>{const b=beneficiaries.find(v=>v.id===e.target.value);setBeneficiaryId(b?.id??'');if(b)setBank(b);}}>
-                  <option value="">Chọn tài khoản của bạn</option>{beneficiaries.map(b=><option key={b.id} value={b.id}>{b.bankCode} · {maskAccount(b.accountNumber)}</option>)}
+              <label className={styles.field}>{uiCopy('c108937bf76')}<select value={beneficiaryId} disabled={busy} onChange={e=>{const b=beneficiaries.find(v=>v.id===e.target.value);setBeneficiaryId(b?.id??'');if(b)setBank(b);}}>
+                  <option value="">{uiCopy('c83fe92d020')}</option>{beneficiaries.map(b=><option key={b.id} value={b.id}>{b.bankCode} · {maskAccount(b.accountNumber)}</option>)}
                 </select></label>
-              {!beneficiaries.length&&<p role="status">Cần xác minh tài khoản ngân hàng trước khi rút tiền.</p>}
+              {!beneficiaries.length&&<p role="status">{uiCopy('c9ee8be8933')}</p>}
               <label className={styles.field}>
                 <span>{t("bankCode")}</span>
                 <input

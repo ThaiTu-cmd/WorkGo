@@ -21,6 +21,8 @@ export const buildAccountGroups = tr => [
     items: [
       { key: 'profile-settings', icon: UserCog, label: tr("m47") },
       { key: 'orders', icon: Package, label: tr("m49") },
+      { key: 'saved-services', icon: Sparkles, label: tr("savedServices") },
+      { key: 'email-verification', icon: ShieldCheck, label: tr("verifyEmail") },
       { key: 'messages', icon: MessageSquare, label: tr("m50") },
       { key: 'address-book', icon: MapPin, label: tr("m48") },
       { key: 'wallet', icon: Wallet, label: tr("m52") },

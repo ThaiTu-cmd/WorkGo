@@ -53,6 +53,7 @@ public class PrivateEvidenceService {
     private final FileStorage storage;
     private final byte[] signingKey;
     private final String publicBase;
+    @Autowired private com.workgo.trust.repository.ReportRepository reports;
 
     public PrivateEvidenceService(PrivateEvidenceRepository files, DisputeRepository disputes, TokenUtils token, TrustTransactions tx,
                                   @Value("${app.storage.local-dir:./.workgo-storage/trust}") String localDir,
@@ -80,8 +81,12 @@ public class PrivateEvidenceService {
     }
 
     public PrivateEvidence upload(UUID id, MultipartFile file, String expectedSha256) {
-        Dispute initial = load(id);
-        participant(initial);
+        return upload(id,file,expectedSha256,false);
+    }
+    public PrivateEvidence uploadReport(UUID id,MultipartFile file,String expectedSha256){return upload(id,file,expectedSha256,true);}
+    private PrivateEvidence upload(UUID id, MultipartFile file, String expectedSha256,boolean report) {
+        String lock;
+        if(report){reportOwner(id,true);lock="report:"+id;}else{Dispute initial=load(id);participant(initial);lock="order:"+initial.getOrderId();}
         if (file == null || file.isEmpty() || file.getSize() <= 0 || file.getSize() > MAX_BYTES) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
@@ -104,21 +109,22 @@ public class PrivateEvidenceService {
                 && !sha.equalsIgnoreCase(expectedSha256.trim())) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-        return tx.locked(List.of("order:" + initial.getOrderId()), () -> {
-            var d = load(id);
-            participant(d);
+        return tx.locked(List.of(lock), () -> {
+            if(report){reportOwner(id,true);}else{
+            var d = load(id);participant(d);
             if (d.getDecisionId() != null || (d.getStatus() != DisputeStatus.OPEN && d.getStatus() != DisputeStatus.UNDER_REVIEW)) {
                 throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             }
+            }
             UUID user = token.getCurrentUserId();
-            var existing = files.findFirstByDisputeIdAndUploaderIdAndChecksumOrderByCreatedAtAsc(id, user, sha);
+            var existing = report?files.findFirstByReportIdAndUploaderIdAndChecksumOrderByCreatedAtAsc(id,user,sha):files.findFirstByDisputeIdAndUploaderIdAndChecksumOrderByCreatedAtAsc(id, user, sha);
             if (existing.isPresent()) {
                 PrivateEvidence prev = existing.get();
                 if ("READY".equals(prev.getStatus()) && storage.exists(prev.getEffectiveStorageKey())) {
                     return prev;
                 }
             }
-            long readyCount = files.findByDisputeIdOrderByCreatedAtAsc(id).stream()
+            long readyCount = (report?files.findByReportIdOrderByCreatedAtAsc(id):files.findByDisputeIdOrderByCreatedAtAsc(id)).stream()
                     .filter(e -> user.equals(e.getUploaderId()) && "READY".equals(e.getStatus()))
                     .count();
             if (readyCount >= MAX_FILES_PER_PARTY) {
@@ -136,9 +142,10 @@ public class PrivateEvidenceService {
                     throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
                 }
                 PrivateEvidence entity = new PrivateEvidence(
-                        fileId, id, user, mime, content.length, sha,
+                        fileId, report?null:id, user, mime, content.length, sha,
                         storageKey, cleanOriginalName, "READY", true,
                         Instant.now().plus(RETENTION_AFTER_CLOSE));
+                if(report)entity.setReportId(id);
                 return files.saveAndFlush(entity);
             } catch (RuntimeException ex) {
                 if (stored) {
@@ -155,12 +162,19 @@ public class PrivateEvidenceService {
                 .filter(e -> "READY".equals(e.getStatus()))
                 .toList();
     }
+    public List<PrivateEvidence> listReport(UUID id){reportOwner(id,false);return files.findByReportIdOrderByCreatedAtAsc(id).stream().filter(f->"READY".equals(f.getStatus())).toList();}
+    private void reportOwner(UUID id,boolean writing){
+        var r=reports.findById(id).orElseThrow(()->new AppException(ErrorCode.REPORT_NOT_FOUND));
+        if(!r.getReporterId().equals(token.getCurrentUserId())&&(writing||!token.hasRole("ROLE_ADMIN")))throw new AccessDeniedException("Report owner required");
+        if(writing&&!Set.of("PENDING","REVIEWING").contains(r.getStatus().name()))throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+    private void readAccess(PrivateEvidence file){if(file.getReportId()!=null)reportOwner(file.getReportId(),false);else readAccess(load(file.getDisputeId()));}
 
     public record Download(String url, Instant expiresAt) {}
 
     public Download download(UUID fileId) {
         var file = files.findById(fileId).orElseThrow(() -> new AppException(ErrorCode.TARGET_NOT_FOUND));
-        readAccess(load(file.getDisputeId()));
+        readAccess(file);
         if (!"READY".equals(file.getStatus()) || !storage.exists(file.getEffectiveStorageKey())) {
             throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         }
@@ -178,7 +192,7 @@ public class PrivateEvidenceService {
             throw new AccessDeniedException("Expired or invalid download");
         }
         var file = files.findById(id).orElseThrow(() -> new AppException(ErrorCode.TARGET_NOT_FOUND));
-        readAccess(load(file.getDisputeId()));
+        readAccess(file);
         if (!"READY".equals(file.getStatus())) {
             throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         }

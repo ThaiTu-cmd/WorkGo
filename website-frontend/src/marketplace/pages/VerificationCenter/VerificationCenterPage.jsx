@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useState } from 'react';
 import { verificationApi } from '../../api/verificationApi';
 import { authApi } from '../../api/authApi';
@@ -14,6 +14,8 @@ export default function VerificationCenterPage({
   onNavigate,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const kyc = useTranslations("kyc");
   const [currentUser, setCurrentUser] = useState(null);
@@ -208,7 +210,7 @@ export default function VerificationCenterPage({
   }
   return <div className={styles.container}>
       {/* Breadcrumb */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={() => navigateTo('home')} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <span className={styles.breadcrumbSep}>/</span>
         <button type="button" onClick={() => navigateTo('provider-onboarding')} className={styles.breadcrumbLink}>{tr("m343")}</button>
@@ -262,7 +264,7 @@ export default function VerificationCenterPage({
               </div>
 
               <div className={styles.formGroup}>
-                <label htmlFor="doc-files" className={styles.label}>Tệp giấy tờ xác minh (Ảnh/PDF, tối đa 5 tệp, 10MB/tệp)</label>
+                <label htmlFor="doc-files" className={styles.label}>{uiCopy('c72099cf4ba')}</label>
                 <input
                   id="doc-files"
                   type="file"

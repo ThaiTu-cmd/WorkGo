@@ -7,6 +7,7 @@ import { useServiceDetail } from '@/features/catalog/hooks';
 
 import { useSaveService } from '../hooks';
 import { ServiceFormScreen } from '../ServiceFormScreen';
+jest.mock('@/auth/AuthProvider',()=>({useAuth:()=>({status:'signedIn',claims:{userId:'provider'}})}));
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
@@ -14,7 +15,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/auth/useRequireAuth', () => ({ useRequireAuth: () => true }));
 jest.mock('@/lib/image', () => ({ pickImage: jest.fn() }));
-jest.mock('@/api/catalogApi', () => ({ catalogApi: { getAddons: jest.fn(), createAddon: jest.fn(), updateAddon: jest.fn(), deleteAddon: jest.fn(), deletePackage: jest.fn(), deleteMedia: jest.fn() } }));
+jest.mock('@/api/catalogApi', () => ({ catalogApi: { getFaqs:jest.fn().mockResolvedValue({result:[]}), getAddons: jest.fn(), createAddon: jest.fn(), updateAddon: jest.fn(), deleteAddon: jest.fn(), deletePackage: jest.fn(), deleteMedia: jest.fn() } }));
 jest.mock('@/features/catalog/hooks', () => ({
   useServiceDetail: jest.fn(),
   useCategories: () => ({ data: { roots: [{ categoryId: 'c1', name: 'Sửa chữa' }], all: [{ categoryId: 'c1', name: 'Sửa chữa' }] } }),

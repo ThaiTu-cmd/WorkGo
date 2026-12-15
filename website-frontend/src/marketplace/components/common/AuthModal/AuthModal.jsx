@@ -1,4 +1,5 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
+import GoogleLoginButton from '@/components/pages/auth/GoogleLoginButton';
 import { useLocale } from 'next-intl';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, User, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -14,7 +15,10 @@ export default function AuthModal({
   onClose,
   onLoginSuccess
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
+  const validationTr=useTranslations("authValidation");
   const authTr = useTranslations("authUi");
   const locale = useLocale();
   const [mode, setMode] = useState(initialMode);
@@ -96,7 +100,7 @@ export default function AuthModal({
     } else {
       const phone = phoneSchema.safeParse(cleanPhone);
       if (!phone.success) {
-        setFeedback({ type: 'error', message: phone.error.issues[0]?.message || authTr('phoneInvalid') });
+        setFeedback({ type: 'error', message: validationTr(phone.error.issues[0]?.message || 'phoneInvalid') });
         setLoading(false);
         return;
       }
@@ -104,7 +108,7 @@ export default function AuthModal({
       if (pwErr) {
         setFeedback({
           type: 'error',
-          message: pwErr
+          message: validationTr(pwErr)
         });
         setLoading(false);
         return;
@@ -144,14 +148,14 @@ export default function AuthModal({
   };
   return <div className={styles.modalBackdrop} onClick={onClose}>
       <div className={styles.modalBox} ref={trapRef} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={mode === 'login' ? tr("m16") : tr("m17")}>
-        <button type="button" ref={closeBtnRef} className={styles.closeBtn} onClick={onClose} aria-label="Close modal">
+        <button type="button" ref={closeBtnRef} className={styles.closeBtn} onClick={onClose} aria-label={uiCopy('c207bd886ad')}>
           <X size={20} />
         </button>
         <AuthSplitShell mode={mode} onSwitch={switchMode} variant="modal">
         <div className={styles.formContent}>
         <div className={styles.modalHeader}>
           <div className={styles.logoPill}>
-            <span>W</span>
+            <span>{uiCopy('cfcb5f40df9')}</span>
           </div>
           <h2 className={styles.modalTitle}>
             {mode === 'login' ? tr("m16") : tr("m17")}
@@ -194,7 +198,7 @@ export default function AuthModal({
               <label className={styles.inputLabel}>{tr("m40")}</label>
               <div className={styles.fieldWithIcon}>
                 <Mail size={18} className={styles.fieldIcon} />
-                <input type="email" name="email" required placeholder="name@example.com" value={formData.email} onChange={handleChange} className={styles.inputField} />
+                <input type="email" name="email" required placeholder={uiCopy('c7b17fb0bd1')} value={formData.email} onChange={handleChange} className={styles.inputField} />
               </div>
             </div>}
 
@@ -246,6 +250,8 @@ export default function AuthModal({
 
         {/* Footer info */}
         <div className={styles.modalFooter}>
+            {mode === 'login' && <GoogleLoginButton />}
+            {mode === 'login' && <a href={`/${locale}?page=password-reset`}>{authTr('forgotPassword')}</a>}
           {mode === 'login' && <a href={`/${locale}/security-support`}>{authTr('securitySupportLink')}</a>}
           <span className={styles.helperText}>
             {mode === 'login' ? tr("m29") : tr("m30")}

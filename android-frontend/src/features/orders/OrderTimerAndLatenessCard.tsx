@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { orderApi, type OrderTimerDto } from '@/api/orderApi';
 import { orderErrorMessage } from '@/api/errors';
 import type { OrderDto, OrderRole } from '@/api/types';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { Button, Card, TextField } from '@/ui';
 
 export function timerSeconds(timer: OrderTimerDto | undefined, now: number): number | null {
@@ -16,6 +16,8 @@ export function timerSeconds(timer: OrderTimerDto | undefined, now: number): num
 }
 
 export function OrderTimerAndLatenessCard({ order, role }: { order: OrderDto; role: OrderRole }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const client = useQueryClient();
   const id = order.orderId;
@@ -84,7 +86,7 @@ export function OrderTimerAndLatenessCard({ order, role }: { order: OrderDto; ro
       <TextField label={t('orderTimer.progress')} value={progress} onChangeText={setProgress} multiline />
       <TextField label={t('orderTimer.evidence')} value={evidence} onChangeText={setEvidence} />
       <TextField label={t('orderTimer.remedy')} value={remedy} onChangeText={setRemedy} multiline />
-      <TextField label={t('orderTimer.remedyAt')} value={remedyAt} onChangeText={setRemedyAt} placeholder="YYYY-MM-DDTHH:mm" />
+      <TextField label={t('orderTimer.remedyAt')} value={remedyAt} onChangeText={setRemedyAt} placeholder={uiCopy('ui.c1cdbca8a06')} />
       <Button title={t('orderTimer.sendProgress')} loading={sendProgress.isPending}
         disabled={progress.trim().length < 10 || !evidence.trim() || remedy.trim().length < 10 || !Number.isFinite(remedyTime) || remedyTime <= now}
         onPress={() => void sendProgress.mutateAsync().catch(() => undefined)} />

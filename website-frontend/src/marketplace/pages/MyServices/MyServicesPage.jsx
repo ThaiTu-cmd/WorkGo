@@ -14,7 +14,7 @@ const STATE_MESSAGES = {
   // Keys of the "misc" dictionary; forbidden keeps axiosClient's own message.
   loading: 'm1649',
   'needs-login': 'm1650',
-  forbidden: NOT_PROVIDER_MESSAGE,
+  get forbidden() { return NOT_PROVIDER_MESSAGE(); },
   error: 'm1651'
 };
 

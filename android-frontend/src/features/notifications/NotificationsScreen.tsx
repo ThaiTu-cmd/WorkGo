@@ -46,12 +46,11 @@ function Inbox({ userId }: { userId: string }) {
       if (item?.referenceType === 'SERVICE' && item.referenceId) router.push({ pathname: '/service/[id]', params: { id: item.referenceId } });
       if ((item?.referenceType === 'POST' || item?.referenceType === 'JOB') && item.referenceId) router.push({ pathname: '/jobs/[id]', params: { id: item.referenceId } });
       if (item?.referenceType === 'DISPUTE' && item.referenceId) router.push({ pathname: '/trust/disputes/[id]', params: { id: item.referenceId } });
-      if (item?.referenceType === 'PROPOSAL' && item.referenceId) router.push('/jobs' as any);
-      if (item?.referenceType === 'REPORT') router.push('/trust/disputes' as any);
+      if (item?.referenceId && ['PROPOSAL','REPORT','PAYOUT','SANCTION'].includes(item.referenceType)) {
+        router.push({pathname:'/notifications/[type]/[id]',params:{type:item.referenceType,id:item.referenceId}});
+      }
       if (item?.referenceType === 'PAYMENT') router.push('/payment/wallet' as any);
-      if (item?.referenceType === 'PAYOUT') router.push('/payment/payout-settings' as any);
       if (item?.referenceType === 'REVIEW') router.push('/account/reviews' as any);
-      if (item?.referenceType === 'SANCTION') router.push('/account' as any);
     },
   });
   const items = list.data?.pages.flatMap(page => pageItems<NotificationDto>(page)) ?? [];

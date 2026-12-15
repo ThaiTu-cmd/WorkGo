@@ -37,6 +37,14 @@ public class ProposalService {
     private final JobAccess access;
     private final TokenUtils token;
     private final PlatformTransactionManager transactions;
+
+    public ProposalDto get(UUID id) {
+        var proposal=proposals.findById(id).orElseThrow(()->new AppException(ErrorCode.PROPOSAL_NOT_FOUND));
+        if(!proposal.getJob().getClientId().equals(token.getCurrentUserId())
+                && !proposal.getApplication().getProviderId().equals(token.getCurrentProviderIdOrNull()))
+            throw new AccessDeniedException("Proposal participant required");
+        return mapper.toDto(proposal);
+    }
     @Value("${app.proposals.accept-enabled:false}") private boolean acceptEnabled;
     @Value("${app.proposals.reward-quote-required:true}") private boolean quoteRequired;
     @org.springframework.beans.factory.annotation.Autowired private com.workgo.job.repository.client.OrderClient quoteOrders;

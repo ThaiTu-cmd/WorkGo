@@ -1,13 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {findHardcodedCopy} from '../../scripts/check-ui-copy.mjs';
+import ts from 'typescript';
 import {clientMessage} from '../src/marketplace/i18n/clientMessages.js';
 import {paymentErrorMessage} from '../src/marketplace/api/paymentApi.js';
 import {EVIDENCE_PHASES} from '../src/marketplace/api/evidenceApi.js';
 import {WEEK_DAYS} from '../src/marketplace/api/availabilityApi.js';
 import {PUBLIC_INFO_PAGE_KEYS} from '../src/components/pages/public/publicInfoContent.js';
 import {validateTitle,validatePackagePrices} from '../src/marketplace/pages/ServiceForm/formValidation.js';
+
+const VIETNAMESE_COPY_RE=/[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
+function findHardcodedCopy(file,source){
+ const ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ const errors=[];
+ function visit(node){
+  let value;
+  if(ts.isStringLiteralLike(node)||ts.isJsxText(node)||ts.isTemplateHead(node)||ts.isTemplateMiddle(node)||ts.isTemplateTail(node))value=node.text;
+  if(value&&VIETNAMESE_COPY_RE.test(value)&&!(/^(Tiếng Việt|Tiếng Việt \(VI\))$/.test(value)&&/LanguageSwitcher|SettingsScreen/.test(file))){
+   errors.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line+1}: ${value.trim()}`);
+  }
+  ts.forEachChild(node,visit);
+ }
+ visit(ast);
+ return errors;
+}
 const dictionaries=Object.fromEntries(['vi','en'].map(lang=>[lang,JSON.parse(readFileSync(new URL(`../src/dictionaries/${lang}.json`,import.meta.url)))]));
 test('UI guard catches JSX, template and literal copy without flagging comments or language names',()=>{
  assert.equal(findHardcodedCopy('Screen.tsx','// Chờ duyệt\nconst view = <Text>{t("waiting")}</Text>;').length,0);

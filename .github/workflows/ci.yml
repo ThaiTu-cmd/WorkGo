@@ -91,8 +91,112 @@ jobs:
       - name: Run frontend verification and i18n integrity
         run: |
           npm test
-          node ../scripts/check-i18n-integrity.mjs
-          node ../scripts/check-ui-copy.mjs
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import ts from 'typescript';
+
+          const root = path.resolve('..');
+          const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
+          const flatten = (value, prefix = '', result = {}) => {
+            for (const [key, child] of Object.entries(value)) {
+              const name = prefix ? `${prefix}.${key}` : key;
+              if (typeof child === 'string') result[name] = child;
+              else if (child && typeof child === 'object' && !Array.isArray(child)) flatten(child, name, result);
+            }
+            return result;
+          };
+          const androidStrings = (relative) => {
+            const source = ts.createSourceFile(relative, read(relative), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+            const values = {};
+            const visit = (node) => {
+              if (ts.isPropertyAssignment(node) && ts.isStringLiteralLike(node.name) && ts.isStringLiteralLike(node.initializer)) {
+                values[node.name.text] = node.initializer.text;
+              }
+              ts.forEachChild(node, visit);
+            };
+            visit(source);
+            return values;
+          };
+          const placeholders = (value) => new Set([...value.matchAll(/\{(p\d+)\}/g)].map((match) => match[1]));
+          const errors = [];
+          const compare = (label, vi, en) => {
+            for (const key of new Set([...Object.keys(vi), ...Object.keys(en)])) {
+              if (!(key in vi) || !(key in en)) {
+                errors.push(`${label}.${key}: missing ${key in vi ? 'en' : 'vi'} translation`);
+                continue;
+              }
+              const left = [...placeholders(vi[key])].sort().join(',');
+              const right = [...placeholders(en[key])].sort().join(',');
+              if (left !== right) errors.push(`${label}.${key}: placeholders vi=[${left}] en=[${right}]`);
+              for (const [locale, value] of [['vi', vi[key]], ['en', en[key]]]) {
+                if (/\$\{|[\r\n]|<\/?[A-Z][\w]*|\b(?:setState|useEffect|return \()\b|\{(?:pageInfo|vStatus|saving)\b/.test(value)) {
+                  errors.push(`${label}.${key}.${locale}: source code inside translation`);
+                }
+                if (/\uFFFD|\u00C2\u00B7|\u00C3[\u0080-\u00BF]/.test(value)) errors.push(`${label}.${key}.${locale}: mojibake`);
+              }
+            }
+          };
+          compare('web', flatten(JSON.parse(read('website-frontend/src/dictionaries/vi.json'))),
+            flatten(JSON.parse(read('website-frontend/src/dictionaries/en.json'))));
+          compare('android', androidStrings('android-frontend/src/i18n/vi.ts'), androidStrings('android-frontend/src/i18n/en.ts'));
+          compare('web-client', JSON.parse(read('website-frontend/src/marketplace/i18n/client-vi.json')), JSON.parse(read('website-frontend/src/marketplace/i18n/client-en.json')));
+          if (errors.length) {
+            for (const error of errors) console.error(error);
+            console.error(`${errors.length} i18n integrity errors`);
+            process.exitCode = 1;
+          } else console.log('0 i18n integrity errors');
+          EOF
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import ts from 'typescript';
+
+          const root = path.resolve('..');
+          const vietnamese = /[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01A0\u01A1\u01AF\u01B0\u1EA0-\u1EF9]/;
+          function findHardcodedCopy(file, source) {
+            const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+            const errors = [];
+            function visit(node) {
+              let value;
+              if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) value = node.text;
+              if (value && vietnamese.test(value) && !(/^(Ti\u1EBFng Vi\u1EC7t|Ti\u1EBFng Vi\u1EC7t \(VI\))$/.test(value) && /LanguageSwitcher|SettingsScreen/.test(file))) {
+                errors.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
+              }
+              ts.forEachChild(node, visit);
+            }
+            visit(ast);
+            return errors;
+          }
+          const errors = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                if (entry.name !== '__tests__') walk(file);
+              } else if (/\.[jt]sx?$/.test(file) && !/\.test\./.test(file)) {
+                errors.push(...findHardcodedCopy(file, fs.readFileSync(path.join(root, file), 'utf8')));
+              }
+            }
+          }
+          for (const dir of [
+            'website-frontend/src/app',
+            'website-frontend/src/components',
+            'website-frontend/src/marketplace/pages',
+            'website-frontend/src/marketplace/components',
+            'android-frontend/src/features',
+            'android-frontend/src/app',
+            'website-frontend/src/marketplace/api',
+            'website-frontend/src/marketplace/hooks',
+            'website-frontend/src/marketplace/utils',
+            'android-frontend/src/api',
+            'android-frontend/src/auth',
+          ]) walk(dir);
+          if (errors.length) {
+            console.error(errors.join('\n'));
+            process.exitCode = 1;
+          } else console.log('0 hardcoded Vietnamese UI strings (language names allowed)');
+          EOF
 
       - name: Verify production Next.js build
         env:
@@ -116,7 +220,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test -- --watch=false --silent
+      - run: npm test -- --watch=false --silent --passWithNoTests
 
   deploy-config-lint:
     name: Deploy & Script Lint

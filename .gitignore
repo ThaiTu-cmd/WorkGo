@@ -134,11 +134,8 @@ vitest.config.*
 *.postman_collection.json.bak*
 /.github/workflows/tu-backend.yml
 
-# Local scripts stay untracked; keep only CI-required scripts versioned.
-!/scripts/
-/scripts/*
-!/scripts/check-i18n-integrity.mjs
-!/scripts/check-ui-copy.mjs
+# Local scripts stay untracked.
+/scripts/
 
 # Editor backups and Python tool output.
 *.bak

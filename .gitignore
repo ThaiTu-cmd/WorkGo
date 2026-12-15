@@ -140,12 +140,6 @@ vitest.config.*
 /.github/workflows/tu-backend.yml
 
 # Editor backups and Python tool output.
-!**/src/test/
-!**/src/test/**/
-!**/src/test/**/*.java
-!android-frontend/src/**/__tests__/
-!android-frontend/src/**/*.test.ts
-!android-frontend/src/**/*.test.tsx
 *.bak
 *.bak[0-9]*
 __pycache__/

@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Loader2, MapPin } from 'lucide-react';
 import { availabilityApi } from '../../api/availabilityApi';
@@ -26,6 +26,8 @@ export default function OnsiteBookingSection({
   onChange,
   onOpenAddressBook
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [slots, setSlots] = useState({
     status: 'loading',
@@ -72,15 +74,14 @@ export default function OnsiteBookingSection({
       <p className={styles.sub}>{tr("m514")}</p>
 
       <h3 className={styles.label}>
-        <CalendarClock size={16} aria-hidden="true" /> Khung giờ
-      </h3>
+        <CalendarClock size={16} aria-hidden="true" /> {" "}{uiCopy('c78354f95de')}</h3>
       {slots.status === 'loading' && <p className={styles.muted}>
           <Loader2 size={14} className={styles.spinner} />{tr("m515")}</p>}
       {slots.status === 'error' && <p className={styles.muted}>{tr("m516")}</p>}
       {slots.status === 'ready' && days.length === 0 && <p className={styles.muted}>{tr("m517")}</p>}
       {days.map(([day, daySlots]) => <div key={day} className={styles.day}>
           <p className={styles.dayLabel}>{day}</p>
-          <div className={styles.slotGrid} role="radiogroup" aria-label={`Khung giờ ${day}`}>
+          <div className={styles.slotGrid} role="radiogroup" aria-label={uiCopy('ca8be2d1656', { p0: (day) })}>
             {daySlots.map(s => {
           const selected = value.slot?.bookingSlotId === s.bookingSlotId;
           return <button key={s.bookingSlotId} type="button" role="radio" aria-checked={selected} className={`${styles.slot} ${selected ? styles.selected : ''}`} onClick={() => onChange({

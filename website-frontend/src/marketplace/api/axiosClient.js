@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 // Live client: calls the API gateway through the Next rewrite at /api/v1.
 // Kept the `axiosClient` name/shape (get/post resolving to the response body)
 // so existing callers keep working without adding the axios dependency.
@@ -50,31 +51,29 @@ if (typeof window !== 'undefined') {
   });
 }
 
-const sessionChanged = () => new ApiError(401, { code: 'SESSION_CHANGED', message: 'Phiên đăng nhập đã thay đổi. Vui lòng tải lại dữ liệu.' });
+const sessionChanged = () => new ApiError(401, { code: 'SESSION_CHANGED', get message(){ return clientMessage('c8bc8e1db32'); } });
 
 // Backend answers HTTP 401 both for a bad/expired token and for a missing
 // role (code 1007 "You do not have that permission"); tell them apart by code.
 export const FORBIDDEN_CODES = [1007];
+export const NOT_PROVIDER_MESSAGE = () => clientMessage("notProvider");
 
 // Catalog provider endpoints answer 1007 until the account is a VERIFIED provider
 // and has signed in again (the PROVIDER role and providerId live in the token).
-export const NOT_PROVIDER_MESSAGE =
-  'Tài khoản chưa có quyền Chuyên gia. Hãy gửi hồ sơ ở mục "Làm Provider" và chờ admin duyệt; ' +
-  'nếu vừa được duyệt, hãy đăng xuất rồi đăng nhập lại.';
 
 // No JSON body on a 5xx means the gateway / service never answered
 // (e.g. backend not running), not a business error from the API.
-const UNREACHABLE_MESSAGE = 'Không kết nối được máy chủ. Vui lòng kiểm tra backend rồi thử lại.';
+const UNREACHABLE_MESSAGE = () => clientMessage('c7cf934da5c');
 
-const API_NOT_FOUND_MESSAGE =
-  'Không tìm thấy API (HTTP 404). Có thể API Gateway đang trỏ tới một dịch vụ khác ' +
-  'hoặc identity-service chưa chạy. Vui lòng kiểm tra API Gateway và identity-service.';
+const API_NOT_FOUND_MESSAGE = () =>
+  clientMessage('cb791b5e9ab') +
+  clientMessage('cc3ebdcb83f');
 
 export function buildApiErrorMessage(status, body, contentType = '') {
   if (body?.message) return body.message;
-  if (status === 0 || status >= 500) return UNREACHABLE_MESSAGE;
+  if (status === 0 || status >= 500) return UNREACHABLE_MESSAGE();
   if (status === 404 && !String(contentType).includes('application/json')) {
-    return API_NOT_FOUND_MESSAGE;
+    return API_NOT_FOUND_MESSAGE();
   }
   return `HTTP ${status}`;
 }
@@ -152,6 +151,8 @@ export async function refreshSession() {
 
 const isAuthEndpoint = (url) =>
   url.startsWith('/identity/auth/token') ||
+  url.startsWith('/identity/auth/google/') ||
+  url.startsWith('/identity/auth/password-reset/') ||
   url.startsWith('/identity/auth/refresh') ||
   url.startsWith('/identity/users/registration');
 
@@ -172,7 +173,7 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
 
   let res;
   try {
-    const authRoute = { '/identity/auth/token': 'login', '/identity/auth/refresh': 'refresh', '/identity/auth/logout': 'logout' }[url];
+    const authRoute = { '/identity/auth/token': 'login', '/identity/auth/google/exchange': 'google', '/identity/auth/refresh': 'refresh', '/identity/auth/logout': 'logout' }[url];
     if (authRoute) headers['X-WorkGo-Session'] = extraHeaders?.['X-WorkGo-Session'] || generation;
     res = await fetch(authRoute ? `/api/auth/${authRoute}` : `${BASE_URL}${url}${query}`, {
       method,

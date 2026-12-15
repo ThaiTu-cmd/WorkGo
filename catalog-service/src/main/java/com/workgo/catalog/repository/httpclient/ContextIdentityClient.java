@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 @FeignClient(name="catalogContextIdentity",url="${app.service.identity.url}",configuration=ContextFeignConfig.class)
 public interface ContextIdentityClient {
+    @GetMapping("/internal/providers/search") java.util.List<UUID> searchProviders(@RequestParam("keyword") String keyword, @RequestParam("verifiedOnly") boolean verifiedOnly);
     @GetMapping("/internal/providers/{id}") JsonNode provider(@PathVariable UUID id);
     @GetMapping("/internal/users/{id}/active") boolean active(@PathVariable UUID id);
     @GetMapping("/internal/providers/{id}/admission") JsonNode admission(@PathVariable UUID id);

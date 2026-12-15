@@ -225,16 +225,13 @@ jobs:
             # 7. Backup existing databases to R2 before rollout (skipped on very first deploy)
             if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
               "$workgo_root/shared/backup-r2.sh"
-              for f in deploy/oracle/migrations/identity/*.sql; do
-                [ -f "$f" ] || continue
-                sudo docker exec -i workgo-postgres-identity psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d identity_db < "$f"
-              done
-              if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-order'; then
-                for f in deploy/oracle/migrations/order/*.sql; do
+              for owner in identity order catalog payment trust; do
+                if ! sudo docker ps --format '{{.Names}}' | grep -qx "workgo-postgres-$owner"; then continue; fi
+                for f in deploy/oracle/migrations/"$owner"/*.sql; do
                   [ -f "$f" ] || continue
-                  sudo docker exec -i workgo-postgres-order psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d "${ORDER_DB:-order_db}" < "$f"
+                  sudo docker exec -i "workgo-postgres-$owner" psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d "${owner}_db" < "$f"
                 done
-              fi
+              done
             else
               echo "First-time deploy detected (database containers not yet running) — skipping pre-deploy backup."
             fi

@@ -5,13 +5,15 @@ import { Text, View } from 'react-native';
 import { errorMessage } from '@/api/errors';
 import { trustApi, type OnsiteIncident } from '@/api/trustApi';
 import type { OrderDto, OrderRole } from '@/api/types';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { formatDateTime } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { Button, Card, TextField } from '@/ui';
 import { canConfirmOnsiteReschedule, canRecordOnsiteContact, canReportOnsiteNoShow } from './onsiteIncidentPolicy';
 
 export function OnsiteIncidentCard({ order, role }: { order: OrderDto; role: OrderRole }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const client = useQueryClient();
   const once = useSingleFlight();
@@ -89,8 +91,8 @@ export function OnsiteIncidentCard({ order, role }: { order: OrderDto; role: Ord
       </View> : null}
       {mayPropose ? <View>
         <Text>{t('onsiteIncident.reschedule')}</Text>
-        <TextField label={t('onsiteIncident.newStart')} value={start} onChangeText={setStart} placeholder="YYYY-MM-DDTHH:mm" />
-        <TextField label={t('onsiteIncident.newEnd')} value={end} onChangeText={setEnd} placeholder="YYYY-MM-DDTHH:mm" />
+        <TextField label={t('onsiteIncident.newStart')} value={start} onChangeText={setStart} placeholder={uiCopy('ui.c1cdbca8a06')} />
+        <TextField label={t('onsiteIncident.newEnd')} value={end} onChangeText={setEnd} placeholder={uiCopy('ui.c1cdbca8a06')} />
         <TextField label={t('onsiteIncident.reason')} value={reason} onChangeText={setReason} multiline />
         <Button title={t('onsiteIncident.proposeReschedule')} disabled={busy || !validProposal} onPress={() => run(() =>
           trustApi.proposeOnsiteReschedule({ orderId: id, proposedStart: new Date(proposedStart).toISOString(),

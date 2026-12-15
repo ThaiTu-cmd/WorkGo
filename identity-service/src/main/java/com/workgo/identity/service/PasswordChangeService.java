@@ -23,11 +23,10 @@ public class PasswordChangeService {
     @Transactional
     public void change(String currentPassword, String newPassword) {
         if (currentPassword == null || currentPassword.isBlank()) throw new AppException(ErrorCode.WRONG_PASSWORD);
-        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 128)
-            throw new AppException(ErrorCode.PASSWORD_INVALID);
+        PasswordPolicy.validate(newPassword);
         var actorId = current.getCurrentUser().getUserId();
         var user = users.lockActiveById(actorId).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
-        if (!passwords.matches(currentPassword, user.getPassword())) throw new AppException(ErrorCode.WRONG_PASSWORD);
+        if (currentPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72 || !passwords.matches(currentPassword, user.getPassword())) throw new AppException(ErrorCode.WRONG_PASSWORD);
         if (Objects.equals(currentPassword, newPassword)) throw new AppException(ErrorCode.PASSWORD_INVALID);
         user.setPassword(passwords.encode(newPassword));
         user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);

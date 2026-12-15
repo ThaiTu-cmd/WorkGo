@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import axiosClient, { getAccessToken, getSessionGeneration, setAccessToken, adoptAccessToken, refreshSession } from './axiosClient.js';
 
 export { splitFullName, joinFullName } from './adapters.js';
@@ -8,7 +9,7 @@ export const authApi = {
     setAccessToken(null);
     const res = await axiosClient.post('/identity/auth/token', { userName, password });
     const token = res?.result?.token;
-    if (!token) throw new Error('Không nhận được token từ máy chủ.');
+    if (!token) throw new Error(clientMessage('c22b27a9a2f'));
     adoptAccessToken(token);
     return token;
   },
@@ -32,6 +33,8 @@ export const authApi = {
   },
 
   getMyInfo: () => axiosClient.get('/identity/users/myInfo'),
+  requestEmailChallenge: (email, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
+  confirmEmailChallenge: (challengeId, code, newPassword, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
   changePassword: (currentPassword, newPassword) =>
     axiosClient.post('/identity/auth/password', { currentPassword, newPassword }),
 

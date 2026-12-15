@@ -10,7 +10,7 @@ import { orderApi } from '@/api/orderApi';
 import { qk } from '@/api/queryKeys';
 import type { ExecutionDto, OrderDeliveryFile, OrderDto, OrderRole } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { API_BASE_URL } from '@/lib/env';
 import { formatDateTime } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -24,6 +24,8 @@ export function DigitalDeliveryCard({ order, role, execution }: {
   role: OrderRole;
   execution?: ExecutionDto['digital'];
 }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const { token } = useAuth();
@@ -235,10 +237,10 @@ export function DigitalDeliveryCard({ order, role, execution }: {
           {revisionAvailable ? (
             <>
               <Text>{t('digitalDelivery.revision_scope_rule')}</Text>
-              <Text>Bản bàn giao {latest?.versionNo} · Cam kết {agreement.data?.versionNo}</Text>
+              <Text>{uiCopy('ui.c05e9153951')}{" "}{latest?.versionNo} {" "}{uiCopy('ui.cb6ea372a6d')}{" "}{agreement.data?.versionNo}</Text>
               {agreement.isError && <ErrorState message={orderErrorMessage(agreement.error)} onRetry={() => void agreement.refetch()} />}
-              {agreement.data?.scope && <Button title={`Phạm vi: ${agreement.data.scope}`} variant={criterion === 'scope' ? 'primary' : 'secondary'} onPress={() => setCriterion('scope')} />}
-              {agreement.data?.acceptanceCriteria && <Button title={`Tiêu chí: ${agreement.data.acceptanceCriteria}`} variant={criterion === 'acceptanceCriteria' ? 'primary' : 'secondary'} onPress={() => setCriterion('acceptanceCriteria')} />}
+              {agreement.data?.scope && <Button title={uiCopy('ui.cc61deb8250', { p0: (agreement.data.scope) })} variant={criterion === 'scope' ? 'primary' : 'secondary'} onPress={() => setCriterion('scope')} />}
+              {agreement.data?.acceptanceCriteria && <Button title={uiCopy('ui.c7481f61f04', { p0: (agreement.data.acceptanceCriteria) })} variant={criterion === 'acceptanceCriteria' ? 'primary' : 'secondary'} onPress={() => setCriterion('acceptanceCriteria')} />}
               <TextField label={t('digitalDelivery.revision_reason')} multiline value={reason} onChangeText={setReason} />
               <Button title={t('digitalDelivery.request_revision')} variant="secondary" loading={respond.isPending}
                 disabled={!reason.trim() || !criterion || !agreement.data || !!downloading}
@@ -250,25 +252,25 @@ export function DigitalDeliveryCard({ order, role, execution }: {
       {revisions.isError && <ErrorState message={orderErrorMessage(revisions.error)} onRetry={() => void revisions.refetch()} />}
       {(revisions.data ?? []).map((revision) => (
         <Card key={revision.revisionRequestId}>
-          <Text style={styles.title}>Bản {revision.deliveryVersion ?? 'cũ'} · {revision.status}</Text>
-          <Text>Cam kết {revision.agreementVersion ?? 'cũ'} · {revision.criterionRefs?.join(', ')}</Text>
+          <Text style={styles.title}>{uiCopy('ui.c45c1958086')}{" "}{revision.deliveryVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.status}</Text>
+          <Text>{uiCopy('ui.c546f5d7421')}{" "}{revision.agreementVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.criterionRefs?.join(', ')}</Text>
           <Text>{revision.scopeSnapshot}</Text><Text>{revision.criteriaSnapshot}</Text>
-          {revision.responseDueAt && <Text>Phản hồi trước: {formatDateTime(revision.responseDueAt)}</Text>}
-          {revision.deadlineAgreementDueAt && <Text>Chốt hạn trước: {formatDateTime(revision.deadlineAgreementDueAt)}</Text>}
+          {revision.responseDueAt && <Text>{uiCopy('ui.cf1cbe15270')}{" "}{formatDateTime(revision.responseDueAt)}</Text>}
+          {revision.deadlineAgreementDueAt && <Text>{uiCopy('ui.c4b1e40c3d7')}{" "}{formatDateTime(revision.deadlineAgreementDueAt)}</Text>}
           {revision.adminSuggested && <Text>{t('digitalDelivery.revision_admin_suggested')}</Text>}
           {revision.supportRequired && <Text>{t('digitalDelivery.revision_support_required')}</Text>}
-          {revision.providerResponse && <Text>Provider: {revision.providerResponse}</Text>}
-          {revision.proposedRepairDeadline && <Text>Đề xuất: {formatDateTime(revision.proposedRepairDeadline)}</Text>}
-          {revision.agreedRepairDeadline && <Text>Hạn đã chốt: {formatDateTime(revision.agreedRepairDeadline)}</Text>}
+          {revision.providerResponse && <Text>{uiCopy('ui.c672f1efd8b')}{" "}{revision.providerResponse}</Text>}
+          {revision.proposedRepairDeadline && <Text>{uiCopy('ui.cb7d97b217c')}{" "}{formatDateTime(revision.proposedRepairDeadline)}</Text>}
+          {revision.agreedRepairDeadline && <Text>{uiCopy('ui.cc308423d06')}{" "}{formatDateTime(revision.agreedRepairDeadline)}</Text>}
           {order.orderStatus === 'IN_PROGRESS' && role === 'PROVIDER' && ['OPEN', 'RESPONDED'].includes(revision.status) && <>
-            <TextField label="Phản hồi sửa" multiline value={repairResponse} onChangeText={setRepairResponse} />
-            <TextField label="Hạn sửa (VD: 2026-11-28T17:00:00+07:00)" value={repairDeadline} onChangeText={setRepairDeadline} />
-            <Button title="Gửi phản hồi và hạn sửa" loading={respond.isPending} disabled={!repairResponse.trim() || !validRepairDeadline}
+            <TextField label={uiCopy('ui.c445f31fed3')} multiline value={repairResponse} onChangeText={setRepairResponse} />
+            <TextField label={uiCopy('ui.cd2f1ee30fa')} value={repairDeadline} onChangeText={setRepairDeadline} />
+            <Button title={uiCopy('ui.ca8a9c9afad')} loading={respond.isPending} disabled={!repairResponse.trim() || !validRepairDeadline}
               onPress={() => runResponse(() => orderApi.respondRevision(orderId, revision.revisionRequestId,
                 { response: repairResponse.trim(), proposedRepairDeadline: parsedRepairDeadline.toISOString() }))} />
           </>}
           {order.orderStatus === 'IN_PROGRESS' && role === 'CLIENT' && revision.status === 'RESPONDED' && revision.proposedRepairDeadline && <Button
-            title="Đồng ý hạn sửa đề xuất" loading={respond.isPending}
+            title={uiCopy('ui.cb985fe8750')} loading={respond.isPending}
             onPress={() => runResponse(() => orderApi.confirmRepairDeadline(orderId, revision.revisionRequestId, revision.proposedRepairDeadline!))} />}
 
           <Text selectable style={styles.text}>{revision.reason}</Text>

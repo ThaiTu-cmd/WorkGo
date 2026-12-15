@@ -16,6 +16,7 @@ import java.util.*;
 /** Boundary for an authenticated bank/verification adapter. No configured source means fail closed. */
 @Service
 public class PayoutSourceVerifier {
+    public boolean configured(){return secret!=null&&secret.length()>=32&&merchant!=null&&!merchant.isBlank();}
     private final String secret;
     private final String merchant;
     private final ObjectMapper json = new ObjectMapper();

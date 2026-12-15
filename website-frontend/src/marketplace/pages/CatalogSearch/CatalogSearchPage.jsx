@@ -1,3 +1,4 @@
+import { useTranslations as useUiCopy } from 'next-intl';
 import { useTranslations } from "next-intl";
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import FilterSidebar from './components/FilterSidebar/FilterSidebar';
@@ -7,11 +8,11 @@ import ServiceCard from '../../components/common/ServiceCard/ServiceCard';
 import SkeletonServiceCard from '../../components/common/Skeleton/SkeletonServiceCard';
 import { useCatalogCategories } from '../../hooks/useCatalogCategories';
 import { useServiceList } from '../../hooks/useServiceList';
-import { buildCategoryFilterOptions, matchesCategorySlug } from '../../utils/categoryTree';
+import { buildCategoryFilterOptions } from '../../utils/categoryTree';
 import { SearchX, RotateCcw, X } from 'lucide-react';
 import styles from './CatalogSearchPage.module.css';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { matchesSearch } from './searchMatch';
+
 export default function CatalogSearchPage({
   initialCategory = 'ALL',
   initialExecutionType = 'ALL',
@@ -19,6 +20,8 @@ export default function CatalogSearchPage({
   onSelectService,
   onGoHome
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedType, setSelectedType] = useState(initialExecutionType);
@@ -35,23 +38,21 @@ export default function CatalogSearchPage({
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   // C2-3: brief skeleton shimmer while filters settle (debounced, local only).
   const [isFiltering, setIsFiltering] = useState(false);
-  const pageSize = 6;
+  const pageSize = 12;
   const {
     categories: roots,
     status: categoriesStatus
   } = useCatalogCategories();
-  // All PUBLISHED services; category / type / price / rating / keyword filters
-  // and sorting below run on this list (the API's keyword search neither
-  // ignores diacritics nor matches provider names).
-  const {
-    services: listedServices,
-    status: servicesStatus
-  } = useServiceList();
-  // Sidebar counts come from the services actually listed (no number until loaded).
-  const categoriesWithCounts = useMemo(() => buildCategoryFilterOptions(
-    roots, servicesStatus === 'ready' ? listedServices : null
-  ), [roots, listedServices, servicesStatus]);
-  const categories = categoriesWithCounts;
+  const categoriesWithCounts = useMemo(() => buildCategoryFilterOptions(roots, null), [roots]);
+  const categoryId = categoriesWithCounts.find(category => category.slug === selectedCategory)?.categoryId;
+  const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
+  useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(searchQuery), 250); return () => clearTimeout(timer); }, [searchQuery]);
+  const { services: listedServices, status: servicesStatus, totalPages: serverPages, totalElements } = useServiceList({
+    keyword: debouncedQuery || undefined, categoryId, executionType: selectedType === 'ALL' ? undefined : selectedType,
+    minPrice: priceRange.min ?? undefined, maxPrice: priceRange.max ?? undefined,
+    minRating: minRating || undefined, maxDeliveryDays: deliveryTime === 'ALL' ? undefined : Number(deliveryTime),
+    verifiedOnly: onlyVerified, sort: sortBy, page: currentPage - 1, size: pageSize,
+  });  const categories = categoriesWithCounts;
   useEffect(() => {
     setIsFiltering(true);
     const t = setTimeout(() => setIsFiltering(false), 250);
@@ -85,76 +86,8 @@ export default function CatalogSearchPage({
   }, [selectedCategory, categories]);
   const categoryName = currentCategoryObj ? currentCategoryObj.name : tr("m102");
 
-  // Real-time multi-criteria filtering
-  const filteredServices = useMemo(() => {
-    return listedServices.filter(service => {
-      // 1. Category filter
-      if (!matchesCategorySlug(service, selectedCategory)) {
-        return false;
-      }
-
-      // 2. Execution type filter
-      if (selectedType !== 'ALL' && service.executionType !== selectedType) {
-        return false;
-      }
-
-      // 3. Price range filter
-      if (priceRange.min !== null && service.basePrice < priceRange.min) {
-        return false;
-      }
-      if (priceRange.max !== null && service.basePrice > priceRange.max) {
-        return false;
-      }
-
-      // 4. Delivery time filter
-      // No known delivery time (ONSITE, or packages not loaded) can't satisfy a
-      // "delivered within N days" filter, so it is left out.
-      if (deliveryTime !== 'ALL' && (service.deliveryDays == null || service.deliveryDays > Number(deliveryTime))) {
-        return false;
-      }
-
-      // 5. Min Rating filter
-      if (minRating > 0 && service.avgRating < minRating) {
-        return false;
-      }
-
-      // 6. Only verified providers
-      if (onlyVerified && !service.provider.isVerified) {
-        return false;
-      }
-
-      // 7. Search query filter (ignores case and diacritics)
-      if (!matchesSearch(service, searchQuery)) {
-        return false;
-      }
-      return true;
-    });
-  }, [listedServices, selectedCategory, selectedType, priceRange, deliveryTime, minRating, onlyVerified, searchQuery]);
-
-  // Sorting
-  const sortedServices = useMemo(() => {
-    const list = [...filteredServices];
-    switch (sortBy) {
-      case 'RATING_DESC':
-        return list.sort((a, b) => b.avgRating - a.avgRating);
-      case 'PRICE_ASC':
-        return list.sort((a, b) => a.basePrice - b.basePrice);
-      case 'PRICE_DESC':
-        return list.sort((a, b) => b.basePrice - a.basePrice);
-      case 'NEWEST':
-        return list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      case 'POPULAR':
-      default:
-        return list.sort((a, b) => b.orderCount - a.orderCount);
-    }
-  }, [filteredServices, sortBy]);
-
-  // Pagination
-  const totalPages = Math.ceil(sortedServices.length / pageSize) || 1;
-  const paginatedServices = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return sortedServices.slice(start, start + pageSize);
-  }, [sortedServices, currentPage, pageSize]);
+  const totalPages = Math.max(1, serverPages);
+  const paginatedServices = listedServices;
 
   // Count active filters
   const activeFilters = useMemo(() => {
@@ -192,7 +125,7 @@ export default function CatalogSearchPage({
       if (priceRange.min !== null && priceRange.max !== null) {
         priceLabel += `${priceRange.min.toLocaleString('vi-VN')}₫ - ${priceRange.max.toLocaleString('vi-VN')}₫`;
       } else if (priceRange.min !== null) {
-        priceLabel += `Từ ${priceRange.min.toLocaleString('vi-VN')}₫`;
+        priceLabel += uiCopy('ca248e1f023', { p0: (priceRange.min.toLocaleString('vi-VN')) });
       } else {
         priceLabel += tr("m387", {
           p0: priceRange.max.toLocaleString('vi-VN')
@@ -285,7 +218,7 @@ export default function CatalogSearchPage({
           {/* Services Grid Column */}
           <main className={styles.servicesColumn}>
             <div className={styles.servicesInner}>
-              <SearchToolbar categoryName={categoryName} totalResults={sortedServices.length} sortBy={sortBy} onChangeSortBy={val => {
+              <SearchToolbar categoryName={categoryName} totalResults={totalElements} sortBy={sortBy} onChangeSortBy={val => {
               setSortBy(val);
               setCurrentPage(1);
             }} activeFilterCount={activeFilters.length} onOpenMobileFilter={() => setMobileFilterOpen(true)} onGoHome={onGoHome} searchQuery={searchQuery} onClearSearchQuery={() => {
@@ -363,7 +296,7 @@ export default function CatalogSearchPage({
 
             <div className={styles.drawerFooter}>
               <button type="button" className={styles.applyDrawerBtn} onClick={() => setMobileFilterOpen(false)}>
-                Xem {sortedServices.length}{tr("m1484")}</button>
+                {tr("m1483")} {totalElements}{tr("m1484")}</button>
             </div>
           </div>
         </div>}

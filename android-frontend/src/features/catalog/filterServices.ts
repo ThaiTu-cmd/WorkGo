@@ -7,6 +7,10 @@ export type ServiceFilters = {
   executionType?: ExecutionType;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  maxDeliveryDays?: number;
+  verifiedOnly?: boolean;
+  sort?: 'POPULAR' | 'RATING_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST';
 };
 
 // Lower-case and strip Vietnamese diacritics so "sua may lanh" finds "Sửa máy lạnh".

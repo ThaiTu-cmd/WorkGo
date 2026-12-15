@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import React, { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
 
@@ -42,6 +43,8 @@ export default function ThemeToggle({
   className = "",
   showLabel = false,
 }: ThemeToggleProps) {
+  const uiCopy = useUiCopy('ui');
+
   const [theme, setTheme] = useState<"dark" | "light">(resolveInitialTheme);
 
   const [mounted, setMounted] = useState(false);
@@ -126,7 +129,7 @@ export default function ThemeToggle({
           background: "var(--bg-surface)",
           borderColor: "var(--border-default)",
         }}
-        aria-label="Chuyển chế độ giao diện Sáng / Tối"
+        aria-label={uiCopy('c880360e756')}
         disabled
       >
         <Moon size={18} aria-hidden="true" />
@@ -144,8 +147,8 @@ export default function ThemeToggle({
         background: "var(--bg-surface)",
         borderColor: "var(--border-default)",
       }}
-      aria-label={`Chuyển sang giao diện ${isDark ? "Sáng" : "Tối"}`}
-      title={`Đang dùng giao diện ${isDark ? "Tối" : "Sáng"}. Nhấn để đổi sang ${isDark ? "Sáng" : "Tối"}.`}
+      aria-label={uiCopy('cb12fee1e8d', { p0: (isDark ? uiCopy('c8f0c677d18') : uiCopy('c4ac2d2671b')) })}
+      title={uiCopy('ce541934bb5', { p0: (isDark ? uiCopy('c4ac2d2671b') : uiCopy('c8f0c677d18')), p1: (isDark ? uiCopy('c8f0c677d18') : uiCopy('c4ac2d2671b')) })}
     >
       {isDark ? (
         <Sun size={18} style={{ color: "var(--primary-text)" }} aria-hidden="true" />
@@ -154,7 +157,7 @@ export default function ThemeToggle({
       )}
       {showLabel && (
         <span className="text-xs font-medium whitespace-nowrap">
-          {isDark ? "Chế độ Sáng" : "Chế độ Tối"}
+          {isDark ? uiCopy('ca4573d3008') : uiCopy('cf1ef7d6d33')}
         </span>
       )}
     </button>

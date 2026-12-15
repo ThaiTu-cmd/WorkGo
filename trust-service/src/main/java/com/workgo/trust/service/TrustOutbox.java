@@ -26,6 +26,7 @@ public class TrustOutbox {
             case "DISPUTE_DECIDED" -> "A dispute decision is available";
             case "REVIEW_PUBLISHED" -> "Đánh giá đã được công bố";
             case "REVIEW_REMINDER" -> "Đơn hàng đã hoàn tất: mời bạn đánh giá";
+            case "REPORT_STATUS_CHANGED" -> "Trạng thái báo cáo đã được cập nhật";
             case "DISPUTE_OPENED" -> "Đơn hàng có tranh chấp mới";
             case "ONSITE_CONTACT_REQUIRED" -> "Onsite schedule passed 15 minutes without check-in: please contact counterpart";
             default -> throw new IllegalArgumentException("Unknown notification type");

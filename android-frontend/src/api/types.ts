@@ -84,6 +84,7 @@ export type RuleDto = {
 };
 
 export type BookingSlotDto = {
+  version?: string | null;
   bookingSlotId: string;
   startedAt: string;
   endAt: string;

@@ -18,6 +18,7 @@ export default function EvidenceUploadDialog({
   onClose,
   onCreated
 }) {
+  const uiCopy = useTranslations('ui');
   const tr = useTranslations("misc");
   const t = useTranslations('orderWorkspace');
   const [phase, setPhase] = useState(defaultPhase);
@@ -126,7 +127,7 @@ export default function EvidenceUploadDialog({
             <legend>{tr("m703")}</legend>
             <div className={styles.segmented}>
               {EVIDENCE_PHASES.map(p => <button key={p.value} type="button" disabled={submitting} aria-pressed={phase === p.value} className={`${styles.segment} ${phase === p.value ? styles[`segmentActive_${p.tone}`] : ''}`} onClick={() => setPhase(p.value)}>
-                  {p.label}
+                  {uiCopy(p.label)}
                 </button>)}
             </div>
           </fieldset>

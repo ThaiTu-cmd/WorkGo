@@ -33,9 +33,9 @@ jobs:
           - service: trust-service
             tests: ''
           - service: identity-service
-            tests: IntrospectionScopeContractTest,R2StorageContractTest
+            tests: ''
           - service: communication-service
-            tests: CommunicationDtoTest,CommunicationMapperTest,TokenUtilsTest,SendRateLimiterTest,InternalApiKeyFilterTest,IdentityTokenIntrospectorTest,RestTokenVerificationTest,WebSocketAuthorizationTest,GlobalExceptionHandlerTest,TransactionAvailabilityTest,MongoTransactionRetryTest,R2StorageContractTest
+            tests: ''
     steps:
       - uses: actions/checkout@v4
 
@@ -52,7 +52,7 @@ jobs:
           DB_PASSWORD: test-only-password
           JWT_SIGNER_KEY: test-only-signing-key-which-is-at-least-sixty-four-bytes-long-for-hs512
         run: |
-          args=(-B -f "$SERVICE/pom.xml" "-Dsurefire.failIfNoSpecifiedTests=false")
+          args=(-B -f "$SERVICE/pom.xml")
           if [[ -n "$TESTS" ]]; then
             args+=("-Dtest=$TESTS")
           fi
@@ -88,19 +88,35 @@ jobs:
           npm run lint
           npm run typecheck
 
-      - name: Run R2 & media optimization unit tests (when tracked in repo)
+      - name: Run frontend verification and i18n integrity
         run: |
-          if [[ -f tests/r2-media-frontend.test.mjs ]]; then
-            node --test tests/r2-media-frontend.test.mjs
-          else
-            echo "Local-only tests/ directory is gitignored — skipping frontend unit tests on CI."
-          fi
+          npm test
+          node ../scripts/check-i18n-integrity.mjs
+          node ../scripts/check-ui-copy.mjs
 
       - name: Verify production Next.js build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
           API_GATEWAY_URL: http://127.0.0.1:8888
         run: npm run build
+
+  android-checks:
+    name: Android checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: android-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --watch=false --silent
 
   deploy-config-lint:
     name: Deploy & Script Lint

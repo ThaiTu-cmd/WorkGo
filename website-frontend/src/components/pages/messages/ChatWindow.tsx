@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Package, Paperclip, ShieldAlert, Store } from "lucide-react";
 import { ME } from "../../shell/backend";
@@ -32,6 +32,9 @@ export default function ChatWindow({
   onReport,
   onOpenContext
 }: Props) {
+  const messageTr=useTranslations("chatFormat");
+  const messageLocale=useLocale();
+
   const tr = useTranslations("misc");
   const chatTr = useTranslations("communication");
   const reportTr = useTranslations("chatReports");
@@ -88,7 +91,7 @@ export default function ChatWindow({
         </span>
         <div className={styles.chatPeer}>
           <strong>{conversation.participantName}</strong>
-          {conversation.participantRole && <span>{ROLE_LABEL[conversation.participantRole]}</span>}
+          {conversation.participantRole && <span>{messageTr(ROLE_LABEL[conversation.participantRole])}</span>}
         </div>
         {ctx && canOpenContext && <button type="button" className={styles.ghostBtn} onClick={onOpenContext}>
             <ExternalLink size={15} aria-hidden="true" />
@@ -108,7 +111,7 @@ export default function ChatWindow({
             </span>
             <strong className={styles.contextTitle}>{ctx.title}</strong>
           </div>
-          {ctx.status && <span className={styles.contextStatus}>{ORDER_STATUS_LABEL[ctx.status] ?? ctx.status}</span>}
+          {ctx.status && <span className={styles.contextStatus}>{ORDER_STATUS_LABEL[ctx.status] ? messageTr(ORDER_STATUS_LABEL[ctx.status]) : ctx.status}</span>}
         </div>}
 
       <div className={styles.thread} ref={scrollRef} role="log" aria-live="polite">
@@ -118,12 +121,12 @@ export default function ChatWindow({
         {messages.length === 0 && <p className={styles.threadEmpty}>{tr("m1560")}{conversation.participantName}{tr("m1561")}</p>}
         {messages.map((m, i) => {
         const mine = m.senderId === ME;
-        const newDay = i === 0 || formatDay(messages[i - 1].createdAt) !== formatDay(m.createdAt);
+        const newDay = i === 0 || formatDay(messages[i - 1].createdAt,messageTr,messageLocale) !== formatDay(m.createdAt,messageTr,messageLocale);
         const lastOfMine = mine && messages.slice(i + 1).every(x => x.senderId !== ME);
         const bubbleClass = [styles.bubble, mine && styles.bubbleMine, m.pending && styles.bubblePending, m.failed && styles.bubbleFailed].filter(Boolean).join(" ");
         return <Fragment key={m.id}>
               {newDay && <div className={styles.daySep}>
-                  <span>{formatDay(m.createdAt)}</span>
+                  <span>{formatDay(m.createdAt,messageTr,messageLocale)}</span>
                 </div>}
               <div className={mine ? `${styles.msgRow} ${styles.msgRowMine}` : styles.msgRow}>
                 <div className={bubbleClass}>
@@ -135,7 +138,7 @@ export default function ChatWindow({
                       <Paperclip size={13} aria-hidden="true" /> {downloading === file.id ? chatTr("downloading") : file.fileName || chatTr("attachment")}
                     </button>)}
                   <span className={styles.meta}>
-                    <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
+                    <time dateTime={m.createdAt}>{formatTime(m.createdAt,messageLocale)}</time>
                     {mine && (m.failed ? <AlertCircle size={14} aria-hidden="true" /> : m.pending ? <Clock size={14} aria-label={tr("m1771")} /> : m.seen ? <CheckCheck size={14} aria-label={tr("m1226")} /> : <Check size={14} aria-label={tr("m1227")} />)}
                   </span>
                   {!mine && !m.pending && !m.failed && <button type="button" className={styles.reportMessage}

@@ -2,7 +2,7 @@
 
 // Prototype Mode
 // Đánh Giá & Duyệt Đề Xuất - Proposal Review with Lock & Order Creation Sync
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { CheckCircle2, XCircle, RefreshCw, ShoppingCart, Loader2, FileText } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
@@ -22,6 +22,8 @@ function ProposalReviewContent({
   onShowToast,
   jobId
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const lifecycle = useTranslations("jobLifecycle");
   const token = useAuthToken();
@@ -102,7 +104,7 @@ function ProposalReviewContent({
                 const item = j as Record<string, unknown>;
                 return {
                   jobId: String(item.jobId),
-                  title: String(item.title ?? "Công việc"),
+                  title: String(item.title ?? uiCopy('c91d0a9361c')),
                   description: String(item.description ?? ""),
                   budgetMin: Number(item.budgetMin ?? 0),
                   budgetMax: Number(item.budgetMax ?? 0),
@@ -135,7 +137,7 @@ function ProposalReviewContent({
     return () => {
       cancelled = true;
     };
-  }, [token, selectedJobId]);
+  }, [token, selectedJobId, uiCopy]);
 
   // 2. Fetch Proposals for Selected Job
   useEffect(() => {
@@ -263,7 +265,7 @@ function ProposalReviewContent({
   // Accept Proposal
   const accept = async (id: string) => {
     if (!token) {
-      onShowToast("Vui lòng đăng nhập để thao tác.");
+      onShowToast(uiCopy('c7033d4ec16'));
       return;
     }
 
@@ -330,7 +332,7 @@ function ProposalReviewContent({
   // Reject Proposal
   const reject = async (id: string) => {
     if (!token) {
-      onShowToast("Vui lòng đăng nhập để thao tác.");
+      onShowToast(uiCopy('c7033d4ec16'));
       return;
     }
 
@@ -355,10 +357,10 @@ function ProposalReviewContent({
     setProcessingId(proposalId);
     try {
       await jobApi.retryOrder(proposalId);
-      onShowToast("Đã gửi yêu cầu thử lại tạo đơn hàng.");
+      onShowToast(uiCopy('c6839a4e1e4'));
       checkOrderSync(proposalId);
     } catch (err: unknown) {
-      onShowToast((err as Error)?.message || "Không thể thử lại tạo đơn hàng.");
+      onShowToast((err as Error)?.message || uiCopy('c22b76e9d14'));
     } finally {
       setProcessingId(null);
     }
@@ -393,8 +395,7 @@ function ProposalReviewContent({
             ) : (
               jobs.map(j => (
                 <option key={j.jobId} value={j.jobId}>
-                  {j.title} ({j.applicationCount} báo giá)
-                </option>
+                  {j.title} ({j.applicationCount} {" "}{uiCopy('c3f550aab16')}</option>
               ))
             )}
           </select>
@@ -402,7 +403,7 @@ function ProposalReviewContent({
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
-            aria-label="Lọc theo trạng thái đề xuất"
+            aria-label={uiCopy('c59cee44999')}
             style={{
               minHeight: "44px",
               border: "1px solid var(--wg-border)",
@@ -412,10 +413,10 @@ function ProposalReviewContent({
               fontSize: "0.92rem"
             }}
           >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="PENDING">Đang chờ duyệt</option>
-            <option value="ACCEPTED">Đã chấp nhận</option>
-            <option value="REJECTED">Đã từ chối</option>
+            <option value="ALL">{uiCopy('c53b0861c2e')}</option>
+            <option value="PENDING">{uiCopy('c1f3977950b')}</option>
+            <option value="ACCEPTED">{uiCopy('c7846e1ac56')}</option>
+            <option value="REJECTED">{uiCopy('c29bbbe234b')}</option>
           </select>
         </div>
       </div>
@@ -448,8 +449,8 @@ function ProposalReviewContent({
                   <div>
                     <strong className={styles.provider}>{p.providerName}</strong>
                     <div style={{ fontSize: "0.8rem", color: "var(--wg-text-muted)" }}>
-                      Gửi lúc: {p.createdAt}
-                      {p.expiresAt && ` • Hết hạn: ${p.expiresAt}`}
+                      {uiCopy('c41230105d9')}{" "}{p.createdAt}
+                      {p.expiresAt && uiCopy('c0112218c51', { p0: (p.expiresAt) })}
                     </div>
                   </div>
                   <span
@@ -494,7 +495,7 @@ function ProposalReviewContent({
                 {p.terms && (
                   <div className={styles.termsBox}>
                     <FileText size={14} style={{ display: "inline", marginRight: "4px", verticalAlign: "middle" }} />
-                    <strong>Cam kết:</strong> {p.terms}
+                    <strong>{uiCopy('c9596c0a356')}</strong> {p.terms}
                   </div>
                 )}
 
@@ -513,7 +514,7 @@ function ProposalReviewContent({
                       <>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                           <CheckCircle2 size={18} />
-                          <span>Đã tạo đơn hàng thành công! {sync.orderId ? `Mã: ${sync.orderId.slice(0, 8)}...` : ""}</span>
+                          <span>{uiCopy('cffb8b53feb')}{" "}{sync.orderId ? uiCopy('cd96cd7ba0d', { p0: (sync.orderId.slice(0, 8)) }) : ""}</span>
                         </div>
                         {sync.orderId && (
                           <button
@@ -523,15 +524,14 @@ function ProposalReviewContent({
                             onClick={() => onNavigate("order-payment", { orderId: sync.orderId })}
                           >
                             <ShoppingCart size={14} style={{ display: "inline", marginRight: "4px" }} />
-                            Xem đơn hàng
-                          </button>
+                            {uiCopy('c087a45e3f6')}</button>
                         )}
                       </>
                     ) : sync?.status === "FAILED" ? (
                       <>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                           <XCircle size={18} />
-                          <span>Đồng bộ tạo đơn hàng chưa thành công.</span>
+                          <span>{uiCopy('c1a28277241')}</span>
                         </div>
                         <button
                           type="button"
@@ -541,19 +541,18 @@ function ProposalReviewContent({
                           onClick={() => retryOrder(p.proposalId)}
                         >
                           <RefreshCw size={14} style={{ display: "inline", marginRight: "4px" }} />
-                          Thử lại tạo đơn
-                        </button>
+                          {uiCopy('cb179c96d87')}</button>
                       </>
                     ) : (
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <Loader2 size={16} className="spin" style={{ animation: "spin 1s linear infinite" }} />
-                        <span>Hệ thống đang đồng bộ tạo đơn hàng (Order Outbox)...</span>
+                        <span>{uiCopy('c229b2af5e1')}</span>
                       </div>
                     )}
                   </div>
                 )}
 
-                {rewardQuotes[p.proposalId]&&<p role="status">Thưởng dự kiến {rewardQuotes[p.proposalId].points} điểm · Cap còn lại cặp {rewardQuotes[p.proposalId].remainingPairCap}, Provider {rewardQuotes[p.proposalId].remainingProviderCap}. Chỉ grant khi đủ điều kiện hoàn tất.</p>}
+                {rewardQuotes[p.proposalId]&&<p role="status">{uiCopy('c7ce5c0f3ef')}{" "}{rewardQuotes[p.proposalId].points} {" "}{uiCopy('cc9b9f4ba4a')}{" "}{rewardQuotes[p.proposalId].remainingPairCap}{uiCopy('c0c82c667fe')}{" "}{rewardQuotes[p.proposalId].remainingProviderCap}{uiCopy('c88944d3f08')}</p>}
                 {/* Accept & Reject Action buttons (with concurrency lock) */}
                 {p.status === "PENDING" && !hasAccepted && (
                   <div className={styles.actions}>
@@ -569,7 +568,7 @@ function ProposalReviewContent({
                       ) : (
                         <CheckCircle2 size={16} aria-hidden="true" />
                       )}
-                      {rewardQuotes[p.proposalId]?tr("m1240"):"Xem quote trước khi chấp nhận"}
+                      {rewardQuotes[p.proposalId]?tr("m1240"):uiCopy('c6143fea77c')}
                     </button>
                     <button
                       type="button"

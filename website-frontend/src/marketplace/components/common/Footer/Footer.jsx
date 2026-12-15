@@ -1,5 +1,5 @@
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations , useTranslations as useUiCopy } from 'next-intl';
 import { Shield } from 'lucide-react';
 import { FOOTER_COLUMNS } from './footerLinks.js';
 import LanguageSwitcher from '@/components/common/LanguageSwitcher';
@@ -7,6 +7,8 @@ import styles from './Footer.module.css';
 export default function Footer({
   onNavigate
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const tf = useTranslations('footer');
   const th = useTranslations('header');
@@ -53,7 +55,7 @@ export default function Footer({
           <div className={styles.rightBottom}>
             <LanguageSwitcher variant="footer" />
             <span className={styles.localeItemStatic}>
-              <span>₫ VND</span>
+              <span>{uiCopy('cb97825f14b')}</span>
             </span>
           </div>
         </div>

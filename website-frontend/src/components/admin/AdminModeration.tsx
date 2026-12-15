@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
+import PrivateAttachments from "../common/PrivateAttachments";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi, decodeToken, hasRole, useAuthToken } from "@/components/shell/backend";
 import { disputeDecisionBody, moderationActions, moderationDetailVisible } from "./moderationPolicy";
@@ -64,6 +65,8 @@ function entryId(section: Section, entry: Entry) {
 }
 
 export default function AdminModeration({ section }: { section: Section }) {
+  const uiCopy = useUiCopy('ui');
+
   const t = useTranslations("adminModeration");
   const locale = useLocale();
   const router = useRouter();
@@ -113,9 +116,9 @@ export default function AdminModeration({ section }: { section: Section }) {
         if (entry.assignedAdminId === userId) evidence = (await adminApi.listDisputeEvidence(selectedId)).result as Evidence[];
       }
       if (alive) setLoaded({ key: requestKey, detail: { id: selectedId, userId, entry, decision, evidence }, error: null });
-    })().catch(err => { if (alive) setLoaded({ key: requestKey, detail: null, error: errorMessage(err) }); });
+    })().catch(err => { if (alive) setLoaded({ key: requestKey, detail: null, error: errorMessage(err, t) }); });
     return () => { alive = false; };
-  }, [section, selectedId, requestKey, userId]);
+  }, [section, selectedId, requestKey, userId, t]);
 
   const select = (id: string) => {
     setPending(null);
@@ -171,7 +174,7 @@ export default function AdminModeration({ section }: { section: Section }) {
       list.reload();
       history.reload();
     } catch (err) {
-      setNotice({ tone: "error", message: errorMessage(err) });
+      setNotice({ tone: "error", message: errorMessage(err, t) });
       setReload(value => value + 1);
       list.reload();
       history.reload();
@@ -184,7 +187,7 @@ export default function AdminModeration({ section }: { section: Section }) {
     try {
       const blob = await adminApi.downloadDisputeEvidence(file.id);
       downloadAdminFile(blob, `dispute-evidence-${file.id}`);
-    } catch (err) { setNotice({ tone: "error", message: errorMessage(err) }); }
+    } catch (err) { setNotice({ tone: "error", message: errorMessage(err, t) }); }
     finally { setDownloading(null); }
   };
 
@@ -204,6 +207,7 @@ export default function AdminModeration({ section }: { section: Section }) {
       })}
     </AdminTable>
     {selectedId && <div className={cx(styles.card, styles.cardPad, styles.stack)}>
+      {section==='reports' && <PrivateAttachments key={selectedId} kind="report" id={selectedId} canUpload={false} />}
       <h2>{t("detail")}</h2>
       {loadingDetail && <p role="status">{t("loading")}</p>}
       {detailError && <Notice tone="error">{detailError} <button type="button" className={styles.btn} onClick={() => setReload(value => value + 1)}>{t("retryLoad")}</button></Notice>}
@@ -252,7 +256,7 @@ export default function AdminModeration({ section }: { section: Section }) {
             <label className={styles.field}>{t("operation")}<select value={operation} onChange={event => setOperation(event.target.value)}>{(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "") ? ["REJECT", "SUPPORT"] : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]).map(op => (
               <option key={op} value={op}>{op === "REJECT" ? t("rejectCase") : op === "RELEASE" ? t("release") : op === "REFUND" ? t("refund") : t("support")}</option>
             ))}</select></label>
-            {(operation === "REFUND" || operation === "SUPPORT") && <label className={styles.field}>{t("faultParty")}<select value={branch} onChange={event => setBranch(event.target.value)}>{operation === "SUPPORT" && <option value="NONE">NONE</option>}<option value="CLIENT">CLIENT</option><option value="PROVIDER">PROVIDER</option></select></label>}
+            {(operation === "REFUND" || operation === "SUPPORT") && <label className={styles.field}>{t("faultParty")}<select value={branch} onChange={event => setBranch(event.target.value)}>{operation === "SUPPORT" && <option value="NONE">{uiCopy('cc627c09c14')}</option>}<option value="CLIENT">CLIENT</option><option value="PROVIDER">PROVIDER</option></select></label>}
             {entry.caseType !== "POST_PAYMENT" && <label className={styles.field}><input type="checkbox" checked={cashEnabled} disabled={entry.caseType === "CASH_PAYMENT"} onChange={event => setCashEnabled(event.target.checked)} /> {t("onsiteCash")}</label>}
             {cashEnabled && <>
               <label className={styles.field}><input type="checkbox" checked={workAccepted} onChange={event => setWorkAccepted(event.target.checked)} /> {t("workAccepted")}</label>

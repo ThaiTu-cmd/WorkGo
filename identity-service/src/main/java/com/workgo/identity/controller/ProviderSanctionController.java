@@ -8,6 +8,8 @@ import java.util.UUID;
 @RestController @RequiredArgsConstructor
 public class ProviderSanctionController {
     private final ProviderSanctionService service;
+    @GetMapping("/sanctions/{id}")
+    public ApiResponse<ProviderSanction> get(@PathVariable UUID id){return ApiResponse.<ProviderSanction>builder().code(1000).result(service.get(id)).build();}
     private final com.workgo.identity.repository.SanctionAppealRepository appeals;
     @GetMapping("/sanction-appeals/me")public ApiResponse<java.util.List<SanctionAppeal>> mine(){return ApiResponse.<java.util.List<SanctionAppeal>>builder().code(1000).result(appeals.findByUserIdOrderBySubmittedAtDesc(service.actor())).build();}
     @GetMapping("/sanction-appeals/pending")@org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")public ApiResponse<java.util.List<SanctionAppeal>> pending(){return ApiResponse.<java.util.List<SanctionAppeal>>builder().code(1000).result(appeals.findTop100ByStatusOrderBySubmittedAtAsc("PENDING")).build();}

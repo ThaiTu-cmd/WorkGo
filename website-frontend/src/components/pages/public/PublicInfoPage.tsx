@@ -1,9 +1,9 @@
 "use client";
 
 // chế độ demo
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from "react";
-import { PUBLIC_INFO, PUBLIC_INFO_PAGE_KEYS } from "./publicInfoContent.js";
+import { PUBLIC_INFO_PAGE_KEYS } from "./publicInfoContent.js";
 import styles from "./PublicInfoPage.module.css";
 export type PublicInfoPageKey = (typeof PUBLIC_INFO_PAGE_KEYS)[number];
 export function isPublicInfoPageKey(key: string): key is PublicInfoPageKey {
@@ -65,7 +65,7 @@ interface PageContent {
   values?: CareerValue[];
   cards?: CommunityCard[];
 }
-const PUBLIC_INFO_TYPED = PUBLIC_INFO as unknown as Record<string, PageContent>;
+
 interface Props {
   pageKey: PublicInfoPageKey;
   onNavigate?: (page: string, params?: Record<string, unknown>) => void;
@@ -79,8 +79,11 @@ export default function PublicInfoPage({
   onNavigate,
   onShowToast
 }: Props) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
-  const content = PUBLIC_INFO_TYPED[pageKey] || PUBLIC_INFO_TYPED["how-it-works"];
+  const publicTr=useTranslations("publicInfo");
+  const content=publicTr.raw(isPublicInfoPageKey(pageKey)?pageKey:"how-it-works") as PageContent;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   // Focus H1 without scrolling on pageKey change
@@ -152,7 +155,7 @@ export default function PublicInfoPage({
     id: string;
     title: string;
   }) => {
-    window.location.assign(`mailto:support@workgo.vn?subject=${encodeURIComponent(`Ứng tuyển: ${role.title}`)}`);
+    window.location.assign(`mailto:support@workgo.vn?subject=${encodeURIComponent(uiCopy('ca7a7d2a387', { p0: (role.title) }))}`);
     if (onShowToast) {
       onShowToast(tr("m890", {
         p0: role.title
@@ -161,7 +164,7 @@ export default function PublicInfoPage({
   };
   return <div className={styles.container}>
       {/* Breadcrumb */}
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+      <nav className={styles.breadcrumb} aria-label={uiCopy('c2bd873d6c7')}>
         <button type="button" onClick={() => navigateTo("home")} className={styles.breadcrumbLink}>{tr("m242")}</button>
         <span className={styles.breadcrumbSep}>/</span>
         <span className={styles.breadcrumbCurrent}>{content.title}</span>
@@ -233,7 +236,7 @@ export default function PublicInfoPage({
                       <input id="wg-contact-email" type="email" value={contactForm.email} onChange={e => setContactForm(prev => ({
                   ...prev,
                   email: e.target.value
-                }))} placeholder="email@example.com" className={styles.input} />
+                }))} placeholder={uiCopy('c2a539d6520')} className={styles.input} />
                       {contactErrors.email && <div className={styles.formError}>{contactErrors.email}</div>}
                     </div>
 

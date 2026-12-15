@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Send, XCircle } from 'lucide-react';
 import { orderApi } from '../../../api/orderApi';
@@ -45,6 +45,8 @@ export default function OrderExecutionInfo({
   role,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [cancellation, setCancellation] = useState(null);
   const [orderHistory, setOrderHistory] = useState([]);
@@ -214,7 +216,7 @@ export default function OrderExecutionInfo({
                 <dt>{tr("m758")}</dt>
                 <dd>
                   {state.execution.digital.revisionsUsed ?? 0}
-                  {' · Sửa lỗi trong phạm vi không giới hạn'}
+                  {uiCopy('ca75d7b94f9')}
                 </dd>
               </div>
             </dl>}

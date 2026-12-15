@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MessageSquare, Search, Package } from 'lucide-react';
 import { useMyOrders } from '../../hooks/useMyOrders';
@@ -394,6 +394,8 @@ export default function OrderDashboardPage({
   onOpenDispute,
   onOpenClientProfile
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const t = useTranslations('orderWorkspace');
   const actionTr = useTranslations('orderActions');
@@ -572,7 +574,7 @@ export default function OrderDashboardPage({
       <div className={styles.contentWrapper}>
         {cancelTarget ? <OrderCancelPage order={cancelTarget} role={role} onBack={closeCancel} onSubmit={handleCancelSubmit} onShowToast={toast} /> : <>
         {/* Breadcrumb */}
-        <nav className={styles.breadcrumbNav} aria-label="Breadcrumb">
+        <nav className={styles.breadcrumbNav} aria-label={uiCopy('c2bd873d6c7')}>
           <button type="button" className={styles.backBtn} onClick={onGoHome}>
             <ArrowLeft size={16} />{tr("m242")}</button>
           <span className={styles.sep}>/</span>
@@ -603,7 +605,7 @@ export default function OrderDashboardPage({
 
         {!isLive && status !== 'loading' && (status === 'not-provider' || NOTICES[status]) && <div className={styles.notice} role="status">
             <Info size={16} />
-            <span>{status === 'not-provider' ? NOT_PROVIDER_MESSAGE : tr(NOTICES[status])}</span>
+            <span>{status === 'not-provider' ? NOT_PROVIDER_MESSAGE() : tr(NOTICES[status])}</span>
           </div>}
 
         {/* Stats */}
@@ -800,7 +802,7 @@ export default function OrderDashboardPage({
 
           <div className={styles.pagination}>
             <span>
-              Trang {pageInfo.currentPage + 1}/{pageInfo.totalPages} · {pageInfo.totalElements}{tr("m1539")}</span>
+              {uiCopy('cebbda8118f')}{" "}{pageInfo.currentPage + 1}/{pageInfo.totalPages} · {pageInfo.totalElements}{tr("m1539")}</span>
             <div className={styles.pages}>
               <button type="button" className={styles.pageBtn} disabled={page === 0 || status === 'loading'} onClick={() => setPage(p => p - 1)} aria-label={tr("m425")}>
                 <ChevronLeft size={16} />

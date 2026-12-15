@@ -55,6 +55,7 @@ public class PayoutService {
     PaymentCodeGenerator paymentCodeGenerator;
     TokenUtils tokenUtils;
     PayoutSourceVerifier sourceVerifier;
+    NotificationOutbox notifications;
     com.workgo.payment.reppository.client.IdentityInternalClient identity;
 
     @NonFinal
@@ -126,7 +127,7 @@ public class PayoutService {
         payout.setHoldTransactionId(post("PAYOUT_HOLD:", WalletPostingType.PAYOUT_HOLD, payout,
                 WalletAccountRef.userAvailable(userId), WalletAccountRef.payoutPending(userId)));
 
-        log.info("Payout {} requested by user {}, amount {}", payout.getPayoutCode(), userId, amount);
+        notifications.enqueue(userId,"PAYOUT_STATUS_CHANGED","PAYOUT",payout.getPayoutId(),"A withdrawal request is available",null);
 
         return payoutMapper.toResponse(walletPayoutRepository.save(payout));
     }
@@ -339,6 +340,7 @@ public class PayoutService {
 
         payout.setStatus(toStatus);
         payout.setUpdatedAt(Instant.now());
+        notifications.enqueue(payout.getUserId(),"PAYOUT_STATUS_CHANGED","PAYOUT",payout.getPayoutId(),"Withdrawal status has changed",null);
     }
 
     private WalletPayout lockPayout(UUID payoutId) {

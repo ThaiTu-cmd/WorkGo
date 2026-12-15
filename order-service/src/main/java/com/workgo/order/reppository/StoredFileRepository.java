@@ -9,6 +9,7 @@ import java.util.UUID;
 
 @Repository
 public interface StoredFileRepository extends JpaRepository<StoredFile, UUID> {
+    java.util.List<StoredFile> findByOrderIdAndContextOrderByCreatedAtAsc(UUID orderId,String context);
 
     long countByOrderIdAndContextAndUploadedBy(UUID orderId, String context, UUID uploadedBy);
 

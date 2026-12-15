@@ -13,7 +13,7 @@ import { qk } from '@/api/queryKeys';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { formatVnd } from '@/lib/format';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { Button, Card, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
 
 export function SubmitProposalScreen({
@@ -30,6 +30,8 @@ export function SubmitProposalScreen({
 }
 
 function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string; onSuccess?: () => void }) {
+  const uiCopy = useUiCopy();
+
   const styles = useStyles();
   const t = useT();
   const colors = useColors();
@@ -84,13 +86,13 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
     : (profile.isFinanciallyRestricted ?? profile.financiallyRestricted) === true
       ? t('jobs.financiallyRestricted')
     : profile.verificationStatus === 'SUSPENDED'
-      ? 'Hồ sơ chuyên gia đang ở trạng thái tạm ngừng (SUSPENDED). Bạn không thể gửi đề xuất nhận việc trong thời gian này.'
+      ? uiCopy('ui.c952ec1e5f6')
       : profile.verificationStatus === 'REJECTED'
-        ? 'Hồ sơ chuyên gia đã bị từ chối xác thực. Bạn chưa thể gửi đề xuất.'
+        ? uiCopy('ui.cbcca6fc83d')
         : profile.verificationStatus === 'PENDING'
-          ? 'Hồ sơ chuyên gia đang chờ duyệt xác thực. Bạn chưa thể gửi đề xuất.'
+          ? uiCopy('ui.c7b62583a15')
           : acceptingOrders === false
-            ? 'Hồ sơ chuyên gia hiện đang tạm ngưng nhận đơn hàng mới.'
+            ? uiCopy('ui.c85d244cbdb')
             : null;
   const isSanctionBlocked = Boolean(sanctionBlockReason);
 
@@ -125,7 +127,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
       }
 
       if (!applicationId) {
-        throw new Error('Không thể khởi tạo đơn ứng tuyển cho công việc này.');
+        throw new Error(uiCopy('ui.c60a9a18121'));
       }
 
       // Step 2: Submit proposal
@@ -142,7 +144,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.jobProposals(activeJobId) });
       void queryClient.invalidateQueries({ queryKey: qk.myApplications() });
-      Alert.alert('Thành công', 'Đã gửi đề xuất báo giá của bạn!');
+      Alert.alert(uiCopy('ui.c310313b649'), uiCopy('ui.c9ba0156a1a'));
       if (onSuccess) {
         onSuccess();
       } else {
@@ -150,7 +152,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
       }
     },
     onError: (err: any) => {
-      Alert.alert('Lỗi gửi đề xuất', err?.message || 'Không thể gửi đề xuất. Vui lòng kiểm tra lại.');
+      Alert.alert(uiCopy('ui.cc64bae6539'), err?.message || uiCopy('ui.cf1ef0460e8'));
     },
   });
 
@@ -171,15 +173,15 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
 
   const handleSubmit = () => {
     if (isWalletBlocked) {
-      Alert.alert('Công nợ ví', `Bạn đang có số dư nợ phí ${formatVnd(debtAmount)}. Vui lòng thanh toán nợ trước khi nhận việc mới.`);
+      Alert.alert(uiCopy('ui.cd9cbe4120c'), uiCopy('ui.c769f370bcf', { p0: (formatVnd(debtAmount)) }));
       return;
     }
     if (isSanctionBlocked) {
-      Alert.alert('Tài khoản bị giới hạn', sanctionBlockReason ?? 'Hồ sơ chuyên gia chưa đủ điều kiện gửi đề xuất.');
+      Alert.alert(uiCopy('ui.c7c9ebbddfb'), sanctionBlockReason ?? uiCopy('ui.cb80242ace6'));
       return;
     }
     if (!isFormValid) {
-      Alert.alert('Chưa hợp lệ', 'Vui lòng kiểm tra báo giá (>= 50k), thời gian (>= 1 ngày) và thư ứng tuyển (>= 20 ký tự).');
+      Alert.alert(uiCopy('ui.c6a8b63deba'), uiCopy('ui.cb683c4b30a'));
       return;
     }
     submitMutation.mutate();
@@ -189,8 +191,8 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
     <SafeAreaView edges={['top']} style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.headerTitle}>Gửi Đề Xuất & Báo Giá</Text>
-          <Text style={styles.headerSub}>Đề xuất mức giá cạnh tranh và thời gian thực hiện rõ ràng.</Text>
+          <Text style={styles.headerTitle}>{uiCopy('ui.cb3cef7c282')}</Text>
+          <Text style={styles.headerSub}>{uiCopy('ui.cb6fbf8532f')}</Text>
           {jobQuery.data?.clientId ? <Button title={t('clientProfile.view')} variant="secondary"
             onPress={() => router.push({ pathname: '/users/[id]', params: { id: jobQuery.data.clientId } })} /> : null}
 
@@ -199,11 +201,10 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
             <Card style={styles.debtBanner}>
               <View style={styles.bannerHeader}>
                 <Ionicons name="warning-outline" size={20} color={colors.danger} />
-                <Text style={styles.debtTitle}>Cảnh báo nợ ví ({formatVnd(debtAmount)})</Text>
+                <Text style={styles.debtTitle}>{uiCopy('ui.c7629064aa5')}{formatVnd(debtAmount)})</Text>
               </View>
               <Text style={styles.bannerDesc}>
-                Theo quy chế WorkGo, bạn cần thanh toán công nợ phí dịch vụ trước khi gửi báo giá hoặc nhận việc mới.
-              </Text>
+                {uiCopy('ui.c4f65a293af')}</Text>
             </Card>
           ) : null}
 
@@ -212,7 +213,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
             <Card style={styles.sanctionBanner}>
               <View style={styles.bannerHeader}>
                 <Ionicons name="shield-outline" size={20} color={colors.danger} />
-                <Text style={styles.sanctionTitle}>Tài khoản đang bị chế tài</Text>
+                <Text style={styles.sanctionTitle}>{uiCopy('ui.c62e5e00dc4')}</Text>
               </View>
               <Text style={styles.bannerDesc}>
                 {sanctionBlockReason}
@@ -222,24 +223,24 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
           {(walletQuery.isError || profileQuery.isError || sanctionsQuery.isError) ? <Text style={styles.bannerDesc}>{t('jobs.proposalEligibilityUnavailable')}</Text> : null}
 
           <TextField
-            label="Mức giá đề xuất (VNĐ) *"
-            placeholder="Ví dụ: 2000000"
+            label={uiCopy('ui.c1e5570ca69')}
+            placeholder={uiCopy('ui.ce4afedcfa1')}
             keyboardType="numeric"
             value={bidRaw}
             onChangeText={setBidRaw}
           />
 
           <TextField
-            label="Thời gian thực hiện (ngày) *"
-            placeholder="Ví dụ: 3"
+            label={uiCopy('ui.c4dc0b32992')}
+            placeholder={uiCopy('ui.c9c9ed20d90')}
             keyboardType="numeric"
             value={durationRaw}
             onChangeText={setDurationRaw}
           />
 
           <TextField
-            label="Thư ứng tuyển / Lời nhắn (tối thiểu 20 ký tự) *"
-            placeholder="Giới thiệu kinh nghiệm, phương án triển khai..."
+            label={uiCopy('ui.ccfa5dbbd54')}
+            placeholder={uiCopy('ui.c58b7572672')}
             value={message}
             onChangeText={setMessage}
             multiline
@@ -247,8 +248,8 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
           />
 
           <TextField
-            label="Cam kết & Điều khoản thực hiện (tuỳ chọn)"
-            placeholder="Ví dụ: Bảo hành 1 tháng, sửa tối đa 3 lần..."
+            label={uiCopy('ui.cef2f3049f2')}
+            placeholder={uiCopy('ui.c1e8f7206d8')}
             value={terms}
             onChangeText={setTerms}
             multiline
@@ -256,7 +257,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
           />
 
           <Button
-            title="Gửi Báo Giá & Đề Xuất"
+            title={uiCopy('ui.ccd31e42643')}
             loading={submitMutation.isPending}
             disabled={!isFormValid || submitMutation.isPending}
             onPress={handleSubmit}

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getDocumentAsync } from 'expo-document-picker';
 
 import { jobApi, type JobDetailDto } from '@/api/jobApi';
 
@@ -12,8 +13,11 @@ jest.mock('@/api/jobApi', () => ({
     createJob: jest.fn(),
     createDraft: jest.fn(),
     getCreationReceipt: jest.fn(),
+    uploadAttachment: jest.fn(),
+    publishJob: jest.fn(),
   },
 }));
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedIn', claims: { userId: 'client-1' } }) }));
 
 jest.mock('@/api/catalogApi', () => ({
@@ -74,28 +78,28 @@ describe('JobPostScreen', () => {
       expect(screen.getByText('Tiêu chuẩn đăng việc')).toBeTruthy();
     });
 
-    fireEvent.changeText(
+    await fireEvent.changeText(
       screen.getByPlaceholderText('Ví dụ: Thiết kế bộ logo nhận diện thương hiệu'),
       'Thiết kế bao bì đóng gói nông sản chất lượng cao'
     );
-    fireEvent.changeText(
+    await fireEvent.changeText(
       screen.getByPlaceholderText('Mô tả cụ thể yêu cầu công việc, phạm vi bàn giao...'),
       'Cần thiết kế nhãn dán, túi giấy và hộp carton cho 3 dòng sản phẩm.'
     );
-    fireEvent.changeText(screen.getByPlaceholderText('2500000'), '3000000');
+    await fireEvent.changeText(screen.getByPlaceholderText('2500000'), '3000000');
 
     await waitFor(() => {
       const btn = screen.getByRole('button', { name: 'Đăng Tin Việc Làm' });
       expect(btn.props.accessibilityState.disabled).toBe(false);
     });
 
-    fireEvent.press(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Lưu nháp' }));
     await waitFor(() => {
       expect(jobApi.createDraft).toHaveBeenCalledWith(expect.objectContaining({ title: mockJobDetail.title }), expect.any(String));
       expect(jobApi.createJob).not.toHaveBeenCalled();
       expect(onSuccess).toHaveBeenCalledWith('job-new');
     });
-    fireEvent.press(screen.getByRole('button', { name: 'Đăng Tin Việc Làm' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Đăng Tin Việc Làm' }));
 
     await waitFor(() => {
       expect(jobApi.createJob).toHaveBeenCalledWith(
@@ -106,6 +110,25 @@ describe('JobPostScreen', () => {
       );
       expect(onSuccess).toHaveBeenCalledWith('job-new');
     });
+  });
+
+  test('saving a draft waits for file upload and keeps it paused', async () => {
+    (jobApi.createDraft as jest.Mock).mockResolvedValue({ result: { ...mockJobDetail, status: 'PAUSED' } });
+    (jobApi.uploadAttachment as jest.Mock).mockResolvedValue({ result: { id: 'file-1', status: 'READY' } });
+    (getDocumentAsync as jest.Mock).mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///brief.pdf', name: 'brief.pdf', size: 100, mimeType: 'application/pdf' }] });
+    const onSuccess = jest.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(<QueryClientProvider client={client}><JobPostScreen onSuccess={onSuccess} /></QueryClientProvider>);
+    await fireEvent.changeText(screen.getByPlaceholderText('Ví dụ: Thiết kế bộ logo nhận diện thương hiệu'), mockJobDetail.title);
+    await fireEvent.changeText(screen.getByPlaceholderText('Mô tả cụ thể yêu cầu công việc, phạm vi bàn giao...'), mockJobDetail.description);
+    await fireEvent.changeText(screen.getByPlaceholderText('2500000'), '3000000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Chọn tệp đính kèm' }));
+    await waitFor(() => expect(screen.getByText('brief.pdf')).toBeTruthy());
+    await fireEvent.press(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('job-new'));
+    expect(jobApi.uploadAttachment).toHaveBeenCalledWith('job-new', expect.any(FormData), expect.any(AbortSignal));
+    expect(jobApi.publishJob).not.toHaveBeenCalled();
+    client.clear();
   });
 
 });

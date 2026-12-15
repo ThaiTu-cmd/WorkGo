@@ -1,6 +1,7 @@
 // Pure mappers: backend DTOs (identity / catalog / order-service) → the shapes
 // the existing UI components render. Fields the backend does not expose yet
 // come back empty so the matching section hides itself (see BACKEND_GAPS.md).
+import { clientMessage } from '../i18n/clientMessages.js';
 import { catalogMediaUrl } from './catalogApi.js';
 
 // Spring PageResponse lands either wrapped (ApiResponse.result) or bare.
@@ -76,40 +77,23 @@ export const toMediaList = (medias = [], title = '') =>
     .sort((a, b) => Number(Boolean(b.cover)) - Number(Boolean(a.cover)))
     .map((m) => ({ id: m.serviceMediaId, url: catalogMediaUrl(m.url), mediaType: m.mediaType || 'IMAGE', isCover: Boolean(m.cover), alt: title }));
 
-// Provider profiles registered in identity_db (fallback when unauthenticated)
-export const DB_PROVIDERS = {
-  '99999999-9999-9999-9999-999999999999': {
-    providerProfileId: '99999999-9999-9999-9999-999999999999',
-    businessName: 'Văn A Studio',
-    verificationStatus: 'VERIFIED',
-    bio: 'Chuyên thiết kế website & giải pháp thương hiệu chuyên nghiệp.',
-  },
-  '88888888-8888-8888-8888-888888888888': {
-    providerProfileId: '88888888-8888-8888-8888-888888888888',
-    businessName: 'B Media',
-    verificationStatus: 'VERIFIED',
-    bio: 'Đại lý truyền thông, quảng cáo đa kênh và dịch vụ số 1.',
-  },
-};
-
 export const toProvider = (profile, fallbackProviderId = null) => {
   const providerId = profile?.providerProfileId || fallbackProviderId;
-  const known = providerId ? DB_PROVIDERS[providerId] : null;
   const hasRealProfile = Boolean(profile?.businessName || profile?.bio || profile?.verificationStatus);
-  const name = profile?.businessName || known?.businessName || 'Nhà cung cấp';
-  const isVerified = (profile?.verificationStatus || known?.verificationStatus) === 'VERIFIED';
-  const source = hasRealProfile ? 'real' : (known ? 'fallback' : 'mock');
+  const name = profile?.businessName || clientMessage('c039d667495');
+  const isVerified = (profile?.verificationStatus) === 'VERIFIED';
+  const source = hasRealProfile ? 'real' : 'missing';
   return {
     providerId: providerId ?? null,
     name,
     avatar: profile?.avatarUrl && !String(profile.avatarUrl).startsWith('data:') ? profile.avatarUrl : initialAvatar(name),
     isVerified,
     level: null,
-    badge: isVerified ? 'Đã xác thực' : null,
-    bio: profile?.bio || known?.bio || '',
+    badge: isVerified ? clientMessage('c404e78182b') : null,
+    bio: profile?.bio || '',
     acceptingOrders: typeof profile?.acceptingOrders === 'boolean' ? profile.acceptingOrders : (typeof profile?.isAcceptingOrders === 'boolean' ? profile.isAcceptingOrders : null),
     providerType: profile?.providerType ?? null,
-    verificationStatus: profile?.verificationStatus || known?.verificationStatus || null,
+    verificationStatus: profile?.verificationStatus || null,
     joinedAt: profile?.joinedAt ?? null,
     userId: profile?.userId ?? null,
     avatarUrl: profile?.avatarUrl ?? null,
@@ -188,7 +172,7 @@ export const toServiceDetail = ({ service, packages = [], addons = [], medias = 
     providerId: service.providerId,
     categoryId: service.categoryId,
     categorySlug: category?.slug ?? null,
-    categoryName: category?.displayName ?? category?.name ?? 'Dịch vụ',
+    categoryName: category?.displayName ?? category?.name ?? clientMessage('c99785e73d2'),
     rootCategoryId: category?.rootCategoryId ?? category?.parent ?? service.categoryId ?? null,
     rootCategorySlug: category?.rootCategorySlug ?? category?.slug ?? null,
     title: service.title,

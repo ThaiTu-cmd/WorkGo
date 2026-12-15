@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
 import OrderStatusBadge from '../OrderDashboard/components/OrderStatusBadge';
@@ -7,6 +7,7 @@ import { paymentApi } from '../../api/paymentApi';
 import { getCancelPolicy } from './cancelPolicy';
 import styles from './OrderCancelPage.module.css';
 import { orderLabel } from '../../utils/orderNumber';
+import PrivateAttachments from '@/components/common/PrivateAttachments';
 const NOTE_MIN = 20;
 const NOTE_MAX = 500;
 // `label` is a key of the "misc" dictionary, translated with tr() at render.
@@ -54,6 +55,8 @@ export default function OrderCancelPage({
   onSubmit,
   onShowToast
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const cancelTr = useTranslations('cancelFee');
   const [feePolicy, setFeePolicy] = useState(null);
@@ -121,7 +124,7 @@ export default function OrderCancelPage({
       setIsSubmitting(false);
     }
   };
-  const breadcrumb = <nav className={styles.breadcrumbNav} aria-label="Breadcrumb">
+  const breadcrumb = <nav className={styles.breadcrumbNav} aria-label={uiCopy('c2bd873d6c7')}>
       <button type="button" className={styles.backBtn} onClick={onBack}>
         <ArrowLeft size={16} />{tr("m49")}</button>
       <span className={styles.sep}>/</span>
@@ -162,6 +165,7 @@ export default function OrderCancelPage({
       {breadcrumb}
       <h1 className={styles.pageTitle}>{title}</h1>
       <p className={styles.pageSubtitle}>{subtitle}</p>
+      <PrivateAttachments kind="cancellation" id={order.orderId} canUpload={!['CANCELLED','COMPLETED'].includes(order.orderStatus)} />
 
       <div className={styles.cancelGrid}>
         {/* ===== Form ===== */}

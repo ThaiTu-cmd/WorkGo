@@ -24,7 +24,7 @@ export function useServiceDetail(serviceId) {
 
         // Side data is optional: a failure there should not hide the service.
         const optional = (p) => p.catch(() => null);
-        const [packages, addons, medias, rootsRes, category, provider, reviewRes] = await Promise.all([
+        const [packages, addons, medias, rootsRes, category, provider, reviewRes, faqs] = await Promise.all([
           catalogApi.getPackages(serviceId),
           optional(catalogApi.getAddons(serviceId)),
           optional(catalogApi.getMedias(serviceId)),
@@ -32,12 +32,13 @@ export function useServiceDetail(serviceId) {
           service.categoryId ? optional(catalogApi.getCategoryById(service.categoryId)) : null,
           service.providerId ? optional(providerApi.getProvider(service.providerId)) : null,
           optional(trustApi.getServiceReviews(serviceId, { size: 100 })),
+          optional(catalogApi.getFaqs(serviceId)),
         ]);
         if (cancelled) return;
         const { byId: categoryById } = buildCategoryLookup(pageItems(rootsRes));
         setState({
           status: 'ready',
-          service: toServiceDetail({
+          service: { ...toServiceDetail({
             service,
             packages: pageItems(packages),
             addons: pageItems(addons),
@@ -45,7 +46,7 @@ export function useServiceDetail(serviceId) {
             category: resolveCategoryNode(categoryById, service.categoryId, category?.result ?? null),
             provider: provider?.result ?? null,
             reviewSummary: reviewRes?.result ?? null,
-          }),
+          }), faqs: (faqs?.result ?? []).map(row => ({ q: row.question, a: row.answer })) },
         });
       } catch (err) {
         if (cancelled) return;

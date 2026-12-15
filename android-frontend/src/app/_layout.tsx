@@ -7,10 +7,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/auth/AuthProvider';
 import { CommunicationProvider } from '@/features/chat/CommunicationProvider';
+import { PushRegistration } from '@/features/notifications/PushRegistration';
 import { loadPreferences, useResolvedScheme } from '@/settings/preferences';
 import { OfflineBanner } from '@/ui';
 import { navigationTheme } from '@/ui/navigationTheme';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 // React Query refetches stale data when the app comes back to the foreground.
 focusManager.setEventListener((setFocused) => {
@@ -23,6 +24,8 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const scheme = useResolvedScheme();
   React.useEffect(() => {
@@ -33,6 +36,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider queryClient={queryClient}>
+          <PushRegistration />
           <CommunicationProvider>
           <ThemeProvider value={navigationTheme(scheme)}>
             <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -68,11 +72,11 @@ export default function RootLayout() {
               <Stack.Screen name="chat/[id]" options={{ title: t('chat.tro_chuyen') }} />
               <Stack.Screen name="notifications" options={{ title: t('notifications.title') }} />
               <Stack.Screen name="inbox" options={{ title: t('chat.tin_nhan') }} />
-              <Stack.Screen name="jobs/index" options={{ title: 'Sàn việc làm' }} />
-              <Stack.Screen name="jobs/[id]/index" options={{ title: 'Chi tiết việc làm' }} />
-              <Stack.Screen name="jobs/new" options={{ title: 'Đăng việc làm' }} />
-              <Stack.Screen name="jobs/[id]/proposal" options={{ title: 'Gửi đề xuất' }} />
-              <Stack.Screen name="jobs/[id]/review" options={{ title: 'Đề xuất đã nhận' }} />
+              <Stack.Screen name="jobs/index" options={{ title: uiCopy('ui.cb3a53fc5eb') }} />
+              <Stack.Screen name="jobs/[id]/index" options={{ title: uiCopy('ui.c4e72452627') }} />
+              <Stack.Screen name="jobs/new" options={{ title: uiCopy('ui.ce0a497e38f') }} />
+              <Stack.Screen name="jobs/[id]/proposal" options={{ title: uiCopy('ui.ca33c3ff06c') }} />
+              <Stack.Screen name="jobs/[id]/review" options={{ title: uiCopy('ui.cfe08ed02b1') }} />
             </Stack>
           </ThemeProvider>
           </CommunicationProvider>

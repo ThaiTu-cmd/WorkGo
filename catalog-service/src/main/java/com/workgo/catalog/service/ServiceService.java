@@ -53,6 +53,7 @@ public class ServiceService {
     AvailableRuleRepository availableRuleRepository;
     BookingSlotService bookingSlotService;
     ProviderRestrictionService providerRestrictionService;
+    com.workgo.catalog.repository.httpclient.ContextIdentityClient identity;
 
     public ServiceCreationResponse createService(ServiceCreationRequest request) {
 
@@ -232,13 +233,29 @@ public class ServiceService {
                                                      BigDecimal minPrice,
                                                      BigDecimal maxPrice,
                                                      String sort,
+                                                     Double minRating,
+                                                     Integer maxDeliveryDays,
+                                                     boolean verifiedOnly,
                                                      int page,
                                                      int size) {
 
+        if(page<0 || size<1 || size>100 || keyword!=null && keyword.length()>200
+            || minRating!=null && (!Double.isFinite(minRating) || minRating<0 || minRating>5)
+            || maxDeliveryDays!=null && (maxDeliveryDays<1 || maxDeliveryDays>365)
+            || minPrice!=null && minPrice.signum()<0 || maxPrice!=null && maxPrice.signum()<0
+            || minPrice!=null && maxPrice!=null && minPrice.compareTo(maxPrice)>0) throw new AppException(ErrorCode.INVALID_KEY);
+        String word=foldSearch(keyword==null?"":keyword);
+        List<UUID> matches=word.isEmpty()?List.of():identity.searchProviders(word,false);
+        String marks="àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+        String combining=java.util.stream.IntStream.rangeClosed(0x300,0x36f).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
+        String pattern="%"+word.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        List<UUID> keywordCategories=word.isEmpty()?List.of():categoryRepository.searchDescendantIds(pattern,marks+combining,foldSearch(marks)).stream().map(UUID::fromString).toList();
+        List<UUID> verified=verifiedOnly?identity.searchProviders("",true):List.of();
+        List<UUID> categories=categoryId==null?List.of():categoryRepository.descendantIds(categoryId).stream().map(UUID::fromString).toList();
         Pageable pageable = PageRequest.of(page, size, serviceSort(sort));
 
         Page<Service> pageData = serviceRepository.findAll(
-                buildServiceFilter(keyword, categoryId, providerId, executionType, minPrice, maxPrice),
+                buildServiceFilter(word, categoryId, providerId, executionType, minPrice, maxPrice, minRating, maxDeliveryDays, verifiedOnly, matches, verified, categories, keywordCategories),
                 pageable
         );
 
@@ -265,17 +282,19 @@ public class ServiceService {
         };
     }
 
-    private Specification<Service> buildServiceFilter(String keyword,
-                                                      UUID categoryId,
-                                                      UUID providerId,
-                                                      ExecutionType executionType,
-                                                      BigDecimal minPrice,
-                                                      BigDecimal maxPrice) {
+    static String foldSearch(String value) {
+        return java.text.Normalizer.normalize(value.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d').strip();
+    }
+
+    private Specification<Service> buildServiceFilter(String keyword, UUID categoryId, UUID providerId,
+            ExecutionType executionType, BigDecimal minPrice, BigDecimal maxPrice, Double minRating,
+            Integer maxDeliveryDays, boolean verifiedOnly, List<UUID> matches, List<UUID> verified, List<UUID> categories, List<UUID> keywordCategories) {
 
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             predicates.add(cb.equal(root.get("status"), ServiceStatus.PUBLISHED));
+            predicates.add(cb.isFalse(root.get("moderationHidden")));
             if (providerId != null) predicates.add(cb.equal(root.get("providerId"), providerId));
 
             //provider dang am vi: an khoi tim kiem, tra no xong tu hien lai
@@ -290,16 +309,32 @@ public class ServiceService {
             predicates.add(cb.not(root.get("providerId").in(policyBlocked)));
 
             if (keyword != null && !keyword.isBlank()) {
-                String pattern = "%" + keyword.trim().toLowerCase() + "%";
-
+                String pattern = "%" + keyword.replace("!","!!").replace("%","!%").replace("_","!_") + "%";
+                String marks="àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+                String combining=java.util.stream.IntStream.rangeClosed(0x300,0x36f).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
+                java.util.function.Function<jakarta.persistence.criteria.Expression<String>,jakarta.persistence.criteria.Expression<String>> fold = field -> cb.function("translate",String.class,cb.lower(field),cb.literal(marks+combining),cb.literal(foldSearch(marks)));
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("title")), pattern),
-                        cb.like(cb.lower(root.get("description")), pattern)
+                        cb.like(fold.apply(root.get("title")), pattern, '!'),
+                        cb.like(fold.apply(root.get("description")), pattern, '!'),
+                        root.get("category").get("categoryId").in(keywordCategories),
+                        root.get("providerId").in(matches)
                 ));
             }
 
             if (categoryId != null) {
-                predicates.add(cb.equal(root.get("category").get("categoryId"), categoryId));
+                predicates.add(root.get("category").get("categoryId").in(categories));
+            }
+
+            if(verifiedOnly) predicates.add(root.get("providerId").in(verified));
+            if(minRating!=null) predicates.add(cb.greaterThanOrEqualTo(root.get("avgRating"),minRating));
+            if(maxDeliveryDays!=null){
+                var packages=query.subquery(UUID.class);
+                var pack=packages.from(com.workgo.catalog.entity.Package.class);
+                packages.select(pack.get("service").get("serviceId")).where(
+                    cb.equal(pack.get("service").get("serviceId"),root.get("serviceId")),
+                    cb.equal(pack.get("packageStatus"),com.workgo.catalog.enumeration.PackageStatus.ACTIVE),
+                    cb.equal(pack.get("isDeleted"),0),cb.lessThanOrEqualTo(pack.get("deliveryDay"),maxDeliveryDays));
+                predicates.add(cb.exists(packages));
             }
 
             if (executionType != null) {

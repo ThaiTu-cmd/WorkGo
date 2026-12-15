@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import axiosClient from './axiosClient.js';
 
 // payment-service endpoints via gateway (/api/v1/payment/**).
@@ -92,6 +93,7 @@ export const paymentApi = {
   cancelPayout: (payoutId) => axiosClient.post(`/payment/wallet/payouts/${encodeURIComponent(payoutId)}/cancel`),
   getPayoutReceipt: (key) => axiosClient.get('/payment/wallet/payouts/receipt', { params: { key } }),
   getBeneficiaries: () => axiosClient.get('/payment/wallet/beneficiaries'),
+  verifyBeneficiary: (body) => axiosClient.post('/payment/wallet/beneficiaries/verify', body),
   createBeneficiary: ({ verifiedBeneficiaryId, bankCode, accountName, accountNumber, beneficiaryEvidence }) => {
     if (!verifiedBeneficiaryId || !beneficiaryEvidence?.signature) throw new Error('Verified bank evidence is required');
     return axiosClient.post('/payment/wallet/beneficiaries', {
@@ -111,39 +113,39 @@ export const MOCK_PAYMENT_ENABLED = MOCK_FLAG ? MOCK_FLAG === 'true' : process.e
 // payment-service error codes → messages the user can act on. Its 3xxx codes
 // overlap order-service's, so keep the two maps apart.
 const ERROR_MESSAGES = {
-  1005: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-  1008: 'Bạn không có quyền thanh toán đơn này.',
-  2001: 'Không tìm thấy đơn hàng cần thanh toán.',
-  2002: 'Dịch vụ đơn hàng đang bận. Vui lòng thử lại sau ít phút.',
-  3001: 'Không tìm thấy giao dịch thanh toán.',
-  3002: 'Đơn này không còn ở trạng thái chờ thanh toán.',
-  3003: 'Đơn này đã được thanh toán.',
-  3004: 'Thiếu khóa Idempotency-Key cho giao dịch.',
-  3005: 'Yêu cầu thanh toán bị trùng. Vui lòng thử lại.',
-  3007: 'Cổng thanh toán này chưa được hỗ trợ.',
-  3009: 'Khung giờ đã hết thời gian giữ chỗ. Vui lòng đặt đơn mới.',
-  3012: 'Số tiền nằm ngoài hạn mức của cổng thanh toán này. Hãy chọn cổng khác.',
-  3014: 'Phương thức thanh toán không được hỗ trợ cho giao dịch này.',
-  3015: 'Đơn hàng thanh toán trực tiếp qua Ví WorkGo, không tạo thanh toán cổng.',
-  3101: 'Chưa có thông tin ký quỹ (escrow) cho đơn này.',
-  3301: 'Cổng thanh toán tạm thời không phản hồi. Vui lòng thử lại hoặc chọn cổng khác.',
-  3402: 'Số dư khả dụng trong ví không đủ để thực hiện thanh toán.',
-  3501: 'Không tìm thấy giao dịch nạp tiền.',
-  3502: 'Số tiền nạp không hợp lệ.',
-  3503: 'Giao dịch nạp tiền bị trùng khóa Idempotency-Key.',
-  3505: 'Số tiền nạp không hợp lệ (tối thiểu 10.000 ₫, tối đa 5.000.000 ₫/ngày).',
-  3506: 'Không thể xử lý trạng thái giao dịch nạp tiền hiện tại.',
-  3701: 'Yêu cầu rút tiền không hợp lệ (tối thiểu 50.000 ₫ và đúng tài khoản đã xác minh).',
-  3702: 'Vượt hạn mức rút tiền trong ngày (tối đa 5.000.000 ₫/ngày).',
-  3703: 'Tài khoản đang có dư nợ phí cần thanh toán trước khi rút tiền.',
-  3704: 'Không tìm thấy lệnh rút tiền.',
-  3705: 'Trạng thái lệnh rút tiền không cho phép thao tác này.',
-  3706: 'Yêu cầu rút tiền bị trùng khóa Idempotency-Key.',
-  3707: 'Thiếu mã tham chiếu giao dịch chi trả từ ngân hàng.',
-  3708: 'Tài khoản đang bị giới hạn rút tiền do chế tài.',
+  get 1005(){ return clientMessage('c969472ff81'); },
+  get 1008(){ return clientMessage('cb91451e61d'); },
+  get 2001(){ return clientMessage('c0ec1a85728'); },
+  get 2002(){ return clientMessage('cc79692a1d9'); },
+  get 3001(){ return clientMessage('c08dac69bff'); },
+  get 3002(){ return clientMessage('c6c9e2971cb'); },
+  get 3003(){ return clientMessage('c217c91e3b7'); },
+  get 3004(){ return clientMessage('c07f226b83a'); },
+  get 3005(){ return clientMessage('c2ba24ce73d'); },
+  get 3007(){ return clientMessage('cdb686fb43f'); },
+  get 3009(){ return clientMessage('cbb020510f9'); },
+  get 3012(){ return clientMessage('c49e357f1a4'); },
+  get 3014(){ return clientMessage('c8394aa48c9'); },
+  get 3015(){ return clientMessage('cb32ee93d19'); },
+  get 3101(){ return clientMessage('c674997eb2f'); },
+  get 3301(){ return clientMessage('c55030c101f'); },
+  get 3402(){ return clientMessage('cfcb6b2cb7a'); },
+  get 3501(){ return clientMessage('c768d9997a0'); },
+  get 3502(){ return clientMessage('cef6564cbab'); },
+  get 3503(){ return clientMessage('c1c961427be'); },
+  get 3505(){ return clientMessage('cc42bc43aa3'); },
+  get 3506(){ return clientMessage('c4d639208ed'); },
+  get 3701(){ return clientMessage('cc6865d8735'); },
+  get 3702(){ return clientMessage('ca4d0c77709'); },
+  get 3703(){ return clientMessage('c7c7aefc5f8'); },
+  get 3704(){ return clientMessage('c6639f97610'); },
+  get 3705(){ return clientMessage('c02c3f7d847'); },
+  get 3706(){ return clientMessage('c915f8d0689'); },
+  get 3707(){ return clientMessage('ccd99ebc16b'); },
+  get 3708(){ return clientMessage('c1646806328'); },
 };
 
 export const paymentErrorMessage = (err) =>
-  ERROR_MESSAGES[err?.code] || err?.message || 'Không thực hiện được thanh toán. Vui lòng thử lại.';
+  ERROR_MESSAGES[err?.code] || err?.message || clientMessage('cb0795da006');
 
 export default paymentApi;

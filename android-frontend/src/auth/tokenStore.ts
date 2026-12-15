@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { AuthTokens } from '@/api/authApi';
@@ -11,7 +12,7 @@ async function getItem(key: string): Promise<string | null> {
 }
 async function setItem(key: string, value: string): Promise<void> {
   if (Platform.OS === 'web') {
-    if (!globalThis.sessionStorage) throw new Error('Trình duyệt không cho phép lưu phiên đăng nhập.');
+    if (!globalThis.sessionStorage) throw new Error(translate('api.storageUnavailable'));
     globalThis.sessionStorage.setItem(key, value);
   } else await SecureStore.setItemAsync(key, value);
 }

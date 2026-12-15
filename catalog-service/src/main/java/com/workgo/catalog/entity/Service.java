@@ -57,6 +57,15 @@ public class Service {
     @Column(name = "status", nullable = false)
     ServiceStatus status = ServiceStatus.DRAFT;
 
+    @Builder.Default @Column(name="moderation_hidden", nullable=false, updatable=false)
+    boolean moderationHidden=false;
+    @Column(name="moderation_reason", length=1000, updatable=false)
+    String moderationReason;
+    @Builder.Default @Column(name="moderation_version", nullable=false, updatable=false)
+    long moderationVersion=0;
+    @Builder.Default @Column(name="faq_json", columnDefinition="text")
+    String faqJson="[]";
+
     @Builder.Default
     @Column(name = "avg_rating", updatable = false)
     double avgRating = 0.0;

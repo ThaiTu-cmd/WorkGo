@@ -18,7 +18,7 @@ export async function handleAuth(request, action, fetcher = fetch) {
       || !['same-origin', 'none', null].includes(request.headers.get('Sec-Fetch-Site'))) {
     return reply(403, { message: 'Invalid auth origin or session' });
   }
-  if (!['login', 'refresh', 'logout'].includes(action)) return reply(404, {});
+  if (!['login', 'google', 'refresh', 'logout'].includes(action)) return reply(404, {});
   const name = `wg-refresh-${generation}`;
   const cookie = (request.headers.get('Cookie') || '').split(';').map(value => value.trim())
     .find(value => value.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -30,11 +30,12 @@ export async function handleAuth(request, action, fetcher = fetch) {
   if (!body || typeof body !== 'object') return reply(400, { message: 'Invalid request' });
   if (action === 'refresh' && !credential) return reply(401, { message: 'Sign in required' });
   const payload = action === 'login' ? { userName: body.userName, password: body.password }
+    : action === 'google' ? { flowId: body.flowId, ticket: body.ticket, verifier: body.verifier }
     : action === 'refresh' ? { refreshToken: credential, requestId: randomUUID() }
     : { token: typeof body.token === 'string' ? body.token : undefined, refreshToken: credential };
   try {
     const gateway = process.env.API_GATEWAY_URL || 'http://localhost:8888';
-    const upstream = await fetcher(`${gateway}/api/v1/identity/auth/${action === 'login' ? 'token' : action}`, {
+    const upstream = await fetcher(`${gateway}/api/v1/identity/auth/${action === 'login' ? 'token' : action === 'google' ? 'google/exchange' : action}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000),
     });

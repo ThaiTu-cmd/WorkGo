@@ -111,7 +111,7 @@ public class OrderService {
         if(!tokenUtils.hasRole("ROLE_CLIENT"))throw new AppException(ErrorCode.FORBIDDEN);
         if(request==null||request.getServiceId()==null||request.getPackageId()==null)throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
         var listing=catalogClient.getService(request.getServiceId());var pkg=catalogClient.getPackage(request.getPackageId());
-        if(listing==null||listing.getStatus()!=ServiceStatus.PUBLISHED||pkg==null||!request.getServiceId().equals(pkg.getServiceId())||pkg.getPackageStatus()!=PackageStatus.ACTIVE)throw new AppException(ErrorCode.SERVICE_NOT_AVAILABLE);
+        if(listing==null||listing.isModerationHidden()||listing.getStatus()!=ServiceStatus.PUBLISHED||pkg==null||!request.getServiceId().equals(pkg.getServiceId())||pkg.getPackageStatus()!=PackageStatus.ACTIVE)throw new AppException(ErrorCode.SERVICE_NOT_AVAILABLE);
         BigDecimal price=pkg.getPrice();for(var addOn:collectAddons(request.getServiceId(),request.getAddonIds()))price=price.add(addOn.getPrice());
         var policy=orderFeeService.currentPolicy();
         return rewardQuotes.preview(new OrderRewardQuoteService.Input(tokenUtils.getCurrentUserId(),listing.getProviderId(),"SERVICE",listing.getServiceId(),
@@ -156,7 +156,7 @@ public class OrderService {
 
         ServiceResponse serviceResponse = catalogClient.getService(request.getServiceId());
 
-        if(!ServiceStatus.PUBLISHED.equals(serviceResponse.getStatus())){
+        if(serviceResponse.isModerationHidden() || !ServiceStatus.PUBLISHED.equals(serviceResponse.getStatus())){
             throw new AppException(ErrorCode.SERVICE_NOT_AVAILABLE);
         }
 

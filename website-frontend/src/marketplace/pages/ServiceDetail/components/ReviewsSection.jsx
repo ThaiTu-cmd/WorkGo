@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useState } from 'react';
 import { Star, CheckCircle } from 'lucide-react';
 import styles from './ReviewsSection.module.css';
@@ -7,6 +7,8 @@ export default function ReviewsSection({
   avgRating = 5.0,
   reviewCount = 0
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [filterRating, setFilterRating] = useState('ALL');
   const filteredReviews = reviews.filter(r => {
@@ -33,7 +35,7 @@ export default function ReviewsSection({
 
         <div className={styles.distributionBlock}>
           {ratingBars.map(bar => <div key={bar.star} className={styles.barRow}>
-              <span className={styles.barLabel}>{bar.star} sao</span>
+              <span className={styles.barLabel}>{bar.star} {" "}{uiCopy('cf20f5b0dfb')}</span>
               <div className={styles.barTrack}>
                 <div className={styles.barFill} style={{
               width: `${bar.pct}%`
@@ -49,8 +51,7 @@ export default function ReviewsSection({
         <button type="button" className={`${styles.filterBtn} ${filterRating === 'ALL' ? styles.filterActive : ''}`} onClick={() => setFilterRating('ALL')}>{tr("m1548")}{reviews.length})
         </button>
         <button type="button" className={`${styles.filterBtn} ${filterRating === '5' ? styles.filterActive : ''}`} onClick={() => setFilterRating('5')}>
-          5 sao
-        </button>
+          {uiCopy('c7e001ab380')}</button>
       </div>
 
       {/* Reviews List */}

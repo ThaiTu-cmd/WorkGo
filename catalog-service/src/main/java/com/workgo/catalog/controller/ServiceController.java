@@ -26,6 +26,7 @@ import java.util.UUID;
 public class ServiceController {
 
     ServiceService serviceService;
+    com.workgo.catalog.service.CatalogExtrasService extras;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('PROVIDER')")
@@ -46,7 +47,7 @@ public class ServiceController {
         return ApiResponse.<ServiceResponse>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(serviceService.getService(serviceId))
+                .result(extras.visible(serviceId))
                 .build();
     }
 
@@ -72,13 +73,16 @@ public class ServiceController {
             @RequestParam(value = "minPrice", required = false)BigDecimal minPrice,
             @RequestParam(value = "maxPrice", required = false) BigDecimal maxPrice,
             @RequestParam(value = "sort", required = false) String sort,
+            @RequestParam(value = "minRating", required = false) Double minRating,
+            @RequestParam(value = "maxDeliveryDays", required = false) Integer maxDeliveryDays,
+            @RequestParam(value = "verifiedOnly", defaultValue = "false") boolean verifiedOnly,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size
             ){
         return ApiResponse.<PageResponse<ServiceResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(serviceService.getServices(keyword, categoryId, providerId, executionType, minPrice, maxPrice, sort, page, size))
+                .result(serviceService.getServices(keyword, categoryId, providerId, executionType, minPrice, maxPrice, sort, minRating, maxDeliveryDays, verifiedOnly, page, size))
                 .build();
     }
 

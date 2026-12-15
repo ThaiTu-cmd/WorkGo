@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useState } from 'react';
 import { Link2, Paperclip, PackageCheck, RefreshCw } from 'lucide-react';
 import { orderApi } from '../../../api/orderApi';
@@ -26,6 +26,8 @@ export default function DigitalDeliveryPanel({
   orderId,
   role
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const t = useTranslations('orderWorkspace');
   const [downloading, setDownloading] = useState(null);
@@ -72,7 +74,7 @@ export default function DigitalDeliveryPanel({
       {deliveries.map(d => <article key={d.deliveryPackageId} className={styles.version}>
           <div className={styles.versionHead}>
             <span>
-              <strong>Lần {d.versionNo}</strong> · {formatDateTime(d.deliveredAt)}
+              <strong>{uiCopy('c92881b9524')}{" "}{d.versionNo}</strong> · {formatDateTime(d.deliveredAt)}
             </span>
             <span className={`${styles.chip} ${styles[`chip_${d.status}`] || ''}`}>
               {PACKAGE_STATUS[d.status] ? tr(PACKAGE_STATUS[d.status]) : d.status}

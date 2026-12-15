@@ -51,6 +51,10 @@ public class User {
 
     @Column(name = "email")
     String email;
+    @Column(name = "email_verified_at")
+    Instant emailVerifiedAt;
+    @Column(name="google_subject",length=255)
+    String googleSubject;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status")

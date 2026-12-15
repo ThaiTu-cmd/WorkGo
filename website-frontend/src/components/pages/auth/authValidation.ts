@@ -11,17 +11,17 @@ export function sanitizeText(s: unknown): string {
 export const emailSchema = z
   .string()
   .transform((v) => stripHtml(v).trim())
-  .pipe(z.string().email("Email chưa đúng định dạng."));
+  .pipe(z.string().email("emailInvalid"));
 
 export const passwordSchema = z
   .string()
-  .transform((v) => stripHtml(v))
-  .pipe(z.string().min(6, "Mật khẩu tối thiểu 6 ký tự."));
+  .min(8, "passwordMin")
+  .refine(value => new TextEncoder().encode(value).length <= 72, "passwordMax");
 
 export const nameSchema = z
   .string()
   .transform((v) => sanitizeText(v))
-  .pipe(z.string().min(2, "Vui lòng nhập tên từ 2 ký tự."));
+  .pipe(z.string().min(2, "nameMin"));
 
 export const userNameSchema = z
   .string()
@@ -29,21 +29,22 @@ export const userNameSchema = z
   .pipe(
     z
       .string()
-      .min(3, "Tên đăng nhập tối thiểu 3 ký tự.")
-      .regex(/^[A-Za-z0-9._-]+$/, "Tên đăng nhập chỉ gồm chữ, số, dấu . _ -")
+      .min(3, "usernameMin")
+      .max(50, "usernameMax")
+      .regex(/^[A-Za-z0-9._-]+$/, "usernameFormat")
   );
 
 export const loginIdentifierSchema = z
   .string()
   .transform((v) => stripHtml(v).trim())
   .pipe(
-    z.string().min(3, "Tên đăng nhập hoặc Email tối thiểu 3 ký tự.")
+    z.string().min(1, "identifierRequired")
   );
 
 export const phoneSchema = z
   .string()
   .transform((v) => stripHtml(v).replace(/\s+/g, ""))
-  .pipe(z.string().regex(/^0\d{9}$/, "Số điện thoại gồm 10 số, bắt đầu bằng 0."));
+  .pipe(z.string().regex(/^0\d{9}$/, "phoneInvalid"));
 
 export const registerSchema = z
   .object({
@@ -54,34 +55,34 @@ export const registerSchema = z
     password: passwordSchema,
     confirmPassword: z
       .string()
-      .transform((v) => stripHtml(v))
-      .pipe(z.string().min(1, "Vui lòng xác nhận lại mật khẩu.")),
+      .min(1, "confirmRequired"),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp.",
+    message: "confirmMismatch",
     path: ["confirmPassword"],
   });
 
 /** Validates that confirmation password is present and matches password. */
 export function validateConfirmPassword(password: string, confirmPassword: string): string | undefined {
-  const pw = stripHtml(password);
-  const cpw = stripHtml(confirmPassword);
-  if (!cpw) return "Vui lòng xác nhận lại mật khẩu.";
-  if (pw !== cpw) return "Mật khẩu xác nhận không khớp.";
+  const pw = password;
+  const cpw = confirmPassword;
+  if (!cpw) return "confirmRequired";
+  if (pw !== cpw) return "confirmMismatch";
   return undefined;
 }
 
 /** Validates password length and confirmation match for registration flows. */
 export function validateRegisterPasswords(password: string, confirmPassword: string): string | undefined {
-  const pw = stripHtml(password);
-  if (pw.length < 6) return "Mật khẩu tối thiểu 6 ký tự.";
+  const pw = password;
+  if (pw.length < 8) return "passwordMin";
+  if (new TextEncoder().encode(pw).length>72) return "passwordMax";
   return validateConfirmPassword(pw, confirmPassword);
 }
 
 // identity-service authenticates by userName or email (POST /auth/token).
 export const loginSchema = z.object({
   userName: loginIdentifierSchema,
-  password: passwordSchema,
+  password: z.string().min(1,"passwordRequired"),
 });
 
 export type RegisterInput = z.input<typeof registerSchema>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import { usePathname, useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
 
@@ -12,6 +13,8 @@ export default function LanguageSwitcher({
   className = "",
   variant = "pill",
 }: LanguageSwitcherProps) {
+  const uiCopy = useUiCopy('ui');
+
   const router = useRouter();
   const pathname = usePathname();
   const currentLocale: "vi" | "en" = pathname.startsWith("/en") ? "en" : "vi";
@@ -42,7 +45,7 @@ export default function LanguageSwitcher({
   };
 
   const languageLabel = currentLocale === "en" ? "English" : "Tiếng Việt";
-  const switchLabel = `Ngôn ngữ: ${languageLabel}. Nhấn để đổi.`;
+  const switchLabel = uiCopy('ca7fb3c6b08', { p0: (languageLabel) });
 
   if (variant === "footer") {
     return (
@@ -56,7 +59,7 @@ export default function LanguageSwitcher({
           borderColor: "var(--border-default)",
         }}
         aria-label={switchLabel}
-        title="Chuyển đổi ngôn ngữ / Switch language"
+        title={uiCopy('c52f275bf7a')}
       >
         <Globe size={15} style={{ color: "var(--primary-text)" }} className="shrink-0" aria-hidden="true" />
         <span>{currentLocale === "en" ? "English (EN)" : "Tiếng Việt (VI)"}</span>
@@ -76,7 +79,7 @@ export default function LanguageSwitcher({
           borderColor: "var(--border-default)",
         }}
         aria-label={switchLabel}
-        title="Chuyển đổi ngôn ngữ / Switch language"
+        title={uiCopy('c52f275bf7a')}
       >
         <Globe size={16} style={{ color: "var(--primary-text)" }} aria-hidden="true" />
         <span className="text-sm font-medium">{languageLabel}</span>
@@ -92,7 +95,7 @@ export default function LanguageSwitcher({
         borderColor: "var(--border-default)",
       }}
       role="group"
-      aria-label="Language selection"
+      aria-label={uiCopy('cc13abeaa53')}
     >
       <button
         type="button"
@@ -104,10 +107,9 @@ export default function LanguageSwitcher({
             : { color: "var(--text-secondary)", background: "transparent" }
         }
         aria-pressed={currentLocale === "vi"}
-        aria-label="Tiếng Việt"
+        aria-label={uiCopy('c690829f87a')}
       >
-        VI
-      </button>
+        {uiCopy('cdc7b94e12c')}</button>
       <button
         type="button"
         onClick={() => handleSwitchLanguage("en")}
@@ -118,10 +120,9 @@ export default function LanguageSwitcher({
             : { color: "var(--text-secondary)", background: "transparent" }
         }
         aria-pressed={currentLocale === "en"}
-        aria-label="English"
+        aria-label={uiCopy('cba118bf7fc')}
       >
-        EN
-      </button>
+        {uiCopy('c69374b09b1')}</button>
     </div>
   );
 }

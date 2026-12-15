@@ -8,9 +8,11 @@ import { qk } from '@/api/queryKeys';
 import type { OrderReviewStatusDto } from '@/api/types';
 import { errorMessage } from '@/api/errors';
 import { Badge, Button, Card, font, makeStyles, spacing, TextField, useColors } from '@/ui';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 
 export function OrderReviewCard({ orderId, serviceId }: { orderId: string; serviceId?: string }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -107,7 +109,7 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
         label={t('reviews.nhan_xet_cua_ban')}
         value={comment}
         onChangeText={setComment}
-        placeholder="Chia sẻ trải nghiệm của bạn về dịch vụ..."
+        placeholder={uiCopy('ui.c30d5ee3722')}
         multiline
         numberOfLines={3}
       />

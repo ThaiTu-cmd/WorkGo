@@ -37,6 +37,9 @@ public class ServiceResponse {
     String currency;
 
     ServiceStatus status;
+    boolean moderationHidden;
+    String moderationReason;
+    long moderationVersion;
 
     double avgRating;
 

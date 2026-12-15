@@ -10,7 +10,7 @@ import { providerApi, type PortfolioBody, type PortfolioItemDto } from '@/api/pr
 import type { ProviderProfileDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { useT } from '@/i18n';
+import { useT , useT as useUiCopy } from '@/i18n';
 import { pickImage } from '@/lib/image';
 import { resolveMediaUrl } from '@/lib/env';
 import { Button, Card, ErrorState, Screen, SkeletonList, TextField } from '@/ui';
@@ -43,6 +43,8 @@ export function ProviderEditProfileScreen() {
 }
 
 function Editor({ profile }: { profile: ProviderProfileDto }) {
+  const uiCopy = useUiCopy();
+
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -170,7 +172,7 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
       <TextField label={t('providerEdit.portfolioTitle')} value={portfolioTitle} onChangeText={setPortfolioTitle} />
       <TextField label={t('providerEdit.portfolioDescription')} value={portfolioDescription} onChangeText={setPortfolioDescription} multiline />
       <TextField label={t('providerEdit.projectUrl')} value={projectUrl} autoCapitalize="none" onChangeText={setProjectUrl} />
-      <TextField label={t('providerEdit.completedDate')} value={completedDate} placeholder="YYYY-MM-DD" onChangeText={setCompletedDate} />
+      <TextField label={t('providerEdit.completedDate')} value={completedDate} placeholder={uiCopy('ui.c6c48580bf8')} onChangeText={setCompletedDate} />
       <Button title={portfolioStatus === 'PUBLISHED' ? t('providerEdit.published') : t('providerEdit.draft')}
         variant="secondary" onPress={() => setPortfolioStatus((old) => old === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED')} />
       <Button title={t('providerEdit.portfolioImage')} variant="secondary" disabled={busy} onPress={() => void choose('portfolio')} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { adminApi } from "@/components/shell/backend";
@@ -41,6 +42,10 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, "");
 
 export default function AdminCategoriesPage() {
+  const t = useUiCopy('adminOperations');
+
+  const uiCopy = useUiCopy('ui');
+
   const list = useAdminList<Category>((page) => adminApi.listCategories({ page, size: 20 }), "categories");
   const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -97,16 +102,16 @@ export default function AdminCategoriesPage() {
     try {
       if (editing) {
         await adminApi.updateCategory(editing.categoryId, body);
-        setNotice({ tone: "success", text: `Đã cập nhật danh mục "${body.name}".` });
+        setNotice({ tone: "success", text: uiCopy('ca15793f79c', { p0: (body.name) }) });
       } else {
         await adminApi.createCategory(body);
-        setNotice({ tone: "success", text: `Đã tạo danh mục "${body.name}".` });
+        setNotice({ tone: "success", text: uiCopy('c056e10473e', { p0: (body.name) }) });
       }
       startCreate();
       refresh();
     } catch (err) {
       // Shown inside the form: the page-level notice is off-screen below the table.
-      setFormError(errorMessage(err));
+      setFormError(errorMessage(err, t));
     } finally {
       setSaving(false);
     }
@@ -117,11 +122,11 @@ export default function AdminCategoriesPage() {
     setBusy(true);
     try {
       await adminApi.deleteCategory(deleting.categoryId);
-      setNotice({ tone: "success", text: `Đã xoá danh mục "${deleting.name}".` });
+      setNotice({ tone: "success", text: uiCopy('cce0eeb4764', { p0: (deleting.name) }) });
       if (editing?.categoryId === deleting.categoryId) startCreate();
       refresh();
     } catch (err) {
-      setNotice({ tone: "error", text: errorMessage(err) });
+      setNotice({ tone: "error", text: errorMessage(err, t) });
     } finally {
       setBusy(false);
       setDeleting(null);
@@ -133,14 +138,12 @@ export default function AdminCategoriesPage() {
 
   return (
     <>
-      <PageHeader title="Danh mục" sub="Quản lý cây danh mục dịch vụ.">
+      <PageHeader title={uiCopy('c47c0553c25')} sub={uiCopy('ce2f9c1d86b')}>
         <div className={styles.actions}>
           <button type="button" className={styles.btn} onClick={refresh}>
-            <RefreshCw size={14} /> Tải lại
-          </button>
+            <RefreshCw size={14} /> {" "}{uiCopy('c46140fa817')}</button>
           <button type="button" className={cx(styles.btn, styles.btnPrimary)} onClick={startCreate}>
-            <Plus size={14} /> Thêm danh mục
-          </button>
+            <Plus size={14} /> {" "}{uiCopy('cc378a9efe2')}</button>
         </div>
       </PageHeader>
 
@@ -155,11 +158,11 @@ export default function AdminCategoriesPage() {
                 <table className={styles.table}>
                   <thead>
                     <tr>
-                      <th>Tên</th>
-                      <th>Danh mục cha</th>
-                      <th>Con</th>
-                      <th>Tạo lúc</th>
-                      <th>Thao tác</th>
+                      <th>{uiCopy('cc8b172595a')}</th>
+                      <th>{uiCopy('c2815cce06c')}</th>
+                      <th>{uiCopy('c3b6f52aa79')}</th>
+                      <th>{uiCopy('cb1415fd531')}</th>
+                      <th>{uiCopy('cfc29e7e6df')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -178,7 +181,7 @@ export default function AdminCategoriesPage() {
                               type="button"
                               className={styles.btn}
                               onClick={() => startEdit(c)}
-                              aria-label={`Sửa ${c.name}`}
+                              aria-label={uiCopy('cd271cc04e0', { p0: (c.name) })}
                             >
                               <Pencil size={14} />
                             </button>
@@ -186,7 +189,7 @@ export default function AdminCategoriesPage() {
                               type="button"
                               className={cx(styles.btn, styles.btnDanger)}
                               onClick={() => setDeleting(c)}
-                              aria-label={`Xoá ${c.name}`}
+                              aria-label={uiCopy('cba4492fe10', { p0: (c.name) })}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -208,10 +211,9 @@ export default function AdminCategoriesPage() {
         </div>
 
         <form className={cx(styles.card, styles.cardPad, styles.form)} onSubmit={submit}>
-          <h2 className={styles.dialogTitle}>{editing ? `Sửa "${editing.name}"` : "Thêm danh mục"}</h2>
+          <h2 className={styles.dialogTitle}>{editing ? uiCopy('c5f5d34190d', { p0: (editing.name) }) : uiCopy('cc378a9efe2')}</h2>
           <label className={styles.field}>
-            Tên
-            <input
+            {uiCopy('cc8b172595a')}<input
               value={form.name}
               onChange={(e) => {
                 const name = e.target.value;
@@ -221,8 +223,7 @@ export default function AdminCategoriesPage() {
             />
           </label>
           <label className={styles.field}>
-            Slug
-            <input
+            {uiCopy('cd15387ecc6')}<input
               value={form.slug}
               onChange={(e) => {
                 setSlugTouched(true);
@@ -232,17 +233,15 @@ export default function AdminCategoriesPage() {
             />
           </label>
           <label className={styles.field}>
-            Mô tả
-            <textarea
+            {uiCopy('c9eca256d0e')}<textarea
               rows={3}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             />
           </label>
           <label className={styles.field}>
-            Danh mục cha
-            <select value={form.parent} onChange={(e) => setForm((f) => ({ ...f, parent: e.target.value }))}>
-              <option value="">— Không có (danh mục gốc) —</option>
+            {uiCopy('c2815cce06c')}<select value={form.parent} onChange={(e) => setForm((f) => ({ ...f, parent: e.target.value }))}>
+              <option value="">{uiCopy('c6a058538cf')}</option>
               {parentOptions.map((c) => (
                 <option key={c.categoryId} value={c.categoryId}>
                   {c.name}
@@ -254,12 +253,11 @@ export default function AdminCategoriesPage() {
           <div className={styles.actions}>
             <button type="submit" className={cx(styles.btn, styles.btnPrimary)} disabled={saving}>
               {saving && <Loader2 size={14} className={styles.spin} />}
-              {editing ? "Lưu thay đổi" : "Tạo danh mục"}
+              {editing ? uiCopy('c48ee3bfe58') : uiCopy('c098ccec085')}
             </button>
             {editing && (
               <button type="button" className={styles.btn} onClick={startCreate} disabled={saving}>
-                Huỷ sửa
-              </button>
+                {uiCopy('c359ae68cdf')}</button>
             )}
           </div>
         </form>
@@ -267,9 +265,9 @@ export default function AdminCategoriesPage() {
 
       {deleting && (
         <ConfirmDialog
-          title={`Xoá danh mục "${deleting.name}"?`}
-          body="Danh mục sẽ bị ẩn khỏi hệ thống. Các dịch vụ đang dùng danh mục này có thể bị ảnh hưởng."
-          confirmLabel="Xoá"
+          title={uiCopy('c9deb8baffc', { p0: (deleting.name) })}
+          body={uiCopy('c1a9809b5b3')}
+          confirmLabel={uiCopy('c777195abf3')}
           danger
           busy={busy}
           onConfirm={confirmDelete}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import type { ReactNode } from "react";
 import styles from "./AuthSplitShell.module.css";
 
@@ -12,6 +12,8 @@ type Props = {
 };
 
 export default function AuthSplitShell({ mode, onSwitch, variant, children }: Props) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const isRegister = mode === "register";
 
@@ -20,7 +22,7 @@ export default function AuthSplitShell({ mode, onSwitch, variant, children }: Pr
       <div className={styles.formPane}>{children}</div>
       <aside className={styles.brandPane} aria-label="WorkGo">
         <div className={styles.brandTop} aria-hidden="true">
-          <span>Work</span><strong>Go</strong>
+          <span>{uiCopy('c104ab9213e')}</span><strong>{uiCopy('c6cc8519b91')}</strong>
         </div>
         <div className={styles.brandContent}>
           <div className={styles.brandCopy} key={mode}>

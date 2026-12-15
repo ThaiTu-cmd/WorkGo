@@ -1,3 +1,4 @@
+import { clientMessage } from '../i18n/clientMessages.js';
 import { Client } from '@stomp/stompjs';
 import axiosClient, { getAccessToken } from './axiosClient.js';
 import { decodeToken } from '../utils/jwt.js';
@@ -48,26 +49,26 @@ const EMPTY = Object.freeze({
 
 // communication-service error codes → messages the user can act on.
 const ERROR_MESSAGES = {
-  1008: 'Dữ liệu tin nhắn không hợp lệ.',
-  4001: 'Không tìm thấy cuộc trò chuyện.',
-  4002: 'Bạn không thuộc cuộc trò chuyện này.',
-  4003: 'Cuộc trò chuyện đã đóng, không gửi thêm được tin nhắn.',
-  4004: 'Bạn không thể nhắn tin cho chính mình.',
-  4005: 'Không mở được cuộc trò chuyện cho nội dung này.',
-  4006: 'Không tìm thấy tin nhắn.',
-  4007: 'Tin nhắn không được để trống.',
-  4008: 'Tệp đính kèm không hợp lệ hoặc quá lớn.',
-  4011: 'Tin nhắn này đã được gửi với nội dung khác.',
-  4012: 'Bạn gửi tin nhắn quá nhanh, vui lòng chờ một chút rồi thử lại.',
+  get 1008(){ return clientMessage('c148efdd254'); },
+  get 4001(){ return clientMessage('c5905193bca'); },
+  get 4002(){ return clientMessage('c754c3dbdd0'); },
+  get 4003(){ return clientMessage('c8f7c08dc12'); },
+  get 4004(){ return clientMessage('cbefabab87f'); },
+  get 4005(){ return clientMessage('ccfa1a1aa54'); },
+  get 4006(){ return clientMessage('cfa1ef99f82'); },
+  get 4007(){ return clientMessage('c94fc97d821'); },
+  get 4008(){ return clientMessage('cf98431172f'); },
+  get 4011(){ return clientMessage('c2238d49cfc'); },
+  get 4012(){ return clientMessage('c1f7ccdd2d5'); },
 };
-const NO_PARTICIPANT = 'Không xác định được người nhận tin nhắn.';
-const SERVICE_UNAVAILABLE = 'Máy chủ tin nhắn đang tạm thời không sẵn sàng. Vui lòng thử lại sau.';
+const NO_PARTICIPANT = () => clientMessage('c78de33de3f');
+const SERVICE_UNAVAILABLE = () => clientMessage('c965eb5f7d7');
 
 export const messageErrorMessage = (err) =>
   ERROR_MESSAGES[err?.code] ||
-  (err?.status === 503 ? SERVICE_UNAVAILABLE : '') ||
+  (err?.status === 503 ? SERVICE_UNAVAILABLE() : '') ||
   err?.message ||
-  'Không thực hiện được thao tác. Vui lòng thử lại.';
+  clientMessage('c1adf154292');
 
 // ---------------------------------------------------------------- store
 
@@ -468,14 +469,14 @@ export const messageApi = {
       const res = await axiosClient.get(`/identity/providers/${target.providerId}`);
       userId = res?.result?.userId ? String(res.result.userId) : null;
     }
-    if (!me || !userId) throw new Error(NO_PARTICIPANT);
+    if (!me || !userId) throw new Error(NO_PARTICIPANT());
     const kind = target.context?.id && ['service', 'order', 'job'].includes(target.context.type)
       ? target.context.type.toUpperCase() : 'GENERAL';
     const body = kind === 'GENERAL' ? { participantId: userId, contextType: kind }
       : { participantId: userId, contextType: kind, contextId: target.context.id };
     const res = await axiosClient.post(`${BASE}/conversations`, body);
     const dto = res?.result;
-    if (!dto?.id) throw new Error(NO_PARTICIPANT);
+    if (!dto?.id) throw new Error(NO_PARTICIPANT());
     rememberPeer(me, userId, target.participantName, target.participantRole);
     rememberContext(me, String(dto.id), target.context);
     if (me === state.userId) {

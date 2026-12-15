@@ -56,7 +56,7 @@ test('account menu keeps every destination but hides the less-used group behind 
   const src = read(ACCOUNT);
   const groupsSrc = src.slice(src.indexOf('export const buildAccountGroups'), src.indexOf('// Admin area'));
   const keys = [...groupsSrc.matchAll(/key: '([^']+)'/g)].map((match) => match[1]);
-  assert.equal(keys.length, 17, 'prior destinations plus provider availability remain reachable');
+  for (const key of ['profile-settings', 'orders', 'messages', 'address-book', 'wallet', 'my-services', 'availability', 'booking-slots', 'verification-center', 'job-list', 'job-post', 'proposal-review', 'dispute-center', 'provider-onboarding', 'provider-profile', 'payment-gateway', 'payout-settings', 'saved-services']) assert.ok(keys.includes(key), `${key} remains reachable`);
   assert.equal(new Set(keys).size, keys.length, 'no destination is duplicated');
   assert.match(groupsSrc, /optional: true/, 'only the extra group is optional');
   assert.match(src, /showAll/, 'one toggle reveals the extra group');

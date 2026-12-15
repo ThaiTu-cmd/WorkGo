@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Clock, CreditCard, Loader2, Lock, RotateCcw, ShieldCheck } from 'lucide-react';
 import styles from './CheckoutPage.module.css';
@@ -35,6 +35,8 @@ export default function CheckoutPage({
   onOpenAddressBook,
   onOpenPayment
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const walletTr = useTranslations("orderWallet");
   const [paymentMethod, setPaymentMethod] = useState('WALLET');
@@ -150,7 +152,7 @@ export default function CheckoutPage({
   return <div className={styles.pageContainer}>
       <div className={styles.contentWrapper}>
         {/* Breadcrumb */}
-        <nav className={styles.breadcrumbNav} aria-label="Breadcrumb">
+        <nav className={styles.breadcrumbNav} aria-label={uiCopy('c2bd873d6c7')}>
           <button type="button" className={styles.backBtn} onClick={onGoBack} disabled={creating}>
             <ArrowLeft size={16} />{tr("m467")}</button>
           <span className={styles.sep}>/</span>
@@ -213,13 +215,13 @@ export default function CheckoutPage({
                     </div>
                     <ul className={styles.packageMeta}>
                       <li>
-                        <Clock size={15} /> Giao trong <strong>{pkg.deliveryDays}{tr("m1465")}</strong>
+                        <Clock size={15} /> {" "}{uiCopy('cdcd81e7a8d')}{" "}<strong>{pkg.deliveryDays}{tr("m1465")}</strong>
                       </li>
                       <li>
                         <RotateCcw size={15} />{tr("m483")}<strong>{pkg.revisionLimit}</strong>
                       </li>
                       {service.executionType === 'DIGITAL' && <li>
-                          <ShieldCheck size={15} />{tr("m484")}<strong>72 giờ</strong>{tr("m485")}</li>}
+                          <ShieldCheck size={15} />{tr("m484")}<strong>{uiCopy('c69deaf2d1c')}</strong>{tr("m485")}</li>}
                     </ul>
                   </div>
                   <h4 className={styles.subTitle}>{tr("m486")}</h4>
@@ -237,9 +239,9 @@ export default function CheckoutPage({
               </div>
 
               {/* ===== Right column: Order Snapshot ===== */}
-              <aside className={styles.snapshot} aria-label="Order Snapshot">
+              <aside className={styles.snapshot} aria-label={uiCopy('ce3023feb29')}>
                 <div className={styles.cardHead}>
-                  <h2 className={styles.cardTitle}>Order Snapshot</h2>
+                  <h2 className={styles.cardTitle}>{uiCopy('ce3023feb29')}</h2>
                   <span className={styles.lockNote}>
                     <Lock size={13} />{tr("m491")}</span>
                 </div>
@@ -285,8 +287,8 @@ export default function CheckoutPage({
                 {orderable && !bookingReady && <p className={styles.notOrderable}>{tr("m500")}</p>}
 
                 <div role="status">
-                  {rewardQuote?<p>Thưởng dự kiến: {rewardQuote.points} điểm · Giá nguồn: {rewardQuote.input?.price} {rewardQuote.input?.currency} · Còn cap cặp: {rewardQuote.remainingPairCap}, Provider: {rewardQuote.remainingProviderCap}. Chỉ ghi thưởng khi đủ điều kiện hoàn tất; model {rewardQuote.modelVersion}.</p>:<p>{quoteError||'Đang lấy quote thưởng từ server…'}</p>}
-                  <button type="button" disabled={creating} onClick={()=>setQuoteReload(n=>n+1)}>Làm mới quote</button>
+                  {rewardQuote?<p>{uiCopy('cb0a22e23bb')}{" "}{rewardQuote.points} {" "}{uiCopy('c41ad789f7e')}{" "}{rewardQuote.input?.price} {rewardQuote.input?.currency} {" "}{uiCopy('c9f071d912c')}{" "}{rewardQuote.remainingPairCap}{uiCopy('c6d197ce4f9')}{" "}{rewardQuote.remainingProviderCap}{uiCopy('cbf0f3b1c08')}{" "}{rewardQuote.modelVersion}.</p>:<p>{quoteError||uiCopy('caad72e269c')}</p>}
+                  <button type="button" disabled={creating} onClick={()=>setQuoteReload(n=>n+1)}>{uiCopy('cd4a9b96fba')}</button>
                 </div>
                 <button type="button" className={styles.btnPay} disabled={!agreed || creating || !orderable || !bookingReady || (!rewardQuote&&!attempt.current)} onClick={handlePay}>{walletTr(method === 'CASH' ? 'bookCash' : 'continueWallet')}
                 </button>

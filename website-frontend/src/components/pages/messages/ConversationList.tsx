@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { ME } from "../../shell/backend";
@@ -24,6 +24,9 @@ export default function ConversationList({
   hasMore,
   onLoadMore,
 }: Props) {
+  const messageTr=useTranslations("chatFormat");
+  const messageLocale=useLocale();
+
   const tr = useTranslations("misc");
   const chatTr = useTranslations("communication");
   const [query, setQuery] = useState("");
@@ -63,11 +66,11 @@ export default function ConversationList({
                     <span className={styles.convTop}>
                       <strong className={styles.convName}>{c.participantName}</strong>
                       {time && <time className={styles.convTime} dateTime={time}>
-                          {formatListTime(time)}
+                          {formatListTime(time,messageTr,messageLocale)}
                         </time>}
                     </span>
                     {(c.participantRole || c.context) && <span className={styles.convRole}>
-                        {c.participantRole ? ROLE_LABEL[c.participantRole] : ""}
+                        {c.participantRole ? messageTr(ROLE_LABEL[c.participantRole]) : ""}
                         {c.context ? `${c.participantRole ? " · " : ""}${c.context.title}` : ""}
                       </span>}
                     <span className={styles.convBottom}>

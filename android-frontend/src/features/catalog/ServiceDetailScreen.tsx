@@ -11,6 +11,7 @@ import { Avatar, Badge, Button, Card, ErrorState, font, makeStyles, Screen, Skel
 
 import { useServiceDetail } from './hooks';
 import { PackagePicker } from './PackagePicker';
+import { SaveServiceButton } from './CatalogExtras';
 import { EXECUTION_LABEL } from './ServiceCardView';
 import { ServiceReviewsSection } from '@/features/reviews/ServiceReviewsSection';
 import { ReportTargetCard } from '@/features/trust/ReportTargetCard';
@@ -70,6 +71,7 @@ export function ServiceDetailScreen() {
           <Text style={styles.muted}>{service.categoryName}</Text>
         </View>
         <Text style={styles.title}>{service.title}</Text>
+        <SaveServiceButton id={service.serviceId} />
         <Text style={styles.price}>{t('serviceDetailScreen.tu', { p0: formatVnd(service.basePrice) })}</Text>
         {service.avgRating !== null ? (
           <Text style={styles.muted}>{t('serviceDetailScreen.danh_gia_don', { p0: service.avgRating.toFixed(1), p1: service.reviewCount, p2: service.orderCount })}</Text>
@@ -133,6 +135,7 @@ export function ServiceDetailScreen() {
         ) : null}
 
         <ServiceReviewsSection serviceId={service.serviceId} />
+        {service.faqs?.length ? <Card><Text style={styles.section}>{t('catalogExtras.faqs')}</Text>{service.faqs.map((row, i) => <View key={i}><Text style={styles.providerName}>{row.question}</Text><Text style={styles.text}>{row.answer}</Text></View>)}</Card> : null}
         <ReportTargetCard targetType="SERVICE" targetId={service.serviceId} />
 
         <Button title={t('serviceDetailScreen.dat_dich_vu')} onPress={order} disabled={!service.packages.length} />

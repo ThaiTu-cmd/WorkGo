@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.*;
 public class ProposalController {
     private final ProposalService service;
 
+    @GetMapping("/proposals/{id}")
+    public ApiResponse<ProposalDto> get(@PathVariable UUID id) {
+        return ApiResponse.<ProposalDto>builder().result(service.get(id)).build();
+    }
+
     @PostMapping("/applications/{id}/proposal") @PreAuthorize("hasAuthority('ROLE_PROVIDER')")
     public ApiResponse<ProposalDto> submit(@PathVariable UUID id, @Valid @RequestBody ProposalSubmitReq req) {
         return ApiResponse.<ProposalDto>builder().result(service.submit(id, req)).build();

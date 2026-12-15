@@ -1,9 +1,12 @@
 "use client";
 
+import { useTranslations as useUiCopy } from 'next-intl';
 import React, { useEffect, useState } from "react";
 import { ChevronUp } from "lucide-react";
 
 export default function ScrollEnhancements() {
+  const uiCopy = useUiCopy('ui');
+
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -99,7 +102,7 @@ export default function ScrollEnhancements() {
         aria-valuenow={Math.round(scrollProgress)}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Tiến trình cuộn trang"
+        aria-label={uiCopy('c9c55e521ba')}
       />
 
       {/* Floating Back to Top Button */}
@@ -107,8 +110,8 @@ export default function ScrollEnhancements() {
         type="button"
         className={`back-to-top-fab ${showBackToTop ? "is-visible" : ""}`}
         onClick={handleScrollToTop}
-        aria-label="Cuộn lên đầu trang"
-        title="Cuộn lên đầu trang"
+        aria-label={uiCopy('c8c9a4ddd3c')}
+        title={uiCopy('c8c9a4ddd3c')}
       >
         <ChevronUp size={22} />
       </button>

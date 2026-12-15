@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from 'next-intl';
 import { Eye, EyeOff } from "lucide-react";
 import styles from "./PasswordInput.module.css";
 
@@ -17,14 +18,15 @@ export default function PasswordInput({
   invalid,
   leftIcon,
   inputClassName,
-  showLabel = "Hiện mật khẩu",
-  hideLabel = "Ẩn mật khẩu",
+  showLabel,
+  hideLabel,
   className,
   disabled,
   "aria-invalid": ariaInvalid,
   ...rest
 }: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
+  const t=useTranslations('authUi');
 
   const inputClasses = [
     styles.input,
@@ -34,7 +36,7 @@ export default function PasswordInput({
     .filter(Boolean)
     .join(" ");
 
-  const toggleLabel = visible ? hideLabel : showLabel;
+  const toggleLabel = visible ? hideLabel ?? t('hidePassword') : showLabel ?? t('showPassword');
 
   return (
     <div className={className ? `${styles.wrap} ${className}` : styles.wrap}>

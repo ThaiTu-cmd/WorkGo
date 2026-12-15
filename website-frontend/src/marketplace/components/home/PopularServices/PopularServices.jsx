@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useMemo, useState } from "react";
 import { useServiceList } from "../../../hooks/useServiceList";
 import ServiceCard from "../../common/ServiceCard/ServiceCard";
@@ -8,6 +8,8 @@ const POPULAR_LIMIT = 8;
 export default function PopularServices({
   onSelectService
 }) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const [activeTab, setActiveTab] = useState("ALL");
   const [startIndex, setStartIndex] = useState(0);
@@ -61,10 +63,10 @@ export default function PopularServices({
 
           {/* Carousel Arrows */}
           <div className={styles.arrowControls}>
-            <button type="button" className={styles.arrowBtn} onClick={handlePrev} disabled={startIndex === 0} aria-label="Previous services">
+            <button type="button" className={styles.arrowBtn} onClick={handlePrev} disabled={startIndex === 0} aria-label={uiCopy('cf61127fbbf')}>
               <ChevronLeft size={20} />
             </button>
-            <button type="button" className={styles.arrowBtn} onClick={handleNext} disabled={startIndex >= maxStart} aria-label="Next services">
+            <button type="button" className={styles.arrowBtn} onClick={handleNext} disabled={startIndex >= maxStart} aria-label={uiCopy('c6d92a6b84b')}>
               <ChevronRight size={20} />
             </button>
           </div>

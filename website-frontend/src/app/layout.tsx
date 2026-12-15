@@ -22,10 +22,7 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "WorkGo - Nền tảng kết nối việc làm và dịch vụ uy tín",
-  description: "WorkGo kết nối khách hàng và đối tác dịch vụ chuyên nghiệp, an toàn, minh bạch.",
-};
+export const metadata: Metadata = { title: "WorkGo" };
 
 export default function RootLayout({
   children,
@@ -39,7 +36,7 @@ export default function RootLayout({
           id="workgo-theme"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem('workgo_theme');var t=(s==='light'||s==='dark')?s:(typeof matchMedia!=='undefined'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(t);r.setAttribute('data-theme',t);r.style.colorScheme=t;}catch(e){}})();`,
+            __html: `(function(){try{document.documentElement.lang=location.pathname.split('/')[1]==='en'?'en':'vi';var s=localStorage.getItem('workgo_theme');var t=(s==='light'||s==='dark')?s:(typeof matchMedia!=='undefined'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(t);r.setAttribute('data-theme',t);r.style.colorScheme=t;}catch(e){}})();`,
           }}
         />
         <noscript>

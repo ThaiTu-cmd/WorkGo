@@ -50,6 +50,7 @@ export default function WorkEvidencePanel({
   onsiteStatus,
   onShowToast
 }) {
+  const uiCopy = useTranslations('ui');
   const tr = useTranslations("misc");
   const {
     status,
@@ -92,7 +93,7 @@ export default function WorkEvidencePanel({
 
       <div className={styles.tabs} role="tablist" aria-label={tr("m799")}>
         {TABS.map(t => <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} className={`${styles.tab} ${tab === t.value ? styles.tabActive : ''} ${t.tone === 'warning' ? styles.tabWarning : ''}`} onClick={() => setTab(t.value)}>
-            {t.value === 'ALL' ? tr("m1619") : t.label}
+            {t.value === 'ALL' ? tr("m1619") : uiCopy(t.label)}
             <span className={styles.tabCount}>{status === 'ready' ? counts[t.value] : '·'}</span>
           </button>)}
       </div>
@@ -111,7 +112,7 @@ export default function WorkEvidencePanel({
           <Camera size={22} aria-hidden="true" />
           <p>
             {tab !== 'ALL' ? tr("m801", {
-          p0: phaseOf(tab).label
+          p0: uiCopy(phaseOf(tab).label)
         }) : isProvider ? tr("m802") : tr("m803")}
           </p>
         </div>}
@@ -121,11 +122,11 @@ export default function WorkEvidencePanel({
         const phase = phaseOf(e.phase);
         return <li key={e.workEvidenceId}>
                 <button type="button" className={styles.tile} onClick={() => setViewIndex(i)} aria-label={tr("m804", {
-            p0: phase.label,
+            p0: uiCopy(phase.label),
             p1: formatTime(e.capturedAt)
           })}>
                   {e.storedFileId ? <EvidenceThumb orderId={orderId} fileId={e.storedFileId} /> : <img src={e.fileUrl} alt="" loading="lazy" className={styles.tileImg} />}
-                  <span className={`${styles.phaseChip} ${styles[`tone_${phase.tone}`]}`}>{phase.short}</span>
+                  <span className={`${styles.phaseChip} ${styles[`tone_${phase.tone}`]}`}>{uiCopy(phase.short)}</span>
                   <span className={styles.tileMeta}>
                     {formatTime(e.capturedAt)}
                     {e.latitude != null && e.longitude != null && <MapPin size={12} aria-label={tr("m805")} />}

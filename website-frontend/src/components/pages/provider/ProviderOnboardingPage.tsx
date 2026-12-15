@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useState } from "react";
 import { BadgeCheck, FileCheck, UploadCloud, X } from "lucide-react";
 import Image from "next/image";
@@ -48,6 +48,8 @@ export default function ProviderOnboardingPage({
   onNavigate,
   onShowToast
 }: PageProps) {
+  const uiCopy = useUiCopy('ui');
+
   const tr = useTranslations("misc");
   const kyc = useTranslations("kyc");
   const token = useAuthToken();
@@ -141,7 +143,7 @@ export default function ProviderOnboardingPage({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      onShowToast("Dung lượng ảnh giấy tờ tối đa là 10MB");
+      onShowToast(uiCopy('ce73421e36a'));
       return;
     }
     if (isFront) setFrontFile(file);
@@ -171,7 +173,7 @@ export default function ProviderOnboardingPage({
       next.bio = tr("m1349");
     }
     if (cleanCccd && !/^\d{9,12}$/.test(cleanCccd)) {
-      next.cccdNumber = "Số CCCD phải gồm 9 đến 12 chữ số!";
+      next.cccdNumber = uiCopy('ce927d9554a');
     }
     if (!agreed) {
       next.agreed = tr("m1350");
@@ -230,7 +232,7 @@ export default function ProviderOnboardingPage({
     e.preventDefault();
     const cleanCccd = sanitizeText(cccdNumber);
     if (!cleanCccd || !/^\d{9,12}$/.test(cleanCccd)) {
-      setErrors({ cccdNumber: "Vui lòng nhập số CCCD hợp lệ (9 đến 12 chữ số)!" });
+      setErrors({ cccdNumber: uiCopy('ca2a68406b3') });
       return;
     }
     setErrors({});
@@ -249,7 +251,7 @@ export default function ProviderOnboardingPage({
           try {
             await verificationApi.uploadDocument(verificationId, file);
           } catch (uploadErr) {
-            uploadWarning = (uploadErr as Error)?.message || "Chưa tải lên được đủ ảnh giấy tờ.";
+            uploadWarning = (uploadErr as Error)?.message || uiCopy('c7a3e1b3cbb');
             break;
           }
         }
@@ -262,9 +264,9 @@ export default function ProviderOnboardingPage({
         setBackFile(null);
       }
       await loadVerifications();
-      onShowToast(uploadWarning ? kyc("uploadFailed") : "Đã gửi hồ sơ xác minh CCCD thành công!");
+      onShowToast(uploadWarning ? kyc("uploadFailed") : uiCopy('c29c53b01d7'));
     } catch (err) {
-      onShowToast((err as Error)?.message || "Không thể gửi hồ sơ xác minh CCCD");
+      onShowToast((err as Error)?.message || uiCopy('c8fdf54e253'));
     } finally {
       setVerifSubmitting(false);
     }
@@ -277,9 +279,9 @@ export default function ProviderOnboardingPage({
       await verificationApi.remove(id);
       setVerifications(prev => prev.filter(v => (v.providerVerificationId || v.id) !== id));
       await loadVerifications();
-      onShowToast("Đã rút hồ sơ xác minh.");
+      onShowToast(uiCopy('c1945270969'));
     } catch (err) {
-      onShowToast((err as Error)?.message || "Không thể rút hồ sơ xác minh.");
+      onShowToast((err as Error)?.message || uiCopy('cdad01a79db'));
     } finally {
       setActionLoadingId(null);
     }
@@ -332,27 +334,24 @@ export default function ProviderOnboardingPage({
               <div className={styles.kycSection}>
                 <div className={styles.kycTitle}>
                   <FileCheck size={20} color="var(--wg-primary)" />
-                  <span>Xác minh danh tính chuyên gia (KYC CCCD)</span>
+                  <span>{uiCopy('c1925977854')}</span>
                 </div>
 
                 {hasPendingVerification && (
                   <div style={{ padding: "10px", background: "#fef3c7", borderRadius: "8px", color: "#92400e", fontSize: "0.88rem" }}>
-                    ⚠️ Hồ sơ xác minh CCCD của bạn đang trong hàng đợi phê duyệt bởi Quản trị viên.
-                  </div>
+                    {uiCopy('c14923d648f')}</div>
                 )}
 
                 {isVerifiedProvider && (
                   <div style={{ padding: "10px", background: "#dcfce7", borderRadius: "8px", color: "#166534", fontSize: "0.88rem" }}>
-                    ✓ Tài khoản Chuyên gia đã được xác thực CCCD thành công!
-                  </div>
+                    {uiCopy('cf9d340f4c2')}</div>
                 )}
 
                 {/* Danh sách hồ sơ đã gửi */}
                 {verifications.length > 0 && (
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                     <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--wg-text)" }}>
-                      Lịch sử gửi giấy tờ xác minh:
-                    </span>
+                      {uiCopy('c9ffbfb1e5b')}</span>
                     {verifications.map((v) => {
                       const id = v.providerVerificationId || v.id || "";
                       const vStatus = v.verificationStatus || v.status || "PENDING";
@@ -360,7 +359,7 @@ export default function ProviderOnboardingPage({
                       return (
                         <div key={id} className={styles.verifCard}>
                           <div className={styles.verifHeader}>
-                            <strong>{v.documentType || "Căn cước công dân (CCCD)"}</strong>
+                            <strong>{v.documentType || uiCopy('ce1011422c5')}</strong>
                             <span
                               className={
                                 vStatus === "VERIFIED"
@@ -370,12 +369,12 @@ export default function ProviderOnboardingPage({
                                   : styles.statusPending
                               }
                             >
-                              {vStatus === "VERIFIED" ? "ĐÃ DUYỆT" : vStatus === "REJECTED" ? "BỊ TỪ CHỐI" : "CHỜ DUYỆT"}
+                              {vStatus === "VERIFIED" ? uiCopy('c85de354583') : vStatus === "REJECTED" ? uiCopy('c689925ab9b') : uiCopy('cdd36bf2ae6')}
                             </span>
                           </div>
                           {dateStr && (
                             <span style={{ fontSize: "0.78rem", color: "var(--wg-text-secondary)" }}>
-                              Ngày gửi: {new Date(dateStr).toLocaleString("vi-VN")}
+                              {uiCopy('c450468ba11')}{" "}{new Date(dateStr).toLocaleString("vi-VN")}
                             </span>
                           )}
                           {vStatus === "PENDING" && (
@@ -385,7 +384,7 @@ export default function ProviderOnboardingPage({
                               disabled={actionLoadingId === id}
                               onClick={() => handleWithdrawVerification(id)}
                             >
-                              {actionLoadingId === id ? "Đang rút..." : "Rút hồ sơ để nộp lại"}
+                              {actionLoadingId === id ? uiCopy('cfbcda777c5') : uiCopy('cf4a332eaee')}
                             </button>
                           )}
                         </div>
@@ -398,18 +397,18 @@ export default function ProviderOnboardingPage({
                 {!hasPendingVerification && !isVerifiedProvider && (
                   <form onSubmit={submitKycVerification} className={styles.form} style={{ marginTop: "8px" }}>
                     <label className={styles.field}>
-                      <span>Loại giấy tờ</span>
+                      <span>{uiCopy('c8cf10897d5')}</span>
                       <select value={documentType} onChange={(e) => setDocumentType(e.target.value as "CCCD" | "PASSPORT")}>
-                        <option value="CCCD">Căn cước công dân gắn chip (CCCD)</option>
-                        <option value="PASSPORT">Hộ chiếu (Passport)</option>
+                        <option value="CCCD">{uiCopy('c97988e967a')}</option>
+                        <option value="PASSPORT">{uiCopy('c3836ccacab')}</option>
                       </select>
                     </label>
 
                     <label className={styles.field}>
-                      <span>Số CCCD / Hộ chiếu *</span>
+                      <span>{uiCopy('c002b2ea15e')}</span>
                       <input
                         type="text"
-                        placeholder="Nhập 12 chữ số trên thẻ CCCD"
+                        placeholder={uiCopy('c16e19c8472')}
                         value={cccdNumber}
                         onChange={(e) => setCccdNumber(e.target.value)}
                         aria-invalid={errors.cccdNumber ? true : undefined}
@@ -419,10 +418,10 @@ export default function ProviderOnboardingPage({
 
                     <div className={styles.uploadGrid}>
                       <div className={styles.uploadBox}>
-                        <span>Ảnh CCCD Mặt trước</span>
+                        <span>{uiCopy('c33a961e10b')}</span>
                         {frontImage ? (
                           <div className={styles.previewContainer}>
-                            <Image src={frontImage} alt="Mặt trước CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
+                            <Image src={frontImage} alt={uiCopy('c6ea2ecd8e3')} width={240} height={110} unoptimized className={styles.previewImg} />
                             <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
                               <X size={14} />
                             </button>
@@ -433,10 +432,10 @@ export default function ProviderOnboardingPage({
                       </div>
 
                       <div className={styles.uploadBox}>
-                        <span>Ảnh CCCD Mặt sau</span>
+                        <span>{uiCopy('c6a96f849f7')}</span>
                         {backImage ? (
                           <div className={styles.previewContainer}>
-                            <Image src={backImage} alt="Mặt sau CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
+                            <Image src={backImage} alt={uiCopy('c7ebc3cc4ba')} width={240} height={110} unoptimized className={styles.previewImg} />
                             <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
                               <X size={14} />
                             </button>
@@ -448,7 +447,7 @@ export default function ProviderOnboardingPage({
                     </div>
 
                     <button type="submit" className={styles.submit} disabled={verifSubmitting}>
-                      {verifSubmitting ? "Đang gửi hồ sơ..." : "Nộp hồ sơ xác minh CCCD"}
+                      {verifSubmitting ? uiCopy('c1c975b2ff7') : uiCopy('c8fa83f3120')}
                     </button>
                   </form>
                 )}
@@ -456,8 +455,7 @@ export default function ProviderOnboardingPage({
 
               <div style={{ display: "flex", gap: "10px", marginTop: "16px", flexWrap: "wrap" }}>
                 <button type="button" className={styles.submit} style={{ flex: 1 }} onClick={() => onNavigate("provider-profile")}>
-                  Xem trang hồ sơ Provider
-                </button>
+                  {uiCopy('c5e5586706b')}</button>
                 {provider?.verificationStatus === "VERIFIED" ? (
                   <button type="button" className={styles.submit} style={{ flex: 1 }} onClick={() => onNavigate("my-services")}>
                     {tr("m176")}
@@ -515,22 +513,22 @@ export default function ProviderOnboardingPage({
           <div className={styles.kycSection}>
             <div className={styles.kycTitle}>
               <UploadCloud size={20} color="var(--wg-primary)" />
-              <span>Xác minh CCCD & Định danh (KYC)</span>
+              <span>{uiCopy('cd3482bc807')}</span>
             </div>
 
             <label className={styles.field}>
-              <span>Loại giấy tờ</span>
+              <span>{uiCopy('c8cf10897d5')}</span>
               <select value={documentType} onChange={(e) => setDocumentType(e.target.value as "CCCD" | "PASSPORT")}>
-                <option value="CCCD">Căn cước công dân gắn chip (CCCD)</option>
-                <option value="PASSPORT">Hộ chiếu (Passport)</option>
+                <option value="CCCD">{uiCopy('c97988e967a')}</option>
+                <option value="PASSPORT">{uiCopy('c3836ccacab')}</option>
               </select>
             </label>
 
             <label className={styles.field}>
-              <span>Số CCCD / Hộ chiếu</span>
+              <span>{uiCopy('cc11a258944')}</span>
               <input
                 type="text"
-                placeholder="Nhập 12 chữ số CCCD"
+                placeholder={uiCopy('c01804dbdb0')}
                 value={cccdNumber}
                 onChange={(e) => setCccdNumber(e.target.value)}
                 aria-invalid={errors.cccdNumber ? true : undefined}
@@ -540,10 +538,10 @@ export default function ProviderOnboardingPage({
 
             <div className={styles.uploadGrid}>
               <div className={styles.uploadBox}>
-                <span>Ảnh mặt trước CCCD</span>
+                <span>{uiCopy('c18d4261325')}</span>
                 {frontImage ? (
                   <div className={styles.previewContainer}>
-                    <Image src={frontImage} alt="Mặt trước CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
+                    <Image src={frontImage} alt={uiCopy('c6ea2ecd8e3')} width={240} height={110} unoptimized className={styles.previewImg} />
                     <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
                       <X size={14} />
                     </button>
@@ -554,10 +552,10 @@ export default function ProviderOnboardingPage({
               </div>
 
               <div className={styles.uploadBox}>
-                <span>Ảnh mặt sau CCCD</span>
+                <span>{uiCopy('c6a42bfa7c4')}</span>
                 {backImage ? (
                   <div className={styles.previewContainer}>
-                    <Image src={backImage} alt="Mặt sau CCCD" width={240} height={110} unoptimized className={styles.previewImg} />
+                    <Image src={backImage} alt={uiCopy('c7ebc3cc4ba')} width={240} height={110} unoptimized className={styles.previewImg} />
                     <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
                       <X size={14} />
                     </button>

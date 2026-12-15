@@ -147,10 +147,3 @@ __pycache__/
 /WorkGo.sql
 /android-frontend/dist-local-test/
 /docker/LOW_MEMORY.md
-
-# Selected plan deliverables are versioned; other internal notes remain local.
-!/docs/
-/docs/*
-!/docs/FIX-FE-FULLSTACK-PLAN.md
-!/docs/FIX-FE-FULLSTACK-AUDIT.md
-!/docs/FIX-FE-INTEGRATIONS.md

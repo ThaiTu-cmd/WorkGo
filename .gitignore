@@ -147,3 +147,9 @@ __pycache__/
 /WorkGo.sql
 /android-frontend/dist-local-test/
 /docker/LOW_MEMORY.md
+
+# Local handoff notes, Maven wrapper scripts, and Windows runner.
+/HANDOFF.md
+/run.ps1
+mvnw
+mvnw.cmd

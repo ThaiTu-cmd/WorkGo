@@ -114,8 +114,6 @@ fixtures/
 *.spec.*
 *Test.java
 *Tests.java
-/scripts/[Tt]est-*
-/scripts/backend-test-manifest.json
 
 # Local QA reports, screenshots and reference copies (not application assets).
 qa-screenshots/
@@ -125,6 +123,7 @@ REPORT.md
 WEBSITE_FIX_REPORT.md
 /website-frontend/_webapp-reference/
 /android-frontend/_webapp-reference/
+/workgo-flow-check.png
 
 # Local test configuration, API collections and QA utilities.
 jest.config.*
@@ -133,11 +132,13 @@ playwright.config.*
 vitest.config.*
 *.postman_collection.json
 *.postman_collection.json.bak*
-/scripts/qa-*.mjs
-/scripts/verify-api-parity.mjs
-/scripts/verify-registration.mjs
-/scripts/serve-mirrors.mjs
 /.github/workflows/tu-backend.yml
+
+# Local scripts stay untracked; keep only CI-required scripts versioned.
+!/scripts/
+/scripts/*
+!/scripts/check-i18n-integrity.mjs
+!/scripts/check-ui-copy.mjs
 
 # Editor backups and Python tool output.
 *.bak

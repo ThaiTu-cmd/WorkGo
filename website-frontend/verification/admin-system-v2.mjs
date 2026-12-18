@@ -1036,3 +1036,302 @@ test('Task 9 Round 1 fixes: dialogError visibility, separate drawer errors, erro
   assert.match(pendingHtml, /value="beta"/);
   assert.match(pendingHtml, /aria-selected="true"[^>]*>Pending</);
 });
+
+test('catalogModerationModel builds hierarchical category tree, filters with auto-expand, guards cycles, handles CATEGORY_IN_USE deactivation, and validates skills', async () => {
+  const model = await import('../src/components/admin/catalogModerationModel.ts');
+
+  const rawCategories = [
+    { categoryId: uuid(102), name: 'Lập trình Web', slug: 'lap-trinh-web', parent: uuid(100), isActive: true, sortOrder: 2 },
+    { categoryId: uuid(100), name: 'Công nghệ', slug: 'cong-nghe', parent: null, isActive: true, sortOrder: 10 },
+    { categoryId: uuid(101), name: 'Mobile App', slug: 'mobile-app', parent: uuid(100), isActive: false, sortOrder: 1 },
+    { categoryId: uuid(103), name: 'Thiết kế', slug: 'thiet-ke', parent: null, isActive: true, sortOrder: 5 },
+    { categoryId: uuid(104), name: 'Cycle A', slug: 'cycle-a', parent: uuid(105), isActive: true, sortOrder: 20 },
+    { categoryId: uuid(105), name: 'Cycle B', slug: 'cycle-b', parent: uuid(104), isActive: true, sortOrder: 21 },
+  ];
+
+  assert.equal(model.slugifyCatalogText('Dịch vụ Vệ sinh & Điện lạnh'), 'dich-vu-ve-sinh-dien-lanh');
+
+  const tree = model.buildCategoryTree(rawCategories);
+  // Roots sorted by sortOrder asc: Thiết kế (5), Công nghệ (10), plus cycle broken cleanly without hanging.
+  assert.equal(tree[0].categoryId, uuid(103));
+  assert.equal(tree[1].categoryId, uuid(100));
+  assert.deepEqual(tree[1].childrenNodes.map(c => c.categoryId), [uuid(101), uuid(102)]);
+  assert.equal(tree[1].descendantCount, 2);
+  assert.equal(tree[1].directChildCount, 2);
+
+  // Collapsing root hides its children while broken cycle stays reachable without hanging.
+  assert.deepEqual(
+    model.flattenVisibleCategoryTree(tree, new Set([uuid(100)])).map(n => n.categoryId),
+    [uuid(103), uuid(100), uuid(104), uuid(105)],
+  );
+  assert.deepEqual(
+    model.flattenVisibleCategoryTree(tree, new Set([uuid(100), uuid(104)])).map(n => n.categoryId),
+    [uuid(103), uuid(100), uuid(104)],
+  );
+  assert.equal(model.flattenVisibleCategoryTree(tree, new Set()).length, 6);
+
+  // Descendants helper includes self + children (for cycle-free parent picker & category filter).
+  const techDescendants = model.collectDescendantIds(tree, uuid(100));
+  assert.deepEqual([...techDescendants].sort(), [uuid(100), uuid(101), uuid(102)].sort());
+
+  // Filtering by child slug keeps ancestor chain and auto-expands parent.
+  const filtered = model.filterCategoryTree(tree, 'mobile-app', 'ALL');
+  assert.equal(filtered.nodes.length, 1);
+  assert.equal(filtered.nodes[0].categoryId, uuid(100));
+  assert.deepEqual(filtered.nodes[0].childrenNodes.map(c => c.categoryId), [uuid(101)]);
+  assert.equal(filtered.autoExpandedIds.has(uuid(100)), true);
+
+  // Status filter keeps only inactive leaf + ancestor context.
+  const inactiveOnly = model.filterCategoryTree(tree, '', 'INACTIVE');
+  assert.equal(inactiveOnly.nodes.length, 1);
+  assert.equal(inactiveOnly.nodes[0].childrenNodes[0].categoryId, uuid(101));
+
+  // Deactivate payload preserves parent, name, slug, description, and sortOrder while setting isActive: false.
+  assert.deepEqual(
+    model.buildCategoryDeactivatePayload({
+      categoryId: uuid(102),
+      name: 'Web Dev',
+      slug: 'web-dev',
+      description: 'Sites',
+      parent: uuid(100),
+      isActive: true,
+      sortOrder: 3,
+    }),
+    { name: 'Web Dev', slug: 'web-dev', description: 'Sites', parent: uuid(100), isActive: false, sortOrder: 3 },
+  );
+
+  // CATEGORY_IN_USE detection covers code 1060 and error message fallback.
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1060, message: 'Conflict' })), true);
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: '1060', message: 'Conflict' })), true);
+  assert.equal(model.isCategoryInUseError(new Error('CATEGORY_IN_USE: referenced')), true);
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1008, message: 'Exists' })), false);
+
+  // Skills filter + payload validation.
+  const skills = [
+    { skillId: uuid(201), name: 'React', slug: 'react', description: 'UI library', isActive: true },
+    { skillId: uuid(202), name: 'Plumbing', slug: 'plumbing', description: 'Pipes', isActive: false },
+  ];
+  assert.deepEqual(model.filterSkills(skills, 'pipe', 'ALL').map(s => s.skillId), [uuid(202)]);
+  assert.deepEqual(model.filterSkills(skills, '', 'ACTIVE').map(s => s.skillId), [uuid(201)]);
+  assert.deepEqual(model.filterSkills(skills, '', 'INACTIVE').map(s => s.skillId), [uuid(202)]);
+
+  assert.equal(model.buildSkillPayload({ name: '   ', slug: 'x', description: '', isActive: true, reason: '' }).ok, false);
+  assert.equal(model.buildSkillPayload({ name: 'a'.repeat(81), slug: 'a', description: '', isActive: true, reason: '' }).error, 'nameTooLong');
+  assert.equal(model.buildSkillPayload({ name: 'UI/UX', slug: '', description: '  Figma  ', isActive: true, reason: '  Launch  ' }).ok, true);
+  assert.deepEqual(
+    model.buildSkillPayload({ name: 'UI/UX', slug: '', description: '  Figma  ', isActive: false, reason: '  Deprecate  ' }).payload,
+    { name: 'UI/UX', slug: 'ui-ux', description: 'Figma', isActive: false, reason: 'Deprecate' },
+  );
+});
+
+test('catalogModerationModel serializes jobs/reviews filters, rejects invalid UUIDs & date ranges, and filters services across category tree', async (t) => {
+  const model = await import('../src/components/admin/catalogModerationModel.ts');
+
+  const tree = model.buildCategoryTree([
+    { categoryId: uuid(300), name: 'Design', slug: 'design', parent: null, sortOrder: 1 },
+    { categoryId: uuid(301), name: 'Logo', slug: 'logo', parent: uuid(300), sortOrder: 2 },
+    { categoryId: uuid(302), name: 'Code', slug: 'code', parent: null, sortOrder: 3 },
+  ]);
+
+  const services = [
+    { serviceId: uuid(401), providerId: uuid(501), categoryId: uuid(301), title: 'Minimal Logo', slug: 'minimal-logo', moderationHidden: false },
+    { serviceId: uuid(402), providerId: uuid(502), categoryId: uuid(302), title: 'Next.js API', slug: 'nextjs-api', moderationHidden: true },
+  ];
+  assert.deepEqual(model.filterServiceRows(services, { keyword: '', categoryId: uuid(300), visibility: 'ALL' }, tree).map(s => s.serviceId), [uuid(401)]);
+  assert.deepEqual(model.filterServiceRows(services, { keyword: 'api', categoryId: '', visibility: 'HIDDEN' }, tree).map(s => s.serviceId), [uuid(402)]);
+  assert.deepEqual(model.filterServiceRows(services, { keyword: '', categoryId: '', visibility: 'VISIBLE' }, tree).map(s => s.serviceId), [uuid(401)]);
+
+  // Jobs filter serialization & guards
+  assert.deepEqual(
+    model.buildJobModerationParams({
+      status: 'OPEN',
+      categoryId: uuid(300),
+      executionType: 'DIGITAL',
+      hidden: 'true',
+      from: '2026-12-01T00:00:00Z',
+      to: '2026-12-10T00:00:00Z',
+    }),
+    {
+      params: {
+        status: 'OPEN',
+        categoryId: uuid(300),
+        executionType: 'DIGITAL',
+        hidden: true,
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-10T00:00:00.000Z',
+      },
+      error: null,
+    },
+  );
+  assert.equal(model.buildJobModerationParams({ categoryId: 'not-a-uuid' }).error, 'invalidCategoryId');
+  assert.equal(model.buildJobModerationParams({ from: '2026-12-10T00:00:00Z', to: '2026-12-01T00:00:00Z' }).error, 'invalidDateRange');
+
+  // Reviews filter serialization & guards
+  assert.deepEqual(
+    model.buildReviewModerationParams({
+      status: 'HIDDEN',
+      direction: 'CLIENT_TO_PROVIDER',
+      orderId: uuid(600),
+      sort: 'rating,desc',
+      from: '2026-12-01T00:00:00Z',
+      to: '2026-12-15T00:00:00Z',
+    }),
+    {
+      params: {
+        status: 'HIDDEN',
+        direction: 'CLIENT_TO_PROVIDER',
+        orderId: uuid(600),
+        sort: 'rating,desc',
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-15T00:00:00.000Z',
+      },
+      error: null,
+    },
+  );
+  assert.equal(model.buildReviewModerationParams({ orderId: 'bad-id' }).error, 'invalidOrderId');
+  assert.equal(model.buildReviewModerationParams({ from: '2026-12-15T00:00:00Z', to: '2026-12-15T00:00:00Z' }).error, 'invalidDateRange');
+  assert.equal(model.buildReviewModerationParams({ from: 'not-a-date' }).error, 'invalidDate');
+
+  // Forward serialized params through adminApi
+  const calls = [];
+  t.mock.method(axiosClient, 'get', async (path, options) => {
+    calls.push([path, options?.params]);
+    return { result: { content: [], number: 0, totalElements: 0, totalPages: 0 } };
+  });
+  t.mock.method(axiosClient, 'post', async (path, body) => { calls.push(['POST', path, body]); return { result: body }; });
+  t.mock.method(axiosClient, 'put', async (path, body) => { calls.push(['PUT', path, body]); return { result: body }; });
+  t.mock.method(axiosClient, 'delete', async (path, options) => { calls.push(['DELETE', path, options?.params]); return { result: { deleted: true } }; });
+
+  const jobQuery = model.buildJobModerationParams({ status: 'OPEN', categoryId: uuid(300), hidden: 'false' }).params;
+  const reviewQuery = model.buildReviewModerationParams({ status: 'APPROVED', direction: 'PROVIDER_TO_CLIENT', orderId: uuid(600), sort: 'rating,asc' }).params;
+  await adminApi.listModerationJobs(0, jobQuery);
+  await adminApi.listModerationReviews(1, reviewQuery);
+  await adminApi.listSkills({ includeInactive: true });
+  await adminApi.createSkill({ name: 'SEO', slug: 'seo', description: 'Search', isActive: true, reason: 'Add' });
+  await adminApi.updateSkill(uuid(700), { name: 'SEO Pro', slug: 'seo', description: 'Search', isActive: false, reason: 'Pause' });
+  await adminApi.deleteSkill(uuid(700), 'Cleanup');
+
+  assert.deepEqual(calls, [
+    ['/job/admin/jobs', { page: 0, status: 'OPEN', categoryId: uuid(300), hidden: false }],
+    ['/trust/admin/reviews', { page: 1, status: 'APPROVED', direction: 'PROVIDER_TO_CLIENT', orderId: uuid(600), sort: 'rating,asc' }],
+    ['/identity/admin/skills', { includeInactive: true }],
+    ['POST', '/identity/admin/skills', { name: 'SEO', slug: 'seo', description: 'Search', isActive: true, reason: 'Add' }],
+    ['PUT', `/identity/admin/skills/${uuid(700)}`, { name: 'SEO Pro', slug: 'seo', description: 'Search', isActive: false, reason: 'Pause' }],
+    ['DELETE', `/identity/admin/skills/${uuid(700)}`, { reason: 'Cleanup' }],
+  ]);
+});
+
+test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10 files uphold i18n & Next.js constraints', async () => {
+  const model = await import('../src/components/admin/catalogModerationModel.ts');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const dict = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
+  const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
+
+  const renderServices = (roles) => {
+    const authToken = token(roles);
+    const source = readFileSync(new URL('../src/components/admin/AdminServices.tsx', import.meta.url), 'utf8');
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+    }).outputText;
+    const mod = { exports: {} };
+    const sampleRows = [{
+      serviceId: uuid(801),
+      providerId: uuid(901),
+      categoryId: uuid(301),
+      title: 'Brand Logo Kit',
+      basePrice: 500000,
+      currency: 'VND',
+      status: 'PUBLISHED',
+      moderationHidden: false,
+      moderationReason: '',
+      moderationVersion: 1,
+    }];
+    const mockedRequire = (name) => {
+      if (name === 'react') return React;
+      if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+      if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+      if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => 'en' };
+      if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
+      if (name === '@/marketplace/api/axiosClient') return { __esModule: true, default: axiosClient };
+      if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken };
+      if (name === './adminPolicy') return policy;
+      if (name === './catalogModerationModel') return model;
+      if (name === './ui') return {
+        cx: (...xs) => xs.filter(Boolean).join(' '),
+        errorMessage: (e) => String(e),
+        formatMoney: (_loc, v, c = 'VND') => `${v} ${c}`,
+        ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
+        AdminTable: ({ children }) => React.createElement('table', null, React.createElement('tbody', null, children)),
+        ConfirmDialog: () => null,
+        FilterBar: ({ children }) => React.createElement('form', null, children),
+        Notice: ({ children }) => React.createElement('div', null, children),
+        PageHeader: ({ title }) => React.createElement('h1', null, title),
+        ReadOnlyBanner: () => React.createElement('div', { 'data-testid': 'readonly-banner' }, 'Oversight mode'),
+        useAdminList: () => ({ items: sampleRows, loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {} }),
+      };
+      if (name.endsWith('.css')) return { default: stylesProxy };
+      return require(name);
+    };
+    vm.runInNewContext(compiled, { exports: mod.exports, module: mod, require: mockedRequire, URL, Intl, Promise, console });
+    return renderToStaticMarkup(React.createElement(mod.exports.default));
+  };
+
+  const superHtml = renderServices(['SUPER_ADMIN']);
+  assert.match(superHtml, /data-testid="readonly-banner"/);
+  assert.match(superHtml, new RegExp(`data-actor="${uuid(901)}"`));
+  assert.doesNotMatch(superHtml, /Hide service/);
+
+  const adminHtml = renderServices(['ADMIN']);
+  assert.doesNotMatch(adminHtml, /data-testid="readonly-banner"/);
+  assert.match(adminHtml, /Hide service/);
+
+  // Static i18n, zero uiCopy hashes, Next.js default-only export, and Task 10 wiring checks
+  const files = [
+    '../src/app/[locale]/admin/categories/page.tsx',
+    '../src/components/admin/AdminServices.tsx',
+    '../src/components/admin/AdminModeration.tsx',
+    '../src/components/admin/catalogModerationModel.ts',
+  ];
+  const VIETNAMESE_COPY_RE = /[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
+  const sources = Object.fromEntries(files.map(f => [f, readFileSync(new URL(f, import.meta.url), 'utf8')]));
+
+  for (const [file, src] of Object.entries(sources)) {
+    assert.doesNotMatch(src, /uiCopy\s*\(/, `${file} must not use uiCopy hash keys`);
+    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const ast = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
+    const bad = [];
+    const visit = (node) => {
+      let value;
+      if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+        value = node.text;
+      }
+      if (value && VIETNAMESE_COPY_RE.test(value)) {
+        bad.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ast);
+    assert.deepEqual(bad, [], `Hardcoded Vietnamese text found in ${file}`);
+  }
+
+  const catSrc = sources['../src/app/[locale]/admin/categories/page.tsx'];
+  const catExports = catSrc.match(/export\s+(?!default\b)(?:async\s+)?(?:function|const|let|var|class)\s+\w+/g) ?? [];
+  assert.deepEqual(catExports, [], 'categories/page.tsx must only export default');
+  assert.match(catSrc, /isCategoryInUseError/);
+  assert.match(catSrc, /buildCategoryDeactivatePayload/);
+  assert.match(catSrc, /listSkills/);
+  assert.match(catSrc, /createSkill/);
+  assert.match(catSrc, /updateSkill/);
+  assert.match(catSrc, /deleteSkill/);
+
+  const modSrc = sources['../src/components/admin/AdminModeration.tsx'];
+  assert.match(modSrc, /ReadOnlyBanner/);
+  assert.match(modSrc, /canMutateAdminSection/);
+  assert.match(modSrc, /ActorBadge/);
+  assert.match(modSrc, /buildJobModerationParams/);
+  assert.match(modSrc, /buildReviewModerationParams/);
+  assert.match(modSrc, /\/admin\/monitoring\?orderId=/);
+  assert.match(modSrc, /\?page=detail&serviceId=/);
+});

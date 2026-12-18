@@ -315,6 +315,7 @@ export default function AdminCategoriesPage() {
         buildCategoryDeactivatePayload(deletingCat),
       );
       setCatNotice({ tone: "success", text: t("catDeactivatedMsg", { name: deletingCat.name }) });
+      if (editingCat?.categoryId === deletingCat.categoryId) startCreateCategory();
       setDeletingCat(null);
       setCatDeleteInUse(false);
       reloadCategories();

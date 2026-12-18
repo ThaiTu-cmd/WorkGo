@@ -44,7 +44,6 @@ export default function AdminServices() {
 
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [filters, setFilters] = useState<ServiceModerationFilters>(EMPTY_SERVICE_FILTERS);
-  const [truncatedCount, setTruncatedCount] = useState<number | null>(null);
   const [selected, setSelected] = useState<ServiceRow | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,11 +74,10 @@ export default function AdminServices() {
   const hasFilters = Boolean(
     filters.keyword.trim() || filters.categoryId || filters.visibility !== "ALL",
   );
-  const listKey = `services:${hasFilters ? `${filters.keyword.trim()}|${filters.categoryId}|${filters.visibility}` : "paged"}`;
+  const listKey = hasFilters ? "services:filtered" : "services:paged";
 
   const list = useAdminList<ServiceRow>(async (page) => {
     if (!hasFilters) {
-      setTruncatedCount(null);
       return axiosClient.get("/catalog/admin/services", {
         params: { page, size: DEFAULT_PAGE_SIZE },
       });
@@ -98,24 +96,17 @@ export default function AdminServices() {
       if (rows.length === 0) break;
       current += 1;
     }
-    setTruncatedCount(totalPages > MAX_FILTER_PAGES ? collected.length : null);
-    const matched = filterServiceRows(collected, filters, categoryTree);
     return {
       result: {
-        data: matched,
-        totalElements: matched.length,
-        totalPages: 1,
+        data: collected,
+        totalPages,
       },
     };
   }, listKey);
 
-  const visibleRows = hasFilters
-    ? filterServiceRows(list.items, filters, categoryTree)
-    : list.items;
-
-  const displayList = useMemo(
-    () => ({ ...list, items: visibleRows }),
-    [list, visibleRows],
+  const visibleRows = useMemo(
+    () => hasFilters ? filterServiceRows(list.items, filters, categoryTree) : list.items,
+    [hasFilters, list.items, filters, categoryTree],
   );
 
   const submit = async () => {
@@ -221,15 +212,15 @@ export default function AdminServices() {
         </label>
       </FilterBar>
 
-      {hasFilters && truncatedCount !== null && (
+      {hasFilters && !list.loading && !list.error && list.totalPages > MAX_FILTER_PAGES && (
         <p className={styles.metaHint}>
-          {tOps("svcFilterTruncated", { count: truncatedCount })}
+          {tOps("svcFilterTruncated", { count: list.items.length })}
         </p>
       )}
 
       <AdminTable
         headers={headers}
-        list={displayList}
+        list={{ ...list, items: visibleRows }}
         paginate={!hasFilters}
       >
         {visibleRows.map((row) => (

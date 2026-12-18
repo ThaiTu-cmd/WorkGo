@@ -1221,7 +1221,7 @@ test('catalogModerationModel serializes jobs/reviews filters, rejects invalid UU
   ]);
 });
 
-test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10 files uphold i18n & Next.js constraints', async () => {
+async function createServicesRenderer() {
   const model = await import('../src/components/admin/catalogModerationModel.ts');
   const require = createRequire(import.meta.url);
   const React = require('react');
@@ -1229,7 +1229,7 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
   const dict = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
   const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
 
-  const renderServices = (roles) => {
+  return (roles, { filters, categories, listHook, client = axiosClient } = {}) => {
     const authToken = token(roles);
     const source = readFileSync(new URL('../src/components/admin/AdminServices.tsx', import.meta.url), 'utf8');
     const compiled = ts.transpileModule(source, {
@@ -1249,12 +1249,20 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
       moderationVersion: 1,
     }];
     const mockedRequire = (name) => {
-      if (name === 'react') return React;
+      if (name === 'react') return {
+        ...React,
+        useState(initial) {
+          let value = initial;
+          if (filters && initial === model.EMPTY_SERVICE_FILTERS) value = filters;
+          if (categories && Array.isArray(initial)) value = categories;
+          return React.useState(value);
+        },
+      };
       if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
       if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
       if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => 'en' };
       if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
-      if (name === '@/marketplace/api/axiosClient') return { __esModule: true, default: axiosClient };
+      if (name === '@/marketplace/api/axiosClient') return { __esModule: true, default: client };
       if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken };
       if (name === './adminPolicy') return policy;
       if (name === './catalogModerationModel') return model;
@@ -1269,7 +1277,7 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
         Notice: ({ children }) => React.createElement('div', null, children),
         PageHeader: ({ title }) => React.createElement('h1', null, title),
         ReadOnlyBanner: () => React.createElement('div', { 'data-testid': 'readonly-banner' }, 'Oversight mode'),
-        useAdminList: () => ({ items: sampleRows, loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {} }),
+        useAdminList: listHook ?? (() => ({ items: sampleRows, loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {} })),
       };
       if (name.endsWith('.css')) return { default: stylesProxy };
       return require(name);
@@ -1277,7 +1285,55 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
     vm.runInNewContext(compiled, { exports: mod.exports, module: mod, require: mockedRequire, URL, Intl, Promise, console });
     return renderToStaticMarkup(React.createElement(mod.exports.default));
   };
+}
 
+test('AdminServices keeps a bounded batch across filter edits and late category loading', async () => {
+  const render = await createServicesRenderer();
+  const requests = [];
+  const client = { get: async (url, { params }) => {
+    assert.equal(url, '/catalog/admin/services');
+    requests.push([params.page, params.size]);
+    return { result: { totalPages: 6, data: [{
+      serviceId: uuid(800 + params.page), title: `Logo pack ${params.page}`,
+      categoryId: 'child', providerId: uuid(901), moderationHidden: false,
+    }] } };
+  } };
+  let items = [];
+  let load;
+  let key;
+  const listHook = (loader, requestKey) => {
+    load = loader;
+    key = requestKey;
+    return { items, totalPages: 6, loading: false, error: null };
+  };
+  const filters = { keyword: '', categoryId: '', visibility: 'ALL' };
+  const show = (changes, categories = []) => render(['ADMIN'], {
+    filters: { ...filters, ...changes }, categories, listHook, client,
+  });
+
+  show({});
+  const pagedKey = key;
+  await load(2);
+  show({ categoryId: 'parent' });
+  const filteredKey = key;
+  assert.notEqual(filteredKey, pagedKey);
+  items = (await load(0)).result.data;
+  assert.equal(items.length, 5);
+  assert.doesNotMatch(show({ categoryId: 'parent' }), /Logo pack 4/);
+  const tree = [{ categoryId: 'parent', name: 'Design' }, { categoryId: 'child', name: 'Logos', parent: 'parent' }];
+  assert.match(show({ categoryId: 'parent' }, tree), /Logo pack 4/);
+  assert.equal(key, filteredKey);
+  const narrowed = show({ keyword: 'pack 2', visibility: 'VISIBLE' });
+  assert.match(narrowed, /Logo pack 2/);
+  assert.doesNotMatch(narrowed, /Logo pack 4/);
+  assert.equal(key, filteredKey);
+  show({});
+  assert.equal(key, pagedKey);
+  assert.deepEqual(requests, [[2, 12], [0, 100], [1, 100], [2, 100], [3, 100], [4, 100]]);
+});
+
+test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10 files uphold i18n & Next.js constraints', async () => {
+  const renderServices = await createServicesRenderer();
   const superHtml = renderServices(['SUPER_ADMIN']);
   assert.match(superHtml, /data-testid="readonly-banner"/);
   assert.match(superHtml, new RegExp(`data-actor="${uuid(901)}"`));
@@ -1321,6 +1377,8 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
   assert.deepEqual(catExports, [], 'categories/page.tsx must only export default');
   assert.match(catSrc, /isCategoryInUseError/);
   assert.match(catSrc, /buildCategoryDeactivatePayload/);
+  const deactivate = catSrc.match(/const deactivateInUseCategory = async \(\) => \{([\s\S]*?)\n  \};/)?.[1];
+  assert.match(deactivate, /await adminApi\.updateCategory[\s\S]*?if \(editingCat\?\.categoryId === deletingCat\.categoryId\) startCreateCategory\(\);[\s\S]*?catch/);
   assert.match(catSrc, /listSkills/);
   assert.match(catSrc, /createSkill/);
   assert.match(catSrc, /updateSkill/);

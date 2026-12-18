@@ -479,7 +479,8 @@
     "no": "No",
     "kycDocuments": "KYC documents",
     "noDocuments": "No documents submitted yet.",
-    "openFull": "Open original"
+    "openFull": "Open original",
+    "emailPhone": "Email / Phone"
   },
   "catalogUpload": {
     "cover": "Upload cover image",

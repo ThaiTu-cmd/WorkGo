@@ -479,7 +479,8 @@
     "no": "Không",
     "kycDocuments": "Giấy tờ KYC",
     "noDocuments": "Chưa có giấy tờ nào được nộp.",
-    "openFull": "Mở ảnh gốc"
+    "openFull": "Mở ảnh gốc",
+    "emailPhone": "Email / SĐT"
   },
   "catalogUpload": {
     "cover": "Tải ảnh bìa lên",

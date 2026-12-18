@@ -282,7 +282,7 @@ function ProviderDetail({ provider, typeLabel }: { provider: Provider; typeLabel
         <div><dt>{uiCopy('c3bfbf92340')}</dt><dd>{typeLabel}</dd></div>
         <div><dt>{uiCopy('cb1bedfb576')}</dt><dd>{formatDate(provider.joinedAt)}</dd></div>
         <div><dt>{t("contact")}</dt><dd>{fullName || account?.userName || shortId(provider.userId)}{account?.userName ? <div className={styles.cellSub}>@{account.userName}</div> : null}</dd></div>
-        <div><dt>Email / SĐT</dt><dd>{account?.email || "—"}<div className={styles.cellSub}>{account?.phone || "—"}</div></dd></div>
+        <div><dt>{t("emailPhone")}</dt><dd>{account?.email || "—"}<div className={styles.cellSub}>{account?.phone || "—"}</div></dd></div>
         <div><dt>{t("acceptingOrders")}</dt><dd>{provider.isAcceptingOrders ? t("yes") : t("no")}</dd></div>
         <div><dt>ID</dt><dd className={styles.mono}>{provider.providerProfileId}</dd></div>
         <div className={styles.detailFull}><dt>{t("bio")}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{provider.bio || "—"}</dd></div>

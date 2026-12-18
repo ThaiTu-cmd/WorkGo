@@ -1034,3 +1034,137 @@
   color: var(--warning);
   flex-shrink: 0;
 }
+
+/* ---------- Command Center Dashboard ---------- */
+
+.ccSection {
+  margin-bottom: 24px;
+}
+
+.ccSectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ccSectionTitle {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.ccQueueGroups {
+  display: grid;
+  gap: 18px;
+}
+
+.ccQueueGroup {
+  padding: 16px;
+}
+
+.ccQueueGroupHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ccQueueGroupTitle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccQueueGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 12px;
+}
+
+.ccHealthGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.ccHealthChip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.ccHealthChipError {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.ccHealthTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ccHealthName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccHealthDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ccHealthDotOk {
+  background: var(--success);
+}
+
+.ccHealthDotError {
+  background: var(--danger);
+}
+
+.ccHealthDotLoading {
+  background: var(--warning);
+}
+
+.ccHealthMeta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.ccHealthErrorText {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.ccGuideList {
+  margin-top: 10px;
+  padding-left: 20px;
+  list-style: decimal;
+  display: grid;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}

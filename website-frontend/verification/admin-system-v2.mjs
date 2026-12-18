@@ -358,3 +358,306 @@ test('ReauthDialog isolates callback 401 errors from wrong-password errors and a
   assert.match(reauth, /PasswordInput/);
   assert.match(reauth, /reauthenticate/);
 });
+
+function createTranslator(dict, namespace) {
+  const table = dict?.[namespace] ?? {};
+  return (key, values = {}) => {
+    const raw = table[key];
+    if (typeof raw !== 'string') {
+      throw new Error(`Missing i18n key ${namespace}.${key}`);
+    }
+    return raw.replace(/\{(\w+)\}/g, (_, k) => (values[k] !== undefined ? String(values[k]) : `{${k}}`));
+  };
+}
+
+async function loadDashboardSsr({ roles, locale = 'vi' }) {
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const dict = JSON.parse(readFileSync(new URL(`../src/dictionaries/${locale}.json`, import.meta.url), 'utf8'));
+  const authToken = token(roles);
+
+  const compileTsModule = (relPath, customRequire) => {
+    const source = readFileSync(new URL(relPath, import.meta.url), 'utf8');
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+    }).outputText;
+    const mod = { exports: {} };
+    vm.runInNewContext(compiled, {
+      exports: mod.exports,
+      module: mod,
+      require: customRequire,
+      Intl,
+      URL,
+      console,
+      Promise,
+    });
+    return mod.exports;
+  };
+
+  const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
+  const tr = createTranslator(dict, 'adminOperations');
+
+  const uiStubs = {
+    cx: (...xs) => xs.filter(Boolean).join(' '),
+    formatMoney: (loc, amount, currency = 'VND') =>
+      amount == null ? '—' : new Intl.NumberFormat(loc, { style: 'currency', currency }).format(amount),
+    errorMessage: (err, tFn) => (err instanceof ApiError && err.status === 403 ? tFn('forbidden') : err instanceof Error ? err.message : tFn('failedRequest')),
+    PageHeader: ({ title, sub, children }) =>
+      React.createElement('header', { 'data-testid': 'page-header' },
+        React.createElement('h1', null, title),
+        sub ? React.createElement('p', null, sub) : null,
+        children ?? null),
+    Notice: ({ tone, children }) =>
+      React.createElement('div', { role: tone === 'error' ? 'alert' : 'status', 'data-tone': tone ?? 'info' }, children),
+    KpiCard: ({ label, value, hint, href, tone }) => {
+      const inner = [
+        React.createElement('span', { key: 'l' }, label),
+        React.createElement('span', { key: 'v' }, value),
+        hint ? React.createElement('span', { key: 'h' }, hint) : null,
+      ];
+      return href
+        ? React.createElement('a', { href, 'data-tone': tone ?? 'default' }, inner)
+        : React.createElement('div', { 'data-tone': tone ?? 'default' }, inner);
+    },
+  };
+
+  let commandCenterModelCache;
+  const resolveMocked = (name) => {
+    if (name === 'react') return React;
+    if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+    if (name === 'next/link') {
+      return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+    }
+    if (name === 'next/navigation') {
+      return { useParams: () => ({ locale }) };
+    }
+    if (name === 'next-intl') {
+      return { useTranslations: (ns) => createTranslator(dict, ns) };
+    }
+    if (name === 'lucide-react') {
+      return new Proxy({}, {
+        get: (_, iconName) => {
+          if (iconName === '__esModule') return true;
+          return ({ size, ...rest }) =>
+            React.createElement('svg', { 'data-icon': String(iconName), width: size, height: size, ...rest });
+        },
+      });
+    }
+    if (name === '@/components/shell/backend') {
+      return { adminApi, useAuthToken: () => authToken, ApiError };
+    }
+    if (name === '@/components/admin/adminPolicy' || name === './adminPolicy.js') {
+      return policy;
+    }
+    if (name === '@/components/admin/adminNav') {
+      return { ADMIN_NAV, adminHref: (loc, path) => (path ? `/${loc}/admin/${path}` : `/${loc}/admin`) };
+    }
+    if (name === '@/components/admin/ui') {
+      return uiStubs;
+    }
+    if (name === '@/components/admin/commandCenterModel') {
+      if (!commandCenterModelCache) {
+        commandCenterModelCache = compileTsModule('../src/components/admin/commandCenterModel.ts', resolveMocked);
+      }
+      return commandCenterModelCache;
+    }
+    if (name.endsWith('.css')) return { default: stylesProxy };
+    return require(name);
+  };
+
+  const pageMod = compileTsModule('../src/app/[locale]/admin/page.tsx', resolveMocked);
+  const AdminDashboardPage = pageMod.default;
+  const html = renderToStaticMarkup(React.createElement(AdminDashboardPage));
+  return { html, tr };
+}
+
+test('commandCenterModel fetches 6 stats sources with partial-failure isolation and builds role-aware queues, KPIs, and guides', async () => {
+  const model = await import('../src/components/admin/commandCenterModel.ts');
+  assert.deepEqual([...model.STATS_SOURCES], ['identity', 'catalog', 'job', 'order', 'payment', 'trust']);
+
+  const samplePayloads = {
+    identity: {
+      totalUsers: 1200,
+      activeUsers: 1150,
+      disabledUsers: 50,
+      pendingProviders: 4,
+      verifiedProviders: 90,
+      suspendedProviders: 2,
+      pendingVerifications: 3,
+      pendingSanctionAppeals: 1,
+      pendingScoreReviews: 2,
+      openSecuritySupport: 5,
+    },
+    catalog: {
+      totalCategories: 18,
+      totalServices: 240,
+      publishedServices: 210,
+      hiddenServices: 3,
+    },
+    job: {
+      totalJobs: 85,
+      openJobs: 60,
+      hiddenJobs: 2,
+    },
+    order: {
+      totalOrders: 500,
+      inProgressOrders: 40,
+      deliveredOrders: 15,
+      completedOrders: 420,
+      cancelledOrders: 25,
+      inputSupportCount: 2,
+      revisionSupportCount: 1,
+      previewSupportCount: 3,
+    },
+    payment: {
+      holdingEscrowCount: 32,
+      holdingEscrowAmount: 45000000,
+      frozenEscrowCount: 2,
+      frozenEscrowAmount: 3500000,
+      requestedPayoutCount: 6,
+      requestedPayoutAmount: 12000000,
+      unknownPayoutCount: 1,
+      reconciliationCaseCount: 2,
+      outstandingFeeCount: 4,
+      outstandingFeeAmount: 850000,
+      financiallyRestrictedProviders: 2,
+      collectedPlatformFeeAmount: 19500000,
+    },
+    trust: {
+      openDisputes: 5,
+      underReviewDisputes: 3,
+      needsReconciliationDecisions: 2,
+      pendingReports: 7,
+      reviewingReports: 2,
+      hiddenReviews: 4,
+      pendingRewardReviews: 3,
+      openOnsiteIncidents: 1,
+    },
+  };
+
+  const requested = [];
+  const partialStats = await model.loadAllAdminStats(async (service) => {
+    requested.push(service);
+    if (service === 'payment') {
+      throw new ApiError(503, { message: 'Payment stats unavailable' });
+    }
+    return { result: samplePayloads[service] };
+  });
+
+  assert.deepEqual(requested, ['identity', 'catalog', 'job', 'order', 'payment', 'trust']);
+  assert.equal(partialStats.order.status, 'ok');
+  assert.equal(partialStats.order.data.completedOrders, 420);
+  assert.equal(partialStats.payment.status, 'error');
+  assert.equal(partialStats.payment.error, 'Payment stats unavailable');
+
+  const fullStats = await model.loadAllAdminStats(async (service) => ({ result: samplePayloads[service] }));
+  const adminToken = token(['ADMIN']);
+  const superToken = token(['SUPER_ADMIN']);
+  const dualToken = token(['ADMIN', 'SUPER_ADMIN']);
+
+  const adminKpis = model.buildFinancialKpis(fullStats, adminToken);
+  assert.deepEqual(adminKpis.map(k => k.key), ['completedOrders', 'holdingEscrow', 'frozenEscrow', 'collectedPlatformFee', 'outstandingFee']);
+  assert.equal(adminKpis.find(k => k.key === 'collectedPlatformFee').path, 'escrow');
+  assert.equal(adminKpis.find(k => k.key === 'outstandingFee').tone, 'danger');
+  assert.equal(adminKpis.find(k => k.key === 'frozenEscrow').tone, 'warning');
+
+  const superKpis = model.buildFinancialKpis(fullStats, superToken);
+  assert.equal(superKpis.find(k => k.key === 'collectedPlatformFee').path, 'fees');
+  assert.equal(superKpis.find(k => k.key === 'outstandingFee').path, 'fees');
+
+  const adminQueues = model.buildActionQueues(fullStats, adminToken);
+  const adminQueueKeys = adminQueues.flatMap(g => g.items.map(i => i.key));
+  assert.ok(adminQueueKeys.includes('openDisputes'));
+  assert.ok(adminQueueKeys.includes('needsReconciliationDecisions'));
+  assert.ok(adminQueueKeys.includes('inputSupportCount'));
+  assert.ok(adminQueueKeys.includes('openOnsiteIncidents'));
+  assert.ok(adminQueueKeys.includes('pendingReports'));
+  assert.ok(adminQueueKeys.includes('requestedPayoutCount'));
+  assert.ok(adminQueueKeys.includes('reconciliationCaseCount'));
+  assert.ok(adminQueueKeys.includes('escrowHoldings'));
+  assert.equal(adminQueues.some(g => g.key === 'identityAndGovernance'), false);
+  for (const blocked of ['pendingProviders', 'pendingVerifications', 'pendingSanctionAppeals', 'pendingScoreReviews', 'openSecuritySupport']) {
+    assert.equal(adminQueueKeys.includes(blocked), false, `ADMIN must not see ${blocked}`);
+  }
+  const sagaCard = adminQueues.flatMap(g => g.items).find(i => i.key === 'needsReconciliationDecisions');
+  assert.equal(sagaCard.tone, 'danger');
+  assert.equal(adminQueues.flatMap(g => g.items).find(i => i.key === 'openDisputes').tone, 'warning');
+
+  const superQueues = model.buildActionQueues(fullStats, superToken);
+  const superQueueKeys = superQueues.flatMap(g => g.items.map(i => i.key));
+  for (const gov of ['pendingProviders', 'pendingVerifications', 'pendingSanctionAppeals', 'pendingScoreReviews', 'openSecuritySupport']) {
+    assert.ok(superQueueKeys.includes(gov), `SUPER_ADMIN should see ${gov}`);
+  }
+  assert.equal(superQueues.find(g => g.key === 'disputesAndDecisions').readOnly, true);
+  assert.equal(superQueues.find(g => g.key === 'identityAndGovernance').readOnly, false);
+
+  const dualQueues = model.buildActionQueues(fullStats, dualToken);
+  assert.equal(dualQueues.find(g => g.key === 'disputesAndDecisions').readOnly, false);
+  assert.equal(dualQueues.find(g => g.key === 'identityAndGovernance').readOnly, false);
+
+  const health = model.buildServiceHealth(partialStats);
+  assert.equal(health.length, 6);
+  assert.equal(health.find(h => h.service === 'payment').status, 'error');
+  assert.equal(health.filter(h => h.status === 'ok').length, 5);
+
+  assert.equal(model.resolveGuideMode(['ADMIN']), 'admin');
+  assert.equal(model.resolveGuideMode(['SUPER_ADMIN']), 'superAdmin');
+  assert.equal(model.resolveGuideMode(['ADMIN', 'SUPER_ADMIN']), 'dual');
+  assert.equal(model.resolveGuideMode([]), 'none');
+});
+
+test('AdminDashboardPage SSR renders role-aware action queues, 6 service health chips, and dynamic guide without misleading Provider copy for ADMIN', async () => {
+  const { html: adminViHtml } = await loadDashboardSsr({ roles: ['ADMIN'], locale: 'vi' });
+
+  for (const allowedHref of [
+    '/vi/admin/disputes',
+    '/vi/admin/reports',
+    '/vi/admin/order-support',
+    '/vi/admin/payouts',
+    '/vi/admin/reconciliation',
+    '/vi/admin/escrow',
+    '/vi/admin/jobs',
+    '/vi/admin/services',
+    '/vi/admin/reward-reviews',
+  ]) {
+    assert.match(adminViHtml, new RegExp(allowedHref.replace(/\//g, '\\/')), `ADMIN HTML should link to ${allowedHref}`);
+  }
+
+  for (const blockedHref of [
+    '/vi/admin/providers',
+    '/vi/admin/verifications',
+    '/vi/admin/users',
+    '/vi/admin/sanctions',
+    '/vi/admin/score-reviews',
+    '/vi/admin/support',
+    '/vi/admin/fees',
+  ]) {
+    assert.doesNotMatch(adminViHtml, new RegExp(blockedHref.replace(/\//g, '\\/')), `ADMIN HTML must not link to ${blockedHref}`);
+  }
+
+  // Must remove the misleading hardcoded "Quản lý Provider" / "Quy trình duyệt Provider" guide for ADMIN.
+  assert.doesNotMatch(adminViHtml, /Quản lý Provider|Quy trình duyệt Provider|Làm Provider/);
+  for (const svc of ['identity', 'catalog', 'job', 'order', 'payment', 'trust']) {
+    assert.match(adminViHtml, new RegExp(`data-service="${svc}"`), `Health chip rendered for ${svc}`);
+  }
+  assert.match(adminViHtml, /data-guide-mode="admin"/);
+
+  const { html: superViHtml } = await loadDashboardSsr({ roles: ['SUPER_ADMIN'], locale: 'vi' });
+  for (const govHref of [
+    '/vi/admin/providers',
+    '/vi/admin/verifications',
+    '/vi/admin/sanctions',
+    '/vi/admin/score-reviews',
+    '/vi/admin/support',
+    '/vi/admin/fees',
+  ]) {
+    assert.match(superViHtml, new RegExp(govHref.replace(/\//g, '\\/')), `SUPER_ADMIN HTML should link to ${govHref}`);
+  }
+  assert.match(superViHtml, /data-guide-mode="superAdmin"/);
+
+  const { html: dualEnHtml } = await loadDashboardSsr({ roles: ['ADMIN', 'SUPER_ADMIN'], locale: 'en' });
+  assert.match(dualEnHtml, /\/en\/admin\/disputes/);
+  assert.match(dualEnHtml, /\/en\/admin\/providers/);
+  assert.match(dualEnHtml, /data-guide-mode="dual"/);
+});

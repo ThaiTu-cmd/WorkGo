@@ -58,6 +58,17 @@ public class AdminPayoutController {
                 .build();
     }
 
+    @PostMapping("/{payoutId}/paid-manually")
+    ApiResponse<PayoutResponse> markPaidManually(
+            @PathVariable UUID payoutId,
+            @RequestBody PayoutActionRequest request) {
+        return ApiResponse.<PayoutResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(payoutService.markPaidManually(payoutId, request))
+                .build();
+    }
+
     @PostMapping("/{payoutId}/failed")
     ApiResponse<PayoutResponse> markFailed(
             @PathVariable UUID payoutId,

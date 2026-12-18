@@ -1,6 +1,7 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { adminApi, decodeToken, joinFullName, useAuthToken } from "@/components/shell/backend";
@@ -144,17 +145,26 @@ export default function AdminUsersPage() {
                         <td>{formatDate(u.createdAt, locale)}</td>
                         <td>
                           {currentUserId && u.userId !== currentUserId && u.version != null && (
-                            <details>
-                              <summary>{t("manageAccount")}</summary>
-                              <div className={styles.badgeRow}>
-                                <button type="button" className={styles.btn} onClick={() => choose({ user: u, action: "edit" })}>{t("editUser")}</button>
-                                {MANAGED_ROLES.map((role) => {
-                                  const action = roles.includes(role) ? "revoke" : "grant";
-                                  return <button key={role} type="button" className={styles.btn} onClick={() => choose({ user: u, role, action })}>{t(action, { p0: role })}</button>;
-                                })}
-                                {u.status === "ACTIVE" && <button type="button" className={styles.btn} onClick={() => choose({ user: u, action: "lock" })}>{t("lock")}</button>}
-                              </div>
-                            </details>
+                            // Menu nổi (Radix) thay cho <details> bung xuống làm cao hàng bảng.
+                            <DropdownMenu.Root modal={false}>
+                              <DropdownMenu.Trigger asChild>
+                                <button type="button" className={styles.btn}>{t("manageAccount")}<ChevronDown size={14} aria-hidden="true" /></button>
+                              </DropdownMenu.Trigger>
+                              <DropdownMenu.Portal>
+                                <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12} onCloseAutoFocus={(event) => event.preventDefault()}>
+                                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => choose({ user: u, action: "edit" })}>{t("editUser")}</DropdownMenu.Item>
+                                  <DropdownMenu.Separator className={styles.menuSeparator} />
+                                  {MANAGED_ROLES.map((role) => {
+                                    const action = roles.includes(role) ? "revoke" : "grant";
+                                    return <DropdownMenu.Item key={role} className={styles.menuItem} onSelect={() => choose({ user: u, role, action })}>{t(action, { p0: role })}</DropdownMenu.Item>;
+                                  })}
+                                  {u.status === "ACTIVE" && <>
+                                    <DropdownMenu.Separator className={styles.menuSeparator} />
+                                    <DropdownMenu.Item className={cx(styles.menuItem, styles.menuItemDanger)} onSelect={() => choose({ user: u, action: "lock" })}>{t("lock")}</DropdownMenu.Item>
+                                  </>}
+                                </DropdownMenu.Content>
+                              </DropdownMenu.Portal>
+                            </DropdownMenu.Root>
                           )}
                         </td>
                       </tr>

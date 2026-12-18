@@ -63,14 +63,15 @@ public class ProviderVerificationController {
     // lay ho so theo status
     @GetMapping
     ApiResponse<PageResponse<ProviderVerificationResponse>> getVerificationsByStatus(
-            @RequestParam(value = "status", required = false, defaultValue = "PENDING") VerificationStatus status,
+            @RequestParam(value = "status", required = false) VerificationStatus status,
+            @RequestParam(value = "providerProfileId", required = false) UUID providerProfileId,
             @RequestParam(value = "page", required = false, defaultValue = "0") int page,
             @RequestParam(value = "size", required = false, defaultValue = "10") int size
     ) {
         return ApiResponse.<PageResponse<ProviderVerificationResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(providerVerificationService.getVerificationsByStatus(status, page, size))
+                .result(providerVerificationService.getVerificationsByStatus(status, providerProfileId, page, size))
                 .build();
     }
 

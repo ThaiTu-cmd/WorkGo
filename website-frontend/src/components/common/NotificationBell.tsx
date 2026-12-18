@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthToken, useMessages } from "@/components/shell/backend";
 import { notificationApi, isUnread, notificationTarget } from "@/marketplace/api/notificationApi";
@@ -9,12 +9,14 @@ import styles from "./NotificationBell.module.css";
 
 type NotificationItem = { id: string; title: string; content: string; readAt: string | null; createdAt: string; referenceType: string; referenceId: string | null };
 
-export default function NotificationBell({ className = "" }: { className?: string }) {
+type NotificationBellProps = { className?: string; onViewAll?: () => void };
+
+export default function NotificationBell(props: NotificationBellProps) {
   const token = useAuthToken();
-  return token ? <Inbox key={token} className={className} /> : null;
+  return token ? <Inbox key={token} {...props} /> : null;
 }
 
-function Inbox({ className }: { className: string }) {
+function Inbox({ className = "", onViewAll }: NotificationBellProps) {
   const t = useTranslations("notifications");
   useMessages(); // Share the chat socket, including notification subscription.
   const [open, setOpen] = useState(false);
@@ -111,9 +113,6 @@ function Inbox({ className }: { className: string }) {
               <span>{t("readAll")}</span>
             </button>
           </div>
-          <button type="button" className={styles.readAllBtn} onClick={() => {
-            window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: { page: "notifications" } })); setOpen(false);
-          }}>{t("viewAll")}</button>
           {error && (
             <div className={styles.errorBox} role="alert">
               <span>{t("error")}</span>
@@ -143,6 +142,20 @@ function Inbox({ className }: { className: string }) {
                 </button>
               ))
             )}
+          </div>
+          <div className={styles.footer}>
+            <button
+              type="button"
+              className={styles.viewAllBtn}
+              onClick={() => {
+                setOpen(false);
+                onViewAll?.();
+                window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: { page: "notifications" } }));
+              }}
+            >
+              {t("viewAll")}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
           </div>
         </section>
       )}

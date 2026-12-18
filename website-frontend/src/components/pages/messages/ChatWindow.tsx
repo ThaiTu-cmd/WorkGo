@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Package, Paperclip, ShieldAlert, Store } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Package, Paperclip, ShieldAlert, Store, X } from "lucide-react";
 import { ME } from "../../shell/backend";
 import MessageComposer from "./MessageComposer";
 import { avatarColor, formatDay, formatTime, initialOf, ORDER_STATUS_LABEL, ROLE_LABEL } from "./format";
@@ -97,6 +97,10 @@ export default function ChatWindow({
             <ExternalLink size={15} aria-hidden="true" />
             {ctx.type === "order" ? tr("m475") : tr("m1223")}
           </button>}
+        <button type="button" className={`${styles.ghostBtn} ${styles.closeChatBtn}`} onClick={onBack}>
+          <X size={16} aria-hidden="true" />
+          {chatTr("closeChat")}
+        </button>
       </header>
 
       {ctx && <div className={styles.contextCard}>

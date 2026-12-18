@@ -190,3 +190,84 @@
   flex-shrink: 0;
   color: var(--wg-primary);
 }
+
+
+/* Bố cục ngang (mục 12 góp ý lần 1): cột thông tin 300px + cột nội dung. */
+.layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.layout .card {
+  max-width: none;
+  margin: 0;
+}
+
+.aside {
+  position: sticky;
+  top: calc(var(--header-height, 72px) + 16px);
+}
+
+.aside .footerLinks {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.content .form {
+  margin-top: 0;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.roleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.roleChip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--wg-primary);
+  background: color-mix(in srgb, var(--wg-primary) 14%, transparent);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aside {
+    position: static;
+  }
+
+  .aside .footerLinks {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 600px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

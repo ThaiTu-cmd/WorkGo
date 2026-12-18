@@ -356,6 +356,7 @@ function connect() {
       });
       state.conversations.forEach((c) => subscribeTopic(c.id));
       // Catch up on what arrived while the socket was down.
+      window.dispatchEvent(new Event('workgo-notification'));
       fetchConversations().catch(() => {});
       if (activeId) refreshThread(activeId).catch(() => {});
     },

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { notificationApi, notificationTarget } from "@/marketplace/api/notificationApi";
+import { isUnread, notificationApi, notificationTarget } from "@/marketplace/api/notificationApi";
 import { useAuthToken, useMessages } from "@/components/shell/backend";
+import styles from "./NotificationsCenterPage.module.css";
 
 type Item = { id: string; title: string; content: string; createdAt: string; readAt: string | null; referenceType: string; referenceId: string | null };
 
@@ -48,27 +50,81 @@ export default function NotificationsCenterPage() {
     } catch (err) { setError((err as Error)?.message || t("error")); }
     finally { setBusy(false); }
   };
-  return <main style={{ maxWidth: 800, margin: "40px auto", padding: 20 }}>
-    <h1>{t("title")}</h1>
-    <div role="tablist" style={{ display: "flex", gap: 12 }}>
-      <button type="button" role="tab" aria-selected={!unreadOnly} onClick={() => { setUnreadOnly(false); setPage(0); }}>{t("all")}</button>
-      <button type="button" role="tab" aria-selected={unreadOnly} onClick={() => { setUnreadOnly(true); setPage(0); }}>{t("unread")}</button>
-    </div>
-    <button type="button" disabled={busy} onClick={() => void read()}>{t("readAll")}</button>
-    {error && <p role="alert">{error}</p>}
-    {!items.length && <p>{t("empty")}</p>}
-    <ul style={{ display: "grid", gap: 12, padding: 0, listStyle: "none" }}>
-      {items.map(item => <li key={item.id} style={{ border: "1px solid #ccc", padding: 12 }}>
-        <button type="button" disabled={busy} onClick={() => void read(item)} style={{ textAlign: "left", width: "100%" }}>
-          <strong>{item.title}</strong> {!item.readAt && <span>●</span>}
-          <p>{item.content}</p><small>{new Date(item.createdAt).toLocaleString()}</small>
-        </button>
-      </li>)}
-    </ul>
-    <div style={{ display: "flex", gap: 12 }}>
-      <button type="button" disabled={page === 0} onClick={() => setPage(value => value - 1)}>{t("previous")}</button>
-      <span>{page + 1}/{Math.max(1, pages)}</span>
-      <button type="button" disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)}>{t("next")}</button>
-    </div>
-  </main>;
+  return (
+    <main className={styles.page}>
+      <h1 className={styles.title}>{t("title")}</h1>
+      <div className={styles.panel}>
+        <div className={styles.toolbar}>
+          <div className={styles.filters}>
+            <button
+              type="button"
+              className={styles.filter}
+              aria-pressed={!unreadOnly}
+              onClick={() => { setUnreadOnly(false); setPage(0); }}
+            >
+              {t("all")}
+            </button>
+            <button
+              type="button"
+              className={styles.filter}
+              aria-pressed={unreadOnly}
+              onClick={() => { setUnreadOnly(true); setPage(0); }}
+            >
+              {t("unread")}
+            </button>
+          </div>
+          <button type="button" className={styles.button} disabled={busy} onClick={() => void read()}>
+            <CheckCheck size={16} aria-hidden="true" />
+            {t("readAll")}
+          </button>
+        </div>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {items.length > 0 ? (
+          <ul className={styles.list}>
+            {items.map(item => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={styles.item}
+                  data-unread={isUnread(item)}
+                  disabled={busy}
+                  onClick={() => void read(item)}
+                >
+                  <span className={styles.itemTitle}>
+                    {item.title}
+                    {isUnread(item) && (
+                      <>
+                        <span className={styles.unreadDot} aria-hidden="true" />
+                        <span className="sr-only">{t("unread")}</span>
+                      </>
+                    )}
+                  </span>
+                  <span className={styles.itemContent}>{item.content}</span>
+                  <time className={styles.itemDate} dateTime={item.createdAt}>
+                    {new Date(item.createdAt).toLocaleString()}
+                  </time>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : !error && (
+          <div className={styles.empty} role="status">
+            <Bell size={24} aria-hidden="true" />
+            <p>{t("empty")}</p>
+          </div>
+        )}
+        <div className={styles.pagination}>
+          <button type="button" className={styles.button} disabled={page === 0} onClick={() => setPage(value => value - 1)}>
+            <ChevronLeft size={16} aria-hidden="true" />
+            {t("previous")}
+          </button>
+          <span className={styles.pageCount}>{page + 1}/{Math.max(1, pages)}</span>
+          <button type="button" className={styles.button} disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)}>
+            {t("next")}
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </main>
+  );
 }

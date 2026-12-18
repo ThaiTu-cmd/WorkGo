@@ -126,18 +126,16 @@
   flex-wrap: wrap;
 }
 
-/* Two-column wallet: left summary (balances + actions), right full-width history */
 .walletGrid {
   margin-top: 20px;
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
 }
 
-.summaryCol {
-  display: flex;
-  flex-direction: column;
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -145,10 +143,25 @@
   min-width: 0;
 }
 
-@media (max-width: 960px) {
-  .walletGrid {
-    grid-template-columns: 1fr;
-  }
+.escrowRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--wg-border);
+}
+
+.escrowOrder {
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.escrowOrder:hover {
+  color: var(--wg-primary-text);
+  text-decoration: underline;
 }
 
 .balance {
@@ -419,6 +432,10 @@
 }
 
 @media (max-width: 768px) {
+  .summaryGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .wrap {
     padding-left: 16px;
     padding-right: 16px;

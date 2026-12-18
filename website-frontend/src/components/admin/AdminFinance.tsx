@@ -37,6 +37,7 @@ type Payout = {
   accountNumber: string;
   accountName: string;
   status: string;
+  verifiedBeneficiaryId?: string;
   externalReference?: string;
   failureReason?: string;
   createdAt: string;
@@ -58,8 +59,8 @@ type ReconciliationCase = {
 const PAYOUT_STATUSES = ["REQUESTED", "PROCESSING", "UNKNOWN", "PAID", "FAILED", "CANCELLED"];
 const PAYOUT_ACTIONS = {
   REQUESTED: ["processing", "failed"],
-  PROCESSING: ["paid", "failed", "unknown"],
-  UNKNOWN: ["paid", "failed"],
+  PROCESSING: ["paid-manually", "paid", "failed", "unknown"],
+  UNKNOWN: ["paid-manually", "paid", "failed"],
 } as const;
 type PayoutAction = (typeof PAYOUT_ACTIONS)[keyof typeof PAYOUT_ACTIONS][number];
 const ASSESSMENT_STATUSES = ["OUTSTANDING", "COLLECTED", "WAIVED"];
@@ -182,7 +183,9 @@ export function AdminPayouts() {
             <td>{formatDate(payout.createdAt, locale)}</td>
             <td>
               <div className={styles.badgeRow}>
-                {PAYOUT_ACTIONS[payout.status as keyof typeof PAYOUT_ACTIONS]?.map((action) => (
+                {PAYOUT_ACTIONS[payout.status as keyof typeof PAYOUT_ACTIONS]
+                  ?.filter(action => action !== "paid-manually" || payout.verifiedBeneficiaryId)
+                  .map((action) => (
                   <button key={action} className={styles.btn} type="button" onClick={() => { setSaved(false); setPending({ payout, action }); }}>{t(action)}</button>
                 ))}
               </div>
@@ -193,11 +196,17 @@ export function AdminPayouts() {
       {pending && <PaymentOperation
         title={t(pending.action)}
         description={pending.payout.payoutCode + " · " + formatMoney(locale, pending.payout.amount, pending.payout.currency)}
-        requireReference={pending.action === "paid" || pending.action === "failed"}
-          requireEvidence={pending.action === "paid" || pending.action === "failed"}
+        instructions={pending.action === "paid-manually" ? t("manualPayoutInstructions") : undefined}
+        requireReference={pending.action === "paid-manually" || pending.action === "paid" || pending.action === "failed"}
+        requireEvidence={pending.action === "paid" || pending.action === "failed"}
         onSubmit={(input) => adminApi.markPayout(pending.payout.payoutId, pending.action, input)}
         onCancel={() => setPending(null)}
-        onDone={() => { setPending(null); setSaved(true); list.reload(); }}
+        onDone={() => {
+          setPending(null);
+          setSaved(true);
+          if (pending.action === "processing") setStatus("PROCESSING");
+          else list.reload();
+        }}
       />}
     </section>
   );
@@ -257,10 +266,11 @@ export function AdminReconciliation() {
 type PaymentEvidence = { sourceEvidence?: Record<string,string>; reason: string; externalReference?: string; result?: "SUCCEEDED" | "FAILED" };
 
 function PaymentOperation({
-  title, description, requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
+  title, description, instructions, requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
 }: {
   title: string;
   description: string;
+  instructions?: string;
   requireReference?: boolean;
   requireOutcome?: boolean;
   requireEvidence?: boolean;
@@ -308,6 +318,7 @@ function PaymentOperation({
       onCancel={onCancel}
       body={<div className={styles.form}>
         <p>{description}</p>
+        {instructions && <p>{instructions}</p>}
         {requireOutcome && <label className={styles.field}>
           {t("gatewayResult")}
           <select required disabled={busy} value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
@@ -322,7 +333,7 @@ function PaymentOperation({
           }catch(err){setError(errorMessage(err,t));}}}/></label>}
         {requireReference && <label className={styles.field}>
           {t("bankReference")}
-          <input required value={reference} onChange={(e) => setReference(e.target.value)} disabled={busy} />
+          <input required maxLength={255} value={reference} onChange={(e) => setReference(e.target.value)} disabled={busy} />
         </label>}
         <label className={styles.field}>
           {t("reason")}

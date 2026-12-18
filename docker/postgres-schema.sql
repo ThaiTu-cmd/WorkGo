@@ -775,6 +775,7 @@ COMMIT;
 SELECT :'workgo_service' = 'order' AS workgo_apply \gset
 \if :workgo_apply
 BEGIN;
+create table admin_action_logs (admin_action_log_id uuid not null, actor_id uuid not null, actor_role varchar(32) not null, action varchar(64) not null, target_type varchar(64) not null, target_id varchar(128), reason varchar(1000), before_state TEXT, after_state TEXT, correlation_id varchar(128), source varchar(32) not null default 'ORDER', created_at timestamp(6) with time zone not null default now(), primary key (admin_action_log_id));
 create table cancellation_requests (counterpart_agreed boolean, fee_exempt_before_24h boolean, refund_percent integer, created_at timestamp(6) with time zone, projected_cancellation_fee bigint, responded_at timestamp(6) with time zone, cancellation_request_id uuid not null, case_id uuid, decision_id uuid, order_id uuid not null unique, requested_by uuid, responded_by uuid, execution_status varchar(255), note TEXT, reason_code varchar(255), requested_by_role varchar(255) check (requested_by_role in ('ADMIN','CLIENT','PROVIDER','SYSTEM')), status varchar(255) check (status in ('PENDING','ACCEPTED','REJECTED','AUTO_APPROVED','AWAITING_ADMIN_DECISION','DECISION_LINKED')), primary key (cancellation_request_id));
 create table delivery_files (created_at timestamp(6) with time zone, size_bytes bigint, delivery_file_id uuid not null, delivery_package_id uuid, stored_file_id uuid, file_hash varchar(255), file_name varchar(255), file_url TEXT, mime_type varchar(255), primary key (delivery_file_id));
 create table delivery_packages (version_no integer, created_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, delivery_package_id uuid not null, execution_id uuid, message TEXT, status varchar(255) check (status in ('SUBMITTED','ACCEPTED','REVISION_REQUESTED','REJECTED')), primary key (delivery_package_id), constraint uk_delivery_version unique (execution_id, version_no));
@@ -804,10 +805,12 @@ create table preview_sessions (active_slot integer, pause_active boolean not nul
 create table provider_admissions (last_consumed_recovery_grant_id uuid, provider_id uuid not null, reservation_grant_id uuid, primary key (provider_id));
 create table provider_restriction_projections (blocked boolean not null, source_version bigint not null, version bigint, provider_id uuid, id varchar(255) not null, source varchar(255), primary key (id));
 create table revision_criterion_refs (ref_index integer not null, revision_request_id uuid not null, criterion_ref varchar(255), primary key (ref_index, revision_request_id));
-create table revision_requests (agreement_version integer, delivery_version integer, agreed_repair_deadline timestamp(6) with time zone, created_at timestamp(6) with time zone, deadline_agreed_at timestamp(6) with time zone, deadline_agreement_due_at timestamp(6) with time zone, proposed_repair_deadline timestamp(6) with time zone, resolved_at timestamp(6) with time zone, responded_at timestamp(6) with time zone, response_due_at timestamp(6) with time zone, delivery_package_id uuid, requested_by uuid, revision_request_id uuid not null, criteria_snapshot TEXT, provider_response TEXT, reason TEXT, scope_snapshot TEXT, status varchar(255) check (status in ('OPEN','RESPONDED','AGREED','RESOLVED','REJECTED')), primary key (revision_request_id));
+create table revision_requests (agreement_version integer, delivery_version integer, agreed_repair_deadline timestamp(6) with time zone, created_at timestamp(6) with time zone, deadline_agreed_at timestamp(6) with time zone, deadline_agreement_due_at timestamp(6) with time zone, proposed_repair_deadline timestamp(6) with time zone, resolved_at timestamp(6) with time zone, responded_at timestamp(6) with time zone, response_due_at timestamp(6) with time zone, support_resolved_at timestamp(6) with time zone, version bigint, delivery_package_id uuid, requested_by uuid, revision_request_id uuid not null, criteria_snapshot TEXT, provider_response TEXT, reason TEXT, scope_snapshot TEXT, status varchar(255) check (status in ('OPEN','RESPONDED','AGREED','RESOLVED','REJECTED')), primary key (revision_request_id));
 create table reward_commit_outbox (acknowledged boolean not null, confirmed_at timestamp(6) with time zone not null, client_id uuid not null, order_id uuid not null, provider_id uuid not null, last_error varchar(255), quote_ref varchar(255) not null, primary key (order_id));
 create table stored_files (evidence_hold boolean, created_at timestamp(6) with time zone not null, retention_until timestamp(6) with time zone, size_bytes bigint not null, order_id uuid not null, stored_file_id uuid not null, uploaded_by uuid not null, status varchar(32), context varchar(255) not null, mime_type varchar(255) not null, original_name varchar(255), sha256 varchar(255) not null, storage_key varchar(255) not null, primary key (stored_file_id));
 create table work_evidences (latitude float(53), longitude float(53), captured_at timestamp(6) with time zone, created_at timestamp(6) with time zone, execution_id uuid, stored_file_id uuid, uploaded_by uuid, work_evidence_id uuid not null, file_url TEXT, phase varchar(255) check (phase in ('BEFORE','DURING','AFTER','ISSUE')), primary key (work_evidence_id));
+create index idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
+create index idx_admin_action_logs_actor on admin_action_logs (actor_id, created_at);
 create index idx_order_amendments_order on order_amendments (order_id, created_at);
 create index ix_order_completed_outbox_due on order_completed_outbox (status, next_attempt_at);
 create index idx_stored_files_order on stored_files (order_id, created_at);
@@ -2291,5 +2294,30 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
  attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
 );
 CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+\endif
+SELECT :'workgo_service' = 'order' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+create table if not exists admin_action_logs (
+    admin_action_log_id uuid not null,
+    actor_id uuid not null,
+    actor_role varchar(32) not null,
+    action varchar(64) not null,
+    target_type varchar(64) not null,
+    target_id varchar(128),
+    reason varchar(1000),
+    before_state text,
+    after_state text,
+    correlation_id varchar(128),
+    source varchar(32) not null default 'ORDER',
+    created_at timestamp(6) with time zone not null default now(),
+    primary key (admin_action_log_id)
+);
+create index if not exists idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
+create index if not exists idx_admin_action_logs_actor on admin_action_logs (actor_id, created_at);
+alter table revision_requests add column if not exists version bigint;
+update revision_requests set version = 0 where version is null;
+alter table revision_requests add column if not exists support_resolved_at timestamp(6) with time zone;
+COMMIT;
 \endif
 SELECT pg_advisory_unlock(hashtext('workgo.schema:' || :'workgo_service'));

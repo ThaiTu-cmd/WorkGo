@@ -1,8 +1,15 @@
 package com.workgo.order.service;
 import com.workgo.order.entity.*;
 import com.workgo.order.enumeration.OrderStatus;
+import com.workgo.order.exception.AppException;
+import com.workgo.order.exception.ErrorCode;
 import com.workgo.order.reppository.*;
+import com.workgo.order.reppository.client.IdentityClient;
 import com.workgo.order.reppository.client.OrderNotificationClient;
+import com.workgo.order.service.admin.OrderAdminAuditService;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +25,10 @@ public class OrderInputSupportService {
     private final OrderInputChecklistRepository checklists;
     private final OrderInputNoticeRepository notices;
     private final OrderNotificationClient notifications;
+    private final ExecutionRepository executions;
+    private final CancellationService cancellationService;
+    private final IdentityClient identityClient;
+    private final OrderAdminAuditService adminAuditService;
     private final Clock clock;
 
     @Transactional
@@ -78,7 +89,121 @@ public class OrderInputSupportService {
     public Page<SupportItem> queue(int page,int size) {
         return orders.findByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus.CONFIRMED,
                 PageRequest.of(Math.max(0,page),Math.min(100,Math.max(1,size)),Sort.by("confirmedAt")))
-                .map(o->new SupportItem(o.getOrderId(),o.getInputSupportReason(),o.getConfirmedAt()));
+                .map(this::toSupportItem);
     }
-    public record SupportItem(UUID orderId,String reason,Instant confirmedAt) {}
+
+    @Transactional @PreAuthorize("hasRole('ADMIN')")
+    public SupportItem action(UUID orderId, InputSupportActionRequest request) {
+        if (request==null || request.action()==null || request.reason()==null || request.reason().isBlank()
+                || request.reason().length()>1000 || request.expectedVersion()==null) {
+            throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+        }
+        String action=request.action().trim();
+        if (!"SEND_REMINDER".equals(action) && !"RESOLVE_CLEARED".equals(action) && !"CANCEL_PRE_WORK".equals(action)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+        }
+        String reason=request.reason().trim();
+
+        Order order=orders.findByIdForUpdate(orderId).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
+        if (!Objects.equals(order.getVersion(),request.expectedVersion())) {
+            throw new AppException(ErrorCode.ORDER_INPUTS_STALE);
+        }
+        if (order.getInputSupportReason()==null || order.getInputSupportReason().isBlank()) {
+            throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
+        }
+
+        Map<String,Object> before=new LinkedHashMap<>();
+        before.put("orderId",orderId.toString());
+        before.put("orderStatus",order.getOrderStatus().name());
+        before.put("paymentStatus",order.getPaymentStatus()==null?null:order.getPaymentStatus().name());
+        before.put("inputSupportReason",order.getInputSupportReason());
+        before.put("startedAt",order.getStartedAt());
+        before.put("confirmedAt",order.getConfirmedAt());
+        before.put("version",order.getVersion());
+
+        switch (action) {
+            case "SEND_REMINDER" -> {
+                if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
+                    throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+                }
+                var checklist=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId).orElse(null);
+                boolean waitingProvider=checklist==null
+                        || (checklist.getClientConfirmedAt()!=null && checklist.getResponseDueAt()!=null);
+                UUID recipientId;
+                String recipientRole;
+                if (waitingProvider) {
+                    var profile=identityClient.getProviderProfile(order.getProviderId());
+                    if (profile==null || profile.getUserId()==null) {
+                        throw new AppException(ErrorCode.PROVIDER_ADMISSION_UNAVAILABLE);
+                    }
+                    recipientId=profile.getUserId();
+                    recipientRole="PROVIDER";
+                } else {
+                    recipientId=order.getClientId();
+                    recipientRole="CLIENT";
+                }
+                notifications.send(new OrderNotificationClient.Notice(UUID.randomUUID().toString(),
+                        recipientId,"ORDER_INPUT_ADMIN_REMINDER","Order input reminder",reason,"ORDER",orderId));
+
+                Map<String,Object> after=new LinkedHashMap<>(before);
+                after.put("recipientRole",recipientRole);
+                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                        "INPUT_SUPPORT_REMINDER_SENT","ORDER",orderId.toString(),reason,before,after));
+            }
+            case "RESOLVE_CLEARED" -> {
+                boolean passedInputStep=order.getOrderStatus()!=OrderStatus.PENDING_PAYMENT
+                        && order.getOrderStatus()!=OrderStatus.CONFIRMED;
+                boolean checklistAccepted=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId)
+                        .map(c->c.getAcceptedAt()!=null).orElse(false);
+                if (!passedInputStep && !checklistAccepted) {
+                    throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
+                }
+                order.setInputSupportReason(null);
+                order=orders.saveAndFlush(order);
+
+                Map<String,Object> after=new LinkedHashMap<>(before);
+                after.put("inputSupportReason",null);
+                after.put("version",order.getVersion());
+                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                        "INPUT_SUPPORT_CLEARED","ORDER",orderId.toString(),reason,before,after));
+            }
+            case "CANCEL_PRE_WORK" -> {
+                if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
+                    throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+                }
+                Execution execution=executions.findByOrder_OrderId(orderId)
+                        .orElseThrow(()->new AppException(ErrorCode.ORDER_EXECUTION_NOT_FOUND));
+                if (order.getStartedAt()!=null || execution.getStartedAt()!=null) {
+                    throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+                }
+                UUID actorId=adminAuditService.currentUserId();
+                order.setInputSupportReason(null);
+                cancellationService.cancelPreWorkByAdmin(order,actorId);
+                order=orders.saveAndFlush(order);
+
+                Map<String,Object> after=new LinkedHashMap<>(before);
+                after.put("orderStatus",order.getOrderStatus().name());
+                after.put("inputSupportReason",null);
+                after.put("cancelledAt",order.getCancelledAt());
+                after.put("version",order.getVersion());
+                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                        "INPUT_SUPPORT_CANCELLED_PRE_WORK","ORDER",orderId.toString(),reason,before,after));
+            }
+            default -> throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+        }
+        return toSupportItem(order);
+    }
+
+    private SupportItem toSupportItem(Order o) {
+        return new SupportItem(o.getOrderId(),o.getInputSupportReason(),o.getConfirmedAt(),
+                o.getVersion(),o.getOrderStatus()==null?null:o.getOrderStatus().name());
+    }
+
+    public record SupportItem(UUID orderId,String reason,Instant confirmedAt,Long orderVersion,String orderStatus) {}
+
+    public record InputSupportActionRequest(
+            @NotBlank String action,
+            @NotBlank @Size(max=1000) String reason,
+            @NotNull Long expectedVersion
+    ) {}
 }

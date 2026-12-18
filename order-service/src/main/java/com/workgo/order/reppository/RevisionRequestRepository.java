@@ -24,6 +24,7 @@ public interface RevisionRequestRepository extends JpaRepository<RevisionRequest
         select r from RevisionRequest r
         where r.deliveryPackage.execution.order.orderStatus = com.workgo.order.enumeration.OrderStatus.IN_PROGRESS
           and r.status in (com.workgo.order.enumeration.RevisionStatus.OPEN, com.workgo.order.enumeration.RevisionStatus.RESPONDED)
+          and r.supportResolvedAt is null
           and ((r.respondedAt is null and r.responseDueAt <= :now)
             or (r.agreedRepairDeadline is null and r.deadlineAgreementDueAt <= :now))
         order by r.createdAt asc
@@ -34,6 +35,7 @@ public interface RevisionRequestRepository extends JpaRepository<RevisionRequest
         select count(r) from RevisionRequest r
         where r.deliveryPackage.execution.order.orderStatus = com.workgo.order.enumeration.OrderStatus.IN_PROGRESS
           and r.status in (com.workgo.order.enumeration.RevisionStatus.OPEN, com.workgo.order.enumeration.RevisionStatus.RESPONDED)
+          and r.supportResolvedAt is null
           and ((r.respondedAt is null and r.responseDueAt <= :now)
             or (r.agreedRepairDeadline is null and r.deadlineAgreementDueAt <= :now))
         """)

@@ -70,6 +70,11 @@ public class RevisionRequest {
     Instant agreedRepairDeadline;
     @Column(name = "deadline_agreed_at")
     Instant deadlineAgreedAt;
+    @Column(name = "support_resolved_at")
+    Instant supportResolvedAt;
+    @Version
+    @Column(name = "version")
+    Long version;
 
     //============FK===============
 

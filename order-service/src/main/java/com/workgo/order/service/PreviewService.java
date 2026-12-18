@@ -5,6 +5,7 @@ import com.workgo.order.entity.Order;
 import com.workgo.order.enumeration.*;
 import com.workgo.order.exception.*;
 import com.workgo.order.reppository.*;
+import com.workgo.order.service.admin.OrderAdminAuditService;
 import com.workgo.order.utils.TokenUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class PreviewService {
     private final PreviewEventRepository events;
     private final OrderTimerStateRepository timers;
     private final DeadlinePolicyService deadlines;
+    private final OrderAdminAuditService adminAuditService;
     private final TokenUtils token;
     private final Clock clock;
 
@@ -135,7 +137,18 @@ public class PreviewService {
         if(!token.hasRole("ROLE_ADMIN"))throw new AppException(ErrorCode.FORBIDDEN);
         var o=locked(orderId,true);var p=session(orderId,id);
         if(c!=null){version(p,c.expectedVersion());note(c.note());if(p.getActiveSlot()==null||!"CLOSE".equals(c.action()))throw conflict();
-            close(o,p,"SUPPORT_CLOSED");event(p,token.getCurrentUserId(),"SUPPORT_CLOSED",c.note());}
+            Map<String,Object> before=new LinkedHashMap<>();
+            before.put("orderId",orderId.toString());before.put("previewSessionId",id.toString());
+            before.put("status",p.getStatus());before.put("activeSlot",p.getActiveSlot());
+            before.put("orderStatus",o.getOrderStatus().name());before.put("version",p.getVersion());
+            close(o,p,"SUPPORT_CLOSED");event(p,token.getCurrentUserId(),"SUPPORT_CLOSED",c.note());
+            Map<String,Object> after=new LinkedHashMap<>();
+            after.put("orderId",orderId.toString());after.put("previewSessionId",id.toString());
+            after.put("status",p.getStatus());after.put("activeSlot",p.getActiveSlot());
+            after.put("orderStatus",o.getOrderStatus().name());after.put("version",p.getVersion());
+            adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                    "PREVIEW_SUPPORT_CLOSED","PREVIEW_SESSION",id.toString(),c.note(),before,after));
+        }
         return new Detail(p,events.findByPreviewIdOrderByOccurredAtAsc(id));
     }
 }

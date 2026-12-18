@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useTranslations , useTranslations as useUiCopy } from 'next-intl';
+import { useLocale, useTranslations , useTranslations as useUiCopy } from 'next-intl';
 import {
   Menu,
   X,
@@ -18,12 +18,13 @@ import styles from './Header.module.css';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { useAuthToken } from '../../../hooks/useAuthToken';
 import { authApi } from '../../../api/authApi';
+import { hasRole } from '../../../utils/jwt';
 import AccountMenu, { accountGroupsFor, openAccountItem } from './AccountMenu';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import LanguageSwitcher from '@/components/common/LanguageSwitcher';
 import NotificationBell from '@/components/common/NotificationBell';
 
-export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) {
+export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 'home' }) {
   const uiCopy = useUiCopy('ui');
 
   const t = useTranslations('header');
@@ -36,6 +37,8 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
   const drawerRef = useRef(null);
   const token = useAuthToken();
   const isLoggedIn = Boolean(token);
+  const isProvider = hasRole(token, 'PROVIDER');
+  const locale = useLocale();
   // F3: keep Tab cycling inside the drawer while open.
   useFocusTrap(drawerRef, mobileMenuOpen);
 
@@ -112,8 +115,9 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
 
   const handleLogoClick = (e) => {
     e.preventDefault();
-    // Signed-in users land on the catalog; guests see the marketing landing.
-    if (onNavigate) onNavigate(isLoggedIn ? 'catalog' : 'home');
+    // Logo luôn về trang chủ; handleNavigate('home') tự đặt cờ HOME_INTENT
+    // để người đã đăng nhập không bị đẩy sang catalog.
+    if (onNavigate) onNavigate('home');
   };
 
   return (
@@ -122,7 +126,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
         {/* Left: Brand Logo */}
         <div className={styles.leftSection}>
           <a
-            href="#"
+            href={`/${locale}`}
             className={styles.logo}
             onClick={handleLogoClick}
           >
@@ -152,7 +156,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
         <nav className={styles.desktopNav}>
           <button
             type="button"
-            className={`${styles.navLink} ${activePage === 'catalog' ? styles.navLinkActive : ''}`}
+            className={`${styles.navLink} ${['catalog', 'job-list'].includes(activePage) ? styles.navLinkActive : ''}`}
             onClick={() => onNavigate && onNavigate('catalog')}
           >
             <LayoutGrid size={18} aria-hidden="true" />
@@ -174,14 +178,14 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
             <Wallet size={18} aria-hidden="true" />
             {t('navFinance')}
           </button>
-          <button
+          {isProvider && <button
             type="button"
             className={`${styles.navLink} ${activePage === 'my-services' ? styles.navLinkActive : ''}`}
             onClick={() => onNavigate && onNavigate('my-services')}
           >
             <Sparkles size={18} aria-hidden="true" />
             Provider
-          </button>
+          </button>}
         </nav>
 
         {/* Action Buttons */}
@@ -191,7 +195,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
           {isLoggedIn ? (
             <>
               <NotificationBell />
-              <AccountMenu onNavigate={onNavigate} activePage={activePage} />
+              <AccountMenu onNavigate={onNavigate} activePage={activePage} onLogout={onLogout} />
             </>
           ) : (
             <>
@@ -241,7 +245,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
               { key: 'home', icon: House, label: t('mobileHome') },
               { key: 'finance', icon: Wallet, label: t('mobileFinance') },
               { key: 'orders', icon: Package, label: t('mobileOrders') },
-              { key: 'availability', icon: CalendarClock, label: t('mobileAvailability') },
+              ...(isProvider ? [{ key: 'availability', icon: CalendarClock, label: t('mobileAvailability') }] : []),
             ].map(({ key, icon: Icon, label }) => (
               <button
                 key={key}
@@ -256,14 +260,16 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
                 {label}
               </button>
             ))}
-            <button
+            {/* Giống desktop: chỉ provider thấy mục Provider; non-provider có "Trở thành Provider" trong nhóm tài khoản. */}
+            {isProvider && <button
               type="button"
               className={styles.mobileNavLink}
-              onClick={() => { setMobileMenuOpen(false); onNavigate?.('provider-onboarding'); }}
+              aria-current={activePage === 'my-services' ? 'page' : undefined}
+              onClick={() => { setMobileMenuOpen(false); onNavigate?.('my-services'); }}
             >
               <Sparkles size={18} aria-hidden="true" />
-              {t('becomeProvider')}
-            </button>
+              Provider
+            </button>}
 
             {isLoggedIn ? (
               <>
@@ -304,7 +310,7 @@ export default function Header({ onOpenAuth, onNavigate, activePage = 'home' }) 
                     className={styles.mobileSignInBtn}
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      authApi.logout();
+                      if (onLogout) onLogout(); else authApi.logout();
                     }}
                   >
                     <LogOut size={18} aria-hidden="true" />

@@ -469,7 +469,23 @@
     "pendingDocsStat": "Giấy tờ chờ duyệt",
     "pendingDocsHint": "Hồ sơ xác minh",
     "usersStat": "Người dùng",
-    "usersHint": "Tổng số tài khoản"
+    "usersHint": "Tổng số tài khoản",
+    "viewDetail": "Xem chi tiết",
+    "providerDetail": "Chi tiết đơn đăng ký provider",
+    "loadingDetail": "Đang tải chi tiết…",
+    "bio": "Giới thiệu",
+    "acceptingOrders": "Đang nhận đơn",
+    "yes": "Có",
+    "no": "Không",
+    "kycDocuments": "Giấy tờ KYC",
+    "noDocuments": "Chưa có giấy tờ nào được nộp.",
+    "openFull": "Mở ảnh gốc",
+    "emailPhone": "Email / SĐT",
+    "providerName": "Provider",
+    "profileId": "Mã hồ sơ",
+    "accountLoadFailed": "Không tải được thông tin tài khoản.",
+    "kycStatusHint": "Trạng thái cạnh mỗi giấy tờ là của lần nộp xác minh đó; nút Duyệt / Từ chối bên dưới đổi trạng thái của cả hồ sơ Provider.",
+    "openFile": "Mở tệp"
   },
   "catalogUpload": {
     "cover": "Tải ảnh bìa lên",
@@ -586,7 +602,8 @@
     "downloadFile": "Tải tệp xuống",
     "downloading": "Đang tải tệp…",
     "deliveryFileSize": "Các tệp sau phải có dung lượng lớn hơn 0 byte và không quá 50 MB: {p0}",
-    "deliveryFileHelp": "Chấp nhận JPEG, PNG, WebP, PDF, ZIP hoặc MP4, tối đa 50 MB mỗi tệp."
+    "deliveryFileHelp": "Chấp nhận JPEG, PNG, WebP, PDF, ZIP hoặc MP4, tối đa 50 MB mỗi tệp.",
+    "closeDetails": "Đóng chi tiết"
   },
   "common": {
     "appName": "WorkGo",
@@ -1449,7 +1466,9 @@
     "brandDesc": "Nền tảng kết nối khách hàng với chuyên gia và freelancer uy tín — thanh toán an toàn qua ký quỹ.",
     "escrowProtected": "Được bảo vệ bởi Escrow",
     "keyboardHint": "Mẹo bàn phím: Tab di chuyển • Esc đóng nhanh",
-    "copyright": "© 2026 WorkGo Marketplace Inc. Bảo lưu mọi quyền."
+    "copyright": "© 2026 WorkGo Marketplace Inc. Bảo lưu mọi quyền.",
+    "catalogServices": "Dịch vụ",
+    "catalogJobs": "Việc làm"
   },
   "footer": {
     "colServices": "Danh mục dịch vụ",
@@ -3208,7 +3227,10 @@
     "RATING_DESC": "Đánh giá cao nhất",
     "PRICE_ASC": "Giá tăng dần",
     "PRICE_DESC": "Giá giảm dần",
-    "NEWEST": "Mới nhất"
+    "NEWEST": "Mới nhất",
+    "needAdminRole": "Chỉ tài khoản có quyền ADMIN mới ẩn/mở lại dịch vụ. Nếu bạn là SUPER_ADMIN, hãy tự cấp thêm quyền ADMIN ở trang Người dùng rồi đăng nhập lại.",
+    "savedCount": "{p0} dịch vụ",
+    "browseServices": "Khám phá dịch vụ"
   },
   "authRecovery": {
     "resetTitle": "Đặt lại mật khẩu",
@@ -4196,7 +4218,10 @@
     "weekdayShort6": "T6",
     "weekdayShort7": "T7",
     "weekdayShort8": "CN",
-    "evidenceAfterShort": "Sau"
+    "evidenceAfterShort": "Sau",
+    "loggedOut": "Bạn đã đăng xuất.",
+    "kycChooseImage": "Chọn ảnh",
+    "kycImageHint": "JPG, PNG · rõ nét, đủ 4 góc"
   },
   "authValidation": {
     "emailInvalid": "Email chưa đúng định dạng.",

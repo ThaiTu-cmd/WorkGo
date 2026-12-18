@@ -4,29 +4,32 @@ import { providerApi } from '../api/providerApi.js';
 import { pageItems, toServiceCard } from '../api/adapters.js';
 import { countByRootCategory, listPublishedServices } from '../api/catalogListing.js';
 
-// Hydrate only the requested page; all filtering and counting stays on the server.
-async function fetchServiceCards(filters) {
-  const { services, categories, ...pagination } = await listPublishedServices(filters);
-  if (services.length === 0) return { services: [], ...pagination };
-  const categoryById = Object.fromEntries(categories.map((c) => [c.categoryId, c]));
-
-  // Provider and cover metadata are optional; a failed image cannot hide a listing.
+// Provider and cover metadata are optional; a failed image cannot hide a listing.
+export async function hydrateServiceCards(services, categoryById = {}) {
   const providerIds = [...new Set(services.map((s) => s.providerId).filter(Boolean))];
   const [providers, mediaLists] = await Promise.all([
     Promise.all(providerIds.map((id) => providerApi.getProvider(id).then((r) => r?.result ?? null, () => null))),
     Promise.all(services.map((s) => catalogApi.getMedias(s.serviceId, 0, 10).then((r) => pageItems(r), () => null))),
   ]);
   const providerById = Object.fromEntries(providers.filter(Boolean).map((p) => [p.providerProfileId, p]));
+  return services.map((s, i) => toServiceCard(s, {
+    category: categoryById[s.categoryId],
+    provider: providerById[s.providerId],
+    medias: mediaLists[i],
+  }));
+}
 
-  return { ...pagination, services: services.map((s, i) => {
-    const category = categoryById[s.categoryId];
+// Hydrate only the requested page; all filtering and counting stays on the server.
+async function fetchServiceCards(filters) {
+  const { services, categories, ...pagination } = await listPublishedServices(filters);
+  if (services.length === 0) return { services: [], ...pagination };
+  const categoryById = Object.fromEntries(categories.map((c) => [c.categoryId, c]));
+  const cards = await hydrateServiceCards(services, categoryById);
+  return { ...pagination, services: cards.map((card, i) => {
+    const category = categoryById[services[i].categoryId];
     return {
-      ...toServiceCard(s, {
-        category,
-        provider: providerById[s.providerId],
-        medias: mediaLists[i],
-      }),
-      rootCategoryId: category?.rootCategoryId ?? category?.parent ?? s.categoryId,
+      ...card,
+      rootCategoryId: category?.rootCategoryId ?? category?.parent ?? services[i].categoryId,
       rootCategorySlug: category?.rootCategorySlug ?? category?.slug ?? null,
     };
   }) };

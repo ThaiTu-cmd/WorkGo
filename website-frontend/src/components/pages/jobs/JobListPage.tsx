@@ -8,10 +8,12 @@ import { BriefcaseBusiness, AlertCircle, RefreshCw, Eye } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { jobApi, catalogApi, hasRole, useAuthToken } from "../../shell/backend";
 import { JOB_TYPES, type JobSummary, type JobType } from "./types";
+import CatalogKindTabs from "@/components/common/CatalogKindTabs";
 import styles from "./JobListPage.module.css";
 
 export type PageProps = {
   onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
+  initialQuery?: string;
   onShowToast: (message: string) => void;
 };
 
@@ -30,7 +32,8 @@ interface CategoryOption {
 }
 
 export default function JobListPage({
-  onNavigate
+  onNavigate,
+  initialQuery = ""
 }: PageProps) {
   const uiCopy = useUiCopy('ui');
 
@@ -41,8 +44,8 @@ export default function JobListPage({
   const [applications, setApplications] = useState<Array<{ applicationId: string; jobId: string; status: string }>>([]);
   const clientTr = useTranslations('clientPublicProfile');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
-  const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [debounced, setDebounced] = useState(initialQuery.trim());
   const [typeFilter, setTypeFilter] = useState<JobType | "ALL">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -166,6 +169,7 @@ export default function JobListPage({
 
   return (
     <main className={styles.wrap}>
+      <CatalogKindTabs active="jobs" onChange={() => onNavigate("catalog", { query: query.trim() || undefined })} />
       <div className={styles.head}>
         <div>
           <h1 className={styles.title}>

@@ -469,7 +469,23 @@
     "pendingDocsStat": "Pending documents",
     "pendingDocsHint": "Verification documents",
     "usersStat": "Users",
-    "usersHint": "Total accounts"
+    "usersHint": "Total accounts",
+    "viewDetail": "View details",
+    "providerDetail": "Provider application details",
+    "loadingDetail": "Loading details…",
+    "bio": "About",
+    "acceptingOrders": "Accepting orders",
+    "yes": "Yes",
+    "no": "No",
+    "kycDocuments": "KYC documents",
+    "noDocuments": "No documents submitted yet.",
+    "openFull": "Open original",
+    "emailPhone": "Email / Phone",
+    "providerName": "Provider",
+    "profileId": "Profile ID",
+    "accountLoadFailed": "Account details could not be loaded.",
+    "kycStatusHint": "The status next to each document belongs to that verification submission; the Approve / Reject buttons below change the status of the whole provider profile.",
+    "openFile": "Open file"
   },
   "catalogUpload": {
     "cover": "Upload cover image",
@@ -586,7 +602,8 @@
     "downloadFile": "Download file",
     "downloading": "Loading file…",
     "deliveryFileSize": "These files must be larger than 0 bytes and no larger than 50 MB: {p0}",
-    "deliveryFileHelp": "JPEG, PNG, WebP, PDF, ZIP or MP4, up to 50 MB per file."
+    "deliveryFileHelp": "JPEG, PNG, WebP, PDF, ZIP or MP4, up to 50 MB per file.",
+    "closeDetails": "Close details"
   },
   "common": {
     "appName": "WorkGo",
@@ -1449,7 +1466,9 @@
     "brandDesc": "A platform connecting customers with trusted experts and freelancers — secure payments via escrow.",
     "escrowProtected": "Protected by Escrow",
     "keyboardHint": "Keyboard tip: Tab to navigate • Esc to close",
-    "copyright": "© 2026 WorkGo Marketplace Inc. All rights reserved."
+    "copyright": "© 2026 WorkGo Marketplace Inc. All rights reserved.",
+    "catalogServices": "Services",
+    "catalogJobs": "Jobs"
   },
   "footer": {
     "colServices": "Service Categories",
@@ -3208,7 +3227,10 @@
     "RATING_DESC": "Highest rated",
     "PRICE_ASC": "Price: low to high",
     "PRICE_DESC": "Price: high to low",
-    "NEWEST": "Newest"
+    "NEWEST": "Newest",
+    "needAdminRole": "Only accounts with the ADMIN role can hide or restore services. If you are a SUPER_ADMIN, grant yourself ADMIN on the Users page and sign in again.",
+    "savedCount": "{p0} services",
+    "browseServices": "Browse services"
   },
   "authRecovery": {
     "resetTitle": "Reset password",
@@ -4196,7 +4218,10 @@
     "weekdayShort6": "Fri",
     "weekdayShort7": "Sat",
     "weekdayShort8": "Sun",
-    "evidenceAfterShort": "After"
+    "evidenceAfterShort": "After",
+    "loggedOut": "You have signed out.",
+    "kycChooseImage": "Choose image",
+    "kycImageHint": "JPG, PNG · sharp, all 4 corners visible"
   },
   "authValidation": {
     "emailInvalid": "Enter a valid email address.",

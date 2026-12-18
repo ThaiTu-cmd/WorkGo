@@ -188,6 +188,26 @@ const CORE_PAGE_KEYS = new Set<string>([
 
 export const KNOWN_PAGE_KEYS = new Set<string>([...CORE_PAGE_KEYS, ...SECONDARY_PAGE_KEYS]);
 
+// Account-only pages: a guest gets the sign-in modal instead of the page.
+const AUTH_REQUIRED_PAGES = new Set<PageKey>([
+  "orders",
+  "notifications",
+  "notification-detail",
+  "saved-services",
+  "profile-settings",
+  "address-book",
+  "wallet",
+  "payout-settings",
+  "my-services",
+  "verification-center",
+  "dispute-center",
+  "review-form",
+  "booking-slots",
+  "job-post",
+  "submit-proposal",
+  "proposal-review",
+]);
+
 export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}): string {
   if (typeof window === "undefined") return "";
   const q = new URLSearchParams();
@@ -423,6 +443,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   // Đổi URL về trang chủ TRƯỚC khi xoá token: SessionShell mount lại và đọc trang từ URL.
   const handleLogout = useCallback(() => {
     window.history.replaceState(null, "", buildTargetUrl("home"));
+    setCurrentPage("home");
     try { window.sessionStorage.setItem(LOGGED_OUT_KEY, "1"); } catch { /* storage bị chặn: bỏ qua toast */ }
     void authApi.logout();
   }, []);
@@ -542,6 +563,16 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // Deep links or back/forward into an account-only page while signed out: lock it.
+  useEffect(() => {
+    if (!AUTH_REQUIRED_PAGES.has(currentPage) || getAccessToken()) return;
+    showToast(uiCopy('c7033d4ec16'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAuthModal("login");
+    setCurrentPage("home");
+    window.history.replaceState(null, "", buildTargetUrl("home"));
+  }, [currentPage, showToast, uiCopy]);
+
   // Reset scroll to top on every page change and manage landmark focus
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash && currentPage === "home") {
@@ -581,6 +612,12 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     // Same for the Finance hub: wallet / top-up / payout are account features.
     if (page === "finance" && !getAccessToken()) {
       showToast(uiCopy('ce73fc3737a'));
+      setAuthModal("login");
+      return;
+    }
+    // Account-only pages: ask for sign-in instead of rendering a dead page.
+    if (AUTH_REQUIRED_PAGES.has(page) && !getAccessToken()) {
+      showToast(uiCopy('c7033d4ec16'));
       setAuthModal("login");
       return;
     }

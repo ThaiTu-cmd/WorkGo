@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import PrivateAttachments from "../common/PrivateAttachments";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { adminApi, decodeToken, hasRole, useAuthToken } from "@/components/shell/backend";
+import { adminApi, authApi, decodeToken, hasRole, joinFullName, useAuthToken } from "@/components/shell/backend";
 import { disputeDecisionBody, moderationActions, moderationDetailVisible } from "./moderationPolicy";
 import { AdminTable, Notice, PageHeader, StatusBadge, cx, downloadAdminFile, errorMessage, formatDate, formatMoney, useAdminList } from "./ui";
 import styles from "./admin.module.css";
@@ -40,7 +40,7 @@ type Entry = Record<string, unknown> & {
 };
 type Evidence = { id: string; mimeType: string; sizeBytes: number; createdAt: string; uploaderId: string };
 type Decision = { decisionId: string; version: number; operation: string; faultType: string; lateCycles: number; supersedesDecisionId?: string; executionStatus: string; paymentStatus: string; orderStatus: string; lastError?: string; terminalConflict?: boolean };
-type Detail = { id: string; userId?: string; entry: Entry; evidence: Evidence[]; decision?: Decision | null };
+type Detail = { id: string; userId?: string; entry: Entry; evidence: Evidence[]; decision?: Decision | null; clientName?: string };
 type History = { id?: string; adminActionLogId?: string; actorId: string; action: string; createdAt: string; correlationId?: string };
 
 const listApi = {
@@ -64,6 +64,11 @@ function entryId(section: Section, entry: Entry) {
   return entry.disputeId;
 }
 
+function entryStatus(section: Section, entry: Entry) {
+  if (section === "jobs") return entry.moderationHidden ? "HIDDEN" : entry.job?.status;
+  return section === "reviews" ? entry.moderationStatus : entry.status;
+}
+
 export default function AdminModeration({ section }: { section: Section }) {
   const uiCopy = useUiCopy('ui');
 
@@ -81,7 +86,7 @@ export default function AdminModeration({ section }: { section: Section }) {
   const [reload, setReload] = useState(0);
   const requestKey = `${section}:${selectedId}:${userId}:${reload}`;
   const [loaded, setLoaded] = useState<{ key: string; detail: Detail | null; error: string | null }>({ key: "", detail: null, error: null });
-  const [pending, setPending] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ id: string; userId?: string; action: string } | null>(null);
   const [reason, setReason] = useState("");
   const [evidenceSummary, setEvidenceSummary] = useState("");
   const [operation, setOperation] = useState("REJECT");
@@ -115,13 +120,22 @@ export default function AdminModeration({ section }: { section: Section }) {
         if (entry.decisionId) decision = (await adminApi.getDisputeDecision(selectedId)).result as Decision;
         if (entry.assignedAdminId === userId) evidence = (await adminApi.listDisputeEvidence(selectedId)).result as Evidence[];
       }
-      if (alive) setLoaded({ key: requestKey, detail: { id: selectedId, userId, entry, decision, evidence }, error: null });
+      const detail = { id: selectedId, userId, entry, decision, evidence };
+      if (!alive) return;
+      setLoaded({ key: requestKey, detail, error: null });
+      const clientId = section === "jobs" ? entry.job?.clientId : undefined;
+      if (clientId) {
+        const profile = (await authApi.getPublicUserProfile(clientId).catch(() => null))?.result;
+        const clientName = profile?.userId === clientId ? joinFullName(profile) : "";
+        if (alive) setLoaded({ key: requestKey, detail: { ...detail, clientName }, error: null });
+      }
     })().catch(err => { if (alive) setLoaded({ key: requestKey, detail: null, error: errorMessage(err, t) }); });
     return () => { alive = false; };
   }, [section, selectedId, requestKey, userId, t]);
 
-  const select = (id: string) => {
-    setPending(null);
+  const select = (id: string, action?: "hide") => {
+    setPendingAction(action ? { id, userId, action } : null);
+    setReason("");
     setNotice(null);
     router.replace(`${pathname}?id=${encodeURIComponent(id)}`);
   };
@@ -130,6 +144,8 @@ export default function AdminModeration({ section }: { section: Section }) {
   const current = moderationDetailVisible(loaded.detail, selectedId, userId) && loaded.key === requestKey ? loaded.detail : null;
   const entry = current?.entry;
   const actions = moderationActions(section, entry ? { ...entry, decision: current?.decision } : null, roles, userId);
+  const pending = pendingAction && pendingAction.id === selectedId && pendingAction.userId === userId
+    && actions.includes(pendingAction.action) ? pendingAction.action : null;
   const extensionOptions = entry ? (["CLIENT", "PROVIDER"] as const).filter(party =>
     party === "CLIENT" ? entry.clientEvidenceDeadline && !entry.clientExtensionUsed : entry.providerEvidenceDeadline && !entry.providerExtensionUsed) : [];
   const extensionBase = extensionParty === "CLIENT" ? entry?.clientEvidenceDeadline : entry?.providerEvidenceDeadline;
@@ -166,7 +182,7 @@ export default function AdminModeration({ section }: { section: Section }) {
           reason: body.reason, expectedVersion: current.decision.version,
         });
       }
-      setPending(null);
+      setPendingAction(null);
       setReason("");
       setEvidenceSummary("");
       setNotice({ tone: "success", message: t("saved") });
@@ -191,18 +207,32 @@ export default function AdminModeration({ section }: { section: Section }) {
     finally { setDownloading(null); }
   };
 
+  const historyPanel = <>
+    <h3>{t("history")}</h3>
+    <p>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
+    <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
+      {history.items.map(row => <tr key={row.adminActionLogId || row.id}>
+        <td>{formatDate(row.createdAt, locale)}</td><td>{row.action}</td><td>{row.actorId}</td><td>{row.correlationId || "—"}</td>
+      </tr>)}
+    </AdminTable>
+  </>;
+
   return <section className={styles.stack}>
     <PageHeader title={t(section)} />
     <AdminTable list={list} headers={[t("item"), t("status"), t("createdAt"), t("actions")]}>
       {list.items.map(item => {
         const id = entryId(section, item);
         if (!id) return null;
-        const status = section === "jobs" ? (item.moderationHidden ? "HIDDEN" : item.job?.status) : section === "reviews" ? item.moderationStatus : item.status;
         return <tr key={id}>
           <td><strong>{section === "jobs" ? item.job?.title : section === "reviews" ? `${item.rating ?? "—"}/5` : item.reason ?? id}</strong><div className={styles.cellSub}>{id}</div></td>
-          <td><StatusBadge status={status} /></td>
+          <td><StatusBadge status={entryStatus(section, item)} /></td>
           <td>{formatDate(item.createdAt ?? item.job?.createdAt, locale)}</td>
-          <td><button type="button" className={styles.btn} onClick={() => select(id)}>{t("open")}</button></td>
+          <td><div className={styles.badgeRow}>
+            <button type="button" className={styles.btn} disabled={busy} onClick={() => select(id)}>{t("open")}</button>
+            {section === "jobs" && moderationActions(section, item, roles, userId).includes("hide") && (
+              <button type="button" className={styles.btn} disabled={busy} onClick={() => select(id, "hide")}>{t("hide")}</button>
+            )}
+          </div></td>
         </tr>;
       })}
     </AdminTable>
@@ -212,9 +242,9 @@ export default function AdminModeration({ section }: { section: Section }) {
       {loadingDetail && <p role="status">{t("loading")}</p>}
       {detailError && <Notice tone="error">{detailError} <button type="button" className={styles.btn} onClick={() => setReload(value => value + 1)}>{t("retryLoad")}</button></Notice>}
       {entry && <>
-        <p><strong>{section === "jobs" ? entry.job?.title : entry.reason ?? selectedId}</strong> · <StatusBadge status={section === "reviews" ? entry.moderationStatus : entry.status ?? entry.job?.status} /></p>
+        <p><strong>{section === "jobs" ? entry.job?.title : entry.reason ?? selectedId}</strong> · <StatusBadge status={entryStatus(section, entry)} /></p>
         <p>{t("id")}: {selectedId} · {t("version")}: {entry.version ?? "—"}</p>
-        {section === "jobs" && <p>{t("client")}: {entry.job?.clientId} · {t("budget")}: {formatMoney(locale, entry.job?.budgetMin, entry.job?.currency)}–{formatMoney(locale, entry.job?.budgetMax, entry.job?.currency)}</p>}
+        {section === "jobs" && <p>{t("client")}: {current?.clientName || t("clientNameUnavailable")} · {t("budget")}: {formatMoney(locale, entry.job?.budgetMin, entry.job?.currency)}–{formatMoney(locale, entry.job?.budgetMax, entry.job?.currency)}</p>}
         {section === "reviews" && <p>{t("order")}: {entry.orderId} · {t("comment")}: {entry.comment || "—"}</p>}
         {section === "reports" && <p>{t("target")}: {entry.targetType} / {entry.targetId} · {entry.description || "—"}</p>}
         {section === "disputes" && <>
@@ -235,17 +265,11 @@ export default function AdminModeration({ section }: { section: Section }) {
             {current.decision.lastError && <p role="alert">{current.decision.lastError}</p>}
           </div>}
         </>}
-        <h3>{t("history")}</h3>
-        <p>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
-        <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
-          {history.items.map(row => <tr key={row.adminActionLogId || row.id}>
-            <td>{formatDate(row.createdAt, locale)}</td><td>{row.action}</td><td>{row.actorId}</td><td>{row.correlationId || "—"}</td>
-          </tr>)}
-        </AdminTable>
-        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} onClick={() => { setPending(action); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setSeriousEvidenceError(false); setExtensionParty(extensionOptions[0] ?? "CLIENT"); setExtensionUntil(""); setCashEnabled(entry.caseType === "CASH_PAYMENT"); setWorkAccepted(false); setPaymentReceived(false); setActualReceivedAmount(""); setNotice(null); }}>{t(action)}</button>)}</div>}
+        {section !== "jobs" && historyPanel}
+        {actions.length > 0 && <div className={styles.badgeRow}>{actions.map(action => <button key={action} type="button" className={styles.btn} disabled={busy} onClick={() => { setPendingAction({ id: selectedId, userId, action }); setReason(""); setFaultType("NONE"); setLateCycles(1); setSupersedesDecisionId(""); setSeriousEvidenceError(false); setExtensionParty(extensionOptions[0] ?? "CLIENT"); setExtensionUntil(""); setCashEnabled(entry.caseType === "CASH_PAYMENT"); setWorkAccepted(false); setPaymentReceived(false); setActualReceivedAmount(""); setNotice(null); }}>{t(action)}</button>)}</div>}
         {pending && <form className={styles.form} onSubmit={event => void submit(event)}>
           <h3>{t(pending)}</h3>
-          <label className={styles.field}>{t("reason")}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required /></label>
+          <label className={styles.field}>{t("reason")}<textarea autoFocus={section === "jobs"} value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required /></label>
           {pending === "extendEvidence" && <>
             <label className={styles.field}>{t("extensionParty")}<select value={extensionParty} onChange={event => { setExtensionParty(event.target.value); setExtensionUntil(""); }}>{extensionOptions.map(party => <option key={party} value={party}>{t(party === "CLIENT" ? "clientParty" : "providerParty")}</option>)}</select></label>
             <p>{t("extensionBase")}: {formatDate(extensionBase, locale)}</p>
@@ -273,9 +297,10 @@ export default function AdminModeration({ section }: { section: Section }) {
           </>}
           <div className={styles.badgeRow}>
             <button type="submit" className={cx(styles.btn, styles.btnPrimary)} disabled={busy || !reason.trim() || (pending === "resolve" && !decisionBody) || (pending === "extendEvidence" && !extensionValid)}>{t("confirm")}</button>
-            <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>{t("cancel")}</button>
+            <button type="button" className={styles.btn} disabled={busy} onClick={() => setPendingAction(null)}>{t("cancel")}</button>
           </div>
         </form>}
+        {section === "jobs" && historyPanel}
       </>}
       {notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
     </div>}

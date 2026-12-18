@@ -279,6 +279,7 @@
     "id": "ID",
     "version": "Version",
     "client": "Client",
+    "clientNameUnavailable": "Display name unavailable",
     "budget": "Budget",
     "order": "Order",
     "comment": "Comment",

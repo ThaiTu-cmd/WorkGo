@@ -13,6 +13,49 @@ export function isReauthRequiredError(err: unknown): boolean {
   return Boolean(err && typeof err === "object" && "code" in err && (err as { code?: unknown }).code === 1034);
 }
 
+type ReauthMessageKey =
+  | "reauthInvalidPassword"
+  | "reauthMismatchAccount"
+  | "forbidden"
+  | "failedRequest";
+
+export async function runReauthAction({
+  userName,
+  password,
+  reauthenticate,
+  onReauthenticated,
+  onAuthSuccess,
+  t,
+}: {
+  userName: string;
+  password: string;
+  reauthenticate: (userName: string, password: string) => Promise<unknown>;
+  onReauthenticated: () => void | Promise<void>;
+  onAuthSuccess?: () => void;
+  t: (key: ReauthMessageKey) => string;
+}): Promise<{ ok: true } | { ok: false; stage: "reauth" | "callback"; error: string }> {
+  try {
+    await reauthenticate(userName, password);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      return { ok: false, stage: "reauth", error: t("reauthInvalidPassword") };
+    }
+    if (err instanceof ApiError && err.code === "ACCOUNT_MISMATCH") {
+      return { ok: false, error: t("reauthMismatchAccount"), stage: "reauth" };
+    }
+    return { ok: false, stage: "reauth", error: errorMessage(err, t) };
+  }
+
+  onAuthSuccess?.();
+
+  try {
+    await onReauthenticated();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, stage: "callback", error: errorMessage(err, t) };
+  }
+}
+
 export type ReauthDialogProps = {
   open: boolean;
   onReauthenticated: () => void | Promise<void>;
@@ -20,6 +63,14 @@ export type ReauthDialogProps = {
 };
 
 export default function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialogProps) {
+  if (!open) return null;
+  return <ReauthDialogContent onReauthenticated={onReauthenticated} onCancel={onCancel} />;
+}
+
+function ReauthDialogContent({
+  onReauthenticated,
+  onCancel,
+}: Omit<ReauthDialogProps, "open">) {
   const t = useTranslations("adminOperations");
   const authTr = useTranslations("authUi");
   const token = useAuthToken() as string | null;
@@ -30,15 +81,12 @@ export default function ReauthDialog({ open, onReauthenticated, onCancel }: Reau
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy) onCancel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, busy, onCancel]);
-
-  if (!open) return null;
+  }, [busy, onCancel]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,16 +94,16 @@ export default function ReauthDialog({ open, onReauthenticated, onCancel }: Reau
     setBusy(true);
     setError(null);
     try {
-      await authApi.reauthenticate(currentUserName, password);
-      setPassword("");
-      await onReauthenticated();
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setError(t("reauthInvalidPassword"));
-      } else if (err instanceof ApiError && err.code === "ACCOUNT_MISMATCH") {
-        setError(t("reauthMismatchAccount"));
-      } else {
-        setError(errorMessage(err, t));
+      const result = await runReauthAction({
+        userName: currentUserName,
+        password,
+        reauthenticate: (u, p) => authApi.reauthenticate(u, p),
+        onAuthSuccess: () => setPassword(""),
+        onReauthenticated,
+        t,
+      });
+      if (!result.ok) {
+        setError(result.error);
       }
     } finally {
       setBusy(false);

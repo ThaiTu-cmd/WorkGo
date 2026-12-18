@@ -143,9 +143,29 @@ export function resolveQuickJump(
   const input = rawQuery.trim();
   if (!input) return null;
 
+  if (input.startsWith("@")) {
+    const handle = input.slice(1).trim();
+    if (!handle || /\s/.test(handle)) return null;
+    return canAccessAdminPath(token, "users")
+      ? `${adminHref(locale, "users")}?query=${encodeURIComponent(handle)}`
+      : null;
+  }
+
   const prefixed = input.match(/^(order|dispute|user|escrow)\s*:\s*(.+)$/i);
   const resolvedTarget = (prefixed ? prefixed[1].toLowerCase() : target) as QuickJumpTarget;
   const candidate = (prefixed ? prefixed[2] : input).trim();
+
+  if (prefixed && resolvedTarget === "user") {
+    if (!candidate) return null;
+    return canAccessAdminPath(token, "users")
+      ? `${adminHref(locale, "users")}?query=${encodeURIComponent(candidate)}`
+      : null;
+  }
+
+  if (prefixed && !UUID_RE.test(candidate)) {
+    // Non-UUID order/dispute/escrow codes are rejected because backend lookups require UUIDs.
+    return null;
+  }
 
   if (UUID_RE.test(candidate)) {
     const id = candidate.toLowerCase();

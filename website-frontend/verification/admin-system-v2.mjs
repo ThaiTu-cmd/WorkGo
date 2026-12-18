@@ -6,7 +6,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as policy from '../src/components/admin/adminPolicy.js';
 import { adminApi } from '../src/marketplace/api/adminApi.js';
-import axiosClient, { ApiError } from '../src/marketplace/api/axiosClient.js';
+import axiosClient, { ApiError, getAccessToken, setAccessToken } from '../src/marketplace/api/axiosClient.js';
+import { authApi } from '../src/marketplace/api/authApi.js';
 import { ADMIN_NAV, resolveQuickJump } from '../src/components/admin/adminNav.ts';
 import {
   chunkActorIds,
@@ -26,7 +27,10 @@ function loadReauthHelper() {
     if (name === 'next-intl') return { useTranslations: () => (k) => k };
     if (name === '@/components/shell/backend') return { ApiError, authApi: {}, decodeToken: () => null, useAuthToken: () => null };
     if (name === '@/components/pages/auth/PasswordInput') return { default: () => null };
-    if (name === './ui') return { cx: (...xs) => xs.filter(Boolean).join(' '), errorMessage: (e) => String(e) };
+    if (name === './ui') return {
+      cx: (...xs) => xs.filter(Boolean).join(' '),
+      errorMessage: (e, t) => (e instanceof ApiError && e.status === 403 ? t('forbidden') : e instanceof Error ? e.message : t('failedRequest')),
+    };
     if (name.endsWith('.css')) return { default: {} };
     return require(name);
   };
@@ -34,7 +38,7 @@ function loadReauthHelper() {
   return exports;
 }
 
-const { isReauthRequiredError } = loadReauthHelper();
+const { isReauthRequiredError, runReauthAction } = loadReauthHelper();
 
 const token = roles =>
   `x.${Buffer.from(JSON.stringify({ sub: 'admin-user', scope: roles.map(r => `ROLE_${r}`).join(' ') })).toString('base64url')}.x`;
@@ -238,23 +242,115 @@ test('useActorDirectory batches > 50 unique UUIDs, deduplicates inflight, and cl
   assert.deepEqual(batches[3], [uuid(1)]);
 });
 
-test('ADMIN_NAV defines 6 pillars and resolveQuickJump respects RBAC', () => {
+test('loadActors coalesces concurrent single-ID calls via microtask, retries after failure, and guards stale generation', async () => {
+  resetActorDirectoryCache();
+  let generation = 'coalesce-1';
+  const calls = [];
+  let shouldFail = true;
+
+  const lookup = async (batch) => {
+    calls.push([...batch]);
+    await new Promise(r => setTimeout(r, 5));
+    if (shouldFail) throw new Error('Transient failure');
+    return {
+      result: batch.map(id => ({ userId: id, displayName: `Actor ${id.slice(-3)}`, userName: `a${id.slice(-3)}` })),
+    };
+  };
+
+  // 75 standalone 1-ID calls in the same tick coalesce into 2 batches (50 + 25), not 75 requests.
+  const ids = Array.from({ length: 75 }, (_, i) => uuid(500 + i));
+  const failedResults = await Promise.all(ids.map(id => loadActors([id], { lookup, getGeneration: () => generation })));
+  assert.deepEqual(calls.map(b => b.length), [50, 25]);
+  assert.ok(failedResults.every(res => Object.keys(res).length === 0));
+
+  // Failed batches are not cached as missing, so retry succeeds in one coalesced batch.
+  shouldFail = false;
+  const retrySubset = ids.slice(0, 10);
+  const retried = await Promise.all(retrySubset.map(id => loadActors([id], { lookup, getGeneration: () => generation })));
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].length, 10);
+  assert.equal(retried[0][retrySubset[0]].displayName, `Actor ${retrySubset[0].slice(-3)}`);
+
+  // Changing generation before the microtask flushes drops the stale queued lookup.
+  const staleCall = loadActors([uuid(999)], { lookup, getGeneration: () => generation });
+  generation = 'coalesce-2';
+  const staleResult = await staleCall;
+  assert.deepEqual(staleResult, {});
+  assert.equal(calls.length, 3);
+});
+
+test('ADMIN_NAV defines 6 pillars and resolveQuickJump enforces UUID, @username, prefix, and RBAC rules', () => {
   assert.deepEqual(ADMIN_NAV.map(g => g.title), ['overview', 'identity', 'marketplace', 'operations', 'finance', 'governance']);
   const identityPaths = ADMIN_NAV.find(g => g.title === 'identity').items.map(i => i.path);
   assert.deepEqual(identityPaths, ['users', 'providers', 'sanctions']);
   const sampleId = uuid(42);
   assert.equal(resolveQuickJump('vi', sampleId, 'order', token(['ADMIN'])), `/vi/admin/monitoring?orderId=${sampleId}`);
+  assert.equal(resolveQuickJump('vi', `order:${sampleId}`, 'dispute', token(['ADMIN'])), `/vi/admin/monitoring?orderId=${sampleId}`);
+  assert.equal(resolveQuickJump('vi', 'order:ORD-2026-001', 'order', token(['ADMIN'])), null);
+  assert.equal(resolveQuickJump('vi', 'ORD-2026-001', 'order', token(['ADMIN'])), null);
   assert.equal(resolveQuickJump('vi', sampleId, 'dispute', token(['SUPER_ADMIN'])), `/vi/admin/disputes?id=${sampleId}`);
   assert.equal(resolveQuickJump('vi', sampleId, 'user', token(['ADMIN'])), null);
   assert.equal(resolveQuickJump('en', sampleId, 'user', token(['SUPER_ADMIN'])), `/en/admin/users?query=${sampleId}`);
+  assert.equal(resolveQuickJump('vi', `user:${sampleId}`, 'order', token(['SUPER_ADMIN'])), `/vi/admin/users?query=${sampleId}`);
+  assert.equal(resolveQuickJump('vi', 'user:alice', 'order', token(['SUPER_ADMIN'])), '/vi/admin/users?query=alice');
+  assert.equal(resolveQuickJump('vi', '@alice.dev', 'order', token(['SUPER_ADMIN'])), '/vi/admin/users?query=alice.dev');
+  assert.equal(resolveQuickJump('vi', '@alice.dev', 'order', token(['ADMIN'])), null);
+  assert.equal(resolveQuickJump('vi', '@', 'order', token(['SUPER_ADMIN'])), null);
   assert.equal(resolveQuickJump('vi', 'payouts', 'order', token(['ADMIN'])), '/vi/admin/payouts');
   assert.equal(resolveQuickJump('vi', 'fees', 'order', token(['ADMIN'])), null);
 });
 
-test('ReauthDialog recognizes code 1034 and AdminShell keeps PasswordInput and stable account key', () => {
+test('ReauthDialog isolates callback 401 errors from wrong-password errors and authApi.reauthenticate keeps active token on 401', async (t) => {
   assert.equal(isReauthRequiredError(new ApiError(403, { code: 1034, message: 'Reauth required' })), true);
   assert.equal(isReauthRequiredError(new ApiError(403, { code: 1007, message: 'Forbidden' })), false);
   assert.equal(isReauthRequiredError({ code: 1034 }), true);
+
+  const dict = {
+    reauthInvalidPassword: 'WRONG_PASSWORD_MSG',
+    reauthMismatchAccount: 'MISMATCH_MSG',
+    forbidden: 'FORBIDDEN_MSG',
+    failedRequest: 'FAILED_MSG',
+  };
+  const tr = (k) => dict[k];
+
+  let cleared = false;
+  const wrongPw = await runReauthAction({
+    userName: 'super',
+    password: 'bad',
+    reauthenticate: async () => { throw new ApiError(401, { message: 'Unauthorized' }); },
+    onAuthSuccess: () => { cleared = true; },
+    onReauthenticated: async () => { throw new Error('should not run'); },
+    t: tr,
+  });
+  assert.deepEqual({ ...wrongPw }, { ok: false, stage: 'reauth', error: 'WRONG_PASSWORD_MSG' });
+  assert.equal(cleared, false);
+
+  const callback401 = await runReauthAction({
+    userName: 'super',
+    password: 'good',
+    reauthenticate: async () => 'fresh-token',
+    onAuthSuccess: () => { cleared = true; },
+    onReauthenticated: async () => { throw new ApiError(401, { message: 'Downstream session error' }); },
+    t: tr,
+  });
+  assert.deepEqual({ ...callback401 }, { ok: false, stage: 'callback', error: 'Downstream session error' });
+  assert.equal(cleared, true);
+
+  // authApi.reauthenticate must keep the existing accessToken untouched on HTTP 401.
+  const store = new Map([['accessToken', 'existing-admin-token']]);
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  t.after(() => {
+    setAccessToken(null);
+    delete globalThis.localStorage;
+  });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'Authentication rejected' }, { status: 401 }));
+  await assert.rejects(() => authApi.reauthenticate('super', 'wrong'), (err) => err instanceof ApiError && err.status === 401);
+  assert.equal(getAccessToken(), 'existing-admin-token');
+
   const shell = readFileSync(new URL('../src/components/admin/AdminShell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /PasswordInput/);
   assert.doesNotMatch(shell, /<main key=\{token\}/);

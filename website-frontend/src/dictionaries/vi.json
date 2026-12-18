@@ -4224,7 +4224,7 @@
       "reward-reviews": "Thưởng bất thường",
       "support": "Hỗ trợ bảo mật"
     },
-    "quickJumpPlaceholder": "Dán UUID hoặc tên mục (vd: payouts)...",
+    "quickJumpPlaceholder": "Dán UUID, @username hoặc tên mục (vd: payouts)...",
     "quickJumpTarget": "Đích tìm nhanh",
     "quickJumpGo": "Mở",
     "quickJumpTargets": {
@@ -4233,7 +4233,7 @@
       "user": "Người dùng",
       "escrow": "Ký quỹ"
     },
-    "quickJumpNotFound": "Không tìm thấy mục phù hợp hoặc bạn không có quyền truy cập.",
+    "quickJumpNotFound": "Không tìm thấy mục phù hợp, định dạng không hợp lệ (hỗ trợ UUID, @username, tên mục) hoặc bạn không có quyền truy cập.",
     "roleAdmin": "ADMIN",
     "roleSuperAdmin": "SUPER_ADMIN",
     "pendingCount": "{count} mục chờ xử lý"

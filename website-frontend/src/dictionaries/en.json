@@ -4224,7 +4224,7 @@
       "reward-reviews": "Unusual rewards",
       "support": "Security support"
     },
-    "quickJumpPlaceholder": "Paste UUID or section (e.g. payouts)...",
+    "quickJumpPlaceholder": "Paste UUID, @username, or section (e.g. payouts)...",
     "quickJumpTarget": "Quick jump target",
     "quickJumpGo": "Go",
     "quickJumpTargets": {
@@ -4233,7 +4233,7 @@
       "user": "User",
       "escrow": "Escrow"
     },
-    "quickJumpNotFound": "No matching section found or you do not have permission.",
+    "quickJumpNotFound": "No matching section, unsupported format (use UUID, @username, or section name), or insufficient permission.",
     "roleAdmin": "ADMIN",
     "roleSuperAdmin": "SUPER_ADMIN",
     "pendingCount": "{count} pending items"

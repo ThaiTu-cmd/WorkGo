@@ -23,19 +23,33 @@ type LoadOptions = {
   getGeneration?: () => string;
 };
 
+type PendingQueue = {
+  generation: string;
+  lookup: LookupFn;
+  getGeneration: () => string;
+  ids: Set<string>;
+  promise: Promise<void>;
+  resolve: () => void;
+  scheduled: boolean;
+};
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BATCH_SIZE = 50;
+
+const defaultLookup: LookupFn = (batch) => adminApi.lookupActors(batch);
 
 let cachedGeneration: string | null = null;
 const actorCache = new Map<string, AdminActorSummary>();
 const missingCache = new Set<string>();
 const inflight = new Map<string, Promise<void>>();
+const pendingQueues = new Map<LookupFn, PendingQueue>();
 
 function ensureGeneration(generation: string) {
   if (cachedGeneration !== generation) {
     actorCache.clear();
     missingCache.clear();
     inflight.clear();
+    pendingQueues.clear();
     cachedGeneration = generation;
   }
 }
@@ -44,6 +58,7 @@ export function resetActorDirectoryCache() {
   actorCache.clear();
   missingCache.clear();
   inflight.clear();
+  pendingQueues.clear();
   cachedGeneration = null;
 }
 
@@ -93,22 +108,22 @@ function readSnapshot(keys: string[]): Record<string, AdminActorSummary> {
   return snapshot;
 }
 
-export async function loadActors(
-  ids: Array<string | null | undefined>,
-  options: LoadOptions = {},
-): Promise<Record<string, AdminActorSummary>> {
-  const lookup = options.lookup ?? ((batch: string[]) => adminApi.lookupActors(batch));
-  const getGeneration = options.getGeneration ?? getSessionGeneration;
-  const generation = getGeneration();
-  ensureGeneration(generation);
+function flushQueue(queue: PendingQueue) {
+  if (pendingQueues.get(queue.lookup) === queue) {
+    pendingQueues.delete(queue.lookup);
+  }
 
-  const normalized = chunkActorIds(ids, MAX_BATCH_SIZE).flat();
-  if (normalized.length === 0) return {};
+  const currentGen = queue.getGeneration();
+  if (cachedGeneration !== queue.generation || currentGen !== queue.generation) {
+    ensureGeneration(currentGen);
+    queue.resolve();
+    return;
+  }
 
   const waitFor = new Set<Promise<void>>();
   const toFetch: string[] = [];
 
-  for (const id of normalized) {
+  for (const id of queue.ids) {
     if (actorCache.has(id) || missingCache.has(id)) continue;
     const active = inflight.get(id);
     if (active) {
@@ -122,8 +137,8 @@ export async function loadActors(
     const flight: { promise?: Promise<void> } = {};
     const promise = (async () => {
       try {
-        const res = await lookup(batch);
-        if (getGeneration() !== generation) return;
+        const res = await queue.lookup(batch);
+        if (queue.getGeneration() !== queue.generation || cachedGeneration !== queue.generation) return;
         const found = Array.isArray(res?.result) ? res.result : [];
         const matched = new Set<string>();
         for (const summary of found) {
@@ -144,7 +159,7 @@ export async function loadActors(
       } catch {
         // Leave failed IDs uncached so a later retry can succeed.
       } finally {
-        if (cachedGeneration === generation) {
+        if (cachedGeneration === queue.generation) {
           for (const requestedId of batch) {
             if (inflight.get(requestedId) === flight.promise) inflight.delete(requestedId);
           }
@@ -159,12 +174,75 @@ export async function loadActors(
     waitFor.add(promise);
   }
 
+  if (waitFor.size === 0) {
+    queue.resolve();
+    return;
+  }
+
+  Promise.all(waitFor).finally(() => queue.resolve());
+}
+
+export async function loadActors(
+  ids: Array<string | null | undefined>,
+  options: LoadOptions = {},
+): Promise<Record<string, AdminActorSummary>> {
+  const lookup = options.lookup ?? defaultLookup;
+  const getGeneration = options.getGeneration ?? getSessionGeneration;
+  const generation = getGeneration();
+  ensureGeneration(generation);
+
+  const normalized = chunkActorIds(ids, MAX_BATCH_SIZE).flat();
+  if (normalized.length === 0) return {};
+
+  const waitFor = new Set<Promise<void>>();
+  const toQueue: string[] = [];
+
+  for (const id of normalized) {
+    if (actorCache.has(id) || missingCache.has(id)) continue;
+    const active = inflight.get(id);
+    if (active) {
+      waitFor.add(active);
+    } else {
+      toQueue.push(id);
+    }
+  }
+
+  if (toQueue.length > 0) {
+    let queue = pendingQueues.get(lookup);
+    if (!queue || queue.generation !== generation) {
+      let resolveQueue!: () => void;
+      const promise = new Promise<void>((resolve) => {
+        resolveQueue = resolve;
+      });
+      queue = {
+        generation,
+        lookup,
+        getGeneration,
+        ids: new Set<string>(),
+        promise,
+        resolve: resolveQueue,
+        scheduled: false,
+      };
+      pendingQueues.set(lookup, queue);
+    }
+    for (const id of toQueue) {
+      queue.ids.add(id);
+    }
+    waitFor.add(queue.promise);
+    if (!queue.scheduled) {
+      queue.scheduled = true;
+      const queued = queue;
+      queueMicrotask(() => flushQueue(queued));
+    }
+  }
+
   if (waitFor.size > 0) {
     await Promise.all(waitFor);
   }
 
-  if (getGeneration() !== generation) {
-    ensureGeneration(getGeneration());
+  const latestGeneration = getGeneration();
+  if (latestGeneration !== generation) {
+    ensureGeneration(latestGeneration);
     return {};
   }
 

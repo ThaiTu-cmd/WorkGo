@@ -432,7 +432,21 @@
     "pendingDocsStat": "Giấy tờ chờ duyệt",
     "pendingDocsHint": "Hồ sơ xác minh",
     "usersStat": "Người dùng",
-    "usersHint": "Tổng số tài khoản"
+    "usersHint": "Tổng số tài khoản",
+    "readOnlyBanner": "Chế độ Giám sát (Chỉ đọc)",
+    "readOnlyBannerHint": "Vai trò hiện tại chỉ có quyền xem dữ liệu để kiểm tra và đối chiếu; các thao tác chỉnh sửa đã bị khóa.",
+    "reauthTitle": "Xác thực lại mật khẩu",
+    "reauthDesc": "Thao tác nhạy cảm yêu cầu nhập lại mật khẩu của tài khoản {userName}. Dữ liệu bạn đang nhập sẽ được giữ nguyên.",
+    "reauthAccount": "Tài khoản",
+    "reauthPassword": "Mật khẩu hiện tại",
+    "reauthConfirm": "Xác nhận & tiếp tục",
+    "reauthInvalidPassword": "Mật khẩu không đúng. Vui lòng thử lại.",
+    "reauthMismatchAccount": "Phiên đăng nhập không khớp tài khoản hiện tại.",
+    "copyId": "Sao chép mã ID",
+    "copiedId": "Đã sao chép",
+    "actorRestricted": "Hạn chế tài chính",
+    "reset": "Đặt lại",
+    "drawerClose": "Đóng ngăn chi tiết"
   },
   "catalogUpload": {
     "cover": "Tải ảnh bìa lên",
@@ -4178,10 +4192,14 @@
   "adminNav": {
     "groups": {
       "overview": "Tổng quan",
+      "identity": "Danh tính & Quyền",
+      "marketplace": "Thị trường",
+      "operations": "Vận hành",
       "provider": "Provider",
       "system": "Hệ thống",
       "moderation": "Kiểm duyệt",
-      "finance": "Tài chính"
+      "finance": "Tài chính",
+      "governance": "Quản trị & Bảo mật"
     },
     "items": {
       "dashboard": "Tổng quan",
@@ -4203,8 +4221,22 @@
       "reconciliation": "Đối soát",
       "score-reviews": "Xét điểm 0–4",
       "order-support": "Hỗ trợ đơn hàng",
-      "reward-reviews": "Thưởng bất thường"
-    }
+      "reward-reviews": "Thưởng bất thường",
+      "support": "Hỗ trợ bảo mật"
+    },
+    "quickJumpPlaceholder": "Dán UUID hoặc tên mục (vd: payouts)...",
+    "quickJumpTarget": "Đích tìm nhanh",
+    "quickJumpGo": "Mở",
+    "quickJumpTargets": {
+      "order": "Đơn hàng",
+      "dispute": "Tranh chấp",
+      "user": "Người dùng",
+      "escrow": "Ký quỹ"
+    },
+    "quickJumpNotFound": "Không tìm thấy mục phù hợp hoặc bạn không có quyền truy cập.",
+    "roleAdmin": "ADMIN",
+    "roleSuperAdmin": "SUPER_ADMIN",
+    "pendingCount": "{count} mục chờ xử lý"
   },
   "chatFormat": {
     "today": "Hôm nay",

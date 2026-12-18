@@ -432,7 +432,21 @@
     "pendingDocsStat": "Pending documents",
     "pendingDocsHint": "Verification documents",
     "usersStat": "Users",
-    "usersHint": "Total accounts"
+    "usersHint": "Total accounts",
+    "readOnlyBanner": "Oversight mode (Read-only)",
+    "readOnlyBannerHint": "Your current role has read-only access for oversight and auditing; write actions are disabled.",
+    "reauthTitle": "Re-authenticate",
+    "reauthDesc": "This sensitive action requires confirming the password for {userName}. Your current form data will be preserved.",
+    "reauthAccount": "Account",
+    "reauthPassword": "Current password",
+    "reauthConfirm": "Confirm & continue",
+    "reauthInvalidPassword": "Incorrect password. Please try again.",
+    "reauthMismatchAccount": "Authenticated session does not match the current account.",
+    "copyId": "Copy ID",
+    "copiedId": "Copied",
+    "actorRestricted": "Financially restricted",
+    "reset": "Reset",
+    "drawerClose": "Close detail drawer"
   },
   "catalogUpload": {
     "cover": "Upload cover image",
@@ -4178,10 +4192,14 @@
   "adminNav": {
     "groups": {
       "overview": "Overview",
+      "identity": "Identity & Access",
+      "marketplace": "Marketplace",
+      "operations": "Operations",
       "provider": "Providers",
       "system": "System",
       "moderation": "Moderation",
-      "finance": "Finance"
+      "finance": "Finance",
+      "governance": "Governance & Security"
     },
     "items": {
       "dashboard": "Overview",
@@ -4203,8 +4221,22 @@
       "reconciliation": "Reconciliation",
       "score-reviews": "Scores 0–4 review",
       "order-support": "Order support",
-      "reward-reviews": "Unusual rewards"
-    }
+      "reward-reviews": "Unusual rewards",
+      "support": "Security support"
+    },
+    "quickJumpPlaceholder": "Paste UUID or section (e.g. payouts)...",
+    "quickJumpTarget": "Quick jump target",
+    "quickJumpGo": "Go",
+    "quickJumpTargets": {
+      "order": "Order",
+      "dispute": "Dispute",
+      "user": "User",
+      "escrow": "Escrow"
+    },
+    "quickJumpNotFound": "No matching section found or you do not have permission.",
+    "roleAdmin": "ADMIN",
+    "roleSuperAdmin": "SUPER_ADMIN",
+    "pendingCount": "{count} pending items"
   },
   "chatFormat": {
     "today": "Today",

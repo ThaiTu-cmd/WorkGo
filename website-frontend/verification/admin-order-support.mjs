@@ -3,15 +3,19 @@ import assert from 'node:assert/strict';
 import { previewSupportPage, previewSupportReceipt } from '../src/components/admin/orderSupportContract.js';
 import { adminApi } from '../src/marketplace/api/adminApi.js';
 import axiosClient from '../src/marketplace/api/axiosClient.js';
-import { canAccessAdminPath } from '../src/components/admin/adminPolicy.js';
+import { canAccessAdminPath, canMutateAdminSection, isReadOnlyOversight } from '../src/components/admin/adminPolicy.js';
 
 const token = roles => `x.${Buffer.from(JSON.stringify({ scope: roles.map(role => `ROLE_${role}`).join(' ') })).toString('base64url')}.x`;
 
-test('admin paths and data sources stay within the token role', () => {
+test('admin paths and data sources honor 2-tier view vs mutate rules', () => {
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'order-support'), true);
+  assert.equal(canMutateAdminSection(token(['ADMIN']), 'order-support'), true);
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'users'), false);
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'order-support'), false);
+  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'order-support'), true);
+  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'order-support'), false);
+  assert.equal(isReadOnlyOversight(token(['SUPER_ADMIN']), 'order-support'), true);
   assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'users'), true);
+  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'users'), true);
 });
 
 test('support and identity search requests use owned endpoints', async t => {

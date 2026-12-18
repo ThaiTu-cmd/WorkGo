@@ -106,3 +106,12 @@
   margin-top: 32px;
   color: var(--wg-text-secondary);
 }
+
+.inlineError {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--wg-danger);
+  border-radius: var(--radius-md);
+  color: var(--wg-danger);
+  font-size: 0.9rem;
+}

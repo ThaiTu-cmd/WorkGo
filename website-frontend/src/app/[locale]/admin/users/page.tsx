@@ -151,7 +151,7 @@ export default function AdminUsersPage() {
                                 <button type="button" className={styles.btn}>{t("manageAccount")}<ChevronDown size={14} aria-hidden="true" /></button>
                               </DropdownMenu.Trigger>
                               <DropdownMenu.Portal>
-                                <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12}>
+                                <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12} onCloseAutoFocus={(event) => event.preventDefault()}>
                                   <DropdownMenu.Item className={styles.menuItem} onSelect={() => choose({ user: u, action: "edit" })}>{t("editUser")}</DropdownMenu.Item>
                                   <DropdownMenu.Separator className={styles.menuSeparator} />
                                   {MANAGED_ROLES.map((role) => {

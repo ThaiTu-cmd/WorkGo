@@ -703,7 +703,8 @@
 .drawerBackdrop {
   position: fixed;
   inset: 0;
-  z-index: var(--z-drawer);
+  /* trên Header (1000) / AccountMenu (1100), dưới toastStack (3000) */
+  z-index: 1200;
   display: flex;
   justify-content: flex-end;
   background: rgba(0, 0, 0, 0.45);

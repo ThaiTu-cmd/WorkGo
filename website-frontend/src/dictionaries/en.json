@@ -480,7 +480,12 @@
     "kycDocuments": "KYC documents",
     "noDocuments": "No documents submitted yet.",
     "openFull": "Open original",
-    "emailPhone": "Email / Phone"
+    "emailPhone": "Email / Phone",
+    "providerName": "Provider",
+    "profileId": "Profile ID",
+    "accountLoadFailed": "Account details could not be loaded.",
+    "kycStatusHint": "The status next to each document belongs to that verification submission; the Approve / Reject buttons below change the status of the whole provider profile.",
+    "openFile": "Open file"
   },
   "catalogUpload": {
     "cover": "Upload cover image",

@@ -245,7 +245,7 @@ export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 
               { key: 'home', icon: House, label: t('mobileHome') },
               { key: 'finance', icon: Wallet, label: t('mobileFinance') },
               { key: 'orders', icon: Package, label: t('mobileOrders') },
-              { key: 'availability', icon: CalendarClock, label: t('mobileAvailability') },
+              ...(isProvider ? [{ key: 'availability', icon: CalendarClock, label: t('mobileAvailability') }] : []),
             ].map(({ key, icon: Icon, label }) => (
               <button
                 key={key}
@@ -260,14 +260,16 @@ export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 
                 {label}
               </button>
             ))}
-            <button
+            {/* Giống desktop: chỉ provider thấy mục Provider; non-provider có "Trở thành Provider" trong nhóm tài khoản. */}
+            {isProvider && <button
               type="button"
               className={styles.mobileNavLink}
-              onClick={() => { setMobileMenuOpen(false); onNavigate?.('provider-onboarding'); }}
+              aria-current={activePage === 'my-services' ? 'page' : undefined}
+              onClick={() => { setMobileMenuOpen(false); onNavigate?.('my-services'); }}
             >
               <Sparkles size={18} aria-hidden="true" />
-              {t('becomeProvider')}
-            </button>
+              Provider
+            </button>}
 
             {isLoggedIn ? (
               <>

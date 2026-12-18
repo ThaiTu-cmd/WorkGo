@@ -4,10 +4,17 @@ import { Star, Heart, Clock, CheckCircle } from "lucide-react";
 import styles from "./ServiceCard.module.css";
 export default function ServiceCard({
   service,
-  onSelectService
+  onSelectService,
+  saved = null,
+  onToggleSave = null
 }) {
   const tr = useTranslations("misc");
-  const [isFavorited, setIsFavorited] = useState(false);
+  const saveTr = useTranslations("catalogExtras");
+  const [localFavorited, setLocalFavorited] = useState(false);
+  // Có `saved` + `onToggleSave` thì tim theo trạng thái thật từ server.
+  const controlled = typeof saved === "boolean";
+  const isFavorited = controlled ? saved : localFavorited;
+  const [saving, setSaving] = useState(false);
   const getBadgeClass = type => {
     switch (type) {
       case "DIGITAL":
@@ -69,10 +76,12 @@ export default function ServiceCard({
         </span>
 
         {/* Favorite button */}
-        <button type="button" className={`${styles.favoriteBtn} ${isFavorited ? styles.favoriteActive : ""}`} onClick={e => {
+        <button type="button" className={`${styles.favoriteBtn} ${isFavorited ? styles.favoriteActive : ""}`} disabled={saving} aria-pressed={isFavorited} onClick={async e => {
         e.stopPropagation();
-        setIsFavorited(!isFavorited);
-      }} aria-label={tr("m85")}>
+        if (!controlled) return setLocalFavorited(!isFavorited);
+        setSaving(true);
+        try { await onToggleSave?.(service); } finally { setSaving(false); }
+      }} aria-label={isFavorited ? saveTr("unsave") : tr("m85")}>
           <Heart size={18} fill={isFavorited ? "#ef4444" : "none"} color={isFavorited ? "#ef4444" : "#ffffff"} />
         </button>
       </div>

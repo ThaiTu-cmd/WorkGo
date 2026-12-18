@@ -310,6 +310,8 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const [financeTab, setFinanceTab] = useState<FinanceTab>("wallet");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
+  // Từ khoá mang theo khi chuyển tab Dịch vụ -> Việc làm.
+  const [jobListQuery, setJobListQuery] = useState("");
   const [reference, setReference] = useState(()=>parseUrlParams().params);
   const [selectedProviderId, setSelectedProviderId] = useState("");
   const [selectedClientUserId, setSelectedClientUserId] = useState("");
@@ -614,6 +616,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     }
     if (page === "provider-profile") setSelectedProviderId(params.providerId || "");
     if (page === "client-profile") setSelectedClientUserId(params.userId || "");
+    if (page === "job-list") setJobListQuery(params.query || "");
     if (page === "job-detail" && params.jobId) setSelectedJobId(params.jobId);
     if (page === "notification-detail") setReference(params);
     if (page === "submit-proposal" && params.jobId) setSelectedJobId(params.jobId);
@@ -820,7 +823,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           initialSearchQuery={catalogFilters.query}
           onSelectService={handleSelectService}
           onGoHome={() => handleNavigate("home")}
-          onBrowseJobs={() => handleNavigate("job-list")}
+          onBrowseJobs={(query: string) => handleNavigate("job-list", { query: query || undefined })}
         />
       )}
 
@@ -991,7 +994,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       )}
 
       {currentPage === "job-list" && (
-        <JobListPage onNavigate={handleNavigate} onShowToast={showToast} />
+        <JobListPage onNavigate={handleNavigate} onShowToast={showToast} initialQuery={jobListQuery} />
       )}
 
       {currentPage === "job-detail" && (

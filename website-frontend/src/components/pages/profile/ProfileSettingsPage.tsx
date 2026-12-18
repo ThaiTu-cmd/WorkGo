@@ -213,6 +213,8 @@ export default function ProfileSettingsPage({
       </main>;
   }
   const isProvider = me?.roles?.some(role => role.roleName === 'PROVIDER');
+  // Provider tái xác minh có thể bị trả về trùng role: khử trùng trước khi render.
+  const roleNames = [...new Set((me?.roles ?? []).map(role => role.roleName).filter((name): name is string => Boolean(name)))];
   // Bố cục ngang: cột trái là danh tính + điều hướng, cột phải là nội dung tab.
   return <main className={styles.wrap}>
       <div className={styles.layout}>
@@ -223,7 +225,7 @@ export default function ProfileSettingsPage({
           <p className={styles.sub}>{tr("m46")} <strong>{me?.userName}</strong></p>
           {me?.email ? <p className={styles.sub}>{me.email}</p> : null}
           {me?.createdAt ? <p className={styles.sub}>{profileTr('joined')}: {new Date(me.createdAt).toLocaleDateString()}</p> : null}
-          {me?.roles?.length ? <p className={styles.roleRow}>{me.roles.map(role => role.roleName).filter(Boolean).map(role => <span key={role} className={styles.roleChip}>{role}</span>)}</p> : null}
+          {roleNames.length ? <p className={styles.roleRow}>{roleNames.map(role => <span key={role} className={styles.roleChip}>{role}</span>)}</p> : null}
           {me?.status ? <p className={styles.sub}>{profileTr('status')}: {me.status}</p> : null}
           <div className={styles.tabs} role="tablist" aria-label={profileTr('title')}>
             <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')}>{profileTr('edit')}</button>

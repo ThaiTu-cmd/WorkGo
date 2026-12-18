@@ -44,6 +44,38 @@ const STATUS_TEXT: Record<string, string> = {
   SUSPENDED: "m1689"
 };
 
+// Ô ảnh CCCD (mặt trước / mặt sau): xem trước + nút xoá, hoặc ô chọn ảnh có nhãn riêng cho trình đọc màn hình.
+function KycImageSlot({ title, image, alt, onChange, onRemove }: {
+  title: string;
+  image: string;
+  alt: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: () => void;
+}) {
+  const uiCopy = useUiCopy('ui');
+  const uploadTr = useTranslations("catalogUpload");
+  return (
+    <div className={styles.uploadBox}>
+      <span>{title}</span>
+      {image ? (
+        <div className={styles.previewContainer}>
+          <Image src={image} alt={alt} width={240} height={110} unoptimized className={styles.previewImg} />
+          <button type="button" className={styles.removeImgBtn} onClick={onRemove} aria-label={`${uploadTr("remove")}: ${title}`}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <label className={styles.uploadDrop}>
+          <UploadCloud size={20} aria-hidden="true" />
+          <span>{uiCopy('kycChooseImage')}</span>
+          <small>{uiCopy('kycImageHint')}</small>
+          <input type="file" accept="image/*" className={styles.uploadInput} aria-label={`${uiCopy('kycChooseImage')}: ${title}`} onChange={onChange} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function ProviderOnboardingPage({
   onNavigate,
   onShowToast
@@ -417,43 +449,21 @@ export default function ProviderOnboardingPage({
                     </label>
 
                     <div className={styles.uploadGrid}>
-                      <div className={styles.uploadBox}>
-                        <span>{uiCopy('c33a961e10b')}</span>
-                        {frontImage ? (
-                          <div className={styles.previewContainer}>
-                            <Image src={frontImage} alt={uiCopy('c6ea2ecd8e3')} width={240} height={110} unoptimized className={styles.previewImg} />
-                            <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
-                              <X size={14} />
-                            </button>
-                          </div>
-                        ) : (
-                          <label className={styles.uploadDrop}>
-                  <UploadCloud size={20} aria-hidden="true" />
-                  <span>{uiCopy('kycChooseImage')}</span>
-                  <small>{uiCopy('kycImageHint')}</small>
-                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, true)} />
-                </label>
-                        )}
-                      </div>
+                      <KycImageSlot
+                        title={uiCopy('c33a961e10b')}
+                        image={frontImage}
+                        alt={uiCopy('c6ea2ecd8e3')}
+                        onChange={(e) => handleImageFile(e, true)}
+                        onRemove={() => { setFrontImage(""); setFrontFile(null); }}
+                      />
 
-                      <div className={styles.uploadBox}>
-                        <span>{uiCopy('c6a96f849f7')}</span>
-                        {backImage ? (
-                          <div className={styles.previewContainer}>
-                            <Image src={backImage} alt={uiCopy('c7ebc3cc4ba')} width={240} height={110} unoptimized className={styles.previewImg} />
-                            <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
-                              <X size={14} />
-                            </button>
-                          </div>
-                        ) : (
-                          <label className={styles.uploadDrop}>
-                  <UploadCloud size={20} aria-hidden="true" />
-                  <span>{uiCopy('kycChooseImage')}</span>
-                  <small>{uiCopy('kycImageHint')}</small>
-                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, false)} />
-                </label>
-                        )}
-                      </div>
+                      <KycImageSlot
+                        title={uiCopy('c6a96f849f7')}
+                        image={backImage}
+                        alt={uiCopy('c7ebc3cc4ba')}
+                        onChange={(e) => handleImageFile(e, false)}
+                        onRemove={() => { setBackImage(""); setBackFile(null); }}
+                      />
                     </div>
 
                     <button type="submit" className={styles.submit} disabled={verifSubmitting}>
@@ -547,43 +557,21 @@ export default function ProviderOnboardingPage({
             </label>
 
             <div className={styles.uploadGrid}>
-              <div className={styles.uploadBox}>
-                <span>{uiCopy('c18d4261325')}</span>
-                {frontImage ? (
-                  <div className={styles.previewContainer}>
-                    <Image src={frontImage} alt={uiCopy('c6ea2ecd8e3')} width={240} height={110} unoptimized className={styles.previewImg} />
-                    <button type="button" className={styles.removeImgBtn} onClick={() => { setFrontImage(""); setFrontFile(null); }}>
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className={styles.uploadDrop}>
-                  <UploadCloud size={20} aria-hidden="true" />
-                  <span>{uiCopy('kycChooseImage')}</span>
-                  <small>{uiCopy('kycImageHint')}</small>
-                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, true)} />
-                </label>
-                )}
-              </div>
+              <KycImageSlot
+                title={uiCopy('c18d4261325')}
+                image={frontImage}
+                alt={uiCopy('c6ea2ecd8e3')}
+                onChange={(e) => handleImageFile(e, true)}
+                onRemove={() => { setFrontImage(""); setFrontFile(null); }}
+              />
 
-              <div className={styles.uploadBox}>
-                <span>{uiCopy('c6a42bfa7c4')}</span>
-                {backImage ? (
-                  <div className={styles.previewContainer}>
-                    <Image src={backImage} alt={uiCopy('c7ebc3cc4ba')} width={240} height={110} unoptimized className={styles.previewImg} />
-                    <button type="button" className={styles.removeImgBtn} onClick={() => { setBackImage(""); setBackFile(null); }}>
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className={styles.uploadDrop}>
-                  <UploadCloud size={20} aria-hidden="true" />
-                  <span>{uiCopy('kycChooseImage')}</span>
-                  <small>{uiCopy('kycImageHint')}</small>
-                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, false)} />
-                </label>
-                )}
-              </div>
+              <KycImageSlot
+                title={uiCopy('c6a42bfa7c4')}
+                image={backImage}
+                alt={uiCopy('c7ebc3cc4ba')}
+                onChange={(e) => handleImageFile(e, false)}
+                onRemove={() => { setBackImage(""); setBackFile(null); }}
+              />
             </div>
           </div>
 

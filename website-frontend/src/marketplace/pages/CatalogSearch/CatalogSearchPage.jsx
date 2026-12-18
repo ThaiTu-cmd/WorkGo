@@ -220,7 +220,7 @@ export default function CatalogSearchPage({
           {/* Services Grid Column */}
           <main className={styles.servicesColumn}>
             <div className={styles.servicesInner}>
-              {onBrowseJobs && <CatalogKindTabs active="services" onChange={onBrowseJobs} />}
+              {onBrowseJobs && <CatalogKindTabs active="services" onChange={() => onBrowseJobs(searchQuery.trim())} />}
               <SearchToolbar categoryName={categoryName} totalResults={totalElements} sortBy={sortBy} onChangeSortBy={val => {
               setSortBy(val);
               setCurrentPage(1);

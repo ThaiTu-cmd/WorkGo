@@ -124,7 +124,7 @@ export default function AdminCategoriesPage() {
       closeForm();
       refresh();
     } catch (err) {
-      // Shown inside the form: the page-level notice is off-screen below the table.
+      // Lỗi hiện ngay trong modal form: notice của trang nằm sau lớp nền modal.
       setFormError(errorMessage(err, t));
     } finally {
       setSaving(false);
@@ -163,67 +163,64 @@ export default function AdminCategoriesPage() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      <div>
-        <div className={styles.card}>
-          <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
-          {!list.loading && !list.error && list.items.length > 0 && (
-            <>
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>{uiCopy('cc8b172595a')}</th>
-                      <th>{uiCopy('c2815cce06c')}</th>
-                      <th>{uiCopy('c3b6f52aa79')}</th>
-                      <th>{uiCopy('cb1415fd531')}</th>
-                      <th>{uiCopy('cfc29e7e6df')}</th>
+      <div className={styles.card}>
+        <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
+        {!list.loading && !list.error && list.items.length > 0 && (
+          <>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>{uiCopy('cc8b172595a')}</th>
+                    <th>{uiCopy('c2815cce06c')}</th>
+                    <th>{uiCopy('c3b6f52aa79')}</th>
+                    <th>{uiCopy('cb1415fd531')}</th>
+                    <th>{uiCopy('cfc29e7e6df')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.items.map((c) => (
+                    <tr key={c.categoryId}>
+                      <td>
+                        <div className={styles.cellMain}>{c.name}</div>
+                        <div className={styles.cellSub}>/{c.slug}</div>
+                      </td>
+                      <td>{nameOf(c.parent)}</td>
+                      <td>{c.children?.length ?? 0}</td>
+                      <td>{formatDate(c.createdAt)}</td>
+                      <td>
+                        <div className={styles.actions}>
+                          <button
+                            type="button"
+                            className={styles.btn}
+                            onClick={() => startEdit(c)}
+                            aria-label={uiCopy('cd271cc04e0', { p0: (c.name) })}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className={cx(styles.btn, styles.btnDanger)}
+                            onClick={() => setDeleting(c)}
+                            aria-label={uiCopy('cba4492fe10', { p0: (c.name) })}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {list.items.map((c) => (
-                      <tr key={c.categoryId}>
-                        <td>
-                          <div className={styles.cellMain}>{c.name}</div>
-                          <div className={styles.cellSub}>/{c.slug}</div>
-                        </td>
-                        <td>{nameOf(c.parent)}</td>
-                        <td>{c.children?.length ?? 0}</td>
-                        <td>{formatDate(c.createdAt)}</td>
-                        <td>
-                          <div className={styles.actions}>
-                            <button
-                              type="button"
-                              className={styles.btn}
-                              onClick={() => startEdit(c)}
-                              aria-label={uiCopy('cd271cc04e0', { p0: (c.name) })}
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className={cx(styles.btn, styles.btnDanger)}
-                              onClick={() => setDeleting(c)}
-                              aria-label={uiCopy('cba4492fe10', { p0: (c.name) })}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination
-                page={list.page}
-                totalPages={list.totalPages}
-                totalElements={list.totalElements}
-                onChange={list.setPage}
-              />
-            </>
-          )}
-        </div>
-
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={list.page}
+              totalPages={list.totalPages}
+              totalElements={list.totalElements}
+              onChange={list.setPage}
+            />
+          </>
+        )}
       </div>
 
       {formOpen && <AdminModal title={editing ? uiCopy('c5f5d34190d', { p0: (editing.name) }) : uiCopy('cc378a9efe2')} busy={saving} onClose={closeForm}>

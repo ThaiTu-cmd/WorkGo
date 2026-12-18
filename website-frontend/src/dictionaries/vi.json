@@ -480,7 +480,12 @@
     "kycDocuments": "Giấy tờ KYC",
     "noDocuments": "Chưa có giấy tờ nào được nộp.",
     "openFull": "Mở ảnh gốc",
-    "emailPhone": "Email / SĐT"
+    "emailPhone": "Email / SĐT",
+    "providerName": "Provider",
+    "profileId": "Mã hồ sơ",
+    "accountLoadFailed": "Không tải được thông tin tài khoản.",
+    "kycStatusHint": "Trạng thái cạnh mỗi giấy tờ là của lần nộp xác minh đó; nút Duyệt / Từ chối bên dưới đổi trạng thái của cả hồ sơ Provider.",
+    "openFile": "Mở tệp"
   },
   "catalogUpload": {
     "cover": "Tải ảnh bìa lên",

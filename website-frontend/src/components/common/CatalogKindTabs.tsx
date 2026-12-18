@@ -14,13 +14,12 @@ export default function CatalogKindTabs({ active, onChange }: { active: Kind; on
     { id: "jobs", label: t("catalogJobs"), Icon: BriefcaseBusiness },
   ];
   return (
-    <div className={styles.tabs} role="tablist" aria-label={t("navCatalog")}>
+    <nav className={styles.tabs} aria-label={t("navCatalog")}>
       {items.map(({ id, label, Icon }) => (
         <button
           key={id}
           type="button"
-          role="tab"
-          aria-selected={active === id}
+          aria-current={active === id ? "page" : undefined}
           className={`${styles.tab} ${active === id ? styles.active : ""}`}
           onClick={() => active !== id && onChange(id)}
         >
@@ -28,6 +27,6 @@ export default function CatalogKindTabs({ active, onChange }: { active: Kind; on
           {label}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }

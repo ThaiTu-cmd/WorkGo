@@ -62,7 +62,8 @@ export default function HeroBanner({
         onError={() => setShowVideo(false)}
       >
         <source src="/hero-videos/workgo-pink-purple-waves-720.mp4" type="video/mp4" media="(max-width: 1440px)" />
-        <source src="/hero-videos/workgo-pink-purple-waves.mp4" type="video/mp4" />
+        {/* Lỗi tải nguồn bắn ở <source> cuối, không bubble lên <video>. */}
+        <source src="/hero-videos/workgo-pink-purple-waves.mp4" type="video/mp4" onError={() => setShowVideo(false)} />
       </video>}
       <div className={`container ${styles.heroContainer}`}>
         <div className={styles.heroContent}>

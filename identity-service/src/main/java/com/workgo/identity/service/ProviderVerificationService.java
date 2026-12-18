@@ -20,6 +20,7 @@ import com.workgo.identity.util.AttributeUtil;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -111,10 +112,18 @@ public class ProviderVerificationService {
         Sort sort = Sort.by("submittedAt").descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        //co providerProfileId thi lay het ho so cua provider do, bo qua status
-        var pageData = providerProfileId != null
-                ? providerVerificationRepository.findAllByProviderProfile_ProviderProfileId(providerProfileId, pageable)
-                : providerVerificationRepository.findAllByVerificationStatus(status, pageable);
+        //khong truyen gi thi mac dinh PENDING, bo qua ho so da xoa mem
+        Page<ProviderVerification> pageData;
+        if (providerProfileId == null) {
+            pageData = providerVerificationRepository.findAllByVerificationStatusAndIsDeleted(
+                    status != null ? status : VerificationStatus.PENDING, 0, pageable);
+        } else if (status == null) {
+            pageData = providerVerificationRepository.findAllByProviderProfile_ProviderProfileIdAndIsDeleted(
+                    providerProfileId, 0, pageable);
+        } else {
+            pageData = providerVerificationRepository.findAllByProviderProfile_ProviderProfileIdAndVerificationStatusAndIsDeleted(
+                    providerProfileId, status, 0, pageable);
+        }
 
         return PageResponse.<ProviderVerificationResponse>builder()
                 .currentPage(page)

@@ -1,6 +1,5 @@
 import { useTranslations , useTranslations as useUiCopy } from "next-intl";
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Info, Loader2, MessageSquare, Search, Package, PanelRightOpen, X } from 'lucide-react';
 import { useMyOrders } from '../../hooks/useMyOrders';
 import OrderStatusBadge from './components/OrderStatusBadge';
@@ -22,6 +21,7 @@ import OrderCancelPage from '../OrderCancel/OrderCancelPage';
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
 import { decodeToken, hasRole } from '../../utils/jwt';
 import { useAuthToken } from '../../hooks/useAuthToken';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { orderApi, orderErrorMessage } from '../../api/orderApi';
 import { ORDER_PAYMENT_TIMEOUT_MINUTES, paymentApi } from '../../api/paymentApi';
 import styles from './OrderDashboardPage.module.css';
@@ -386,6 +386,30 @@ function OrderLiveDetails({
       {order.executionType === 'ONSITE' && <WorkEvidencePanel orderId={order.orderId} role={role} orderStatus={order.orderStatus} onsiteStatus={executionState.execution?.onsite?.status} onShowToast={onShowToast} />}
     </>;
 }
+// Ngăn chi tiết đơn: giữ focus bên trong, khoá cuộn nền, đóng thì trả focus về nút "Chi tiết".
+function OrderDrawer({ labelledBy, onClose, children }) {
+  const drawerRef = useRef(null);
+  useFocusTrap(drawerRef, true);
+  useEffect(() => {
+    drawerRef.current?.querySelector('button')?.focus();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, []);
+  // Esc chỉ đóng ngăn khi không có dialog thao tác nào mở bên trên.
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key === 'Escape' && document.querySelectorAll('[aria-modal="true"]').length === 1) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return <div className={styles.drawerBackdrop} onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <aside ref={drawerRef} className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+        {children}
+      </aside>
+    </div>;
+}
 export default function OrderDashboardPage({
   initialOrderId = '',
   onGoHome,
@@ -472,13 +496,7 @@ export default function OrderDashboardPage({
       return okStatus && okQuery;
     });
   }, [orders, tab, query, initialOrderId]);
-  // Esc đóng ngăn chi tiết, trừ khi đang mở một dialog thao tác bên trên.
-  useEffect(() => {
-    if (!expandedId) return undefined;
-    const onKey = e => { if (e.key === 'Escape' && !dialog && !cancelTargetId) setExpandedId(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [expandedId, dialog, cancelTargetId]);
+  const expandedOrder = expandedId && !cancelTarget ? visible.find(o => o.orderId === expandedId) : null;
   const switchRole = next => {
     if (next === role) return;
     setRole(next);
@@ -726,101 +744,98 @@ export default function OrderDashboardPage({
                             </div>
                           </td>
                         </tr>
-                        {/* Chi tiết mở thành ngăn nổi bên phải (portal ra body) thay vì chèn <tr> làm vỡ bảng. */}
-                        {expanded && typeof document !== 'undefined' && createPortal(<div className={styles.drawerBackdrop} onMouseDown={e => e.target === e.currentTarget && setExpandedId(null)}>
-                          <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby={`order-drawer-${o.orderId}`}>
-                            <header className={styles.drawerHead}>
-                              <div>
-                                <h2 id={`order-drawer-${o.orderId}`} className={styles.drawerTitle}>{o.title}</h2>
-                                <small className={styles.small}>{orderLabel(o)} · <OrderStatusBadge status={o.orderStatus} /></small>
-                              </div>
-                              <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => setExpandedId(null)} aria-label={t('closeDetails')} autoFocus>
-                                <X size={16} aria-hidden="true" />
-                              </button>
-                            </header>
-                              <div className={styles.detailGrid}>
-                                <dl className={styles.detailList}>
-                                  <div>
-                                    <dt>{tr("m493")}</dt>
-                                    <dd>{formatPrice(o.subtotal)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m716")}</dt>
-                                    <dd>{formatPrice(o.platformFee)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m877")}</dt>
-                                    <dd>{formatPrice(o.totalAmount)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m878")}</dt>
-                                    <dd>{formatPrice(o.providerNetAmount)}</dd>
-                                  </div>
-                                </dl>
-                                <dl className={styles.detailList}>
-                                  <div>
-                                    <dt>{tr("m879")}</dt>
-                                    <dd>{formatDateTime(o.createdAt)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m880")}</dt>
-                                    <dd>{formatDateTime(o.confirmedAt)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m194")}</dt>
-                                    <dd>{formatDateTime(o.startedAt)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{tr("m679")}</dt>
-                                    <dd>{formatDateTime(o.deliveredAt)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{o.orderStatus === 'CANCELLED' ? tr("m712") : tr("m457")}</dt>
-                                    <dd>{formatDateTime(o.orderStatus === 'CANCELLED' ? o.cancelledAt : o.completedAt)}</dd>
-                                  </div>
-                                </dl>
-                                {isLive && <OrderLiveDetails key={`${o.orderId}-${o.orderStatus}-${detailsVersion}`} order={o} role={role} onShowToast={toast} onUpdated={() => refreshOrder(o)} onOpenDispute={() => onOpenDispute?.(o.orderId)} />}
-                                {(o.cancelRequest || o.cancelReason) && <div className={styles.cancelInfo}>
-                                    <strong>
-                                      {o.cancelRequest ? tr("m1456", {
-                                p0: formatDateTime(o.cancelRequest.requestedAt)
-                              }) : tr("m1457", {
-                                p0: o.cancelReason.by
-                              })}
-                                    </strong>{' '}
-                                    {(o.cancelRequest || o.cancelReason).reasonLabel}
-                                    {(o.cancelRequest || o.cancelReason).note && <p>“{(o.cancelRequest || o.cancelReason).note}”</p>}
-                                  </div>}
-                                {o.statusHistory && <div style={{
-                            marginTop: '12px',
-                            borderTop: '1px dashed var(--wg-border)',
-                            paddingTop: '10px'
-                          }}>
-                                    <strong style={{
-                              fontSize: '0.85rem',
-                              color: 'var(--wg-text-secondary)',
-                              display: 'block',
-                              marginBottom: '6px'
-                            }}>{tr("m883")}</strong>
-                                    <ul style={{
-                              margin: 0,
-                              paddingLeft: '18px',
-                              fontSize: '0.8rem',
-                              color: 'var(--wg-text-muted)'
-                            }}>
-                                      {o.statusHistory.map((h, hIdx) => <li key={hIdx}>
-                                          <strong>{h.status}</strong> ({formatDateTime(h.timestamp)}): {h.note}
-                                        </li>)}
-                                    </ul>
-                                  </div>}
-                              </div>
-                          </aside>
-                        </div>, document.body)}
                       </React.Fragment>;
                 })}
                 </tbody>
               </table>
             </div>}
+          {expandedOrder && <OrderDrawer labelledBy={`order-drawer-${expandedOrder.orderId}`} onClose={() => setExpandedId(null)}>
+            <header className={styles.drawerHead}>
+              <div>
+                <h2 id={`order-drawer-${expandedOrder.orderId}`} className={styles.drawerTitle}>{expandedOrder.title}</h2>
+                <small className={styles.small}>{orderLabel(expandedOrder)} · <OrderStatusBadge status={expandedOrder.orderStatus} /></small>
+              </div>
+              <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => setExpandedId(null)} aria-label={t('closeDetails')}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+              <div className={styles.detailGrid}>
+                <dl className={styles.detailList}>
+                  <div>
+                    <dt>{tr("m493")}</dt>
+                    <dd>{formatPrice(expandedOrder.subtotal)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m716")}</dt>
+                    <dd>{formatPrice(expandedOrder.platformFee)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m877")}</dt>
+                    <dd>{formatPrice(expandedOrder.totalAmount)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m878")}</dt>
+                    <dd>{formatPrice(expandedOrder.providerNetAmount)}</dd>
+                  </div>
+                </dl>
+                <dl className={styles.detailList}>
+                  <div>
+                    <dt>{tr("m879")}</dt>
+                    <dd>{formatDateTime(expandedOrder.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m880")}</dt>
+                    <dd>{formatDateTime(expandedOrder.confirmedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m194")}</dt>
+                    <dd>{formatDateTime(expandedOrder.startedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("m679")}</dt>
+                    <dd>{formatDateTime(expandedOrder.deliveredAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>{expandedOrder.orderStatus === 'CANCELLED' ? tr("m712") : tr("m457")}</dt>
+                    <dd>{formatDateTime(expandedOrder.orderStatus === 'CANCELLED' ? expandedOrder.cancelledAt : expandedOrder.completedAt)}</dd>
+                  </div>
+                </dl>
+                {isLive && <OrderLiveDetails key={`${expandedOrder.orderId}-${expandedOrder.orderStatus}-${detailsVersion}`} order={expandedOrder} role={role} onShowToast={toast} onUpdated={() => refreshOrder(expandedOrder)} onOpenDispute={() => onOpenDispute?.(expandedOrder.orderId)} />}
+                {(expandedOrder.cancelRequest || expandedOrder.cancelReason) && <div className={styles.cancelInfo}>
+                    <strong>
+                      {expandedOrder.cancelRequest ? tr("m1456", {
+                p0: formatDateTime(expandedOrder.cancelRequest.requestedAt)
+              }) : tr("m1457", {
+                p0: expandedOrder.cancelReason.by
+              })}
+                    </strong>{' '}
+                    {(expandedOrder.cancelRequest || expandedOrder.cancelReason).reasonLabel}
+                    {(expandedOrder.cancelRequest || expandedOrder.cancelReason).note && <p>“{(expandedOrder.cancelRequest || expandedOrder.cancelReason).note}”</p>}
+                  </div>}
+                {expandedOrder.statusHistory && <div style={{
+            marginTop: '12px',
+            borderTop: '1px dashed var(--wg-border)',
+            paddingTop: '10px'
+          }}>
+                    <strong style={{
+              fontSize: '0.85rem',
+              color: 'var(--wg-text-secondary)',
+              display: 'block',
+              marginBottom: '6px'
+            }}>{tr("m883")}</strong>
+                    <ul style={{
+              margin: 0,
+              paddingLeft: '18px',
+              fontSize: '0.8rem',
+              color: 'var(--wg-text-muted)'
+            }}>
+                      {expandedOrder.statusHistory.map((h, hIdx) => <li key={hIdx}>
+                          <strong>{h.status}</strong> ({formatDateTime(h.timestamp)}): {h.note}
+                        </li>)}
+                    </ul>
+                  </div>}
+              </div>
+          </OrderDrawer>}
 
           <div className={styles.pagination}>
             <span>

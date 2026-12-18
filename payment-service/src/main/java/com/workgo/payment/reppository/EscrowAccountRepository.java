@@ -5,6 +5,7 @@ import com.workgo.payment.enumeration.EscrowFundingSource;
 import com.workgo.payment.enumeration.EscrowStatus;
 import com.workgo.payment.enumeration.OrderSyncStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -17,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface EscrowAccountRepository extends JpaRepository<EscrowAccount, UUID> {
+public interface EscrowAccountRepository extends JpaRepository<EscrowAccount, UUID>, JpaSpecificationExecutor<EscrowAccount> {
 
     Optional<EscrowAccount> findByOrderId(UUID orderId);
 

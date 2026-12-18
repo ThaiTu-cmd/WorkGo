@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +31,13 @@ public interface FeeAssessmentRepository extends JpaRepository<FeeAssessment, UU
 
     @Query("select coalesce(sum(f.amount - f.collectedAmount), 0) from FeeAssessment f where f.status = :status")
     long sumOutstandingAmountByStatus(@Param("status") FeeAssessmentStatus status);
+
+    @Query("select f.chargedUserId, coalesce(sum(f.amount - f.collectedAmount), 0) "
+            + "from FeeAssessment f "
+            + "where f.chargedUserId in :userIds and f.status = :status "
+            + "group by f.chargedUserId")
+    List<Object[]> sumOutstandingByUserIdsAndStatus(@Param("userIds") Collection<UUID> userIds,
+                                                    @Param("status") FeeAssessmentStatus status);
 
     @Query("select coalesce(sum(f.collectedAmount), 0) from FeeAssessment f")
     long sumCollectedAmount();

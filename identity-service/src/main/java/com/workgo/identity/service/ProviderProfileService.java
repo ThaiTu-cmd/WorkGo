@@ -87,15 +87,30 @@ public class ProviderProfileService {
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
+              String status, int page, int size, String query) {
+
+        VerificationStatus resolvedStatus = null;
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.trim())) {
+            try {
+                resolvedStatus = VerificationStatus.valueOf(status.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new AppException(ErrorCode.INVALID_KEY);
+            }
+        }
+        return getProvidersByVerificationStatus(resolvedStatus, page, size, query);
+    }
+
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               VerificationStatus status, int page, int size, String query) {
 
-        Sort sort = Sort.by("joinedAt").descending();
+        Sort sort = Sort.by("joined_at").descending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-          String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-          var pageData = term.isEmpty() ? providerProfileRepository.findAllByVerificationStatus(status, pageable)
-                  : providerProfileRepository.searchForAdmin(status, term, pageable);
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        String statusValue = status == null ? "" : status.name();
+        var pageData = providerProfileRepository.filterForAdmin(statusValue, term, pageable);
 
         return PageResponse.<ProviderProfileResponse>builder()
                 .currentPage(page)

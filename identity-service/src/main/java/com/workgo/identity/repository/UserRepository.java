@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.userId=:id")
     Optional<User> lockActiveById(@Param("id") UUID id);
+
+    // Native query bypasses @SQLRestriction("status = 'ACTIVE'") so disabled users can be unlocked.
+    @Query(value = "SELECT * FROM users WHERE user_id = :id FOR UPDATE", nativeQuery = true)
+    Optional<User> lockById(@Param("id") UUID id);
+
+    @Query(value = "SELECT * FROM users WHERE user_id IN (:ids)", nativeQuery = true)
+    List<User> findAllByIdAnyStatus(@Param("ids") Collection<UUID> ids);
 
     User findByUserName(String userName);
 
@@ -43,5 +52,29 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "or lower(u.email) like concat('%', :query, '%') or lower(u.firstName) like concat('%', :query, '%') " +
             "or lower(u.lastName) like concat('%', :query, '%') or u.phone like concat('%', :query, '%')")
     Page<User> searchForAdmin(@Param("query") String query, Pageable pageable);
+
+    @Query(
+            value = "SELECT u.* FROM users u " +
+                    "WHERE (:status = '' OR u.status = :status) " +
+                    "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
+                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%'))",
+            countQuery = "SELECT COUNT(*) FROM users u " +
+                    "WHERE (:status = '' OR u.status = :status) " +
+                    "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
+                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') " +
+                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%'))",
+            nativeQuery = true
+    )
+    Page<User> filterForAdmin(@Param("query") String query,
+                              @Param("status") String status,
+                              @Param("role") String role,
+                              Pageable pageable);
 
 }

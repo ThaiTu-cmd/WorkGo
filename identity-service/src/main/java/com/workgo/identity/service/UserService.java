@@ -120,13 +120,21 @@ public class UserService {
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<UserResponse> getUsers(int page, int size, String query){
+        return getUsers(page, size, query, null, null);
+    }
 
-        Sort sort = Sort.by("createdAt").descending();
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public PageResponse<UserResponse> getUsers(int page, int size, String query, UserStatus status, RoleName role){
+
+        Sort sort = Sort.by("created_at").descending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
         String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-        var pageData = term.isEmpty() ? userRepository.findAll(pageable) : userRepository.searchForAdmin(term, pageable);
+        String statusValue = status == null ? "" : status.name();
+        String roleValue = role == null ? "" : role.name();
+        var pageData = userRepository.filterForAdmin(term, statusValue, roleValue, pageable);
 
         return PageResponse.<UserResponse>builder()
                 .currentPage(page)

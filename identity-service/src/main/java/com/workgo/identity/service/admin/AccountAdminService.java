@@ -126,6 +126,39 @@ public class AccountAdminService {
 
     @Transactional
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public UserResponse unlockUser(UUID userId, AccountLockRequest request) {
+
+        assertReason(request.getReason());
+        assertRecentlyAuthenticated();
+
+        User user = loadUser(userId, request.getVersion(), false);
+        assertNotSelf(user);
+
+        if (user.getStatus() != UserStatus.DISABLE) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+
+        UserStatus beforeStatus = user.getStatus();
+
+        user.setStatus(UserStatus.ACTIVE);
+        user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+
+        User savedUser = userRepository.saveAndFlush(user);
+
+        adminAuditService.record(AdminAction.builder()
+                .action(AdminActionType.USER_ENABLED)
+                .targetType("USER")
+                .targetId(userId)
+                .reason(request.getReason())
+                .beforeState(Map.of("status", beforeStatus))
+                .afterState(Map.of("status", UserStatus.ACTIVE))
+                .build());
+
+        return userMapper.toUserResponse(savedUser);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public UserResponse grantRole(UUID userId, RoleChangeRequest request) {
 
         assertReason(request.getReason());
@@ -206,6 +239,10 @@ public class AccountAdminService {
     //=====================================
 
     private User loadUser(UUID userId, Long version) {
+        return loadUser(userId, version, true);
+    }
+
+    private User loadUser(UUID userId, Long version, boolean activeOnly) {
 
         roleRepository.lockByName(RoleName.SUPER_ADMIN)
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
@@ -216,7 +253,7 @@ public class AccountAdminService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        User user = userRepository.lockActiveById(userId)
+        User user = (activeOnly ? userRepository.lockActiveById(userId) : userRepository.lockById(userId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         if (version == null || !version.equals(user.getVersion())) {

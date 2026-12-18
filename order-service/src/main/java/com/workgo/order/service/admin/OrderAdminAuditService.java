@@ -92,11 +92,11 @@ public class OrderAdminAuditService {
     public record ExportPage(String csv, Integer nextCursor) {}
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(AuditEntry entry) {
+    public AdminActionLog record(AuditEntry entry) {
         Authentication authentication = loadAuthentication();
         Jwt jwt = (Jwt) authentication.getPrincipal();
 
-        adminActionLogRepository.save(AdminActionLog.builder()
+        return adminActionLogRepository.save(AdminActionLog.builder()
                 .actorId(UUID.fromString(jwt.getClaimAsString("userId")))
                 .actorRole(truncate(actorRole(authentication), 32))
                 .action(truncate(entry.action(), 64))

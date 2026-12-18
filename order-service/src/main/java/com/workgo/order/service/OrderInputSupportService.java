@@ -11,15 +11,19 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.domain.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service @RequiredArgsConstructor @Slf4j
 public class OrderInputSupportService {
     private final OrderRepository orders;
     private final OrderInputChecklistRepository checklists;
@@ -29,6 +33,7 @@ public class OrderInputSupportService {
     private final CancellationService cancellationService;
     private final IdentityClient identityClient;
     private final OrderAdminAuditService adminAuditService;
+    private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
     @Transactional
@@ -92,7 +97,7 @@ public class OrderInputSupportService {
                 .map(this::toSupportItem);
     }
 
-    @Transactional @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public SupportItem action(UUID orderId, InputSupportActionRequest request) {
         if (request==null || request.action()==null || request.reason()==null || request.reason().isBlank()
                 || request.reason().length()>1000 || request.expectedVersion()==null) {
@@ -104,94 +109,148 @@ public class OrderInputSupportService {
         }
         String reason=request.reason().trim();
 
-        Order order=orders.findByIdForUpdate(orderId).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
-        if (!Objects.equals(order.getVersion(),request.expectedVersion())) {
-            throw new AppException(ErrorCode.ORDER_INPUTS_STALE);
-        }
-        if (order.getInputSupportReason()==null || order.getInputSupportReason().isBlank()) {
-            throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
-        }
-
-        Map<String,Object> before=new LinkedHashMap<>();
-        before.put("orderId",orderId.toString());
-        before.put("orderStatus",order.getOrderStatus().name());
-        before.put("paymentStatus",order.getPaymentStatus()==null?null:order.getPaymentStatus().name());
-        before.put("inputSupportReason",order.getInputSupportReason());
-        before.put("startedAt",order.getStartedAt());
-        before.put("confirmedAt",order.getConfirmedAt());
-        before.put("version",order.getVersion());
-
-        switch (action) {
-            case "SEND_REMINDER" -> {
-                if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
-                    throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+        // Resolve provider userId before acquiring any DB transaction or FOR UPDATE row lock.
+        UUID preflightProviderId=null;
+        UUID resolvedProviderUserId=null;
+        if ("SEND_REMINDER".equals(action)) {
+            UUID providerIdToLookup=transactionTemplate.execute(status->{
+                Order snapshot=orders.findById(orderId).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
+                if (!Objects.equals(snapshot.getVersion(),request.expectedVersion())) {
+                    throw new AppException(ErrorCode.ORDER_INPUTS_STALE);
                 }
-                var checklist=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId).orElse(null);
-                boolean waitingProvider=checklist==null
-                        || (checklist.getClientConfirmedAt()!=null && checklist.getResponseDueAt()!=null);
-                UUID recipientId;
-                String recipientRole;
-                if (waitingProvider) {
-                    var profile=identityClient.getProviderProfile(order.getProviderId());
-                    if (profile==null || profile.getUserId()==null) {
-                        throw new AppException(ErrorCode.PROVIDER_ADMISSION_UNAVAILABLE);
-                    }
-                    recipientId=profile.getUserId();
-                    recipientRole="PROVIDER";
-                } else {
-                    recipientId=order.getClientId();
-                    recipientRole="CLIENT";
-                }
-                notifications.send(new OrderNotificationClient.Notice(UUID.randomUUID().toString(),
-                        recipientId,"ORDER_INPUT_ADMIN_REMINDER","Order input reminder",reason,"ORDER",orderId));
-
-                Map<String,Object> after=new LinkedHashMap<>(before);
-                after.put("recipientRole",recipientRole);
-                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
-                        "INPUT_SUPPORT_REMINDER_SENT","ORDER",orderId.toString(),reason,before,after));
-            }
-            case "RESOLVE_CLEARED" -> {
-                boolean passedInputStep=order.getOrderStatus()!=OrderStatus.PENDING_PAYMENT
-                        && order.getOrderStatus()!=OrderStatus.CONFIRMED;
-                boolean checklistAccepted=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId)
-                        .map(c->c.getAcceptedAt()!=null).orElse(false);
-                if (!passedInputStep && !checklistAccepted) {
+                if (snapshot.getInputSupportReason()==null || snapshot.getInputSupportReason().isBlank()) {
                     throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
                 }
-                order.setInputSupportReason(null);
-                order=orders.saveAndFlush(order);
-
-                Map<String,Object> after=new LinkedHashMap<>(before);
-                after.put("inputSupportReason",null);
-                after.put("version",order.getVersion());
-                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
-                        "INPUT_SUPPORT_CLEARED","ORDER",orderId.toString(),reason,before,after));
-            }
-            case "CANCEL_PRE_WORK" -> {
-                if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
+                if (snapshot.getOrderStatus()!=OrderStatus.CONFIRMED) {
                     throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
                 }
-                Execution execution=executions.findByOrder_OrderId(orderId)
-                        .orElseThrow(()->new AppException(ErrorCode.ORDER_EXECUTION_NOT_FOUND));
-                if (order.getStartedAt()!=null || execution.getStartedAt()!=null) {
-                    throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+                return isWaitingProvider(orderId) ? snapshot.getProviderId() : null;
+            });
+            if (providerIdToLookup!=null) {
+                preflightProviderId=providerIdToLookup;
+                var profile=identityClient.getProviderProfile(providerIdToLookup);
+                if (profile==null || profile.getUserId()==null) {
+                    throw new AppException(ErrorCode.PROVIDER_ADMISSION_UNAVAILABLE);
                 }
-                UUID actorId=adminAuditService.currentUserId();
-                order.setInputSupportReason(null);
-                cancellationService.cancelPreWorkByAdmin(order,actorId);
-                order=orders.saveAndFlush(order);
-
-                Map<String,Object> after=new LinkedHashMap<>(before);
-                after.put("orderStatus",order.getOrderStatus().name());
-                after.put("inputSupportReason",null);
-                after.put("cancelledAt",order.getCancelledAt());
-                after.put("version",order.getVersion());
-                adminAuditService.record(new OrderAdminAuditService.AuditEntry(
-                        "INPUT_SUPPORT_CANCELLED_PRE_WORK","ORDER",orderId.toString(),reason,before,after));
+                resolvedProviderUserId=profile.getUserId();
             }
-            default -> throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
         }
-        return toSupportItem(order);
+
+        UUID expectedProviderId=preflightProviderId;
+        UUID providerUserId=resolvedProviderUserId;
+        return transactionTemplate.execute(status->{
+            Order order=orders.findByIdForUpdate(orderId).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
+            if (!Objects.equals(order.getVersion(),request.expectedVersion())) {
+                throw new AppException(ErrorCode.ORDER_INPUTS_STALE);
+            }
+            if (order.getInputSupportReason()==null || order.getInputSupportReason().isBlank()) {
+                throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
+            }
+
+            Map<String,Object> before=new LinkedHashMap<>();
+            before.put("orderId",orderId.toString());
+            before.put("orderStatus",order.getOrderStatus().name());
+            before.put("paymentStatus",order.getPaymentStatus()==null?null:order.getPaymentStatus().name());
+            before.put("inputSupportReason",order.getInputSupportReason());
+            before.put("startedAt",order.getStartedAt());
+            before.put("confirmedAt",order.getConfirmedAt());
+            before.put("version",order.getVersion());
+
+            switch (action) {
+                case "SEND_REMINDER" -> {
+                    if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
+                        throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+                    }
+                    boolean waitingProvider=isWaitingProvider(orderId);
+                    UUID recipientId;
+                    String recipientRole;
+                    if (waitingProvider) {
+                        if (providerUserId==null || !Objects.equals(expectedProviderId,order.getProviderId())) {
+                            throw new AppException(ErrorCode.ORDER_INPUTS_STALE);
+                        }
+                        recipientId=providerUserId;
+                        recipientRole="PROVIDER";
+                    } else {
+                        recipientId=order.getClientId();
+                        recipientRole="CLIENT";
+                    }
+
+                    Map<String,Object> after=new LinkedHashMap<>(before);
+                    after.put("recipientRole",recipientRole);
+                    AdminActionLog auditLog=adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                            "INPUT_SUPPORT_REMINDER_SENT","ORDER",orderId.toString(),reason,before,after));
+                    String eventId=deterministicEventId(auditLog.getAdminActionLogId(),recipientRole);
+                    dispatchAfterCommit(eventId,recipientId,"ORDER_INPUT_ADMIN_REMINDER","Order input reminder",reason,orderId);
+                }
+                case "RESOLVE_CLEARED" -> {
+                    boolean passedInputStep=order.getOrderStatus()!=OrderStatus.PENDING_PAYMENT
+                            && order.getOrderStatus()!=OrderStatus.CONFIRMED;
+                    boolean checklistAccepted=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId)
+                            .map(c->c.getAcceptedAt()!=null).orElse(false);
+                    if (!passedInputStep && !checklistAccepted) {
+                        throw new AppException(ErrorCode.ORDER_INPUTS_INVALID);
+                    }
+                    order.setInputSupportReason(null);
+                    order=orders.saveAndFlush(order);
+
+                    Map<String,Object> after=new LinkedHashMap<>(before);
+                    after.put("inputSupportReason",null);
+                    after.put("version",order.getVersion());
+                    adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                            "INPUT_SUPPORT_CLEARED","ORDER",orderId.toString(),reason,before,after));
+                }
+                case "CANCEL_PRE_WORK" -> {
+                    if (order.getOrderStatus()!=OrderStatus.CONFIRMED) {
+                        throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+                    }
+                    Execution execution=executions.findByOrder_OrderId(orderId)
+                            .orElseThrow(()->new AppException(ErrorCode.ORDER_EXECUTION_NOT_FOUND));
+                    if (order.getStartedAt()!=null || execution.getStartedAt()!=null) {
+                        throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+                    }
+                    UUID actorId=adminAuditService.currentUserId();
+                    order.setInputSupportReason(null);
+                    cancellationService.cancelPreWorkByAdmin(order,actorId);
+                    order=orders.saveAndFlush(order);
+
+                    Map<String,Object> after=new LinkedHashMap<>(before);
+                    after.put("orderStatus",order.getOrderStatus().name());
+                    after.put("inputSupportReason",null);
+                    after.put("cancelledAt",order.getCancelledAt());
+                    after.put("version",order.getVersion());
+                    adminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                            "INPUT_SUPPORT_CANCELLED_PRE_WORK","ORDER",orderId.toString(),reason,before,after));
+                }
+                default -> throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+            }
+            return toSupportItem(order);
+        });
+    }
+
+    private boolean isWaitingProvider(UUID orderId) {
+        var checklist=checklists.findTopByOrderIdOrderByChecklistVersionDesc(orderId).orElse(null);
+        return checklist==null || (checklist.getClientConfirmedAt()!=null && checklist.getResponseDueAt()!=null);
+    }
+
+    private String deterministicEventId(UUID auditLogId, String recipientRole) {
+        return UUID.nameUUIDFromBytes((auditLogId+":"+recipientRole).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private void dispatchAfterCommit(String eventId, UUID recipientId, String type, String title, String content, UUID orderId) {
+        Runnable send=()->{
+            try {
+                notifications.send(new OrderNotificationClient.Notice(eventId,recipientId,type,title,content,"ORDER",orderId));
+            } catch (RuntimeException ex) {
+                log.warn("Failed to dispatch input support notification {} to {} for order {}",eventId,recipientId,orderId,ex);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { send.run(); }
+        });
     }
 
     private SupportItem toSupportItem(Order o) {

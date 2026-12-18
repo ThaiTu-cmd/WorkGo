@@ -153,22 +153,42 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         boolean read = HttpMethod.GET.equals(request.getMethod());
         if(relative.equals("/job/jobs/receipt"))return read && roles.contains("ROLE_CLIENT");
         if((relative.equals("/job/jobs")||relative.equals("/job/jobs/drafts"))&&HttpMethod.POST.equals(request.getMethod()))return roles.contains("ROLE_CLIENT");
-        if(!read&&relative.matches("/identity/providers/[^/]+/(?:sanctions|recovery-grants|recovery-completion|reputation-initialization|score-review)")
+        if(!read&&relative.matches("/identity/providers/[^/]+/(?:sanctions(?:/[^/]+/revoke)?|recovery-grants|recovery-completion|reputation-initialization|score-review)")
                 ||read&&relative.equals("/identity/sanction-appeals/pending")
                 ||!read&&relative.matches("/identity/sanction-appeals/[^/]+/review"))return roles.contains("ROLE_SUPER_ADMIN");
-        if (relative.matches("/(identity|catalog|payment|job|trust|communication)/admin/audit-logs(?:/.*)?")) {
+        if (relative.matches("/(identity|catalog|payment|order|job|trust|communication)/admin/audit-logs(?:/.*)?")) {
             if (!read) return false;
             if (relative.endsWith("/export")) return roles.contains("ROLE_SUPER_ADMIN");
             return roles.contains("ROLE_SUPER_ADMIN") || roles.contains("ROLE_ADMIN");
         }
-        if (relative.matches("/order/admin/preview-support(?:/.*)?")) return roles.contains("ROLE_ADMIN");
-        if (relative.matches("/order/admin/(?:input-support|revision-support)(?:/.*)?")) return read && roles.contains("ROLE_ADMIN");
-        if (relative.matches("/payment/admin/(?:payouts|reconciliation)(?:/.*)?")) return roles.contains("ROLE_ADMIN");
+        if (read && relative.matches("/(identity|catalog|payment|order|job|trust|communication)/admin/stats")) {
+            return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
+        }
+        if (HttpMethod.POST.equals(request.getMethod()) && relative.equals("/identity/admin/actors/lookup")) {
+            return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
+        }
+        if (relative.matches("/order/admin/(?:preview-support|input-support|revision-support)(?:/.*)?")) {
+            return read ? (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"))
+                    : HttpMethod.POST.equals(request.getMethod()) && roles.contains("ROLE_ADMIN");
+        }
+        if (relative.matches("/order/admin/orders(?:/.*)?") || relative.matches("/payment/admin/escrows(?:/.*)?")) {
+            return read && (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"));
+        }
+        if (relative.matches("/payment/admin/(?:payouts|reconciliation|payments|top-ups|refunds|financial-restrictions)(?:/.*)?")) {
+            return read ? (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"))
+                    : roles.contains("ROLE_ADMIN");
+        }
         if (relative.matches("/catalog/admin/services(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/(identity|catalog|payment|order)/admin(?:/.*)?")) return roles.contains("ROLE_SUPER_ADMIN");
-        if (relative.matches("/(job|trust|communication)/admin/audit-logs(?:/.*)?")) return read && roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/job/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");
-        if (relative.matches("/(trust|communication)/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN");
+        if (relative.matches("/trust/admin(?:/.*)?")) {
+            return read ? (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"))
+                    : roles.contains("ROLE_ADMIN");
+        }
+        if (relative.equals("/communication/admin/notifications/broadcast")) {
+            return HttpMethod.POST.equals(request.getMethod()) && roles.contains("ROLE_SUPER_ADMIN");
+        }
+        if (relative.matches("/communication/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN");
         if (relative.matches("/identity/users(?:/.*)?") && !relative.equals("/identity/users/myInfo")
                 || relative.equals("/identity/provider-verifications") && read
                 || relative.matches("/identity/provider-verifications/[^/]+/review")

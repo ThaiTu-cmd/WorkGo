@@ -225,7 +225,7 @@ jobs:
             # 7. Backup existing databases to R2 before rollout (skipped on very first deploy)
             if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
               "$workgo_root/shared/backup-r2.sh"
-              for owner in identity order catalog payment trust; do
+              for owner in identity order catalog payment job trust; do
                 if ! sudo docker ps --format '{{.Names}}' | grep -qx "workgo-postgres-$owner"; then continue; fi
                 for f in deploy/oracle/migrations/"$owner"/*.sql; do
                   [ -f "$f" ] || continue

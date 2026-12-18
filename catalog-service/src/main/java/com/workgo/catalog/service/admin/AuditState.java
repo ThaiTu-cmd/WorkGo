@@ -10,7 +10,7 @@ final class AuditState {
     private static final Set<String> FIELDS = Set.of("status", "roles", "updatedFields", "deleted",
         "rowCount", "from", "to", "actorId", "action", "targetType", "targetId", "version",
         "orderSyncStatus", "moderationHidden", "active", "amount", "currency", "rate",
-        "page", "limit", "cursor", "nextCursor", "name", "slug", "parentId");
+        "page", "limit", "cursor", "nextCursor", "name", "slug", "parentId", "isActive", "sortOrder");
     static JsonNode redact(JsonNode node) {
         if (node == null || node.isNull()) return NullNode.instance;
         if (node.isObject()) {

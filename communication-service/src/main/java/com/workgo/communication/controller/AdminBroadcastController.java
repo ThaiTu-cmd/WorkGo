@@ -94,42 +94,51 @@ public class AdminBroadcastController {
 
         int createdCount = 0;
         int replayedCount = 0;
+        boolean partialFailure = false;
         List<UUID> notificationIds = new ArrayList<>(uniqueRecipients.size());
-        for (UUID recipientId : uniqueRecipients) {
-            String eventId = "admin-bc:" + sha256Hex(broadcastDigest + ":" + recipientId).substring(0, 64);
-            var result = ingestionService.ingest(new InternalNotificationCreateReq(
-                    eventId,
-                    recipientId,
-                    "SYSTEM_BROADCAST",
-                    title,
-                    body,
-                    null,
-                    null));
-            if (result.created()) {
-                createdCount++;
-            } else {
-                replayedCount++;
+        try {
+            for (UUID recipientId : uniqueRecipients) {
+                String eventId = "admin-bc:" + sha256Hex(broadcastDigest + ":" + recipientId).substring(0, 64);
+                var result = ingestionService.ingest(new InternalNotificationCreateReq(
+                        eventId,
+                        recipientId,
+                        "SYSTEM_BROADCAST",
+                        title,
+                        body,
+                        null,
+                        null));
+                if (result.created()) {
+                    createdCount++;
+                } else {
+                    replayedCount++;
+                }
+                notificationIds.add(result.notification().id());
             }
-            notificationIds.add(result.notification().id());
+        } catch (RuntimeException ex) {
+            partialFailure = true;
+            throw ex;
+        } finally {
+            if (createdCount > 0) {
+                // Keep operational audit metadata free of notification title/body content.
+                String afterState = "{\"recipientCount\":" + uniqueRecipients.size()
+                        + ",\"createdCount\":" + createdCount
+                        + ",\"replayedCount\":" + replayedCount
+                        + ",\"partialFailure\":" + partialFailure + "}";
+                mongoTemplate.insert(new CommunicationAudit(
+                        UUID.randomUUID(),
+                        actorId,
+                        actorRoles,
+                        "ADMIN_BROADCAST_SENT",
+                        "NOTIFICATION_BROADCAST",
+                        broadcastId,
+                        reason,
+                        null,
+                        afterState,
+                        CorrelationTrace.current(),
+                        "COMMUNICATION",
+                        Instant.now()), "communication_admin_audit");
+            }
         }
-
-        // Keep operational audit metadata free of notification title/body content.
-        String afterState = "{\"recipientCount\":" + uniqueRecipients.size()
-                + ",\"createdCount\":" + createdCount
-                + ",\"replayedCount\":" + replayedCount + "}";
-        mongoTemplate.insert(new CommunicationAudit(
-                UUID.randomUUID(),
-                actorId,
-                actorRoles,
-                "ADMIN_BROADCAST_SENT",
-                "NOTIFICATION_BROADCAST",
-                broadcastId,
-                reason,
-                null,
-                afterState,
-                CorrelationTrace.current(),
-                "COMMUNICATION",
-                Instant.now()), "communication_admin_audit");
 
         return ApiResponse.<BroadcastResult>builder()
                 .code(1000)

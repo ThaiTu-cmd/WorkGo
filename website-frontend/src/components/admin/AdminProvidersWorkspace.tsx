@@ -29,10 +29,13 @@ import {
 import {
   KYC_STATUS_FILTERS,
   PROVIDER_STATUS_FILTERS,
+  buildProviderWorkspaceUrlParams,
   fetchVerificationsForProvider,
   getReputationBand,
   getSanctionStatus,
   isProviderFinanciallyRestricted,
+  shouldCloseDrawer,
+  shouldShowEmptyState,
   type ProviderVerificationItem,
 } from "./identityWorkspaceModel";
 import styles from "./admin.module.css";
@@ -141,15 +144,15 @@ export default function AdminProvidersWorkspace({
   const urlStatus = searchParams.get("status");
   const urlQuery = searchParams.get("query") ?? "";
 
-  const defaultProfileStatus =
+  const profileStatus =
     urlStatus && (PROVIDER_STATUS_FILTERS as readonly string[]).includes(urlStatus) ? urlStatus : "ALL";
-  const defaultKycStatus =
+  const kycStatus =
     urlStatus && (KYC_STATUS_FILTERS as readonly string[]).includes(urlStatus) ? urlStatus : "PENDING";
+  const query = urlQuery.trim();
 
-  const [profileStatus, setProfileStatus] = useState<string>(defaultProfileStatus);
-  const [kycStatus, setKycStatus] = useState<string>(defaultKycStatus);
-  const [searchText, setSearchText] = useState(urlQuery);
-  const [query, setQuery] = useState(urlQuery.trim());
+  // Keep input synced with external same-route ?query= changes without effects or remounting drawers.
+  const [searchInput, setSearchInput] = useState({ urlQuery, value: urlQuery });
+  const searchText = searchInput.urlQuery === urlQuery ? searchInput.value : urlQuery;
 
   const [drawerProvider, setDrawerProvider] = useState<Provider | null>(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
@@ -170,10 +173,10 @@ export default function AdminProvidersWorkspace({
   const [busy, setBusy] = useState(false);
   const [inlineVerificationId, setInlineVerificationId] = useState<string | null>(null);
 
-  const updateUrlStatus = (nextStatus: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("status", nextStatus);
-    router.replace(`${pathname}?${params.toString()}`);
+  const updateUrlParams = (patch: { status?: string; query?: string | null }) => {
+    const params = buildProviderWorkspaceUrlParams(searchParams.toString(), patch);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname);
   };
 
   const openProvider360ById = async (providerProfileId: string) => {
@@ -281,8 +284,7 @@ export default function AdminProvidersWorkspace({
                 aria-selected={profileStatus === st}
                 className={cx(styles.tab, profileStatus === st && styles.tabActive)}
                 onClick={() => {
-                  setProfileStatus(st);
-                  updateUrlStatus(st);
+                  updateUrlParams({ status: st });
                 }}
               >
                 {t(`status${st}`)}
@@ -293,13 +295,11 @@ export default function AdminProvidersWorkspace({
           <FilterBar
             onSubmit={(event) => {
               event.preventDefault();
-              setQuery(searchText.trim());
+              updateUrlParams({ query: searchText.trim() || null });
             }}
             onReset={() => {
-              setSearchText("");
-              setQuery("");
-              setProfileStatus("ALL");
-              updateUrlStatus("ALL");
+              setSearchInput({ urlQuery: "", value: "" });
+              updateUrlParams({ status: "ALL", query: null });
             }}
           >
             <label className={styles.field}>
@@ -308,7 +308,7 @@ export default function AdminProvidersWorkspace({
                 aria-label={t("searchProviders")}
                 placeholder={t("searchProviders")}
                 value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
+                onChange={(event) => setSearchInput({ urlQuery, value: event.target.value })}
               />
             </label>
             <button type="submit" className={cx(styles.btn, styles.btnPrimary)}>
@@ -428,9 +428,8 @@ export default function AdminProvidersWorkspace({
                 aria-selected={kycStatus === st}
                 className={cx(styles.tab, kycStatus === st && styles.tabActive)}
                 onClick={() => {
-                  setKycStatus(st);
                   setInlineVerificationId(null);
-                  updateUrlStatus(st);
+                  updateUrlParams({ status: st });
                 }}
               >
                 {t(`status${st}`)}
@@ -545,7 +544,11 @@ export default function AdminProvidersWorkspace({
           key={`${drawerProvider.providerProfileId}:${refreshTick}`}
           provider={drawerProvider}
           locale={locale}
-          onClose={() => setDrawerProvider(null)}
+          onClose={() => {
+            if (shouldCloseDrawer({ hasDialogOpen: Boolean(pendingProfile || pendingKyc), busy })) {
+              setDrawerProvider(null);
+            }
+          }}
           onChangeProviderStatus={(next) => setPendingProfile({ provider: drawerProvider, next })}
           onReviewKyc={(item, next) => setPendingKyc({ item, next })}
         />
@@ -818,7 +821,9 @@ function Provider360Drawer({
           <h3 className={styles.sectionHeading}>{t("provider360Reputation")}</h3>
           {state.loading ? (
             <p className={styles.cellSub}>{t("loading")}</p>
-          ) : state.reputationError || state.score === null ? (
+          ) : state.reputationError ? (
+            <Notice tone="error">{t("failedRequest")}</Notice>
+          ) : state.score === null ? (
             <p className={styles.cellSub}>{t("provider360ReputationMissing")}</p>
           ) : (
             <div className={styles.badgeRow}>
@@ -840,9 +845,13 @@ function Provider360Drawer({
           {state.sanctionsError && <Notice tone="error">{state.sanctionsError}</Notice>}
           {state.loading ? (
             <p className={styles.cellSub}>{t("loading")}</p>
-          ) : state.sanctions.length === 0 ? (
+          ) : shouldShowEmptyState({
+              loading: state.loading,
+              error: state.sanctionsError,
+              count: state.sanctions.length,
+            }) ? (
             <p className={styles.cellSub}>{t("provider360NoSanctions")}</p>
-          ) : (
+          ) : state.sanctions.length > 0 ? (
             <ul className={styles.miniList}>
               {state.sanctions.map((s) => {
                 const st = getSanctionStatus(s);
@@ -873,7 +882,7 @@ function Provider360Drawer({
                 );
               })}
             </ul>
-          )}
+          ) : null}
         </section>
 
         <section className={styles.sectionCard}>
@@ -881,9 +890,13 @@ function Provider360Drawer({
           {state.kycPartial && <Notice>{t("provider360KycPartial")}</Notice>}
           {state.loading ? (
             <p className={styles.cellSub}>{t("loading")}</p>
-          ) : state.kycItems.length === 0 ? (
+          ) : shouldShowEmptyState({
+              loading: state.loading,
+              error: state.kycPartial,
+              count: state.kycItems.length,
+            }) ? (
             <p className={styles.cellSub}>{t("provider360NoKyc")}</p>
-          ) : (
+          ) : state.kycItems.length > 0 ? (
             <ul className={styles.miniList}>
               {state.kycItems.map((item) => {
                 const kycTypeKey = KYC_TYPE_KEY[item.verificationType ?? ""];
@@ -935,7 +948,7 @@ function Provider360Drawer({
                 );
               })}
             </ul>
-          )}
+          ) : null}
         </section>
       </div>
     </Drawer>

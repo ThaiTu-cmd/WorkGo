@@ -29,6 +29,7 @@ import {
   buildSanctionsQueryParams,
   getReputationBand,
   getSanctionStatus,
+  shouldCloseDrawer,
 } from "./identityWorkspaceModel";
 import styles from "./admin.module.css";
 
@@ -372,7 +373,11 @@ function SanctionsListTab() {
       <Drawer
         open={createOpen}
         title={t("sanctionCreateOpen")}
-        onClose={() => !creating && setCreateOpen(false)}
+        onClose={() => {
+          if (shouldCloseDrawer({ hasDialogOpen: Boolean(revokeTarget), busy: creating || revoking })) {
+            setCreateOpen(false);
+          }
+        }}
         footer={
           <>
             <button type="button" className={styles.btn} disabled={creating} onClick={() => setCreateOpen(false)}>
@@ -518,6 +523,7 @@ function SanctionAppealsTab() {
     return { result: r.result as AppealRow[] };
   }, "sanction-appeals");
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ appeal: AppealRow; accepted: boolean } | null>(null);
   const [decisionReason, setDecisionReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -527,6 +533,7 @@ function SanctionAppealsTab() {
     if (!decision || !decisionReason.trim() || flight.current) return;
     flight.current = true;
     setBusy(true);
+    setDialogError(null);
     try {
       await adminApi.reviewSanctionAppeal(decision.appeal.id, {
         accepted: decision.accepted,
@@ -535,10 +542,22 @@ function SanctionAppealsTab() {
       });
       setDecision(null);
       setDecisionReason("");
+      setDialogError(null);
       setNotice({ tone: "success", text: t("appealDecisionSaved") });
       appealsList.reload();
     } catch (err) {
-      setNotice({ tone: "error", text: errorMessage(err, t) });
+      const code = err && typeof err === "object" && "code" in err ? Number(err.code) : null;
+      const msg = errorMessage(err, t);
+      const isStale = code === 1033 || (err instanceof Error && /STALE|INVALID_STATE_TRANSITION/i.test(err.message));
+      if (isStale) {
+        setDecision(null);
+        setDecisionReason("");
+        setDialogError(null);
+        setNotice({ tone: "error", text: msg });
+        appealsList.reload();
+      } else {
+        setDialogError(msg);
+      }
     } finally {
       flight.current = false;
       setBusy(false);
@@ -553,7 +572,7 @@ function SanctionAppealsTab() {
         </button>
       </div>
 
-      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+      {notice && !decision && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <div className={cx(styles.card, styles.cardPad)}>
         <ListState
@@ -585,6 +604,8 @@ function SanctionAppealsTab() {
                     disabled={busy}
                     onClick={() => {
                       setDecisionReason("");
+                      setDialogError(null);
+                      setNotice(null);
                       setDecision({ appeal: a, accepted: true });
                     }}
                   >
@@ -596,6 +617,8 @@ function SanctionAppealsTab() {
                     disabled={busy}
                     onClick={() => {
                       setDecisionReason("");
+                      setDialogError(null);
+                      setNotice(null);
                       setDecision({ appeal: a, accepted: false });
                     }}
                   >
@@ -628,6 +651,7 @@ function SanctionAppealsTab() {
                   onChange={(e) => setDecisionReason(e.target.value)}
                 />
               </label>
+              {dialogError && <Notice tone="error">{dialogError}</Notice>}
             </div>
           }
           confirmLabel={decision.accepted ? t("appealAccept") : t("appealReject")}
@@ -635,7 +659,12 @@ function SanctionAppealsTab() {
           busy={busy}
           disabled={!decisionReason.trim()}
           onConfirm={() => void confirmDecision()}
-          onCancel={() => !busy && setDecision(null)}
+          onCancel={() => {
+            if (!busy) {
+              setDialogError(null);
+              setDecision(null);
+            }
+          }}
         />
       )}
     </div>

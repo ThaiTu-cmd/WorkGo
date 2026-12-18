@@ -30,6 +30,8 @@ import {
   USER_ROLE_FILTERS,
   USER_STATUS_FILTERS,
   executeAccountAction,
+  shouldCloseDrawer,
+  shouldShowEmptyState,
   type AccountActionSelection,
   type AccountDraft,
   type UserRoleFilter,
@@ -370,7 +372,11 @@ function UsersContent({ initialQuery }: { initialQuery: string }) {
           user={drawerUser}
           locale={locale}
           canManage={Boolean(currentUserId && drawerUser.userId !== currentUserId && drawerUser.version != null)}
-          onClose={() => setDrawerUser(null)}
+          onClose={() => {
+            if (shouldCloseDrawer({ hasDialogOpen: Boolean(selection || reauthOpen), busy })) {
+              setDrawerUser(null);
+            }
+          }}
           onAction={(action) => choose({ user: drawerUser, action })}
         />
       )}
@@ -456,13 +462,15 @@ function User360Drawer({
     actor: AdminActorSummary | null;
     clientOrders: AdminOrderSummary[];
     providerOrders: AdminOrderSummary[];
-    ordersError: string | null;
+    clientOrdersError: string | null;
+    providerOrdersError: string | null;
   }>({
     loading: true,
     actor: null,
     clientOrders: [],
     providerOrders: [],
-    ordersError: null,
+    clientOrdersError: null,
+    providerOrdersError: null,
   });
 
   useEffect(() => {
@@ -480,25 +488,26 @@ function User360Drawer({
       }
 
       let clientOrders: AdminOrderSummary[] = [];
-      let ordersError: string | null = null;
+      let clientOrdersError: string | null = null;
       if (clientOrdersRes.status === "fulfilled") {
         clientOrders = (clientOrdersRes.value?.result?.data ?? []) as AdminOrderSummary[];
       } else {
-        ordersError = errorMessage(clientOrdersRes.reason, t);
+        clientOrdersError = errorMessage(clientOrdersRes.reason, t);
       }
 
       let providerOrders: AdminOrderSummary[] = [];
+      let providerOrdersError: string | null = null;
       if (actor?.providerProfileId) {
         try {
           const pRes = await adminApi.listOrders({ providerId: actor.providerProfileId, page: 0, size: 10 });
           providerOrders = (pRes?.result?.data ?? []) as AdminOrderSummary[];
         } catch (err) {
-          ordersError = ordersError ?? errorMessage(err, t);
+          providerOrdersError = errorMessage(err, t);
         }
       }
 
       if (active) {
-        setState({ loading: false, actor, clientOrders, providerOrders, ordersError });
+        setState({ loading: false, actor, clientOrders, providerOrders, clientOrdersError, providerOrdersError });
       }
     };
     void load();
@@ -635,26 +644,35 @@ function User360Drawer({
 
         <section className={styles.sectionCard}>
           <h3 className={styles.sectionHeading}>{t("user360ClientOrders")}</h3>
-          {state.ordersError && <Notice tone="error">{state.ordersError}</Notice>}
+          {state.clientOrdersError && <Notice tone="error">{state.clientOrdersError}</Notice>}
           {state.loading ? (
             <p className={styles.cellSub}>{t("loading")}</p>
-          ) : state.clientOrders.length === 0 ? (
+          ) : shouldShowEmptyState({
+              loading: state.loading,
+              error: state.clientOrdersError,
+              count: state.clientOrders.length,
+            }) ? (
             <p className={styles.cellSub}>{t("user360NoOrders")}</p>
-          ) : (
+          ) : state.clientOrders.length > 0 ? (
             <OrderMiniList orders={state.clientOrders} locale={locale} />
-          )}
+          ) : null}
         </section>
 
         {state.actor?.providerProfileId && (
           <section className={styles.sectionCard}>
             <h3 className={styles.sectionHeading}>{t("user360ProviderOrders")}</h3>
+            {state.providerOrdersError && <Notice tone="error">{state.providerOrdersError}</Notice>}
             {state.loading ? (
               <p className={styles.cellSub}>{t("loading")}</p>
-            ) : state.providerOrders.length === 0 ? (
+            ) : shouldShowEmptyState({
+                loading: state.loading,
+                error: state.providerOrdersError,
+                count: state.providerOrders.length,
+              }) ? (
               <p className={styles.cellSub}>{t("user360NoOrders")}</p>
-            ) : (
+            ) : state.providerOrders.length > 0 ? (
               <OrderMiniList orders={state.providerOrders} locale={locale} />
-            )}
+            ) : null}
           </section>
         )}
       </div>

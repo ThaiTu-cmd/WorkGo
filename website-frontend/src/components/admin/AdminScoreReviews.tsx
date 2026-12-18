@@ -145,7 +145,7 @@ function ScoreReviewsContent({ embedded }: { embedded: boolean }) {
         <ListState
           loading={loading}
           error={null}
-          empty={!loading && rows.length === 0}
+          empty={!loading && !error && rows.length === 0}
           onRetry={() => void load()}
         />
         {!loading && rows.length > 0 && (

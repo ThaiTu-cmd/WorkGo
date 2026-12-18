@@ -274,3 +274,44 @@ export async function executeAccountAction(
 }
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function buildProviderWorkspaceUrlParams(
+  current: URLSearchParams | string,
+  patch: { status?: string; query?: string | null },
+): URLSearchParams {
+  const params = new URLSearchParams(typeof current === "string" ? current : current.toString());
+  if (patch.status !== undefined) {
+    params.set("status", patch.status);
+  }
+  if (patch.query !== undefined) {
+    const clean = (patch.query ?? "").trim();
+    if (clean) {
+      params.set("query", clean);
+    } else {
+      params.delete("query");
+    }
+  }
+  return params;
+}
+
+export function shouldCloseDrawer({
+  hasDialogOpen,
+  busy,
+}: {
+  hasDialogOpen: boolean;
+  busy: boolean;
+}): boolean {
+  return !hasDialogOpen && !busy;
+}
+
+export function shouldShowEmptyState({
+  loading,
+  error,
+  count,
+}: {
+  loading: boolean;
+  error?: string | boolean | null;
+  count: number;
+}): boolean {
+  return !loading && !error && count === 0;
+}

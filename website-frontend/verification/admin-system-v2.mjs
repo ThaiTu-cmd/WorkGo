@@ -914,3 +914,125 @@ test('Task 9 pages & workspaces uphold Next.js exports, zero uiCopy hashes, no s
   assert.match(sources['../src/components/admin/AdminScoreReviews.tsx'], /ScoreReviewHistory/);
   assert.match(sources['../src/components/admin/AdminScoreReviews.tsx'], /retry/);
 });
+
+test('Task 9 Round 1 fixes: dialogError visibility, separate drawer errors, error/empty mutual exclusion, URL reset sync, and Escape drawer guards', async () => {
+  const model = await import('../src/components/admin/identityWorkspaceModel.ts');
+
+  // URL param sync helper clears query on reset/empty and updates status cleanly
+  const afterReset = model.buildProviderWorkspaceUrlParams('status=PENDING&query=acme', { status: 'ALL', query: null });
+  assert.equal(afterReset.get('status'), 'ALL');
+  assert.equal(afterReset.has('query'), false);
+
+  const afterBlank = model.buildProviderWorkspaceUrlParams('status=VERIFIED&query=old', { query: '   ' });
+  assert.equal(afterBlank.get('status'), 'VERIFIED');
+  assert.equal(afterBlank.has('query'), false);
+
+  const afterSearch = model.buildProviderWorkspaceUrlParams('status=VERIFIED', { query: ' beta ' });
+  assert.equal(afterSearch.toString(), 'status=VERIFIED&query=beta');
+
+  // Stacked Escape/close guard on drawers
+  assert.equal(model.shouldCloseDrawer({ hasDialogOpen: false, busy: false }), true);
+  assert.equal(model.shouldCloseDrawer({ hasDialogOpen: true, busy: false }), false);
+  assert.equal(model.shouldCloseDrawer({ hasDialogOpen: false, busy: true }), false);
+  assert.equal(model.shouldCloseDrawer({ hasDialogOpen: true, busy: true }), false);
+
+  // Error/empty mutual exclusion helper
+  assert.equal(model.shouldShowEmptyState({ loading: false, error: null, count: 0 }), true);
+  assert.equal(model.shouldShowEmptyState({ loading: false, error: 'boom', count: 0 }), false);
+  assert.equal(model.shouldShowEmptyState({ loading: false, error: true, count: 0 }), false);
+  assert.equal(model.shouldShowEmptyState({ loading: true, error: null, count: 0 }), false);
+  assert.equal(model.shouldShowEmptyState({ loading: false, error: null, count: 2 }), false);
+
+  // Source wiring checks for all 4 review findings
+  const sanctionsSrc = readFileSync(new URL('../src/components/admin/AdminSanctions.tsx', import.meta.url), 'utf8');
+  const scoreSrc = readFileSync(new URL('../src/components/admin/AdminScoreReviews.tsx', import.meta.url), 'utf8');
+  const usersSrc = readFileSync(new URL('../src/app/[locale]/admin/users/page.tsx', import.meta.url), 'utf8');
+  const providersSrc = readFileSync(new URL('../src/components/admin/AdminProvidersWorkspace.tsx', import.meta.url), 'utf8');
+
+  // (1) SanctionAppealsTab renders dialogError inside ConfirmDialog, handles stale transition, clears on cancel
+  assert.match(sanctionsSrc, /dialogError\s*&&\s*<Notice tone="error">\{dialogError\}<\/Notice>/);
+  assert.match(sanctionsSrc, /INVALID_STATE_TRANSITION/);
+  assert.match(sanctionsSrc, /setDialogError\(null\);\s*setDecision\(null\);/);
+  assert.match(sanctionsSrc, /shouldCloseDrawer\(\{\s*hasDialogOpen:\s*Boolean\(revokeTarget\),\s*busy:\s*creating \|\| revoking/);
+
+  // (2) Separate client/provider order errors & error suppressing empty state across all drawers/score reviews
+  assert.match(scoreSrc, /empty=\{!loading && !error && rows\.length === 0\}/);
+  assert.match(usersSrc, /clientOrdersError/);
+  assert.match(usersSrc, /providerOrdersError/);
+  assert.doesNotMatch(usersSrc, /\bordersError\b/);
+  assert.match(usersSrc, /shouldShowEmptyState\(\{[\s\S]*error:\s*state\.clientOrdersError/);
+  assert.match(usersSrc, /shouldShowEmptyState\(\{[\s\S]*error:\s*state\.providerOrdersError/);
+  assert.match(providersSrc, /shouldShowEmptyState\(\{[\s\S]*error:\s*state\.sanctionsError/);
+  assert.match(providersSrc, /shouldShowEmptyState\(\{[\s\S]*error:\s*state\.kycPartial/);
+  assert.match(providersSrc, /state\.reputationError\s*\?\s*\(\s*<Notice tone="error">/);
+
+  // (3) Providers workspace derives filters from URL and clears query on reset
+  assert.match(providersSrc, /buildProviderWorkspaceUrlParams\(searchParams\.toString\(\), patch\)/);
+  assert.match(providersSrc, /updateUrlParams\(\{\s*status:\s*"ALL",\s*query:\s*null\s*\}\)/);
+  assert.match(providersSrc, /updateUrlParams\(\{\s*query:\s*searchText\.trim\(\)\s*\|\|\s*null\s*\}\)/);
+
+  // (4) Escape / close guards on User360Drawer and Provider360Drawer
+  assert.match(usersSrc, /shouldCloseDrawer\(\{\s*hasDialogOpen:\s*Boolean\(selection \|\| reauthOpen\),\s*busy\s*\}\)/);
+  assert.match(providersSrc, /shouldCloseDrawer\(\{\s*hasDialogOpen:\s*Boolean\(pendingProfile \|\| pendingKyc\),\s*busy\s*\}\)/);
+
+  // SSR smoke test: AdminProvidersWorkspace reflects URL query/status changes immediately
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const dict = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
+  const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
+  const renderWorkspace = (qs) => {
+    const sp = new URLSearchParams(qs);
+    const compileTs = (relPath, customRequire) => {
+      const source = readFileSync(new URL(relPath, import.meta.url), 'utf8');
+      const compiled = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+      }).outputText;
+      const mod = { exports: {} };
+      vm.runInNewContext(compiled, { exports: mod.exports, module: mod, require: customRequire, URL, URLSearchParams, Intl, Promise, console });
+      return mod.exports;
+    };
+    const mockedRequire = (name) => {
+      if (name === 'react') return React;
+      if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+      if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+      if (name === 'next/navigation') return { useRouter: () => ({ replace: () => {} }), usePathname: () => '/en/admin/providers', useSearchParams: () => sp };
+      if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => 'en' };
+      if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
+      if (name === '@/components/shell/backend') return { adminApi, trustApi: { getReputation: async () => ({}), getSanctions: async () => ({ result: [] }) }, joinFullName: () => '' };
+      if (name === './identityWorkspaceModel') return model;
+      if (name === './ui') return {
+        cx: (...xs) => xs.filter(Boolean).join(' '),
+        errorMessage: (e) => String(e),
+        formatDate: (v) => String(v ?? '—'),
+        shortId: (v) => String(v ?? '—'),
+        downloadAdminFile: () => {},
+        VERIFICATION_TRANSITIONS: {},
+        ActorBadge: () => null,
+        AdminTable: () => null,
+        ConfirmDialog: () => null,
+        Drawer: () => null,
+        FilterBar: ({ children }) => React.createElement('form', null, children),
+        ListState: () => null,
+        Notice: ({ children }) => React.createElement('div', null, children),
+        PageHeader: ({ title }) => React.createElement('h1', null, title),
+        Pagination: () => null,
+        StatusBadge: () => null,
+        useAdminArray: () => ({ items: [], loading: false, error: null, reload: () => {} }),
+        useAdminList: () => ({ items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} }),
+      };
+      if (name.endsWith('.css')) return { default: stylesProxy };
+      return require(name);
+    };
+    const mod = compileTs('../src/components/admin/AdminProvidersWorkspace.tsx', mockedRequire);
+    return renderToStaticMarkup(React.createElement(mod.default, { initialTab: 'profiles' }));
+  };
+
+  const verifiedHtml = renderWorkspace('status=VERIFIED&query=acme');
+  assert.match(verifiedHtml, /value="acme"/);
+  assert.match(verifiedHtml, /aria-selected="true"[^>]*>Verified</);
+
+  const pendingHtml = renderWorkspace('status=PENDING&query=beta');
+  assert.match(pendingHtml, /value="beta"/);
+  assert.match(pendingHtml, /aria-selected="true"[^>]*>Pending</);
+});

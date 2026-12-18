@@ -79,6 +79,14 @@ export function OrderDetailScreen({
   });
   const runAction = (action: () => ReturnType<typeof orderApi.confirmCashReceived>) =>
     void once(() => onsiteAction.mutateAsync(action).catch(() => undefined));
+  const acceptAction = useMutation({
+    mutationFn: () => orderApi.acceptOrder(id),
+    onSuccess: () => {
+      for (const queryKey of [qk.order(id), qk.orderHistory(id), qk.orderExecution(id), qk.orders('PROVIDER')]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
+  });
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
   if (order.isPending) {
@@ -99,9 +107,10 @@ export function OrderDetailScreen({
   const o = order.data;
   const cash = o.paymentMethod === 'CASH';
   const awaitingPayment = !cash && o.orderStatus === 'PENDING_PAYMENT';
+  const awaitingProvider = o.orderStatus === 'PENDING_PROVIDER';
   const canConfirmCash = cash && role === 'PROVIDER' && !onsite?.cashReceivedAt &&
-    (o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
-  const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
+    (o.orderStatus === 'CONFIRMED' || o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
+  const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
   const cashAmountValid=/^\d+$/.test(cashAmount.trim())&&Number.isSafeInteger(Number(cashAmount))&&Number(cashAmount)>=0&&Number(cashAmount)<=Number(o.totalAmount);
   const refresh = () => {
     void order.refetch();
@@ -125,7 +134,12 @@ export function OrderDetailScreen({
         {role === 'CLIENT' && o.providerId ? <Button title={t('providerProfile.view_profile')} variant="secondary"
           onPress={() => router.push({ pathname: '/provider/[id]', params: { id: o.providerId } })} /> : null}
         {awaitingPayment ? <Text style={styles.muted}>{t('orderDetailScreen.don_dang_cho_thanh_toan')}</Text> : null}
+        {awaitingProvider ? <Text style={styles.muted}>{t('orderDetailScreen.cho_provider_xac_nhan')}</Text> : null}
         <View style={styles.actionRow}>
+          {awaitingProvider && role === 'PROVIDER' ? (
+            <Button title={t('orderDetailScreen.xac_nhan_don')} style={styles.flexBtn}
+              loading={acceptAction.isPending} onPress={() => void once(() => acceptAction.mutateAsync().catch(() => undefined))} />
+          ) : null}
           {awaitingPayment && role === 'CLIENT' ? (
             <Button
               title={t('orderDetailScreen.thanh_toan')}
@@ -151,6 +165,7 @@ export function OrderDetailScreen({
             }
           />
         </View>
+        {acceptAction.isError ? <Text style={styles.muted}>{orderErrorMessage(acceptAction.error)}</Text> : null}
       </Card>
 
       {o.orderStatus === 'COMPLETED' ? (
@@ -187,13 +202,15 @@ export function OrderDetailScreen({
           {scheduled && role === 'CLIENT' && checkin.isError && (
             <ErrorState message={orderErrorMessage(checkin.error)} onRetry={() => void checkin.refetch()} />
           )}
-          {scheduled && role === 'PROVIDER' && (
+          {scheduled && role === 'PROVIDER' && (!cash || onsite.cashReceivedAt) && (
             <>
               <TextField label={t('orderDetailScreen.checkin_code')} keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
               <Button title={t('orderDetailScreen.check_in')} disabled={!/^\d{6}$/.test(code)} loading={onsiteAction.isPending}
                 onPress={() => runAction(() => orderApi.checkInOnsite(id, code))} />
             </>
           )}
+          {scheduled && role === 'PROVIDER' && cash && !onsite.cashReceivedAt ?
+            <Text style={styles.muted}>{t('orderDetailScreen.cash_before_start')}</Text> : null}
           {role === 'PROVIDER' && o.orderStatus === 'IN_PROGRESS' && onsite.status === 'IN_SERVICE' && (
             <Button title={t('orderDetailScreen.complete_onsite')} loading={onsiteAction.isPending}
               onPress={() => runAction(() => orderApi.completeOnsite(id))} />

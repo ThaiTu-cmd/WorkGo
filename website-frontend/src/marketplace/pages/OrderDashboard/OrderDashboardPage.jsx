@@ -29,10 +29,13 @@ const NOTICES = {
   'needs-login': 'm1571',
   error: 'm1572'
 };
-const ACTIVE_STATUSES = ['PENDING_PAYMENT', 'CONFIRMED', 'IN_PROGRESS', 'DELIVERED'];
+const ACTIVE_STATUSES = ['PENDING_PROVIDER', 'PENDING_PAYMENT', 'CONFIRMED', 'IN_PROGRESS', 'DELIVERED'];
 const TABS = [{
   id: 'ACTIVE',
   label: 'm1573'
+}, {
+  id: 'PENDING_PROVIDER',
+  label: 'm1779'
 }, {
   id: 'PENDING_PAYMENT',
   label: 'm1574'
@@ -77,6 +80,9 @@ const EXECUTION = {
 // order-service refuses to cancel a DELIVERED order.
 const ACTIONS = {
   CLIENT: {
+    PENDING_PROVIDER: {
+      ALL: [{ id: 'cancel', label: 'm1581', variant: 'danger', cancel: true }]
+    },
     PENDING_PAYMENT: {
       ALL: [{
         id: 'pay',
@@ -128,6 +134,10 @@ const ACTIONS = {
     }
   },
   PROVIDER: {
+    PENDING_PROVIDER: {
+      ALL: [{ id: 'accept', run: 'acceptOrder', label: 'm1780', variant: 'primary' },
+        { id: 'cancel', label: 'm1586', variant: 'danger', cancel: true }]
+    },
     CONFIRMED: {
       ONSITE: [{
         id: 'checkin',
@@ -203,10 +213,12 @@ const timeLeft = (iso, tr) => {
 // Milestone column: what the user should know about where the order stands.
 function milestone(order, role, tr) {
   switch (order.orderStatus) {
+    case 'PENDING_PROVIDER':
+      return { text: role === 'CLIENT' ? tr('m1781') : tr('m1782'), warn: role === 'PROVIDER' };
     case 'PENDING_PAYMENT':
       {
         // order-service cancels unpaid orders ORDER_PAYMENT_TIMEOUT_MINUTES after creation.
-        const start = order.createdAt || order.placedAt;
+        const start = order.providerAcceptedAt || order.createdAt || order.placedAt;
         const deadline = start ? new Date(new Date(start).getTime() + ORDER_PAYMENT_TIMEOUT_MINUTES * 60000).toISOString() : null;
         return {
           text: role === 'CLIENT' ? tr("m1591") : tr("m1592"),
@@ -316,7 +328,7 @@ function CashOrderPanel({ order, onsite, role, onUpdated }) {
   const cashTr = useTranslations('cashFlow');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const orderActive = ['IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) || order.orderStatus==='COMPLETED'&&order.paymentStatus==='CASH_ON_SITE';
+  const orderActive = ['CONFIRMED', 'IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) || order.orderStatus==='COMPLETED'&&order.paymentStatus==='CASH_ON_SITE';
   const mayConfirm = onsite && orderActive && role === 'PROVIDER' && !onsite.cashReceivedAt;
   const mayAccept = onsite && order.orderStatus === 'DELIVERED' && role === 'CLIENT' && onsite.status === 'SERVICE_DONE';
   const submit = async () => {
@@ -485,6 +497,10 @@ export default function OrderDashboardPage({
   };
 
   const SERVER_ACTIONS = {
+    acceptOrder: async order => {
+      await orderApi.acceptOrder(order.orderId);
+      return tr('m1783');
+    },
     completeOnsite: async order => {
       await orderApi.completeOnsite(order.orderId);
       return tr("m838");
@@ -515,6 +531,19 @@ export default function OrderDashboardPage({
       return;
     }
     if (action.dialog) {
+      if (action.dialog === 'checkin' && order.paymentMethod === 'CASH') {
+        try {
+          const execution = await orderApi.getExecution(order.orderId);
+          if (!execution?.result?.onsite?.cashReceivedAt) {
+            setExpandedId(order.orderId);
+            toast(tr('m1784'));
+            return;
+          }
+        } catch (err) {
+          toast(orderErrorMessage(err));
+          return;
+        }
+      }
       setDialog({
         type: action.dialog,
         order

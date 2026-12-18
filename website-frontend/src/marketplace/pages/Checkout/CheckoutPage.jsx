@@ -125,8 +125,7 @@ export default function CheckoutPage({
       if (!created?.orderId) throw new Error();
       attempt.current = null;
       window.dispatchEvent(new Event('workgo-orders-changed'));
-      if ((created.paymentMethod || method) === 'CASH') onViewOrders(created.orderId);
-      else onOpenPayment({ orderId: created.orderId });
+      onViewOrders(created.orderId);
     } catch (err) {
       if (onShowToast) {
         const key = { 2006: 'cashNotAllowed', 2007: 'cashLimit', 2008: 'cashBusy', 2009: 'providerRestricted', 3049: 'creationKeyInvalid', 3050: 'creationKeyConflict' }[Number(err?.code)];

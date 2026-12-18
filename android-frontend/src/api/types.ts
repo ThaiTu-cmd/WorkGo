@@ -132,7 +132,7 @@ export type AddressDto = {
 };
 
 // ---- order-service ----
-export type OrderStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'IN_PROGRESS' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
+export type OrderStatus = 'PENDING_PROVIDER' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'IN_PROGRESS' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
 export type OrderRole = 'CLIENT' | 'PROVIDER';
 export type OrderPaymentMethod = 'WALLET' | 'CASH';
 

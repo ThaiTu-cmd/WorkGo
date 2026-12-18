@@ -40,6 +40,7 @@ public class OrderResponse {
     PaymentStatus paymentStatus;
     OrderPaymentMethod paymentMethod;
     Instant placedAt;
+    Instant providerAcceptedAt;
     Instant confirmedAt;
     Instant startedAt;
     Instant deliveredAt;

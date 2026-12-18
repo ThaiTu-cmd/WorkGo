@@ -55,6 +55,7 @@ export function reasonLabel(code: string): string {
 // other side, and an order holds one request ever, rejected or not.
 export function cancelMode(order: OrderDto, role: OrderRole, cancellation: CancellationDto | null): CancelMode | null {
   if (cancellation) return null;
+  if (order.orderStatus === 'PENDING_PROVIDER') return 'immediate';
   if (order.orderStatus === 'PENDING_PAYMENT') return role === 'CLIENT' ? 'immediate' : null;
   return order.orderStatus === 'CONFIRMED' || order.orderStatus === 'IN_PROGRESS' ? 'request' : null;
 }

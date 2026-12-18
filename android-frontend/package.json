@@ -67,8 +67,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand --forceExit",
-    "test:unit": "jest --runInBand --forceExit",
+    "test": "jest --preset jest-expo --runInBand --forceExit",
+    "test:unit": "jest --preset jest-expo --runInBand --forceExit",
     "build:apk": "node scripts/build-apk.mjs",
     "icons": "node scripts/render-icons.mjs"
   },

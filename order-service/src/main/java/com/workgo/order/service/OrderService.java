@@ -91,6 +91,7 @@ public class OrderService {
     JdbcTemplate jdbcTemplate;
     ObjectMapper objectMapper;
     OrderInputService orderInputService;
+    OrderInputSupportService orderInputSupportService;
     java.time.Clock clock;
     OrderRewardQuoteService rewardQuotes;
 
@@ -205,7 +206,7 @@ public class OrderService {
         Order order = orderRepository.save(Order.builder()
                 .recoveryGrantId(providerFinancialEligibility.recoveryGrant(serviceResponse.getProviderId()))
                 .orderNumber(generateOrderNumber())
-                .orderStatus(OrderStatus.PENDING_PAYMENT)
+                .orderStatus(OrderStatus.PENDING_PROVIDER)
                 .paymentStatus(paymentMethod == OrderPaymentMethod.CASH
                         ? PaymentStatus.CASH_ON_SITE : PaymentStatus.PENDING)
                 .paymentMethod(paymentMethod)
@@ -244,16 +245,34 @@ public class OrderService {
         //ghi lai order status history
         orderStatusService.recordCreated(order, clientId);
 
-        //tien mat tra tai cho, khong qua payment -> chot slot va xac nhan luon
-        if (paymentMethod == OrderPaymentMethod.CASH) {
+        return orderMapper.toOrderResponse(order);
+    }
 
-            if (bookOnsiteSlot(order) == null) {
-                throw new AppException(ErrorCode.ORDER_SLOT_NOT_AVAILABLE);
-            }
-
-            orderStatusService.transition(order, OrderStatus.CONFIRMED, null, RoleName.SYSTEM);
+    @Transactional
+    public OrderResponse acceptOrder(UUID orderId) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        if (!tokenUtils.hasRole("ROLE_PROVIDER")
+                || !Objects.equals(tokenUtils.getCurrentProviderIdOrNull(), order.getProviderId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
         }
-
+        if (order.getOrderStatus() != OrderStatus.PENDING_PROVIDER) {
+            if (order.getProviderAcceptedAt() != null && order.getOrderStatus() != OrderStatus.CANCELLED) {
+                return orderMapper.toOrderResponse(order);
+            }
+            throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+        }
+        providerFinancialEligibility.assertMayStartNewWork(order.getProviderId());
+        if (order.getExecutionType() == ExecutionType.ONSITE) {
+            if (bookOnsiteSlot(order) == null) {
+                throw new AppException(ErrorCode.ORDER_SLOT_HOLD_EXPIRED);
+            }
+        }
+        order.setProviderAcceptedAt(clock.instant());
+        orderStatusService.transition(order, order.getPaymentMethod() == OrderPaymentMethod.CASH
+                ? OrderStatus.CONFIRMED : OrderStatus.PENDING_PAYMENT,
+                tokenUtils.getCurrentUserId(), RoleName.PROVIDER);
+        orderInputSupportService.enqueueAccepted(order);
         return orderMapper.toOrderResponse(order);
     }
 
@@ -373,7 +392,8 @@ public class OrderService {
     }
 
     public Instant payableUntil(Order order) {
-        Instant until=order.getCreatedAt().plus(Duration.ofMinutes(paymentTimeoutMinutes));
+        Instant until=(order.getProviderAcceptedAt() == null ? order.getCreatedAt() : order.getProviderAcceptedAt())
+                .plus(Duration.ofMinutes(paymentTimeoutMinutes));
         if (order.getExecutionType()==ExecutionType.ONSITE) {
             Instant slotExpiry=executionRepository.findByOrder_OrderId(order.getOrderId())
                     .flatMap(e->onsiteExecutionRepository.findByExecution_ExecutionId(e.getExecutionId()))
@@ -456,10 +476,12 @@ public class OrderService {
         if (!confirmSlot(onsite.getBookingSlotId(), order.getOrderId())) {
             return null;
         }
+        if (onsite.getCheckinCodeHash() != null) return onsite;
 
         String checkinCode = generateCheckinCode();
         onsite.setCheckinCodeHash(passwordEncoder.encode(checkinCode));
         onsite.setCheckinCodeEncrypted(checkinCodeEncryptor.encrypt(checkinCode));
+        onsite.setSlotHoldExpiresAt(null);
 
         return onsiteExecutionRepository.save(onsite);
     }

@@ -327,7 +327,8 @@ public class OrderAgreementService {
                 .rewardQuoteRef(snapshot==null?null:snapshot.getRewardQuoteRef())
                 .price(order.getSubtotal())
                 .currency(order.getCurrency())
-                .providerConfirmedAt(order.getPlacedAt())
+                .providerConfirmedAt(order.getSourceType() == com.workgo.order.enumeration.SourceType.PROPOSAL
+                        ? order.getPlacedAt() : order.getProviderAcceptedAt())
                 .clientConfirmedAt(order.getPlacedAt());
 
         if (proposal != null) {

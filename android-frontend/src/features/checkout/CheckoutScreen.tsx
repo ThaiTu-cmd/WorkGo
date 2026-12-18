@@ -76,11 +76,7 @@ export function CheckoutScreen() {
       void queryClient.invalidateQueries({ queryKey: qk.orders('CLIENT') });
       void queryClient.invalidateQueries({ queryKey: qk.slots(params.serviceId) });
       const created = res.result;
-      if (created.paymentMethod === 'CASH') {
-        router.replace({ pathname: '/orders/[id]', params: { id: created.orderId, role: 'CLIENT' } });
-        return;
-      }
-      router.replace({ pathname: '/payment/[orderId]', params: { orderId: created.orderId } });
+      router.replace({ pathname: '/orders/[id]', params: { id: created.orderId, role: 'CLIENT' } });
     },
     onError: (err) => setSubmitError(orderErrorMessage(err)),
   });

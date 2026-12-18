@@ -60,13 +60,22 @@ public class OrderInputSupportService {
                 .recipientId(o.getClientId()).type(type).nextAttemptAt(now).build());
     }
     @Transactional
+    public void enqueueAccepted(Order order) {
+        UUID id=UUID.nameUUIDFromBytes((order.getOrderId()+":ORDER_PROVIDER_ACCEPTED").getBytes(StandardCharsets.UTF_8));
+        if (!notices.existsById(id)) notices.save(OrderInputNotice.builder().id(id).orderId(order.getOrderId())
+                .recipientId(order.getClientId()).type("ORDER_PROVIDER_ACCEPTED").nextAttemptAt(clock.instant()).build());
+    }
+    @Transactional
     public void deliver(UUID id) {
         var row=notices.lock(id).orElse(null);
         if (row==null || row.getAcknowledgedAt()!=null || row.getNextAttemptAt().isAfter(clock.instant())) return;
         row.setAttempts(row.getAttempts()+1);
         try {
+            boolean accepted="ORDER_PROVIDER_ACCEPTED".equals(row.getType());
             var response=notifications.send(new OrderNotificationClient.Notice(row.getId().toString(),row.getRecipientId(),row.getType(),
-                    "Order inputs required","Please provide or confirm the agreed inputs. Contact support if you need help.","ORDER",row.getOrderId()));
+                    accepted ? "Provider accepted your order" : "Order inputs required",
+                    accepted ? "Your order is accepted. Pay in the app if you chose wallet, or pay on site if you chose cash."
+                            : "Please provide or confirm the agreed inputs. Contact support if you need help.","ORDER",row.getOrderId()));
             var ack=response==null?null:response.getResult();
             if (ack!=null && ack.id()!=null && row.getRecipientId().equals(ack.recipientId()) && row.getType().equals(ack.type())
                     && "ORDER".equals(ack.referenceType()) && row.getOrderId().equals(ack.referenceId())) row.setAcknowledgedAt(clock.instant());

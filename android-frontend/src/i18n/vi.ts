@@ -448,7 +448,6 @@ export const vi = {
   'orderDetailScreen.thanh_toan': 'Thanh toán',
   'orderDetailScreen.cho_provider_xac_nhan': 'Đơn đang chờ người cung cấp xác nhận. Bạn sẽ nhận thông báo sau khi đơn được chấp nhận.',
   'orderDetailScreen.xac_nhan_don': 'Xác nhận đơn',
-  'orderDetailScreen.cash_before_start': 'Hãy ghi nhận đủ tiền mặt trước khi bắt đầu làm.',
   'orderDetailScreen.cash_received_at': 'Đã nhận tiền mặt lúc {p0}',
   'orderDetailScreen.cash_not_confirmed': 'Chưa xác nhận nhận tiền mặt',
   'orderDetailScreen.confirm_cash_received': 'Xác nhận đã nhận tiền mặt',

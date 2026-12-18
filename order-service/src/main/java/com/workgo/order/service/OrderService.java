@@ -206,7 +206,8 @@ public class OrderService {
         Order order = orderRepository.save(Order.builder()
                 .recoveryGrantId(providerFinancialEligibility.recoveryGrant(serviceResponse.getProviderId()))
                 .orderNumber(generateOrderNumber())
-                .orderStatus(OrderStatus.PENDING_PROVIDER)
+                .orderStatus(paymentMethod == OrderPaymentMethod.CASH
+                        ? OrderStatus.PENDING_PAYMENT : OrderStatus.PENDING_PROVIDER)
                 .paymentStatus(paymentMethod == OrderPaymentMethod.CASH
                         ? PaymentStatus.CASH_ON_SITE : PaymentStatus.PENDING)
                 .paymentMethod(paymentMethod)
@@ -244,6 +245,14 @@ public class OrderService {
 
         //ghi lai order status history
         orderStatusService.recordCreated(order, clientId);
+
+        // Cash is paid on site; reserve the slot and confirm the order at creation.
+        if (paymentMethod == OrderPaymentMethod.CASH) {
+            if (bookOnsiteSlot(order) == null) {
+                throw new AppException(ErrorCode.ORDER_SLOT_NOT_AVAILABLE);
+            }
+            orderStatusService.transition(order, OrderStatus.CONFIRMED, null, RoleName.SYSTEM);
+        }
 
         return orderMapper.toOrderResponse(order);
     }

@@ -328,7 +328,7 @@ function CashOrderPanel({ order, onsite, role, onUpdated }) {
   const cashTr = useTranslations('cashFlow');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const orderActive = ['CONFIRMED', 'IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) || order.orderStatus==='COMPLETED'&&order.paymentStatus==='CASH_ON_SITE';
+  const orderActive = ['IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus) || order.orderStatus==='COMPLETED'&&order.paymentStatus==='CASH_ON_SITE';
   const mayConfirm = onsite && orderActive && role === 'PROVIDER' && !onsite.cashReceivedAt;
   const mayAccept = onsite && order.orderStatus === 'DELIVERED' && role === 'CLIENT' && onsite.status === 'SERVICE_DONE';
   const submit = async () => {
@@ -531,19 +531,6 @@ export default function OrderDashboardPage({
       return;
     }
     if (action.dialog) {
-      if (action.dialog === 'checkin' && order.paymentMethod === 'CASH') {
-        try {
-          const execution = await orderApi.getExecution(order.orderId);
-          if (!execution?.result?.onsite?.cashReceivedAt) {
-            setExpandedId(order.orderId);
-            toast(tr('m1784'));
-            return;
-          }
-        } catch (err) {
-          toast(orderErrorMessage(err));
-          return;
-        }
-      }
       setDialog({
         type: action.dialog,
         order

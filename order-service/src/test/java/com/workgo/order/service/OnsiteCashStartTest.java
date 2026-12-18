@@ -36,7 +36,7 @@ class OnsiteCashStartTest {
     @Mock ExecutionMapper mapper;
     @InjectMocks OnsiteFlowService service;
 
-    @Test void providerCannotStartCashOrderBeforeReceivingPayment() {
+    @Test void providerCanStartCashOrderBeforeReceivingPayment() {
         UUID id=UUID.randomUUID(), provider=UUID.randomUUID();
         Order order=Order.builder().orderId(id).providerId(provider).executionType(ExecutionType.ONSITE)
                 .paymentMethod(OrderPaymentMethod.CASH).orderStatus(OrderStatus.CONFIRMED).build();
@@ -48,11 +48,11 @@ class OnsiteCashStartTest {
         when(executions.findByOrder_OrderId(id)).thenReturn(Optional.of(execution));
         when(onsiteExecutions.findByExecution_ExecutionId(execution.getExecutionId())).thenReturn(Optional.of(onsite));
         when(encoder.matches("123456","hash")).thenReturn(true);
-        assertThrows(AppException.class,()->service.checkin(id,CheckinRequest.builder().code("123456").build()));
-        verify(statuses,never()).transition(any(),any(),any(),any());
+        assertDoesNotThrow(()->service.checkin(id,CheckinRequest.builder().code("123456").build()));
+        verify(statuses).transition(eq(order),eq(OrderStatus.IN_PROGRESS),any(),eq(RoleName.PROVIDER));
     }
 
-    @Test void fullCashReceiptBeforeCheckinAllowsWorkToStart() {
+    @Test void providerCannotRecordCashReceiptBeforeWorkStarts() {
         UUID id=UUID.randomUUID(), provider=UUID.randomUUID();
         Order order=Order.builder().orderId(id).providerId(provider).executionType(ExecutionType.ONSITE)
                 .paymentMethod(OrderPaymentMethod.CASH).paymentStatus(PaymentStatus.CASH_ON_SITE)
@@ -62,13 +62,8 @@ class OnsiteCashStartTest {
                 .status(OnsiteExecutionStatus.SCHEDULED).checkinCodeHash("hash").build();
         when(orders.findByIdForUpdate(id)).thenReturn(Optional.of(order));
         when(tokens.getCurrentProviderIdOrNull()).thenReturn(provider);
-        when(executions.findByOrder_OrderId(id)).thenReturn(Optional.of(execution));
-        when(onsiteExecutions.findByExecution_ExecutionId(execution.getExecutionId())).thenReturn(Optional.of(onsite));
-        when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-18T00:00:00Z"));
-        when(encoder.matches("123456","hash")).thenReturn(true);
-        service.confirmCashReceived(id,BigDecimal.valueOf(100));
-        assertNotNull(onsite.getCashReceivedAt());
-        assertDoesNotThrow(()->service.checkin(id,CheckinRequest.builder().code("123456").build()));
-        verify(statuses).transition(eq(order),eq(OrderStatus.IN_PROGRESS),any(),eq(RoleName.PROVIDER));
+        assertThrows(AppException.class,()->service.confirmCashReceived(id,BigDecimal.valueOf(100)));
+        assertNull(onsite.getCashReceivedAt());
+        verify(statuses,never()).transition(any(),any(),any(),any());
     }
 }

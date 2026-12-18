@@ -82,12 +82,6 @@ public class OnsiteFlowService {
             throw new AppException(ErrorCode.ORDER_CHECKIN_TIME_INVALID);
         }
 
-        if (order.getPaymentMethod() == OrderPaymentMethod.CASH &&
-                (onsite.getCashReceivedAt() == null || onsite.getActualReceivedAmount() == null
-                        || onsite.getActualReceivedAmount().compareTo(order.getTotalAmount()) != 0)) {
-            throw new AppException(ErrorCode.ORDER_START_BLOCKED);
-        }
-
         if (orderInputService.blockingReason(order) != null) throw new AppException(ErrorCode.ORDER_START_BLOCKED);
 
         //onsite
@@ -215,7 +209,7 @@ public class OnsiteFlowService {
                 return executionMapper.toOnsiteExecutionResponse(old);
             if (old.getCashReceivedAt()!=null) throw new AppException(ErrorCode.ORDER_TIMER_CONFLICT);
         }
-        if (order.getOrderStatus() != OrderStatus.CONFIRMED && order.getOrderStatus() != OrderStatus.IN_PROGRESS && order.getOrderStatus() != OrderStatus.DELIVERED
+        if (order.getOrderStatus() != OrderStatus.IN_PROGRESS && order.getOrderStatus() != OrderStatus.DELIVERED
                 && !(order.getOrderStatus()==OrderStatus.COMPLETED && order.getPaymentStatus()==PaymentStatus.CASH_ON_SITE)) {
             throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
         }
@@ -233,8 +227,6 @@ public class OnsiteFlowService {
             if(amount.compareTo(order.getTotalAmount())==0) onsite.setCashReceivedAt(clock.instant());
             onsiteExecutionRepository.save(onsite);
         }
-
-        if (order.getOrderStatus() == OrderStatus.CONFIRMED) return executionMapper.toOnsiteExecutionResponse(onsite);
 
         // Keep the receipt even when completion must wait; repeating this command is safe.
         if (!trustDisputeGuard.permitsPaymentSync(orderId)) return executionMapper.toOnsiteExecutionResponse(onsite);
@@ -266,9 +258,6 @@ public class OnsiteFlowService {
     @Transactional
     public OnsiteExecutionResponse recordClientCashPaid(UUID orderId,java.math.BigDecimal amount) {
         var order=lockOrder(orderId);assertIsClient(order);assertOnsite(order);
-        if (order.getOrderStatus()!=OrderStatus.CONFIRMED && order.getOrderStatus()!=OrderStatus.IN_PROGRESS
-                && order.getOrderStatus()!=OrderStatus.DELIVERED && order.getOrderStatus()!=OrderStatus.COMPLETED)
-            throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
         if(order.getPaymentMethod()!=OrderPaymentMethod.CASH || amount==null || amount.signum()<0
                 ||amount.stripTrailingZeros().scale()>0||amount.compareTo(order.getTotalAmount())>0)
             throw new AppException(ErrorCode.ORDER_PAYMENT_METHOD_NOT_ALLOWED);

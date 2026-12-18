@@ -105,30 +105,15 @@ class OrderAcceptanceTest {
         verify(inputs).tryStart(id);
     }
 
-    @Test void onsiteCashNeedsProviderAcceptanceBeforeConfirmation() {
-        UUID id=UUID.randomUUID(), provider=UUID.randomUUID(), slot=UUID.randomUUID();
+    @Test void onsiteCashDoesNotRequireProviderAcceptance() {
+        UUID id=UUID.randomUUID(), provider=UUID.randomUUID();
         Order order=Order.builder().orderId(id).providerId(provider).clientId(UUID.randomUUID())
                 .paymentMethod(OrderPaymentMethod.CASH).paymentStatus(PaymentStatus.CASH_ON_SITE)
-                .executionType(ExecutionType.ONSITE).orderStatus(OrderStatus.PENDING_PROVIDER).build();
-        Execution execution=Execution.builder().executionId(UUID.randomUUID()).order(order).build();
-        OnsiteExecution onsite=OnsiteExecution.builder().execution(execution).bookingSlotId(slot).build();
+                .executionType(ExecutionType.ONSITE).orderStatus(OrderStatus.CONFIRMED).build();
         when(orders.findByIdForUpdate(id)).thenReturn(Optional.of(order));
         when(tokens.hasRole("ROLE_PROVIDER")).thenReturn(true);
         when(tokens.getCurrentProviderIdOrNull()).thenReturn(provider);
-        when(tokens.getCurrentUserId()).thenReturn(UUID.randomUUID());
-        when(executions.findByOrder_OrderId(id)).thenReturn(Optional.of(execution));
-        when(onsiteExecutions.findByExecution_ExecutionId(execution.getExecutionId())).thenReturn(Optional.of(onsite));
-        when(encoder.encode(anyString())).thenReturn("hash");
-        when(encryptor.encrypt(anyString())).thenReturn("encrypted");
-        when(onsiteExecutions.save(onsite)).thenReturn(onsite);
-        when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-18T00:00:00Z"));
-        when(mapper.toOrderResponse(order)).thenAnswer(call -> com.workgo.order.dto.response.OrderResponse.builder().orderStatus(order.getOrderStatus()).build());
-        doAnswer(call -> { order.setOrderStatus(OrderStatus.CONFIRMED); return null; })
-                .when(statuses).transition(eq(order),eq(OrderStatus.CONFIRMED),any(),any());
-        assertEquals(OrderStatus.CONFIRMED,service.acceptOrder(id).getOrderStatus());
-        assertNotNull(order.getProviderAcceptedAt());
-        assertNull(onsite.getSlotHoldExpiresAt());
-        verify(catalog).confirmSlot(eq(slot),any());
-        verify(notices).enqueueAccepted(order);
+        assertThrows(com.workgo.order.exception.AppException.class,()->service.acceptOrder(id));
+        verifyNoInteractions(statuses,notices,catalog);
     }
 }

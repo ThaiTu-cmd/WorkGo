@@ -451,7 +451,6 @@ export const en: Record<MessageKey, string> = {
   'orderDetailScreen.thanh_toan': 'Pay',
   'orderDetailScreen.cho_provider_xac_nhan': 'Waiting for the provider to accept this order. You will be notified when it is accepted.',
   'orderDetailScreen.xac_nhan_don': 'Accept order',
-  'orderDetailScreen.cash_before_start': 'Record the full cash payment before starting work.',
   'orderDetailScreen.cash_received_at': 'Cash received at {p0}',
   'orderDetailScreen.cash_not_confirmed': 'Cash receipt is awaiting confirmation',
   'orderDetailScreen.confirm_cash_received': 'Confirm cash received',

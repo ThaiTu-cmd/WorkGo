@@ -109,8 +109,8 @@ export function OrderDetailScreen({
   const awaitingPayment = !cash && o.orderStatus === 'PENDING_PAYMENT';
   const awaitingProvider = o.orderStatus === 'PENDING_PROVIDER';
   const canConfirmCash = cash && role === 'PROVIDER' && !onsite?.cashReceivedAt &&
-    (o.orderStatus === 'CONFIRMED' || o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
-  const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
+    (o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
+  const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
   const cashAmountValid=/^\d+$/.test(cashAmount.trim())&&Number.isSafeInteger(Number(cashAmount))&&Number(cashAmount)>=0&&Number(cashAmount)<=Number(o.totalAmount);
   const refresh = () => {
     void order.refetch();
@@ -202,15 +202,13 @@ export function OrderDetailScreen({
           {scheduled && role === 'CLIENT' && checkin.isError && (
             <ErrorState message={orderErrorMessage(checkin.error)} onRetry={() => void checkin.refetch()} />
           )}
-          {scheduled && role === 'PROVIDER' && (!cash || onsite.cashReceivedAt) && (
+          {scheduled && role === 'PROVIDER' && (
             <>
               <TextField label={t('orderDetailScreen.checkin_code')} keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
               <Button title={t('orderDetailScreen.check_in')} disabled={!/^\d{6}$/.test(code)} loading={onsiteAction.isPending}
                 onPress={() => runAction(() => orderApi.checkInOnsite(id, code))} />
             </>
           )}
-          {scheduled && role === 'PROVIDER' && cash && !onsite.cashReceivedAt ?
-            <Text style={styles.muted}>{t('orderDetailScreen.cash_before_start')}</Text> : null}
           {role === 'PROVIDER' && o.orderStatus === 'IN_PROGRESS' && onsite.status === 'IN_SERVICE' && (
             <Button title={t('orderDetailScreen.complete_onsite')} loading={onsiteAction.isPending}
               onPress={() => runAction(() => orderApi.completeOnsite(id))} />

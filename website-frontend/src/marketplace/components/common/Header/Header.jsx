@@ -238,7 +238,7 @@ export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 
             <div className={styles.mobileDrawerControls}>
               <LanguageSwitcher variant="pill" />
               <ThemeToggle showLabel />
-              {isLoggedIn && <NotificationBell />}
+              {isLoggedIn && <NotificationBell onViewAll={() => setMobileMenuOpen(false)} />}
             </div>
             {[
               { key: 'catalog', icon: LayoutGrid, label: t('mobileCatalog') },

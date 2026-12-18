@@ -37,6 +37,10 @@ public class CategoryCreationResponse {
 
     UUID parent;
 
+    Boolean isActive;
+
+    Integer sortOrder;
+
     Set<CategorySecondResponse> children;
 
 }

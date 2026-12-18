@@ -43,6 +43,7 @@ public enum ErrorCode {
     CATEGORY_EXISTED(1008, "Category is already existed ", HttpStatus.BAD_REQUEST),
     CATEGORY_NOT_EXISTED(1009, "Category is not existed !", HttpStatus.BAD_REQUEST),
     PARENT_CATEGORY_NOT_EXISTED(1010, "The parent of this category is not existed", HttpStatus.BAD_REQUEST),
+    CATEGORY_IN_USE(1060, "Category is referenced by child categories or services. Set isActive = false instead.", HttpStatus.CONFLICT),
 
     //===============SERVICE==============================
     SERVICE_EXISTED(1011, "This service is already existed !", HttpStatus.BAD_REQUEST),

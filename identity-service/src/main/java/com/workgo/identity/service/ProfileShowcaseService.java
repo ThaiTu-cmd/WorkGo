@@ -4,9 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workgo.identity.Exception.AppException;
 import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.entity.*;
+import com.workgo.identity.enumeration.AdminActionType;
 import com.workgo.identity.enumeration.ProfileMediaContext;
 import com.workgo.identity.repository.*;
+import com.workgo.identity.service.admin.AdminAction;
+import com.workgo.identity.service.admin.AdminAuditService;
 import com.workgo.identity.util.AttributeUtil;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -24,20 +29,132 @@ public class ProfileShowcaseService {
     private final ProfileMediaRepository media;
     private final AttributeUtil users;
     private final ObjectMapper json;
+    private final AdminAuditService audit;
 
     public ProfileShowcaseService(SkillRepository skills, ProviderSkillRepository providerSkills,
                                   PortfolioItemRepository portfolio, ProviderProfileRepository providers,
-                                  ProfileMediaRepository media, AttributeUtil users, ObjectMapper json) {
+                                  ProfileMediaRepository media, AttributeUtil users, ObjectMapper json,
+                                  AdminAuditService audit) {
         this.skills = skills; this.providerSkills = providerSkills; this.portfolio = portfolio;
         this.providers = providers; this.media = media; this.users = users; this.json = json;
+        this.audit = audit;
     }
 
     public record SkillSelection(UUID skillId, String level) {}
+    public record SkillUpsertRequest(@NotBlank @Size(max = 80) String name,
+                                     @NotBlank @Size(max = 100) String slug,
+                                     @Size(max = 255) String description,
+                                     Boolean isActive,
+                                     @Size(max = 500) String reason) {}
+    public record SkillDeleteResult(UUID skillId, Boolean isActive, boolean deleted) {}
     public record ProviderSkillView(UUID skillId, String name, String slug, String level) {}
     public record PortfolioInput(UUID categoryId, String title, String description, String coverUrl,
                                  List<String> mediaUrls, String projectUrl, LocalDate completedDate, String status) {}
 
-    public List<Skill> listSkills() { return skills.findAll(Sort.by("name")); }
+    public List<Skill> listSkills() { return skills.findByIsActiveTrue(Sort.by("name")); }
+
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<Skill> listAllSkills(boolean includeInactive) {
+        return includeInactive ? skills.findAll(Sort.by("name")) : skills.findByIsActiveTrue(Sort.by("name"));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Skill createSkill(SkillUpsertRequest req) {
+        if (req == null || req.name() == null || req.name().isBlank() || req.slug() == null || req.slug().isBlank())
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        String name = req.name().strip();
+        String slug = req.slug().strip().toLowerCase(Locale.ROOT);
+        if (name.length() > 80 || slug.length() > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        if (skills.existsByNameIgnoreCase(name) || skills.existsBySlugIgnoreCase(slug))
+            throw new AppException(ErrorCode.SKILL_EXISTED);
+        Skill skill = new Skill();
+        skill.setSkillId(UUID.randomUUID());
+        skill.setName(name);
+        skill.setSlug(slug);
+        skill.setDescription(req.description() == null ? null : req.description().strip());
+        skill.setIsActive(req.isActive() == null ? Boolean.TRUE : req.isActive());
+        skill.setCreatedAt(Instant.now());
+        skill = skills.saveAndFlush(skill);
+        audit.record(AdminAction.builder()
+                .action(AdminActionType.SKILL_CREATED)
+                .targetType("SKILL")
+                .targetId(skill.getSkillId())
+                .reason(skillReason(req.reason(), "Created skill"))
+                .afterState(Map.of("active", skill.getIsActive(), "action", "SKILL_CREATED"))
+                .build());
+        return skill;
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Skill updateSkill(UUID skillId, SkillUpsertRequest req) {
+        if (req == null || req.name() == null || req.name().isBlank() || req.slug() == null || req.slug().isBlank())
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
+        String name = req.name().strip();
+        String slug = req.slug().strip().toLowerCase(Locale.ROOT);
+        if (name.length() > 80 || slug.length() > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        if (skills.existsByNameIgnoreCaseAndSkillIdNot(name, skillId)
+                || skills.existsBySlugIgnoreCaseAndSkillIdNot(slug, skillId))
+            throw new AppException(ErrorCode.SKILL_EXISTED);
+        Boolean previousActive = skill.getIsActive();
+        skill.setName(name);
+        skill.setSlug(slug);
+        skill.setDescription(req.description() == null ? null : req.description().strip());
+        if (req.isActive() != null) skill.setIsActive(req.isActive());
+        skill = skills.saveAndFlush(skill);
+        audit.record(AdminAction.builder()
+                .action(AdminActionType.SKILL_UPDATED)
+                .targetType("SKILL")
+                .targetId(skill.getSkillId())
+                .reason(skillReason(req.reason(), "Updated skill"))
+                .beforeState(Map.of("active", previousActive))
+                .afterState(Map.of("active", skill.getIsActive(), "action", "SKILL_UPDATED"))
+                .build());
+        return skill;
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public SkillDeleteResult disableOrDeleteSkill(UUID skillId, String reason) {
+        if (reason != null && reason.strip().length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
+        Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
+        String effectiveReason = skillReason(reason, "Skill disabled by super admin");
+        boolean referenced = providerSkills.existsBySkillId(skillId);
+        Boolean previousActive = skill.getIsActive();
+        if (referenced) {
+            skill.setIsActive(false);
+            skills.saveAndFlush(skill);
+            audit.record(AdminAction.builder()
+                    .action(AdminActionType.SKILL_DISABLED)
+                    .targetType("SKILL")
+                    .targetId(skillId)
+                    .reason(effectiveReason)
+                    .beforeState(Map.of("active", previousActive))
+                    .afterState(Map.of("active", false, "deleted", false))
+                    .build());
+            return new SkillDeleteResult(skillId, false, false);
+        }
+        skills.delete(skill);
+        skills.flush();
+        audit.record(AdminAction.builder()
+                .action(AdminActionType.SKILL_DISABLED)
+                .targetType("SKILL")
+                .targetId(skillId)
+                .reason(effectiveReason)
+                .beforeState(Map.of("active", previousActive))
+                .afterState(Map.of("active", false, "deleted", true))
+                .build());
+        return new SkillDeleteResult(skillId, false, true);
+    }
+
+    private String skillReason(String reason, String fallback) {
+        if (reason == null || reason.isBlank()) return fallback;
+        String stripped = reason.strip();
+        if (stripped.length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
+        return stripped;
+    }
 
     public List<ProviderSkillView> listProviderSkills(UUID providerId) {
         requireProvider(providerId);
@@ -54,8 +171,12 @@ public class ProfileShowcaseService {
         UUID providerId = owner(true).getProviderProfileId();
         if (selected == null || selected.size() > 15 || selected.stream().anyMatch(item -> item == null || item.skillId() == null
                 || item.level() == null || !item.level().matches("[A-Z_]{1,32}"))
-                || selected.stream().map(SkillSelection::skillId).distinct().count() != selected.size()
-                || skills.findAllById(selected.stream().map(SkillSelection::skillId).toList()).size() != selected.size())
+                || selected.stream().map(SkillSelection::skillId).distinct().count() != selected.size())
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        List<Skill> foundSkills = selected.isEmpty() ? List.of()
+                : skills.findAllById(selected.stream().map(SkillSelection::skillId).toList());
+        if (foundSkills.size() != selected.size()
+                || foundSkills.stream().anyMatch(skill -> Boolean.FALSE.equals(skill.getIsActive())))
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
         providerSkills.deleteByProviderProfileId(providerId);
         providerSkills.flush();

@@ -20,5 +20,9 @@ public class CategoryUpdateRequest {
 
     UUID parent;
 
+    Boolean isActive;
+
+    Integer sortOrder;
+
 
 }

@@ -54,7 +54,7 @@ public class TrustAdminController {
             com.workgo.trust.service.DecisionService.CashEvidence cash,boolean seriousEvidenceError) {}
     @PostMapping("/disputes/{id}/resolve") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<DisputeDecision> resolve(@PathVariable UUID id,@Valid @RequestBody Resolve req){return ApiResponse.<DisputeDecision>builder().result(decisionService.decide(id,req.operation(),req.branch(),req.reason(),req.evidenceSummary(),req.expectedVersion(),req.faultType(),req.lateCycles(),req.supersedesDecisionId(),req.cash(),req.seriousEvidenceError())).build();}
-    @GetMapping("/disputes/{id}/decision") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/disputes/{id}/decision") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<DisputeDecision> decision(@PathVariable UUID id){return ApiResponse.<DisputeDecision>builder().result(decisions.findByDisputeId(id).orElseThrow(()->new AppException(ErrorCode.TARGET_NOT_FOUND))).build();}
     @PostMapping("/decisions/{id}/retry") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<DisputeDecision> retry(@PathVariable UUID id,@Valid @RequestBody CaseAction req){return ApiResponse.<DisputeDecision>builder().result(decisionService.retry(id,req.reason(),req.expectedVersion())).build();}
@@ -71,7 +71,7 @@ public class TrustAdminController {
         return ApiResponse.<TrustAdminService.EvidenceExtensionResult>builder()
                 .result(service.extendEvidence(id,req.party(),req.requestedUntil(),req.reason(),req.expectedVersion())).build();
     }
-    @GetMapping("/reviews") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/reviews") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<Review>> reviews(
             @RequestParam(required=false) ModerationStatus status,
             @RequestParam(required=false) ModerationStatus moderationStatus,
@@ -108,9 +108,9 @@ public class TrustAdminController {
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         }, pageable)).build();
     }
-    @GetMapping("/reviews/{id}") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/reviews/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Review> review(@PathVariable UUID id){return ApiResponse.<Review>builder().result(reviews.findById(id).orElseThrow(()->new AppException(ErrorCode.REVIEW_NOT_FOUND))).build();}
-    @GetMapping("/reports") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/reports") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<Report>> reports(
             @RequestParam(required=false) ReportStatus status,
             @RequestParam(required=false) UUID assigneeId,
@@ -138,9 +138,9 @@ public class TrustAdminController {
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         }, pageable)).build();
     }
-    @GetMapping("/reports/{id}") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/reports/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Report> report(@PathVariable UUID id){return ApiResponse.<Report>builder().result(reports.findById(id).orElseThrow(()->new AppException(ErrorCode.REPORT_NOT_FOUND))).build();}
-    @GetMapping("/disputes") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/disputes") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<Dispute>> disputes(
             @RequestParam(required=false) DisputeStatus status,
             @RequestParam(required=false) UUID assigneeId,
@@ -175,8 +175,28 @@ public class TrustAdminController {
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         }, pageable)).build();
     }
-    @GetMapping("/disputes/{id}") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/disputes/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Dispute> dispute(@PathVariable UUID id){return ApiResponse.<Dispute>builder().result(disputes.findById(id).orElseThrow(DisputeNotFoundException::new)).build();}
+    @GetMapping("/onsite-incidents")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public ApiResponse<Page<OnsiteIncident>> onsiteIncidents(
+            @RequestParam(required = false) UUID orderId,
+            @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "incidentReportedAt,desc") String sort) {
+        Pageable pageable = allowlistedPage(page, size, sort, null, null,
+                java.util.Set.of("incidentReportedAt,desc", "incidentReportedAt,asc", "incidentId,desc", "incidentId,asc"));
+        String normalizedType = (type == null || type.isBlank()) ? null : type.strip();
+        return ApiResponse.<Page<OnsiteIncident>>builder().result(onsiteIncidents.findAll((root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (orderId != null) predicates.add(cb.equal(root.get("orderId"), orderId));
+            if (normalizedType != null) predicates.add(cb.equal(root.get("incidentType"), normalizedType));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        }, pageable)).build();
+    }
+
     private final com.workgo.trust.service.AuditQueryService auditQuery;
     @GetMapping("/audit-logs/export") @PreAuthorize("hasRole('SUPER_ADMIN')")
     public org.springframework.http.ResponseEntity<String> exportAudit(

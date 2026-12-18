@@ -10,6 +10,7 @@ import com.workgo.catalog.enumeration.AdminActionType;
 import com.workgo.catalog.exception.AppException;
 import com.workgo.catalog.mapper.CategoryMapper;
 import com.workgo.catalog.repository.CategoryRepository;
+import com.workgo.catalog.repository.ServiceRepository;
 import com.workgo.catalog.exception.ErrorCode;
 import com.workgo.catalog.service.admin.AdminAction;
 import com.workgo.catalog.service.admin.AdminAuditService;
@@ -37,6 +38,7 @@ import java.util.UUID;
 public class CategoryService {
 
     CategoryRepository categoryRepository;
+    ServiceRepository serviceRepository;
     CategoryMapper categoryMapper;
     TokenUtils tokenUtils;
     AdminAuditService adminAuditService;
@@ -64,6 +66,8 @@ public class CategoryService {
                 .name(request.getName())
                 .slug(request.getSlug())
                 .description(request.getDescription())
+                .isActive(request.getIsActive() == null ? Boolean.TRUE : request.getIsActive())
+                .sortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder())
                 .createdAt(Instant.now())
                 .createdBy(currentUserId)
                 .updatedAt(Instant.now())
@@ -100,7 +104,7 @@ public class CategoryService {
 
     public PageResponse<CategoryResponse> getAllCategory(int page, int size){
 
-        Sort sort = Sort.by("createdAt").descending();
+        Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
         var pageData = categoryRepository.findAll(pageable);
@@ -118,7 +122,7 @@ public class CategoryService {
     }
 
     public PageResponse<CategoryResponse> getAllRootCategory(int page, int size){
-        Sort sort = Sort.by("createdAt").descending();
+        Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
         var pageData = categoryRepository.findAllByParentIsNull(pageable);
@@ -140,7 +144,7 @@ public class CategoryService {
             throw new AppException(ErrorCode.CATEGORY_NOT_EXISTED);
         }
 
-        Sort sort = Sort.by("createdAt").descending();
+        Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
         var pageData = categoryRepository.findAllByParent_CategoryId(parentId,pageable);
@@ -177,6 +181,12 @@ public class CategoryService {
         else category.setParent(null);
 
         categoryMapper.updateCategory(category, request);
+        if(request.getIsActive() != null){
+            category.setIsActive(request.getIsActive());
+        }
+        if(request.getSortOrder() != null){
+            category.setSortOrder(request.getSortOrder());
+        }
 
         Category savedCategory = categoryRepository.save(category);
 
@@ -195,6 +205,12 @@ public class CategoryService {
     public void deleteCategory(UUID id){
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
+
+        if(categoryRepository.existsByParent_CategoryId(id)
+                || serviceRepository.existsByCategory_CategoryId(id)
+                || serviceRepository.existsAnyServiceByCategoryId(id)){
+            throw new AppException(ErrorCode.CATEGORY_IN_USE);
+        }
 
        Map<String, Object> beforeState = categoryState(category);
 
@@ -219,6 +235,8 @@ public class CategoryService {
         state.put("name", category.getName());
         state.put("slug", category.getSlug());
         state.put("parentId", category.getParent() == null ? null : category.getParent().getCategoryId());
+        state.put("isActive", category.getIsActive());
+        state.put("sortOrder", category.getSortOrder());
 
         return state;
     }

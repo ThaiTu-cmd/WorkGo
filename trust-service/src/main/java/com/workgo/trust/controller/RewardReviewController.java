@@ -8,7 +8,7 @@ public class RewardReviewController {
     private final com.workgo.trust.repository.RewardCommitReceiptRepository commits;
     private final com.workgo.trust.service.RewardQuoteService quotes;
     public record Detail(RewardReview review,com.workgo.trust.entity.RewardSnapshot snapshot,com.workgo.trust.service.RewardQuoteService.Quote quote){}
-    @GetMapping("/{id}") @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Detail> detail(@PathVariable UUID id){
         var review=reviews.findById(id).orElseThrow(()->new com.workgo.trust.exception.AppException(com.workgo.trust.exception.ErrorCode.TARGET_NOT_FOUND));
         var snapshot=snapshots.findById(id).orElseThrow(()->new com.workgo.trust.exception.AppException(com.workgo.trust.exception.ErrorCode.TARGET_NOT_FOUND));
@@ -19,6 +19,6 @@ public class RewardReviewController {
         return ApiResponse.<Detail>builder().result(new Detail(review,snapshot,quote)).build();
     }
     public record Review(int points,String reason,Long expectedVersion){}
-    @GetMapping @PreAuthorize("hasRole('ADMIN')")public ApiResponse<List<RewardReview>> list(){return ApiResponse.<List<RewardReview>>builder().result(reviews.findTop100ByStatusOrderByDueAtAsc("PENDING")).build();}
-    @PostMapping("/{id}")public ApiResponse<RewardReview> review(@PathVariable UUID id,@RequestBody Review req){return ApiResponse.<RewardReview>builder().result(service.resolve(id,req.points(),req.reason(),req.expectedVersion())).build();}
+    @GetMapping @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")public ApiResponse<List<RewardReview>> list(){return ApiResponse.<List<RewardReview>>builder().result(reviews.findTop100ByStatusOrderByDueAtAsc("PENDING")).build();}
+    @PostMapping("/{id}") @PreAuthorize("hasRole('ADMIN')")public ApiResponse<RewardReview> review(@PathVariable UUID id,@RequestBody Review req){return ApiResponse.<RewardReview>builder().result(service.resolve(id,req.points(),req.reason(),req.expectedVersion())).build();}
 }

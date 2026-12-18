@@ -31,6 +31,8 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
     boolean existsBySlug(String slug);
 
+    boolean existsByParent_CategoryId(UUID parentId);
+
     Page<Category> findAll(Pageable pageable);
 
     Page<Category> findAllByParentIsNull(Pageable pageable);

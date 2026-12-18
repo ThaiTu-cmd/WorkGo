@@ -132,7 +132,7 @@ BEGIN;
         effective_at timestamp(6) with time zone not null,
         expires_at timestamp(6) with time zone,
         revoked_at timestamp(6) with time zone,
-        version bigint,
+        version bigint default 0,
         actor_id uuid not null,
         id uuid not null,
         provider_id uuid not null,
@@ -235,10 +235,13 @@ BEGIN;
 
     create table security_support_requests (
         created_at timestamp(6) with time zone not null,
+        resolved_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
+        resolved_by uuid,
         contact varchar(254) not null,
         description varchar(2000) not null,
+        resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
     );
@@ -319,6 +322,7 @@ CREATE INDEX IF NOT EXISTS idx_email_challenge_delivery ON email_challenges(crea
         name varchar(80) not null unique,
         slug varchar(100) not null unique,
         description varchar(255),
+        is_active boolean not null default true,
         created_at timestamp(6) with time zone not null default now()
     );
 
@@ -483,6 +487,8 @@ BEGIN;
 
     create table categories (
         is_deleted integer,
+        is_active boolean not null default true,
+        sort_order integer not null default 0,
         created_at timestamp(6) with time zone,
         updated_at timestamp(6) with time zone,
         category_id uuid not null,
@@ -1343,6 +1349,7 @@ CREATE TABLE IF NOT EXISTS skills (
     name VARCHAR(80) NOT NULL UNIQUE,
     slug VARCHAR(100) NOT NULL UNIQUE,
     description VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS provider_skills (
@@ -1979,7 +1986,7 @@ create table if not exists provider_sanctions (
         effective_at timestamp(6) with time zone not null,
         expires_at timestamp(6) with time zone,
         revoked_at timestamp(6) with time zone,
-        version bigint,
+        version bigint default 0,
         actor_id uuid not null,
         id uuid not null,
         provider_id uuid not null,
@@ -2043,10 +2050,13 @@ create table if not exists sanction_projections (
     );
 create table if not exists security_support_requests (
         created_at timestamp(6) with time zone not null,
+        resolved_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
+        resolved_by uuid,
         contact varchar(254) not null,
         description varchar(2000) not null,
+        resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
     );
@@ -2318,6 +2328,25 @@ create index if not exists idx_admin_action_logs_actor on admin_action_logs (act
 alter table revision_requests add column if not exists version bigint;
 update revision_requests set version = 0 where version is null;
 alter table revision_requests add column if not exists support_resolved_at timestamp(6) with time zone;
+COMMIT;
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+ALTER TABLE provider_sanctions ADD COLUMN IF NOT EXISTS version bigint DEFAULT 0;
+UPDATE provider_sanctions SET version = 0 WHERE version IS NULL;
+ALTER TABLE provider_sanctions ALTER COLUMN version SET DEFAULT 0;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolution_note varchar(1000);
+ALTER TABLE skills ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+COMMIT;
+\endif
+SELECT :'workgo_service' = 'catalog' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
 COMMIT;
 \endif
 SELECT pg_advisory_unlock(hashtext('workgo.schema:' || :'workgo_service'));

@@ -549,6 +549,30 @@ export function buildJobModerationParams(
   return { params, error: null };
 }
 
+export const CASE_STATUSES = {
+  disputes: ["OPEN", "UNDER_REVIEW", "RESOLVED_CLIENT", "RESOLVED_PROVIDER", "RESOLVED", "REJECTED", "CANCELLED", "CLOSED"],
+  reports: ["PENDING", "REVIEWING", "RESOLVED", "REJECTED"],
+};
+export const REPORT_TARGETS = ["USER", "POST", "JOB", "SERVICE", "MESSAGE", "ORDER", "REVIEW"];
+export const EMPTY_CASE_FILTERS = { status: "", targetType: "", mine: false, orderId: "", from: "", to: "" };
+
+export function buildCaseFilters(section: keyof typeof CASE_STATUSES, draft: typeof EMPTY_CASE_FILTERS, userId?: string) {
+  const params: Record<string, string> = {};
+  if (CASE_STATUSES[section].includes(draft.status)) params.status = draft.status;
+  if (section === "reports") {
+    if (REPORT_TARGETS.includes(draft.targetType)) params.targetType = draft.targetType;
+  } else {
+    const range = buildReviewModerationParams({ orderId: draft.orderId, from: draft.from, to: draft.to });
+    if (range.error) return range;
+    Object.assign(params, range.params);
+    if (draft.mine) {
+      if (!userId) return { params: {}, error: "missingUser" };
+      params.assignedAdminId = userId;
+    }
+  }
+  return { params, error: null };
+}
+
 export function buildReviewModerationParams(
   filters: Partial<ReviewModerationFilters>,
 ): {

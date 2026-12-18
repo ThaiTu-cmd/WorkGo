@@ -106,6 +106,7 @@ export const adminApi = {
   getCaseDecision: (id) => axiosClient.get(`/trust/admin/disputes/${encodeURIComponent(id)}/decision`),
   retryDecision: (id, body) => axiosClient.post(`/trust/admin/decisions/${encodeURIComponent(id)}/retry`, body),
 
+  /** @param {number | Record<string, unknown>} [pageOrParams] */
   listEscrows: (pageOrParams = 0) => {
     const params = typeof pageOrParams === 'number' ? { page: pageOrParams } : { ...(pageOrParams ?? {}) };
     return axiosClient.get('/payment/admin/escrows', { params });

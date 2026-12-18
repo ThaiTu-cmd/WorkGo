@@ -90,7 +90,7 @@ public class OrderInputSupportService {
         row.setNextAttemptAt(clock.instant().plusSeconds(Math.min(3600,60L*row.getAttempts())));
         notices.save(row);
     }
-    @Transactional(readOnly=true) @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly=true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public Page<SupportItem> queue(int page,int size) {
         return orders.findByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus.CONFIRMED,
                 PageRequest.of(Math.max(0,page),Math.min(100,Math.max(1,size)),Sort.by("confirmedAt")))

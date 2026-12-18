@@ -3,8 +3,11 @@
 import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import OrderContextCard from "./OrderContextCard";
+import { UUID_RE } from "./catalogModerationModel";
 import { hasRole } from "@/marketplace/utils/jwt";
-import { AdminTable, ListState, Notice, PageHeader, StatusBadge, cx, downloadAdminFile, errorMessage, formatDate, formatMoney, useAdminArray, useAdminList } from "./ui";
+import { ActorBadge, AdminTable, Notice, PageHeader, StatusBadge, downloadAdminFile, errorMessage, formatDate, formatMoney, useAdminList } from "./ui";
 import styles from "./admin.module.css";
 
 const ORDER_STATUSES = ["PENDING_PAYMENT", "CONFIRMED", "IN_PROGRESS", "DELIVERED", "COMPLETED", "CANCELLED"];
@@ -22,25 +25,6 @@ type Order = {
   executionType: string;
   totalAmount: number;
   currency: string;
-  createdAt: string;
-};
-
-type OrderDetail = {
-  order: Order;
-  snapshot?: {
-    serviceSnapshot?: { title: string };
-    packageSnapshot?: { name: string };
-    pricingSnapshot?: { providerNetAmount: number; platformFee: number; feePolicyVersionNo?: number; currency?: string };
-  };
-  items: { orderItemId: string; name: string; quantity: number; amount: number }[];
-};
-
-type History = {
-  orderStatusHistoryId: string;
-  fromStatus?: string;
-  toStatus: string;
-  roleName: string;
-  actorId?: string;
   createdAt: string;
 };
 
@@ -70,7 +54,17 @@ export function OrderMonitoring() {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const [orderId, setOrderId] = useState<string | null>(null);
+  const search = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const candidate = search.get("orderId") ?? "";
+  const orderId = UUID_RE.test(candidate) ? candidate : null;
+  const setOrderId = (id: string | null) => {
+    const next = new URLSearchParams(search.toString());
+    if (id) next.set("orderId", id);
+    else next.delete("orderId");
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
   const list = useAdminList<Order>((page) => adminApi.listOrders({ ...filters, page }), JSON.stringify(filters));
   const filterOrders = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,13 +98,15 @@ export function OrderMonitoring() {
         <label className={styles.field}>{t("to")}<input name="to" type="datetime-local" /></label>
         <button className={styles.btn} type="submit">{t("filter")}</button>
       </form>
-      <AdminTable list={list} headers={[t("order"), t("execution"), t("status"), t("amount"), t("createdAt"), t("actions")]}>
+      <AdminTable list={list} headers={[t("order"), t("clientId"), t("providerId"), t("execution"), t("status"), t("amount"), t("createdAt"), t("actions")]}>
         {list.items.map((order) => (
           <tr key={order.orderId}>
             <td>
               <div className={styles.cellMain}>{order.orderNumber ?? order.orderId}</div>
               <div className={styles.cellSub}>{order.title}</div>
             </td>
+            <td><ActorBadge id={order.clientId} /></td>
+            <td><ActorBadge id={order.providerId} /></td>
             <td>{order.executionType}</td>
             <td><StatusBadge status={order.orderStatus} /></td>
             <td>{formatMoney(locale, order.totalAmount, order.currency)}</td>
@@ -119,53 +115,8 @@ export function OrderMonitoring() {
           </tr>
         ))}
       </AdminTable>
-      {orderId && <MonitoredOrder key={orderId} orderId={orderId} onClose={() => setOrderId(null)} />}
-    </section>
-  );
-}
-
-function MonitoredOrder({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const t = useTranslations("adminOperations");
-  const locale = useLocale();
-  const details = useAdminArray<OrderDetail>(async () => {
-    const { result } = await adminApi.getOrder(orderId);
-    return { result: result ? [result] : [] };
-  }, orderId);
-  const history = useAdminList<History>((page) => adminApi.getOrderHistory(orderId, page), orderId);
-  const detail = details.loading || details.error ? null : details.items[0];
-  const pricing = detail?.snapshot?.pricingSnapshot;
-
-  return (
-    <section className={cx(styles.card, styles.cardPad, styles.stack)} aria-label={t("orderDetails")}>
-      <div className={styles.pageHeader}>
-        <h2>{t("orderDetails")}</h2>
-        <button className={styles.btn} type="button" onClick={onClose}>{t("close")}</button>
-      </div>
-      <ListState loading={details.loading} error={details.error} empty={!detail} onRetry={details.reload} />
-      {detail && (
-        <>
-          <dl>
-            <dt>{t("order")}</dt><dd>{detail.order.orderNumber ?? orderId}</dd>
-            <dt>{t("clientId")}</dt><dd>{detail.order.clientId}</dd>
-            <dt>{t("providerId")}</dt><dd>{detail.order.providerId}</dd>
-            <dt>{t("payment")}</dt><dd>{detail.order.paymentMethod ?? "—"} · {detail.order.paymentStatus ?? "—"}</dd>
-          </dl>
-          <h3>{t("snapshot")}</h3>
-          <p>{detail.snapshot?.serviceSnapshot?.title ?? detail.order.title ?? "—"} · {detail.snapshot?.packageSnapshot?.name ?? "—"}</p>
-          {pricing && <p>{t("platformFee")}: {formatMoney(locale, pricing.platformFee, pricing.currency)} · {t("providerNet")}: {formatMoney(locale, pricing.providerNetAmount, pricing.currency)} · {t("version")}: {pricing.feePolicyVersionNo ?? "—"}</p>}
-          {detail.items?.length > 0 && <ul>{detail.items.map((item) => <li key={item.orderItemId}>{item.name} × {item.quantity} · {formatMoney(locale, item.amount, detail.order.currency)}</li>)}</ul>}
-          <h3>{t("history")}</h3>
-          <AdminTable list={history} headers={[t("transition"), t("actor"), t("createdAt")]}>
-            {history.items.map((event) => (
-              <tr key={event.orderStatusHistoryId}>
-                <td>{event.fromStatus ?? "—"} → {event.toStatus}</td>
-                <td>{event.roleName}<div className={styles.cellSub}>{event.actorId}</div></td>
-                <td>{formatDate(event.createdAt, locale)}</td>
-              </tr>
-            ))}
-          </AdminTable>
-        </>
-      )}
+      {orderId && <><button className={styles.btn} type="button" onClick={() => setOrderId(null)}>{t("close")}</button>
+        <OrderContextCard key={orderId} orderId={orderId} /></>}
     </section>
   );
 }

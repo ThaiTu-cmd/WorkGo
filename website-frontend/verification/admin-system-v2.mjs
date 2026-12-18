@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { buildCaseFilters } from '../src/components/admin/catalogModerationModel.ts';
 import ts from 'typescript';
 import * as policy from '../src/components/admin/adminPolicy.js';
 import { adminApi } from '../src/marketplace/api/adminApi.js';
@@ -44,6 +45,26 @@ const token = roles =>
   `x.${Buffer.from(JSON.stringify({ sub: 'admin-user', scope: roles.map(r => `ROLE_${r}`).join(' ') })).toString('base64url')}.x`;
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+test('dispute ownership and report target filters reach the correct queues; oversight cannot decide', async t => {
+  const calls = [];
+  t.mock.method(axiosClient, 'get', async (path, options) => {
+    calls.push([path, options.params]);
+    return { result: { content: [], totalElements: 0, totalPages: 0 } };
+  });
+  const draft = { status: 'OPEN', orderId: uuid(5), mine: true, from: '2026-01-01T00:00:00Z', to: '', targetType: 'ORDER' };
+  const dispute = buildCaseFilters('disputes', draft, uuid(7));
+  assert.equal(dispute.error, null);
+  await adminApi.listModerationDisputes(0, dispute.params);
+  await adminApi.listModerationReports(0, buildCaseFilters('reports', { ...draft, status: 'PENDING' }, uuid(7)).params);
+  assert.deepEqual(calls, [
+    ['/trust/admin/disputes', { page: 0, status: 'OPEN', assignedAdminId: uuid(7), orderId: uuid(5), from: '2026-01-01T00:00:00.000Z' }],
+    ['/trust/admin/reports', { page: 0, status: 'PENDING', targetType: 'ORDER' }],
+  ]);
+  assert.ok(buildCaseFilters('disputes', { ...draft, orderId: 'bad' }, uuid(7)).error);
+  assert.ok(buildCaseFilters('disputes', { ...draft, to: '2025-01-01' }, uuid(7)).error);
+  assert.equal(policy.canMutateAdminSection(token(['SUPER_ADMIN']), 'disputes'), false);
+});
 
 test('getAdminRoles returns only ADMIN and SUPER_ADMIN roles in canonical order', () => {
   assert.deepEqual(policy.getAdminRoles(null), []);
@@ -369,6 +390,73 @@ function createTranslator(dict, namespace) {
     return raw.replace(/\{(\w+)\}/g, (_, k) => (values[k] !== undefined ? String(values[k]) : `{${k}}`));
   };
 }
+
+test('OrderContextCard renders matching contract and escrow, checklist, evidence and paged history in both locales', async () => {
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const source = readFileSync(new URL('../src/components/admin/OrderContextCard.tsx', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const orderId = uuid(20);
+  const order = { orderId, orderNumber: 'ORD-20', clientId: uuid(21), providerId: uuid(22), currency: 'VND', paymentMethod: 'CASH', totalAmount: 100 };
+  const detail = { order, snapshot: { serviceSnapshot: { title: 'Signed service' } },
+    inputChecklist: { requirements: 'Measurements' }, workEvidences: [{ workEvidenceId: 'file', phase: 'BEFORE_WORK' }],
+    latestTimer: { remainingSeconds: 420, pausedAt: '2026-01-01T00:00:00Z' } };
+  const escrow = { escrowAccountId: 'esc', orderId, status: 'FROZEN', heldAmount: 100, currency: 'VND' };
+  let tab;
+  let locale;
+  let dict;
+  let loadDetail;
+  let loadEscrow;
+  let loadHistory;
+  let otherOrder = false;
+  const calls = [];
+  const api = {
+    getOrder: async id => { calls.push(['order', id]); return { result: detail }; },
+    listEscrows: async params => { calls.push(['escrow', params.orderId, params.page]); return { result: { content: [otherOrder ? { ...escrow, orderId: uuid(25) } : escrow] } }; },
+    getOrderHistory: async (id, page) => { calls.push(['history', id, page]); return { result: { data: [] } }; },
+  };
+  const fragment = ({ children }) => React.createElement(React.Fragment, null, children);
+  const mockedRequire = name => {
+    if (name === 'react') return { ...React, useState: initial => React.useState(initial === 'orderOverview' ? tab : initial) };
+    if (name === 'next-intl') return { useTranslations: ns => createTranslator(dict, ns), useLocale: () => locale };
+    if (name === '@/components/shell/backend') return { adminApi: api };
+    if (name === './ui') return {
+      cx: () => '', ListState: () => null, ActorBadge: ({ id }) => id, StatusBadge: ({ status }) => status,
+      AdminTable: fragment, formatMoney: (_locale, amount) => String(amount ?? ''), formatDate: value => value ?? '—',
+      useAdminArray: loader => { loadDetail = loader; return { items: [detail] }; },
+      useAdminList: loader => {
+        if (tab === 'history') loadHistory = loader;
+        else loadEscrow = loader;
+        return { items: tab === 'history' ? [] : [escrow] };
+      },
+    };
+    if (name.endsWith('.css')) return { default: {} };
+    return require(name);
+  };
+  const mod = { exports: {} };
+  vm.runInNewContext(compiled, { exports: mod.exports, require: mockedRequire });
+  for (locale of ['en', 'vi']) {
+    dict = JSON.parse(readFileSync(new URL(`../src/dictionaries/${locale}.json`, import.meta.url), 'utf8'));
+    const render = value => {
+      tab = value;
+      return renderToStaticMarkup(React.createElement(mod.exports.default, { orderId }));
+    };
+    const overview = render('orderOverview');
+    for (const value of ['Signed service', 'FROZEN', 'CASH', uuid(21), uuid(22)]) assert.ok(overview.includes(value));
+    const inputs = render('orderInputs');
+    assert.match(inputs, /Measurements/);
+    assert.match(inputs, /BEFORE_WORK/);
+    assert.match(render('orderTimer'), /420/);
+    render('history');
+  }
+  await Promise.all([loadDetail(), loadEscrow(0), loadHistory(2)]);
+  assert.deepEqual(calls, [['order', orderId], ['escrow', orderId, 0], ['history', orderId, 2]]);
+  otherOrder = true;
+  await assert.rejects(loadEscrow(0));
+});
 
 async function loadDashboardSsr({ roles, locale = 'vi' }) {
   const require = createRequire(import.meta.url);

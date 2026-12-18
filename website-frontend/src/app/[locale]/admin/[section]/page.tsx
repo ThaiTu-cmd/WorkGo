@@ -13,11 +13,11 @@ import AdminServices from "@/components/admin/AdminServices";
 export default async function AdminSection({ params }: { params: Promise<{ locale: string; section: string }> }) {
   const { section } = await params;
   if (section === "fees") return <FeePolicies />;
-  if (section === "monitoring") return <OrderMonitoring />;
+  if (section === "monitoring") return <Suspense fallback={null}><OrderMonitoring /></Suspense>;
   if (section === "audit") return <AdminAudit />;
   if (section === "reconciliation") return <AdminReconciliation />;
   if (section === "payouts") return <AdminPayouts />;
-  if (["jobs", "reviews", "reports", "disputes"].includes(section)) return <Suspense fallback={null}><AdminModeration section={section as "jobs" | "reviews" | "reports" | "disputes"} /></Suspense>;
+  if (["jobs", "reviews", "reports", "disputes"].includes(section)) return <Suspense fallback={null}><AdminModeration key={section} section={section as "jobs" | "reviews" | "reports" | "disputes"} /></Suspense>;
   if (section === "sanctions") return <AdminSanctions />;
   if (section === "escrow") return <AdminEscrow />;
   if (section === "score-reviews") return <AdminScoreReviews />;

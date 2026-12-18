@@ -5,11 +5,16 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ExternalLink } from "lucide-react";
 import PrivateAttachments from "../common/PrivateAttachments";
+import OrderContextCard from "./OrderContextCard";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi, decodeToken, hasRole, useAuthToken } from "@/components/shell/backend";
 import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
 import {
   buildCategoryTree,
+  buildCaseFilters,
+  CASE_STATUSES,
+  EMPTY_CASE_FILTERS,
+  REPORT_TARGETS,
   buildJobModerationParams,
   buildReviewModerationParams,
   EMPTY_JOB_FILTERS,
@@ -149,6 +154,8 @@ export default function AdminModeration({ section }: { section: Section }) {
     safeInitialOrderId ? { orderId: safeInitialOrderId, sort: "createdAt,desc" } : {},
   );
   const [filterError, setFilterError] = useState<string | null>(null);
+  const [caseDraft, setCaseDraft] = useState(EMPTY_CASE_FILTERS);
+  const [appliedCase, setAppliedCase] = useState(EMPTY_CASE_FILTERS);
 
   useEffect(() => {
     if (section !== "jobs") return;
@@ -175,7 +182,7 @@ export default function AdminModeration({ section }: { section: Section }) {
     [categoryOptions],
   );
 
-  const activeParams = section === "jobs" ? jobParams : section === "reviews" ? reviewParams : {};
+  const activeParams = section === "jobs" ? jobParams : section === "reviews" ? reviewParams : buildCaseFilters(section, appliedCase, userId).params;
   const listKey = `${section}:${userId}:${JSON.stringify(activeParams)}`;
   const list = useAdminList<Entry>(
     (page) => listApi[section](page, activeParams),
@@ -225,7 +232,7 @@ export default function AdminModeration({ section }: { section: Section }) {
       let evidence: Evidence[] = [];
       if (section === "disputes") {
         if (entry.decisionId) decision = (await adminApi.getDisputeDecision(selectedId)).result as Decision;
-        if (entry.assignedAdminId === userId) evidence = (await adminApi.listDisputeEvidence(selectedId)).result as Evidence[];
+        if (canMutate && userId && entry.assignedAdminId === userId) evidence = (await adminApi.listDisputeEvidence(selectedId)).result as Evidence[];
       }
       if (alive) setLoaded({ key: requestKey, detail: { id: selectedId, userId, entry, decision, evidence }, error: null });
     })().catch((err) => {
@@ -234,7 +241,7 @@ export default function AdminModeration({ section }: { section: Section }) {
     return () => {
       alive = false;
     };
-  }, [section, selectedId, requestKey, userId, t]);
+  }, [section, selectedId, requestKey, userId, canMutate, t]);
 
   const select = (id: string) => {
     setPending(null);
@@ -576,6 +583,38 @@ export default function AdminModeration({ section }: { section: Section }) {
         </FilterBar>
       )}
 
+      {(section === "reports" || section === "disputes") && <FilterBar onSubmit={event => {
+        event.preventDefault();
+        const built = buildCaseFilters(section, caseDraft, userId);
+        setFilterError(built.error ? filterErrorText(built.error) : null);
+        if (!built.error) setAppliedCase(caseDraft);
+      }} onReset={() => {
+        setCaseDraft(EMPTY_CASE_FILTERS);
+        setAppliedCase(EMPTY_CASE_FILTERS);
+        setFilterError(null);
+      }}>
+        <label className={styles.field}>{tOps("statusFilter")}
+          <select value={caseDraft.status} onChange={e => setCaseDraft({ ...caseDraft, status: e.target.value })}>
+            <option value="">{tOps("all")}</option>
+            {CASE_STATUSES[section].map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        {section === "reports" ? <label className={styles.field}>{tOps("targetType")}
+          <select value={caseDraft.targetType} onChange={e => setCaseDraft({ ...caseDraft, targetType: e.target.value })}>
+            <option value="">{tOps("all")}</option>
+            {REPORT_TARGETS.map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label> : <>
+          <label className={styles.field}>{tOps("orderId")}
+            <input value={caseDraft.orderId} onChange={e => setCaseDraft({ ...caseDraft, orderId: e.target.value })} />
+          </label>
+          {(["from", "to"] as const).map(key => <label className={styles.field} key={key}>{tOps(key)}
+            <input type="datetime-local" value={caseDraft[key]} onChange={e => setCaseDraft({ ...caseDraft, [key]: e.target.value })} />
+          </label>)}
+          <label><input type="checkbox" checked={caseDraft.mine} disabled={!userId}
+            onChange={e => setCaseDraft({ ...caseDraft, mine: e.target.checked })} /> {tOps("casesAssignedToMe")}</label>
+        </>}
+      </FilterBar>}
       {filterError && <Notice tone="error">{filterError}</Notice>}
 
       <AdminTable list={list} headers={headers}>
@@ -762,7 +801,7 @@ export default function AdminModeration({ section }: { section: Section }) {
               {section === "disputes" && (
                 <>
                   <p>
-                    {t("order")}: {entry.orderId} · {t("assigned")}: {entry.assignedAdminId || "—"}
+                    {t("order")}: {entry.orderId} · {t("assigned")}: <ActorBadge id={entry.assignedAdminId} />
                   </p>
                   <p>{entry.description || "—"}</p>
                   {entry.evidenceRequest && (
@@ -827,6 +866,7 @@ export default function AdminModeration({ section }: { section: Section }) {
                   </tr>
                 ))}
               </AdminTable>
+              {section === "disputes" && entry.orderId && <OrderContextCard key={entry.orderId} orderId={entry.orderId} />}
               {actions.length > 0 && (
                 <div className={styles.badgeRow}>
                   {actions.map((action) => (

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { submitSupportAction } from '../src/components/admin/orderSupportContract.js';
 import assert from 'node:assert/strict';
 import { previewSupportPage, previewSupportReceipt } from '../src/components/admin/orderSupportContract.js';
 import { adminApi } from '../src/marketplace/api/adminApi.js';
@@ -6,6 +7,23 @@ import axiosClient from '../src/marketplace/api/axiosClient.js';
 import { canAccessAdminPath, canMutateAdminSection, isReadOnlyOversight } from '../src/components/admin/adminPolicy.js';
 
 const token = roles => `x.${Buffer.from(JSON.stringify({ scope: roles.map(role => `ROLE_${role}`).join(' ') })).toString('base64url')}.x`;
+
+test('queue actions send the displayed version and reason to the owning order or revision', async t => {
+  const calls = [];
+  t.mock.method(axiosClient, 'post', async (path, body) => {
+    calls.push([path, body]);
+    return { result: path.includes('revision-support') ? { revisionRequestId: 'rev' } : { orderId: 'order' } };
+  });
+  for (const action of ['SEND_REMINDER', 'RESOLVE_CLEARED', 'CANCEL_PRE_WORK', 'MEDIATE_NOTE', 'CLOSE_RESOLVED']) {
+    const revision = ['MEDIATE_NOTE', 'CLOSE_RESOLVED'].includes(action);
+    await submitSupportAction(adminApi, revision ? 'revision' : 'input',
+      { orderId: 'order', revisionRequestId: 'rev', orderVersion: 0, expectedVersion: 8 }, action, '  checked  ');
+    assert.deepEqual(calls.at(-1), [revision ? '/order/admin/revision-support/order/rev/actions' : '/order/admin/input-support/order/actions',
+      { action, reason: 'checked', expectedVersion: revision ? 8 : 0 }]);
+  }
+  await assert.rejects(submitSupportAction(adminApi, 'input', { orderId: 'order' }, 'SEND_REMINDER', 'reason'));
+  assert.equal(calls.length, 5);
+});
 
 test('admin paths and data sources honor 2-tier view vs mutate rules', () => {
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'order-support'), true);

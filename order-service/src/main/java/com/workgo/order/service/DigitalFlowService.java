@@ -321,7 +321,7 @@ public class DigitalFlowService {
     }
 
     @Transactional(readOnly = true)
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public org.springframework.data.domain.Page<RevisionSupportItem> revisionSupportQueue(int page, int size) {
         return revisionRequestRepository.findSupportQueue(clock.instant(), PageRequest.of(Math.max(0, page), Math.max(1, Math.min(100, size))))
                 .map(r -> {

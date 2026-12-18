@@ -696,3 +696,61 @@
   flex-shrink: 0;
   color: var(--wg-primary);
 }
+
+
+/* ---------- Ngăn chi tiết đơn (mục 7 góp ý lần 1) ---------- */
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(640px, 100vw);
+  height: 100%;
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--wg-surface);
+  border-left: 1px solid var(--wg-border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer {
+    animation: drawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes drawerIn {
+  from { transform: translateX(32px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.drawerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--wg-border);
+}
+
+.drawerTitle {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--wg-text);
+}
+
+.drawer .detailGrid {
+  position: static;
+  width: auto;
+  grid-template-columns: minmax(0, 1fr);
+}

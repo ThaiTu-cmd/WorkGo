@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import SearchBar from "../../common/SearchBar/SearchBar";
 import { ShieldCheck, Award, Zap } from "lucide-react";
 import styles from "./HeroBanner.module.css";
@@ -8,7 +8,11 @@ export default function HeroBanner({
 }) {
   const tr = useTranslations("misc");
   const [showVideo, setShowVideo] = useState(false);
+  const videoRef = useRef(null);
 
+  // Ảnh nền tĩnh luôn hiện; video chỉ phủ lên khi máy cho phép chuyển động.
+  // Máy bật "giảm chuyển động" (Windows tắt Animation effects) hoặc chặn
+  // autoplay (tiết kiệm pin) vẫn thấy ảnh nền thay vì nền trống.
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncVideo = () => setShowVideo(!reducedMotion.matches);
@@ -17,6 +21,13 @@ export default function HeroBanner({
     reducedMotion.addEventListener("change", syncVideo);
     return () => reducedMotion.removeEventListener("change", syncVideo);
   }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!showVideo || !video) return;
+    const played = video.play();
+    if (played && typeof played.catch === "function") played.catch(() => setShowVideo(false));
+  }, [showVideo]);
   const trendingTags = [{
     label: tr("m114"),
     query: tr("m114")
@@ -37,17 +48,22 @@ export default function HeroBanner({
     query: "Figma UI/UX"
   }];
   return <section className={styles.heroSection}>
+      <div className={styles.heroPoster} aria-hidden="true" />
       {showVideo && <video
+        ref={videoRef}
         className={styles.heroVideo}
-        src="/hero-videos/workgo-pink-purple-waves.mp4"
         poster="/hero-videos/workgo-pink-purple-waves.jpg"
         autoPlay
         loop
         muted
         playsInline
-        preload="none"
+        preload="metadata"
         aria-hidden="true"
-      />}
+        onError={() => setShowVideo(false)}
+      >
+        <source src="/hero-videos/workgo-pink-purple-waves-720.mp4" type="video/mp4" media="(max-width: 1440px)" />
+        <source src="/hero-videos/workgo-pink-purple-waves.mp4" type="video/mp4" />
+      </video>}
       <div className={`container ${styles.heroContainer}`}>
         <div className={styles.heroContent}>
           {/* Main Headline */}

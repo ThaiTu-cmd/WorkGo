@@ -98,6 +98,9 @@ export const adminApi = {
 
   listVerifications: ({ status = 'PENDING', page = 0, size = 10 } = {}) =>
     axiosClient.get('/identity/provider-verifications', { params: { status, page, size } }),
+  // Mọi hồ sơ KYC của một provider (bỏ qua status) — dùng cho panel chi tiết ở trang Duyệt provider.
+  listProviderVerifications: (providerProfileId, { page = 0, size = 10 } = {}) =>
+    axiosClient.get('/identity/provider-verifications', { params: { providerProfileId, page, size } }),
   reviewVerification: (verificationId, verificationStatus) =>
     axiosClient.put(`/identity/provider-verifications/${verificationId}/review`, { verificationStatus }),
 

@@ -31,6 +31,7 @@ export const buildAccountGroups = tr => [
   {
     title: tr("accountGroupWork"),
     items: [
+      { key: 'provider-profile', icon: Contact, label: tr("m62") },
       { key: 'my-services', icon: Sparkles, label: tr("m176") },
       { key: 'availability', icon: Calendar, label: tr("providerAvailability") },
       { key: 'booking-slots', icon: Calendar, label: tr("m63") },
@@ -46,7 +47,6 @@ export const buildAccountGroups = tr => [
       { key: 'proposal-review', icon: ClipboardCheck, label: tr("m58") },
       { key: 'dispute-center', icon: ShieldAlert, label: tr("m59") },
       { key: 'provider-onboarding', icon: BadgeCheck, label: tr("m61") },
-      { key: 'provider-profile', icon: Contact, label: tr("m62") },
       { key: 'payment-gateway', icon: CreditCard, label: tr("m53") },
       { key: 'payout-settings', icon: Landmark, label: tr("m54") },
     ],
@@ -101,7 +101,7 @@ export const openAccountItem = (item, onNavigate) => {
   if (onNavigate) onNavigate(item.key);
 };
 
-export default function AccountMenu({ onNavigate, activePage }) {
+export default function AccountMenu({ onNavigate, activePage, onLogout }) {
   const tr = useTranslations("misc");
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -194,7 +194,7 @@ export default function AccountMenu({ onNavigate, activePage }) {
           )}
           <button type="button" role="menuitem" className={`${styles.item} ${styles.logout}`} onClick={() => {
             setOpen(false);
-            authApi.logout();
+            if (onLogout) onLogout(); else authApi.logout();
           }}>
             <LogOut size={16} />{tr("m71")}
           </button>

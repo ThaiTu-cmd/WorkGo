@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, ChevronLeft, ChevronRight, Inbox, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Inbox, Loader2, X } from "lucide-react";
 import { ApiError } from "@/components/shell/backend";
 import styles from "./admin.module.css";
 
@@ -284,6 +284,44 @@ export function ConfirmDialog({
             {confirmLabel}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Khung modal chung cho form / chi tiết trong trang admin (Esc hoặc bấm nền để đóng). */
+export function AdminModal({
+  title,
+  wide,
+  busy,
+  onClose,
+  children,
+}: {
+  title: ReactNode;
+  wide?: boolean;
+  busy?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations("adminOperations");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  return (
+    <div className={styles.dialogBackdrop} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div className={cx(styles.modal, wide && styles.modalWide)} role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+        <div className={styles.modalHead}>
+          <h2 id="admin-modal-title" className={styles.dialogTitle}>{title}</h2>
+          <button type="button" className={styles.btn} onClick={onClose} disabled={busy} aria-label={t("cancel")}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+        {children}
       </div>
     </div>
   );

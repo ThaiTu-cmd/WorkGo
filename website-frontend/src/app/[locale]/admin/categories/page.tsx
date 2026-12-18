@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { adminApi } from "@/components/shell/backend";
 import {
+  AdminModal,
   ConfirmDialog,
   ListState,
   Notice,
@@ -49,6 +50,8 @@ export default function AdminCategoriesPage() {
   const list = useAdminList<Category>((page) => adminApi.listCategories({ page, size: 20 }), "categories");
   const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState<Category | null>(null);
+  // Form chỉ mở khi bấm "Thêm danh mục" hoặc nút sửa (mục 5 góp ý lần 1).
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [slugTouched, setSlugTouched] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -70,11 +73,21 @@ export default function AdminCategoriesPage() {
 
   const nameOf = (id?: string | null) => (id ? (allCategories.find((c) => c.categoryId === id)?.name ?? "—") : "—");
 
-  const startCreate = () => {
+  const resetForm = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
     setSlugTouched(false);
     setFormError(null);
+  };
+
+  const startCreate = () => {
+    resetForm();
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    resetForm();
+    setFormOpen(false);
   };
 
   const startEdit = (c: Category) => {
@@ -82,6 +95,7 @@ export default function AdminCategoriesPage() {
     setForm({ name: c.name ?? "", slug: c.slug ?? "", description: c.description ?? "", parent: c.parent ?? "" });
     setSlugTouched(true);
     setFormError(null);
+    setFormOpen(true);
   };
 
   const refresh = () => {
@@ -107,7 +121,7 @@ export default function AdminCategoriesPage() {
         await adminApi.createCategory(body);
         setNotice({ tone: "success", text: uiCopy('c056e10473e', { p0: (body.name) }) });
       }
-      startCreate();
+      closeForm();
       refresh();
     } catch (err) {
       // Shown inside the form: the page-level notice is off-screen below the table.
@@ -123,7 +137,7 @@ export default function AdminCategoriesPage() {
     try {
       await adminApi.deleteCategory(deleting.categoryId);
       setNotice({ tone: "success", text: uiCopy('cce0eeb4764', { p0: (deleting.name) }) });
-      if (editing?.categoryId === deleting.categoryId) startCreate();
+      if (editing?.categoryId === deleting.categoryId) closeForm();
       refresh();
     } catch (err) {
       setNotice({ tone: "error", text: errorMessage(err, t) });
@@ -149,7 +163,7 @@ export default function AdminCategoriesPage() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      <div className={styles.split}>
+      <div>
         <div className={styles.card}>
           <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
           {!list.loading && !list.error && list.items.length > 0 && (
@@ -210,8 +224,10 @@ export default function AdminCategoriesPage() {
           )}
         </div>
 
-        <form className={cx(styles.card, styles.cardPad, styles.form)} onSubmit={submit}>
-          <h2 className={styles.dialogTitle}>{editing ? uiCopy('c5f5d34190d', { p0: (editing.name) }) : uiCopy('cc378a9efe2')}</h2>
+      </div>
+
+      {formOpen && <AdminModal title={editing ? uiCopy('c5f5d34190d', { p0: (editing.name) }) : uiCopy('cc378a9efe2')} busy={saving} onClose={closeForm}>
+        <form className={styles.form} onSubmit={submit}>
           <label className={styles.field}>
             {uiCopy('cc8b172595a')}<input
               value={form.name}
@@ -255,13 +271,11 @@ export default function AdminCategoriesPage() {
               {saving && <Loader2 size={14} className={styles.spin} />}
               {editing ? uiCopy('c48ee3bfe58') : uiCopy('c098ccec085')}
             </button>
-            {editing && (
-              <button type="button" className={styles.btn} onClick={startCreate} disabled={saving}>
-                {uiCopy('c359ae68cdf')}</button>
-            )}
+            <button type="button" className={styles.btn} onClick={closeForm} disabled={saving}>
+              {t("cancel")}</button>
           </div>
         </form>
-      </div>
+      </AdminModal>}
 
       {deleting && (
         <ConfirmDialog

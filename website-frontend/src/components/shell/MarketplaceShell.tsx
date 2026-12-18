@@ -56,6 +56,7 @@ import MessagesPage from "../pages/messages/MessagesPage";
 import type { ChatTarget } from "../pages/messages/types";
 import { readCheckoutDraft } from "./checkoutDraft";
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from "@/marketplace/api/axiosClient";
+import { authApi } from "@/marketplace/api/authApi";
 import { useAuthToken } from "@/marketplace/hooks/useAuthToken";
 import { selectOrderId } from "@/marketplace/utils/orderNavigation";
 import { decodeToken, hasRole } from "@/marketplace/utils/jwt";
@@ -243,6 +244,8 @@ export function parseUrlParams(search: string = typeof window !== "undefined" ? 
 
 // Explicit "home" visits while signed in: one-shot override for R7 redirect.
 const HOME_INTENT_KEY = "workgo-home-intent";
+// Đăng xuất làm SessionShell mount lại (đổi key), nên toast được báo qua sessionStorage.
+const LOGGED_OUT_KEY = "workgo-logged-out";
 
 type CategorySelection = {
   slug: string;
@@ -414,6 +417,21 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     setToasts((prev) => [...prev.slice(-2), { id, message }]);
     toastTimersRef.current[id] = setTimeout(() => dismissToast(id), 3500);
   }, []);
+
+  // Đổi URL về trang chủ TRƯỚC khi xoá token: SessionShell mount lại và đọc trang từ URL.
+  const handleLogout = useCallback(() => {
+    window.history.replaceState(null, "", buildTargetUrl("home"));
+    try { window.sessionStorage.setItem(LOGGED_OUT_KEY, "1"); } catch { /* storage bị chặn: bỏ qua toast */ }
+    void authApi.logout();
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(LOGGED_OUT_KEY) !== "1") return;
+      window.sessionStorage.removeItem(LOGGED_OUT_KEY);
+    } catch { return; }
+    showToast(uiCopy('loggedOut'));
+  }, [showToast, uiCopy]);
 
   // 1. Mount effect: Sync with URL parameters or fallback to signed-in catalog
   useEffect(() => {
@@ -762,6 +780,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         <Header
           activePage={currentPage}
           onNavigate={handleNavigate}
+          onLogout={handleLogout}
           onOpenAuth={(mode: "login" | "register") => setAuthModal(mode)}
         />
       )}
@@ -801,6 +820,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           initialSearchQuery={catalogFilters.query}
           onSelectService={handleSelectService}
           onGoHome={() => handleNavigate("home")}
+          onBrowseJobs={() => handleNavigate("job-list")}
         />
       )}
 
@@ -981,7 +1001,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       {currentPage === "password-reset" && <EmailChallengePage onNavigate={handleNavigate} />}
       {currentPage === "google-callback" && <GoogleCallbackPage onNavigate={handleNavigate} />}
       {currentPage === "email-verification" && <EmailChallengePage verifyEmail onNavigate={handleNavigate} />}
-      {currentPage === "saved-services" && <SavedServicesPage onOpen={(serviceId: string) => handleNavigate("detail", { serviceId })} />}
+      {currentPage === "saved-services" && <SavedServicesPage onOpen={(serviceId: string) => handleNavigate("detail", { serviceId })} onBrowse={() => handleNavigate("catalog")} />}
 
       {currentPage === "job-post" && (
         <JobPostPage onNavigate={handleNavigate} onShowToast={showToast} />

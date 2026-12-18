@@ -8,6 +8,7 @@ import { BriefcaseBusiness, AlertCircle, RefreshCw, Eye } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { jobApi, catalogApi, hasRole, useAuthToken } from "../../shell/backend";
 import { JOB_TYPES, type JobSummary, type JobType } from "./types";
+import CatalogKindTabs from "@/components/common/CatalogKindTabs";
 import styles from "./JobListPage.module.css";
 
 export type PageProps = {
@@ -166,6 +167,7 @@ export default function JobListPage({
 
   return (
     <main className={styles.wrap}>
+      {mode === "all" && <CatalogKindTabs active="jobs" onChange={() => onNavigate("catalog")} />}
       <div className={styles.head}>
         <div>
           <h1 className={styles.title}>

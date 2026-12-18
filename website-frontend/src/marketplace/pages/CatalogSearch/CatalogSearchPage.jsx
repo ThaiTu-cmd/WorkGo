@@ -10,6 +10,7 @@ import { useCatalogCategories } from '../../hooks/useCatalogCategories';
 import { useServiceList } from '../../hooks/useServiceList';
 import { buildCategoryFilterOptions } from '../../utils/categoryTree';
 import { SearchX, RotateCcw, X } from 'lucide-react';
+import CatalogKindTabs from '@/components/common/CatalogKindTabs';
 import styles from './CatalogSearchPage.module.css';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
@@ -18,7 +19,8 @@ export default function CatalogSearchPage({
   initialExecutionType = 'ALL',
   initialSearchQuery = '',
   onSelectService,
-  onGoHome
+  onGoHome,
+  onBrowseJobs
 }) {
   const uiCopy = useUiCopy('ui');
 
@@ -218,6 +220,7 @@ export default function CatalogSearchPage({
           {/* Services Grid Column */}
           <main className={styles.servicesColumn}>
             <div className={styles.servicesInner}>
+              {onBrowseJobs && <CatalogKindTabs active="services" onChange={onBrowseJobs} />}
               <SearchToolbar categoryName={categoryName} totalResults={totalElements} sortBy={sortBy} onChangeSortBy={val => {
               setSortBy(val);
               setCurrentPage(1);

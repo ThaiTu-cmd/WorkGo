@@ -1,6 +1,7 @@
 import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, MessageSquare, Search, Package } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, Loader2, MessageSquare, Search, Package, PanelRightOpen, X } from 'lucide-react';
 import { useMyOrders } from '../../hooks/useMyOrders';
 import OrderStatusBadge from './components/OrderStatusBadge';
 import OrderExecutionInfo from './components/OrderExecutionInfo';
@@ -19,7 +20,8 @@ import flowStyles from './components/OrderFlow.module.css';
 import { useOrderExecution } from '../../hooks/useOrderExecution';
 import OrderCancelPage from '../OrderCancel/OrderCancelPage';
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from '../../api/axiosClient';
-import { decodeToken } from '../../utils/jwt';
+import { decodeToken, hasRole } from '../../utils/jwt';
+import { useAuthToken } from '../../hooks/useAuthToken';
 import { orderApi, orderErrorMessage } from '../../api/orderApi';
 import { ORDER_PAYMENT_TIMEOUT_MINUTES, paymentApi } from '../../api/paymentApi';
 import styles from './OrderDashboardPage.module.css';
@@ -401,6 +403,9 @@ export default function OrderDashboardPage({
   const actionTr = useTranslations('orderActions');
   const clientTr = useTranslations('clientPublicProfile');
   const [role, setRole] = useState('CLIENT');
+  const token = useAuthToken();
+  // Chỉ provider mới có tab "Đơn nhận làm"; vẫn hiện nếu đang mở đơn mình là provider.
+  const showRoleToggle = hasRole(token, 'PROVIDER') || role === 'PROVIDER';
   const [page, setPage] = useState(0);
   const [tab, setTab] = useState('ACTIVE');
   const [query, setQuery] = useState('');
@@ -467,6 +472,13 @@ export default function OrderDashboardPage({
       return okStatus && okQuery;
     });
   }, [orders, tab, query, initialOrderId]);
+  // Esc đóng ngăn chi tiết, trừ khi đang mở một dialog thao tác bên trên.
+  useEffect(() => {
+    if (!expandedId) return undefined;
+    const onKey = e => { if (e.key === 'Escape' && !dialog && !cancelTargetId) setExpandedId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expandedId, dialog, cancelTargetId]);
   const switchRole = next => {
     if (next === role) return;
     setRole(next);
@@ -590,7 +602,7 @@ export default function OrderDashboardPage({
               <Package size={26} className={styles.titleIcon} aria-hidden="true" />{tr("m860")}</h1>
             <p className={styles.pageSubtitle}>{tr("m861")}</p>
           </div>
-          <div className={styles.roleToggle} role="tablist" aria-label={tr("m296")}>
+          {showRoleToggle && <div className={styles.roleToggle} role="tablist" aria-label={tr("m296")}>
             {[{
               id: 'CLIENT',
               label: tr("m1529")
@@ -600,7 +612,7 @@ export default function OrderDashboardPage({
             }].map(r => <button key={r.id} type="button" role="tab" aria-selected={role === r.id} className={`${styles.roleBtn} ${role === r.id ? styles.roleBtnActive : ''}`} onClick={() => switchRole(r.id)}>
                 {r.label}
               </button>)}
-          </div>
+          </div>}
         </div>
 
         {!isLive && status !== 'loading' && (status === 'not-provider' || NOTICES[status]) && <div className={styles.notice} role="status">
@@ -709,13 +721,23 @@ export default function OrderDashboardPage({
                             {onOpenDispute && ['IN_PROGRESS', 'DELIVERED', 'COMPLETED'].includes(o.orderStatus)
                               && (o.orderStatus !== 'COMPLETED' || !o.completedAt || Date.now() - Date.parse(o.completedAt) <= 14 * 86400000)
                               && <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => onOpenDispute(o.orderId)}>{actionTr(o.orderStatus === 'COMPLETED' ? 'postPayment' : 'dispute')}</button>}
-                            <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : o.orderId)}>{tr("m876")}<ChevronDown size={14} className={expanded ? styles.chevronOpen : ''} />
+                            <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} aria-haspopup="dialog" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : o.orderId)}>{tr("m876")}<PanelRightOpen size={14} aria-hidden="true" />
                             </button>
                             </div>
                           </td>
                         </tr>
-                        {expanded && <tr className={styles.detailRow}>
-                            <td colSpan={7}>
+                        {/* Chi tiết mở thành ngăn nổi bên phải (portal ra body) thay vì chèn <tr> làm vỡ bảng. */}
+                        {expanded && typeof document !== 'undefined' && createPortal(<div className={styles.drawerBackdrop} onMouseDown={e => e.target === e.currentTarget && setExpandedId(null)}>
+                          <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby={`order-drawer-${o.orderId}`}>
+                            <header className={styles.drawerHead}>
+                              <div>
+                                <h2 id={`order-drawer-${o.orderId}`} className={styles.drawerTitle}>{o.title}</h2>
+                                <small className={styles.small}>{orderLabel(o)} · <OrderStatusBadge status={o.orderStatus} /></small>
+                              </div>
+                              <button type="button" className={`${styles.btn} ${styles.btn_ghost}`} onClick={() => setExpandedId(null)} aria-label={t('closeDetails')} autoFocus>
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </header>
                               <div className={styles.detailGrid}>
                                 <dl className={styles.detailList}>
                                   <div>
@@ -792,8 +814,8 @@ export default function OrderDashboardPage({
                                     </ul>
                                   </div>}
                               </div>
-                            </td>
-                          </tr>}
+                          </aside>
+                        </div>, document.body)}
                       </React.Fragment>;
                 })}
                 </tbody>

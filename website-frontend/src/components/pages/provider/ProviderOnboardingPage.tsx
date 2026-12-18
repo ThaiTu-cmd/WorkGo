@@ -427,7 +427,12 @@ export default function ProviderOnboardingPage({
                             </button>
                           </div>
                         ) : (
-                          <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, true)} />
+                          <label className={styles.uploadDrop}>
+                  <UploadCloud size={20} aria-hidden="true" />
+                  <span>{uiCopy('kycChooseImage')}</span>
+                  <small>{uiCopy('kycImageHint')}</small>
+                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, true)} />
+                </label>
                         )}
                       </div>
 
@@ -441,7 +446,12 @@ export default function ProviderOnboardingPage({
                             </button>
                           </div>
                         ) : (
-                          <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, false)} />
+                          <label className={styles.uploadDrop}>
+                  <UploadCloud size={20} aria-hidden="true" />
+                  <span>{uiCopy('kycChooseImage')}</span>
+                  <small>{uiCopy('kycImageHint')}</small>
+                  <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, false)} />
+                </label>
                         )}
                       </div>
                     </div>
@@ -547,7 +557,12 @@ export default function ProviderOnboardingPage({
                     </button>
                   </div>
                 ) : (
+                  <label className={styles.uploadDrop}>
+                  <UploadCloud size={20} aria-hidden="true" />
+                  <span>{uiCopy('kycChooseImage')}</span>
+                  <small>{uiCopy('kycImageHint')}</small>
                   <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, true)} />
+                </label>
                 )}
               </div>
 
@@ -561,7 +576,12 @@ export default function ProviderOnboardingPage({
                     </button>
                   </div>
                 ) : (
+                  <label className={styles.uploadDrop}>
+                  <UploadCloud size={20} aria-hidden="true" />
+                  <span>{uiCopy('kycChooseImage')}</span>
+                  <small>{uiCopy('kycImageHint')}</small>
                   <input type="file" accept="image/*" className={styles.uploadInput} onChange={(e) => handleImageFile(e, false)} />
+                </label>
                 )}
               </div>
             </div>

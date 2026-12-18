@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { adminApi } from "@/components/shell/backend";
 import {
+  AdminModal,
   ConfirmDialog,
   ListState,
   Notice,
@@ -36,6 +37,20 @@ type Provider = {
   joinedAt?: string;
   userId?: string;
 };
+
+type Verification = {
+  providerVerificationId: string;
+  verificationType?: string;
+  documentType?: string;
+  verificationStatus: string;
+  submittedAt?: string;
+};
+
+type VerificationDocument = { verificationDocumentId: string; originalName: string; mimeType: string };
+
+type Account = { userName?: string; firstName?: string; lastName?: string; email?: string; phone?: string };
+
+type DocPreview = { id: string; name: string; mimeType: string; url: string | null; status?: string };
 
 export default function AdminProvidersPage() {
   return <Suspense fallback={null}><ProvidersContent /></Suspense>;
@@ -80,6 +95,7 @@ const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), 
   };
   const list = useAdminList<Provider>((page) => adminApi.listProviders({ status, page, size: 10, query }), `${status}:${query}`);
   const [pending, setPending] = useState<{ provider: Provider; next: string } | null>(null);
+  const [detail, setDetail] = useState<Provider | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
@@ -93,6 +109,7 @@ const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), 
         text: uiCopy('cfb7e979962', { p0: (pending.provider.businessName ?? "provider"), p1: (t("status"+pending.next)) }),
       });
       list.reload();
+      setDetail(null);
     } catch (err) {
       setNotice({ tone: "error", text: errorMessage(err, t) });
     } finally {
@@ -156,6 +173,7 @@ const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), 
                       </td>
                       <td>
                         <div className={styles.actions}>
+                          <button type="button" className={styles.btn} onClick={() => setDetail(p)}>{t("viewDetail")}</button>
                           {(VERIFICATION_TRANSITIONS[p.verificationStatus] ?? []).map((next) => (
                             <button
                               key={next}
@@ -183,6 +201,19 @@ const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), 
         )}
       </div>
 
+      {detail && !pending && (
+        <AdminModal title={t("providerDetail")} wide onClose={() => setDetail(null)}>
+          <ProviderDetail provider={detail} typeLabel={TYPE_LABEL[detail.providerType ?? ""] ?? detail.providerType ?? "—"} />
+          <div className={styles.dialogActions}>
+            {(VERIFICATION_TRANSITIONS[detail.verificationStatus] ?? []).map((next) => (
+              <button key={next} type="button" className={cx(styles.btn, ACTION[next].className)} onClick={() => setPending({ provider: detail, next })}>
+                {ACTION[next].label}
+              </button>
+            ))}
+          </div>
+        </AdminModal>
+      )}
+
       {pending && (
         <ConfirmDialog
           title={`${ACTION[pending.next].label} "${pending.provider.businessName ?? "provider"}"?`}
@@ -195,5 +226,83 @@ const TYPE_LABEL: Record<string, string> = { INDIVIDUAL: uiCopy('c983dccf124'), 
         />
       )}
     </>
+  );
+}
+
+// Panel chi tiết đơn duyệt (mục 2 góp ý lần 1): thông tin hồ sơ, tài khoản và ảnh giấy tờ KYC.
+function ProviderDetail({ provider, typeLabel }: { provider: Provider; typeLabel: string }) {
+  const t = useTranslations("adminOperations");
+  const uiCopy = useUiCopy('ui');
+  const [account, setAccount] = useState<Account | null>(null);
+  const [docs, setDocs] = useState<DocPreview[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const urls: string[] = [];
+    if (provider.userId) {
+      adminApi.getUser(provider.userId).then((res: { result?: Account }) => { if (active) setAccount(res?.result ?? null); }).catch(() => {});
+    }
+    (async () => {
+      try {
+        const res = await adminApi.listProviderVerifications(provider.providerProfileId, { size: 20 });
+        const verifications: Verification[] = res?.result?.data ?? [];
+        const all: DocPreview[] = [];
+        for (const v of verifications) {
+          const docRes = await adminApi.listVerificationDocuments(v.providerVerificationId);
+          const files: VerificationDocument[] = docRes?.result ?? [];
+          for (const file of files) {
+            let url: string | null = null;
+            if (file.mimeType?.startsWith("image/")) {
+              try {
+                const blob = await adminApi.downloadVerificationDocument(v.providerVerificationId, file.verificationDocumentId);
+                if (blob instanceof Blob) { url = URL.createObjectURL(blob); urls.push(url); }
+              } catch { /* ảnh lỗi: vẫn hiện tên file */ }
+            }
+            all.push({ id: file.verificationDocumentId, name: file.originalName, mimeType: file.mimeType, url, status: v.verificationStatus });
+          }
+        }
+        if (active) setDocs(all);
+      } catch (err) {
+        if (active) { setDocs([]); setError(errorMessage(err, t)); }
+      }
+    })();
+    return () => {
+      active = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [provider.providerProfileId, provider.userId, t]);
+
+  const fullName = [account?.lastName, account?.firstName].filter(Boolean).join(" ");
+  return (
+    <div className={styles.stack}>
+      <dl className={styles.detailGrid}>
+        <div><dt>Provider</dt><dd><strong>{provider.businessName || "—"}</strong></dd></div>
+        <div><dt>{t("status")}</dt><dd><StatusBadge status={provider.verificationStatus} /></dd></div>
+        <div><dt>{uiCopy('c3bfbf92340')}</dt><dd>{typeLabel}</dd></div>
+        <div><dt>{uiCopy('cb1bedfb576')}</dt><dd>{formatDate(provider.joinedAt)}</dd></div>
+        <div><dt>{t("contact")}</dt><dd>{fullName || account?.userName || shortId(provider.userId)}{account?.userName ? <div className={styles.cellSub}>@{account.userName}</div> : null}</dd></div>
+        <div><dt>Email / SĐT</dt><dd>{account?.email || "—"}<div className={styles.cellSub}>{account?.phone || "—"}</div></dd></div>
+        <div><dt>{t("acceptingOrders")}</dt><dd>{provider.isAcceptingOrders ? t("yes") : t("no")}</dd></div>
+        <div><dt>ID</dt><dd className={styles.mono}>{provider.providerProfileId}</dd></div>
+        <div className={styles.detailFull}><dt>{t("bio")}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{provider.bio || "—"}</dd></div>
+      </dl>
+
+      <h3 className={styles.dialogTitle}>{t("kycDocuments")}</h3>
+      {error && <Notice tone="error">{error}</Notice>}
+      {docs === null ? <p className={styles.cellSub}>{t("loadingDetail")}</p>
+        : docs.length === 0 ? <p className={styles.cellSub}>{t("noDocuments")}</p>
+        : <div className={styles.docGrid}>
+          {docs.map((doc) => (
+            <figure key={doc.id} style={{ margin: 0 }}>
+              {doc.url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <a href={doc.url} target="_blank" rel="noopener noreferrer" title={t("openFull")}><img src={doc.url} alt={doc.name} className={styles.docThumb} /></a>
+                : <div className={styles.docThumb} style={{ display: "grid", placeItems: "center" }}><ExternalLink size={18} aria-hidden="true" /></div>}
+              <figcaption className={styles.cellSub}>{doc.name}{doc.status ? ` · ${doc.status}` : ""}</figcaption>
+            </figure>
+          ))}
+        </div>}
+    </div>
   );
 }

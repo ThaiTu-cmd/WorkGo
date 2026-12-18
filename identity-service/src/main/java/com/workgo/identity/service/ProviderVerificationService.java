@@ -106,12 +106,15 @@ public class ProviderVerificationService {
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<ProviderVerificationResponse> getVerificationsByStatus(
-            VerificationStatus status, int page, int size) {
+            VerificationStatus status, UUID providerProfileId, int page, int size) {
 
         Sort sort = Sort.by("submittedAt").descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = providerVerificationRepository.findAllByVerificationStatus(status, pageable);
+        //co providerProfileId thi lay het ho so cua provider do, bo qua status
+        var pageData = providerProfileId != null
+                ? providerVerificationRepository.findAllByProviderProfile_ProviderProfileId(providerProfileId, pageable)
+                : providerVerificationRepository.findAllByVerificationStatus(status, pageable);
 
         return PageResponse.<ProviderVerificationResponse>builder()
                 .currentPage(page)

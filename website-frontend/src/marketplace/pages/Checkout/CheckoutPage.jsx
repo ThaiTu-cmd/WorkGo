@@ -13,11 +13,6 @@ const EXECUTION_LABELS = {
   DELIVERY: 'm1645',
   APPOINTMENT: 'm1626'
 };
-const TIER_LABELS = {
-  BASIC: 'm1646',
-  STANDARD: 'm1647',
-  PREMIUM: 'm1648'
-};
 const formatPrice = num => new Intl.NumberFormat('vi-VN').format(num) + ' ₫';
 const formatTime = date => new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
@@ -207,14 +202,13 @@ export default function CheckoutPage({
                   <div className={styles.packageBox}>
                     <div className={styles.packageHead}>
                       <div>
-                        <span className={styles.tier}>{TIER_LABELS[pkg.tier] ? tr(TIER_LABELS[pkg.tier]) : pkg.tier}</span>
-                        <h3 className={styles.packageName}>{pkg.name}</h3>
+                        <h3 className={styles.packageName}>{service.title}</h3>
                       </div>
                       <strong className={styles.packagePrice}>{formatPrice(pkg.price)}</strong>
                     </div>
                     <ul className={styles.packageMeta}>
                       <li>
-                        <Clock size={15} /> {" "}{uiCopy('cdcd81e7a8d')}{" "}<strong>{pkg.deliveryDays}{tr("m1465")}</strong>
+                        <Clock size={15} /> {" "}{uiCopy('cdcd81e7a8d')}{" "}<strong>{isOnsite ? tr('m1569', { p0: pkg.durationMinute }) : `${pkg.deliveryDays}${tr('m1465')}`}</strong>
                       </li>
                       <li>
                         <RotateCcw size={15} />{tr("m483")}<strong>{pkg.revisionLimit}</strong>
@@ -247,7 +241,7 @@ export default function CheckoutPage({
 
                 <dl className={styles.priceList}>
                   <div className={styles.priceRow}>
-                    <dt>{tr("m1491")}{TIER_LABELS[pkg.tier] ? tr(TIER_LABELS[pkg.tier]) : pkg.name}</dt>
+                    <dt>{tr("m1491")}</dt>
                     <dd>{formatPrice(pkg.price)}</dd>
                   </div>
                   {addons.map(addon => <div key={addon.id} className={`${styles.priceRow} ${styles.priceRowMuted}`}>

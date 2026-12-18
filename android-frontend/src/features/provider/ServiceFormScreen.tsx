@@ -32,7 +32,7 @@ import { translate, useT } from '@/i18n';
 type PackageDraft = { id?: string; name: string; description: string; price: string; deliveryDay: string; durationMinute: string; revisionLimit: string };
 type AddonDraft = { name: string; description: string; price: string };
 
-const EMPTY_PACKAGE: PackageDraft = { name: '', description: '', price: '', deliveryDay: '', durationMinute: '', revisionLimit: '' };
+const EMPTY_PACKAGE: PackageDraft = { name: translate('serviceFormScreen.goi_gia'), description: '', price: '', deliveryDay: '', durationMinute: '', revisionLimit: '' };
 const stepLabels = () => [translate('serviceFormScreen.thong_tin'), translate('serviceFormScreen.goi_gia'), translate('serviceFormScreen.anh')];
 
 const intOrUndefined = (s: string) => (s.trim() ? Number(s.replace(/\D/g, '')) : undefined);
@@ -97,7 +97,7 @@ export function ServiceFormScreen() {
       }}
       initialPackages={
         d?.packages.length
-          ? d.packages.map((p) => ({
+          ? d.packages.slice(0, 1).map((p) => ({
               id: p.id,
               name: p.name,
               description: p.description ?? '',
@@ -143,14 +143,8 @@ function ServiceForm({
   const [images, setImages] = React.useState<string[]>([]);
   const [video, setVideo] = React.useState<DocumentPickerAsset | null>(null);
   const [savedImages, setSavedImages] = React.useState(existingImages);
-  const [deletingPackageId, setDeletingPackageId] = React.useState<string | null>(null);
   const [deletingMediaId, setDeletingMediaId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const removePackage = useMutation({
-    mutationFn: (id: string) => catalogApi.deletePackage(id),
-    onSuccess: (_, id) => { setPackages((list) => list.filter((p) => p.id !== id)); setDeletingPackageId(null); if (serviceId) void queryClient.invalidateQueries({ queryKey: qk.service(serviceId) }); },
-    onError: (err) => setError(catalogErrorMessage(err)),
-  });
   const removeMedia = useMutation({
     mutationFn: (id: string) => catalogApi.deleteMedia(id),
     onSuccess: (_, id) => { setSavedImages((list) => list.filter((m) => m.id !== id)); setDeletingMediaId(null); if (serviceId) void queryClient.invalidateQueries({ queryKey: qk.service(serviceId) }); },
@@ -268,26 +262,13 @@ function ServiceForm({
         <>
           {packages.map((p, i) => (
             <View key={p.id ?? `new-${i}`} style={styles.pkg}>
-              <Text style={styles.label}>{t('serviceFormScreen.goi', { p0: i + 1 })}</Text>
-              <TextField label={t('serviceFormScreen.ten_goi')} value={p.name} onChangeText={(name) => setPkg(i, { name })} />
-              <TextField label={t('serviceFormScreen.package_description')} value={p.description} onChangeText={(description) => setPkg(i, { description })} />
               <TextField label={t('serviceFormScreen.gia')} keyboardType="number-pad" value={p.price} onChangeText={(price) => setPkg(i, { price })} />
-              <View style={styles.row}>
-                <View style={styles.flex}>
-                  <TextField label={t('serviceFormScreen.so_ngay_giao')} keyboardType="number-pad" value={p.deliveryDay} onChangeText={(deliveryDay) => setPkg(i, { deliveryDay })} />
-                </View>
-                <View style={styles.flex}>
-                  <TextField label={t('serviceFormScreen.thoi_luong_phut')} keyboardType="number-pad" value={p.durationMinute} onChangeText={(durationMinute) => setPkg(i, { durationMinute })} />
-                </View>
-              </View>
+              {info.executionType === 'DIGITAL'
+                ? <TextField label={t('serviceFormScreen.so_ngay_giao')} keyboardType="number-pad" value={p.deliveryDay} onChangeText={(deliveryDay) => setPkg(i, { deliveryDay })} />
+                : <TextField label={t('serviceFormScreen.thoi_luong_phut')} keyboardType="number-pad" value={p.durationMinute} onChangeText={(durationMinute) => setPkg(i, { durationMinute })} />}
               <TextField label={t('serviceFormScreen.so_lan_chinh_sua')} keyboardType="number-pad" value={p.revisionLimit} onChangeText={(revisionLimit) => setPkg(i, { revisionLimit })} />
-              {packages.length > 1 ? p.id ? <>
-                <Button title={t('serviceFormScreen.delete_package', { p0: p.name })} variant="secondary" onPress={() => setDeletingPackageId(p.id!)} />
-                {deletingPackageId === p.id ? <Button title={t('serviceFormScreen.confirm_delete_package', { p0: p.name })} loading={removePackage.isPending} onPress={() => void removePackage.mutateAsync(p.id!).catch(() => undefined)} /> : null}
-              </> : <Button title={t('serviceFormScreen.bo_goi_nay')} variant="secondary" onPress={() => setPackages((list) => list.filter((_, j) => j !== i))} /> : null}
             </View>
           ))}
-          {packages.length < 3 ? <Button title={t('serviceFormScreen.them_goi')} variant="secondary" onPress={() => setPackages((l) => [...l, EMPTY_PACKAGE])} /> : null}
           {serviceId ? <><ServiceAddonEditor serviceId={serviceId} /><CatalogFaqEditor key={serviceId} id={serviceId} /></> : <>
             <Text style={styles.label}>{t('serviceFormScreen.addons')}</Text>
             {addons.map((addon, i) => <View key={i} style={styles.pkg}>

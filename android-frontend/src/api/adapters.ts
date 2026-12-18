@@ -71,12 +71,12 @@ export type ServiceDetail = Omit<ServiceCard, 'avgRating'> & {
   addons: Addon[];
 };
 
-// PackageResponse[] → package picker, cheapest = BASIC.
+// The first active package is the original Basic option kept for ordering.
 export function toPackages(packages: PackageDto[] = []): Package[] {
   return [...packages]
     .filter((p) => !p.packageStatus || p.packageStatus === 'ACTIVE')
-    .sort((a, b) => toNumber(a.price) - toNumber(b.price))
-    .slice(0, 3)
+    .sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? '') || a.packageId.localeCompare(b.packageId))
+    .slice(0, 1)
     .map((p, i) => ({
       id: p.packageId,
       tier: TIERS[i],
@@ -178,25 +178,20 @@ export type MyServiceRow = {
   executionType: ServiceDto['executionType'];
   status: RowStatus;
   basePrice: number;
-  maxPrice: number;
-  packagesCount: number;
   ordersCount: number;
   avgRating: number;
   reviewCount: number;
 };
 
-export function toMyServiceRow(service: ServiceDto, packages: PackageDto[] = []): MyServiceRow {
-  const prices = packages.map((p) => toNumber(p.price)).filter((n) => n > 0);
-  const min = prices.length ? Math.min(...prices) : toNumber(service.basePrice);
+export function toMyServiceRow(service: ServiceDto): MyServiceRow {
+  const price = toNumber(service.basePrice);
   return {
     serviceId: service.serviceId,
     title: service.title,
     categoryId: service.categoryId,
     executionType: service.executionType,
     status: toRowStatus(service.status),
-    basePrice: min,
-    maxPrice: prices.length ? Math.max(...prices) : min,
-    packagesCount: packages.length,
+    basePrice: price,
     ordersCount: toNumber(service.orderCount),
     avgRating: toNumber(service.avgRating),
     reviewCount: toNumber(service.reviewCount),

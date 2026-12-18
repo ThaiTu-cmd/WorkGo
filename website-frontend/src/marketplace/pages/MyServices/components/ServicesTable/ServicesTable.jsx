@@ -131,7 +131,6 @@ export default function ServicesTable({
                 <td className={styles.tdPrice}>
                   <div className={styles.priceCell}>
                     <span className={styles.priceRange}>{service.priceRange || tr("m530")}</span>
-                    <span className={styles.pkgCountBadge}>{service.packagesCount ?? 0}{tr("m1501")}</span>
                   </div>
                 </td>
 

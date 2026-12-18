@@ -7,8 +7,7 @@ export function validateTitle(raw,tr=messageKey){const text=sanitizeText(raw);if
 export function validateDescription(raw,tr=messageKey){return sanitizeText(raw).length<DESC_MIN?tr('descriptionMin',{min:DESC_MIN}):null;}
 export function validatePrice(raw,tr=messageKey){const value=Number(raw);if(!Number.isFinite(value)||value<=0)return tr('pricePositive');if(value<PRICE_MIN)return tr('priceMin',{min:PRICE_MIN});if(value>PRICE_MAX)return tr('priceMax',{max:PRICE_MAX});return null;}
 export function validatePackagePrices(packages={},tr=messageKey){
- for(const tier of ['basic','standard','premium']){const error=validatePrice(packages[tier]?.price,tr);if(error)return tr('packageError',{tier:tr(tier),error});}
- const [basic,standard,premium]=['basic','standard','premium'].map(tier=>Number(packages[tier].price));return basic<standard&&standard<premium?null:tr('priceOrder');
+ return validatePrice(packages.basic?.price,tr);
 }
 export function validateAddons(addons=[],tr=messageKey){for(const [i,addon] of addons.entries()){
  const index=i+1;if(sanitizeText(addon.name).length<3)return tr('addonName',{index});const price=Number(addon.price);if(!Number.isFinite(price)||price<=0)return tr('addonPositive',{index});if(price>PRICE_MAX)return tr('addonMax',{index,max:PRICE_MAX});

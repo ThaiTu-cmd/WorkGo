@@ -57,6 +57,9 @@ public enum ErrorCode {
     //===============PACKAGE==============================
     PACKAGE_EXISTED(1013, "This package name already exists in this service !", HttpStatus.BAD_REQUEST),
     PACKAGE_NOT_EXISTED(1014, "This package does not exist !", HttpStatus.NOT_FOUND),
+    SERVICE_PRICE_ALREADY_SET(1060, "A service can have only one price", HttpStatus.CONFLICT),
+    SERVICE_PRICE_MISMATCH(1061, "The service price and ordering price must match", HttpStatus.CONFLICT),
+    SERVICE_PRICE_REQUIRED(1062, "Configure the service price before publishing", HttpStatus.CONFLICT),
 
     //===============MEDIA==============================
     MEDIA_EXISTED(1015, "This media URL already exists in this service !", HttpStatus.BAD_REQUEST),

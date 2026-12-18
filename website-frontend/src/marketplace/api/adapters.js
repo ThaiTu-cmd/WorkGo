@@ -38,13 +38,12 @@ const toNumber = (v) => (v === null || v === undefined || v === '' ? 0 : Number(
 // Instant as ISO string or epoch number → ms (0 when missing).
 const timeOf = (v) => (typeof v === 'number' ? v : Date.parse(v ?? '') || 0);
 
-// PackageResponse[] → sidebar/comparison packages, cheapest = BASIC.
+// The oldest active package is the original Basic option kept for ordering.
 export const toPackages = (packages = []) =>
   [...packages]
     .filter((p) => !p.packageStatus || p.packageStatus === 'ACTIVE')
-    // Equal prices fall back to creation order (Basic is created first).
-    .sort((a, b) => toNumber(a.price) - toNumber(b.price) || timeOf(a.createdAt) - timeOf(b.createdAt))
-    .slice(0, 3)
+    .sort((a, b) => timeOf(a.createdAt) - timeOf(b.createdAt) || String(a.packageId).localeCompare(String(b.packageId)))
+    .slice(0, 1)
     .map((p, i) => ({
       id: p.packageId,
       tier: TIERS[i],
@@ -222,11 +221,7 @@ export const toServiceStatus = (rowStatus) => (rowStatus === 'ACTIVE' ? 'PUBLISH
 
 // ServiceResponse (+ optional packages) → MyServices table row.
 export const toMyServiceRow = (service, packages = [], category = null) => {
-  const prices = packages.map((p) => toNumber(p.price)).filter((n) => n > 0);
-  const min = prices.length ? Math.min(...prices) : toNumber(service.basePrice);
-  const max = prices.length ? Math.max(...prices) : min;
-  let priceRange = null;
-  if (prices.length) priceRange = min === max ? formatVnd(min) : `${formatVnd(min)} – ${formatVnd(max)}`;
+  const price = toNumber(service.basePrice);
   return {
     serviceId: service.serviceId,
     title: service.title,
@@ -240,9 +235,9 @@ export const toMyServiceRow = (service, packages = [], category = null) => {
     executionType: service.executionType,
     status: toRowStatus(service.status),
     coverImage: initialAvatar(service.title),
-    basePrice: min,
-    priceRange,
-    packagesCount: packages.length,
+    basePrice: price,
+    priceRange: formatVnd(price),
+    packagesCount: Math.min(packages.length, 1),
     impressions: null,
     ordersCount: toNumber(service.orderCount),
     avgRating: toNumber(service.avgRating),

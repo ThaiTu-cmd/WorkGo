@@ -56,6 +56,7 @@ export type PackageDto = {
   durationMinute?: number | null;
   revisionLimit?: number | null;
   packageStatus?: string | null;
+  createdAt?: string;
 };
 
 export type AddonDto = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { messageApi, messageErrorMessage, trustApi, useMessages } from "../../shell/backend";
@@ -34,6 +34,11 @@ export default function MessagesPage({
   const state = useMessages() as MessageState;
   const [activeId, setActiveId] = useState<string | null>(conversationId ?? null);
   const [opening, setOpening] = useState(Boolean(chatTarget));
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const closeChat = () => {
+    setActiveId(null);
+    requestAnimationFrame(() => listTitle.current?.focus());
+  };
   const errorText = (error: unknown) => {
     const code = (error as { code?: string })?.code;
     const key = code && code in LOCAL_ERROR_KEYS ? LOCAL_ERROR_KEYS[code as keyof typeof LOCAL_ERROR_KEYS] : null;
@@ -156,8 +161,8 @@ export default function MessagesPage({
       </div> : state.status === "loading" || state.status === "idle" ? <p className={styles.listEmpty}>{tr("m1774")}</p> : null;
   return <main className={active ? `${styles.wrap} ${styles.wrapChatOpen}` : styles.wrap}>
       <div className={styles.shell}>
-        <ConversationList conversations={conversations} activeId={activeId} onSelect={setActiveId} status={listStatus} hasMore={state.hasMoreConversations} onLoadMore={() => messageApi.loadMoreConversations().catch((error: unknown) => onShowToast(errorText(error)))} />
-        {active ? <ChatWindow key={active.id} conversation={active} messages={thread} hasOlder={Boolean(state.hasOlder[active.id])} onLoadOlder={() => messageApi.loadOlder(active.id).catch((err: unknown) => onShowToast(messageErrorMessage(err)))} onBack={() => setActiveId(null)} onSend={send} onResend={resend} onDownload={download} onReport={reportMessage} onOpenContext={openContext} /> : <section className={`${styles.chatPane} ${styles.chatPlaceholder}`}>
+        <ConversationList titleRef={listTitle} conversations={conversations} activeId={activeId} onSelect={setActiveId} status={listStatus} hasMore={state.hasMoreConversations} onLoadMore={() => messageApi.loadMoreConversations().catch((error: unknown) => onShowToast(errorText(error)))} />
+        {active ? <ChatWindow key={active.id} conversation={active} messages={thread} hasOlder={Boolean(state.hasOlder[active.id])} onLoadOlder={() => messageApi.loadOlder(active.id).catch((err: unknown) => onShowToast(messageErrorMessage(err)))} onBack={closeChat} onSend={send} onResend={resend} onDownload={download} onReport={reportMessage} onOpenContext={openContext} /> : <section className={`${styles.chatPane} ${styles.chatPlaceholder}`}>
             <MessagesSquare size={44} aria-hidden="true" />
             <h2>{opening ? tr("m1776") : tr("m1263")}</h2>
             {!opening && <p>{tr("m1264")}</p>}

@@ -19,7 +19,7 @@ const springPage = async (request) => {
 /** @typedef {{reason: string, version: number}} AccountChange */
 /** @typedef {AccountChange & {roleName: 'ADMIN' | 'SUPER_ADMIN'}} RoleChange */
 /** @typedef {{successFeeRate: number, cancellationFeeRate: number, cancellationFeeCap: number, effectiveFrom?: string, reason: string}} FeeVersion */
-/** @typedef {'processing' | 'paid' | 'failed' | 'unknown'} PayoutAction */
+/** @typedef {'processing' | 'paid' | 'paid-manually' | 'failed' | 'unknown'} PayoutAction */
 /** @typedef {{reason: string, externalReference?: string, sourceEvidence?: Record<string,string>}} PayoutEvidence */
 /** @typedef {{reason: string, externalReference: string, result: 'SUCCEEDED' | 'FAILED', sourceEvidence?: Record<string,string>}} TopUpResolution */
 

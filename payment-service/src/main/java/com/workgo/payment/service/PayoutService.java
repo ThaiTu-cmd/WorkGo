@@ -215,15 +215,41 @@ public class PayoutService {
 
         Map<String, Object> before = state(payout);
 
-        transition(payout, PayoutStatus.PAID);
         payout.setSourceEvidenceHash(sourceVerifier.evidenceHash(request.getSourceEvidence()));
         payout.setSourceVerifiedAt(Instant.parse(request.getSourceEvidence().get("verifiedAt")));
-        payout.setExternalReference(request.getExternalReference());
+        settlePaid(payout, request.getExternalReference());
+        return audited(payout, AdminActionType.PAYOUT_PAID, request, before);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public PayoutResponse markPaidManually(UUID payoutId, PayoutActionRequest request) {
+        assertReason(request);
+        if (isBlank(request.getExternalReference()) || request.getExternalReference().strip().length() > 255) {
+            throw new AppException(ErrorCode.PAYOUT_REFERENCE_REQUIRED);
+        }
+        String reference = request.getExternalReference().strip();
+        WalletPayout payout = lockPayout(payoutId);
+        if (payout.getStatus() == PayoutStatus.PAID && reference.equals(payout.getExternalReference())) {
+            return payoutMapper.toResponse(payout);
+        }
+        if (payout.getVerifiedBeneficiaryId() == null) {
+            throw new AppException(ErrorCode.PAYOUT_REFERENCE_REQUIRED);
+        }
+
+        Map<String, Object> before = state(payout);
+        settlePaid(payout, reference);
+        Map<String, Object> after = state(payout);
+        after.put("confirmationMethod", "MANUAL");
+        return audited(payout, AdminActionType.PAYOUT_PAID, request, before, after);
+    }
+
+    private void settlePaid(WalletPayout payout, String reference) {
+        transition(payout, PayoutStatus.PAID);
+        payout.setExternalReference(reference);
         payout.setSettleTransactionId(post("PAYOUT_PAID:", WalletPostingType.PAYOUT_PAID, payout,
                 WalletAccountRef.payoutPending(payout.getUserId()), WalletAccountRef.externalClearing()));
         payout.setFinishedAt(Instant.now());
-
-        return audited(payout, AdminActionType.PAYOUT_PAID, request, before);
     }
 
     //ngan hang tra ve / tu choi: tien ve lai vi user
@@ -308,7 +334,11 @@ public class PayoutService {
 
     private PayoutResponse audited(WalletPayout payout, AdminActionType action, PayoutActionRequest request,
                                    Map<String, Object> before) {
+        return audited(payout, action, request, before, state(payout));
+    }
 
+    private PayoutResponse audited(WalletPayout payout, AdminActionType action, PayoutActionRequest request,
+                                   Map<String, Object> before, Map<String, Object> after) {
         walletPayoutRepository.save(payout);
 
         adminAuditService.record(AdminAction.builder()
@@ -317,7 +347,7 @@ public class PayoutService {
                 .targetId(payout.getPayoutId())
                 .reason(request.getReason())
                 .beforeState(before)
-                .afterState(state(payout))
+                .afterState(after)
                 .build());
 
         return payoutMapper.toResponse(payout);

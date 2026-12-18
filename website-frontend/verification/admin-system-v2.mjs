@@ -661,3 +661,256 @@ test('AdminDashboardPage SSR renders role-aware action queues, 6 service health 
   assert.match(dualEnHtml, /\/en\/admin\/providers/);
   assert.match(dualEnHtml, /data-guide-mode="dual"/);
 });
+
+test('identityWorkspaceModel covers D09 bands, sanction filters/payloads, financial restriction, KYC aggregation, and account unlock/reauth recovery', async (t) => {
+  const model = await import('../src/components/admin/identityWorkspaceModel.ts');
+
+  assert.deepEqual([...model.USER_STATUS_FILTERS], ['ALL', 'ACTIVE', 'DISABLE']);
+  assert.deepEqual([...model.USER_ROLE_FILTERS], ['ALL', 'CLIENT', 'PROVIDER', 'ADMIN', 'SUPER_ADMIN']);
+  assert.deepEqual([...model.PROVIDER_STATUS_FILTERS], ['ALL', 'PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED']);
+  assert.deepEqual([...model.SANCTION_SCOPES], ['PROVIDER', 'ACCOUNT', 'SECURITY']);
+
+  // D09 reputation bands
+  assert.deepEqual(model.getReputationBand(95, 10), { key: 'band80', maxOrders: 5, tone: 'success', isNew: false });
+  assert.deepEqual(model.getReputationBand(85, 2), { key: 'band80New', maxOrders: 1, tone: 'success', isNew: true });
+  assert.deepEqual(model.getReputationBand(72, 10), { key: 'band60', maxOrders: 3, tone: 'info', isNew: false });
+  assert.deepEqual(model.getReputationBand(45, 5), { key: 'band40', maxOrders: 2, tone: 'warning', isNew: false });
+  assert.deepEqual(model.getReputationBand(25, 5), { key: 'band20', maxOrders: 1, tone: 'warning', isNew: false });
+  assert.deepEqual(model.getReputationBand(12, 5), { key: 'band5', maxOrders: 0, tone: 'danger', isNew: false });
+  assert.deepEqual(model.getReputationBand(2, 5), { key: 'band0', maxOrders: 0, tone: 'danger', isNew: false });
+  assert.deepEqual(model.getReputationBand(null, 0), { key: 'unknown', maxOrders: null, tone: 'default', isNew: true });
+
+  // Sanction status & filter query builder
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  assert.equal(model.getSanctionStatus({ effectiveAt: '2026-12-18T10:00:00Z', expiresAt: null, revokedAt: null }, now), 'ACTIVE');
+  assert.equal(model.getSanctionStatus({ effectiveAt: '2026-12-18T10:00:00Z', revokedAt: '2026-12-18T11:00:00Z' }, now), 'REVOKED');
+  assert.equal(model.getSanctionStatus({ effectiveAt: '2026-12-17T10:00:00Z', expiresAt: '2026-12-18T11:59:59Z' }, now), 'EXPIRED');
+  assert.equal(model.getSanctionStatus({ effectiveAt: '2026-12-19T10:00:00Z', expiresAt: null }, now), 'SCHEDULED');
+
+  assert.deepEqual(
+    model.buildSanctionsQueryParams({ status: 'ACTIVE', scope: 'ALL', providerId: '', page: 1, size: 15 }),
+    { activeOnly: true, page: 1, size: 15 },
+  );
+  assert.deepEqual(
+    model.buildSanctionsQueryParams({ status: 'ALL', scope: 'SECURITY', providerId: uuid(9), page: 0, size: 20 }),
+    { scope: 'SECURITY', providerId: uuid(9), page: 0, size: 20 },
+  );
+
+  // Sanction payload validation (indefinite vs timed)
+  assert.deepEqual(
+    model.buildSanctionPayload({
+      scope: 'PROVIDER',
+      reason: ' Repeated no-show ',
+      reference: ' CASE-42 ',
+      expiryMode: 'INDEFINITE',
+      expiresAt: '',
+      nowIso: '2026-12-18T12:00:00.000Z',
+    }),
+    {
+      scope: 'PROVIDER',
+      reason: 'Repeated no-show',
+      reference: 'CASE-42',
+      effectiveAt: '2026-12-18T12:00:00.000Z',
+      expiresAt: null,
+    },
+  );
+  assert.equal(
+    model.buildSanctionPayload({
+      scope: 'ACCOUNT',
+      reason: 'Fraud check',
+      reference: 'CASE-43',
+      expiryMode: 'TIMED',
+      expiresAt: '2026-12-25T12:00:00.000Z',
+      nowIso: '2026-12-18T12:00:00.000Z',
+    })?.expiresAt,
+    '2026-12-25T12:00:00.000Z',
+  );
+  assert.equal(
+    model.buildSanctionPayload({
+      scope: 'ACCOUNT',
+      reason: 'Expired date',
+      reference: 'CASE-44',
+      expiryMode: 'TIMED',
+      expiresAt: '2026-12-17T12:00:00.000Z',
+      nowIso: '2026-12-18T12:00:00.000Z',
+    }),
+    null,
+  );
+  assert.equal(
+    model.buildSanctionPayload({ scope: 'INVALID', reason: 'x', reference: 'y', expiryMode: 'INDEFINITE' }),
+    null,
+  );
+
+  // Financial restriction handles both ProviderProfileResponse and AdminActorSummaryResponse field names
+  assert.equal(model.isProviderFinanciallyRestricted({ financiallyRestricted: true }, null), true);
+  assert.equal(model.isProviderFinanciallyRestricted({ isFinanciallyRestricted: true }, null), true);
+  assert.equal(model.isProviderFinanciallyRestricted({ financiallyRestricted: false }, { isFinanciallyRestricted: true }), false);
+  assert.equal(model.isProviderFinanciallyRestricted(null, { isFinanciallyRestricted: true }), true);
+  assert.equal(model.isProviderFinanciallyRestricted({}, {}), false);
+
+  // KYC verification aggregation across all 4 statuses with dedup and sorting
+  const targetPid = uuid(77);
+  const kycCalls = [];
+  const kycRes = await model.fetchVerificationsForProvider(
+    targetPid,
+    async ({ status, page }) => {
+      kycCalls.push(`${status}:${page}`);
+      if (status === 'PENDING') {
+        return {
+          result: {
+            totalPages: 1,
+            data: [
+              { providerVerificationId: 'v-1', providerProfileId: targetPid, verificationStatus: 'PENDING', submittedAt: '2026-12-18T10:00:00Z' },
+              { providerVerificationId: 'v-other', providerProfileId: uuid(88), verificationStatus: 'PENDING', submittedAt: '2026-12-18T11:00:00Z' },
+            ],
+          },
+        };
+      }
+      if (status === 'VERIFIED') {
+        return {
+          result: {
+            totalPages: 1,
+            data: [
+              { providerVerificationId: 'v-2', providerProfileId: targetPid, verificationStatus: 'VERIFIED', submittedAt: '2026-12-10T10:00:00Z' },
+              { providerVerificationId: 'v-1', providerProfileId: targetPid, verificationStatus: 'PENDING', submittedAt: '2026-12-18T10:00:00Z' },
+            ],
+          },
+        };
+      }
+      return { result: { totalPages: 1, data: [] } };
+    },
+  );
+  assert.deepEqual(kycCalls.sort(), ['PENDING:0', 'REJECTED:0', 'SUSPENDED:0', 'VERIFIED:0']);
+  assert.deepEqual(kycRes.items.map(v => v.providerVerificationId), ['v-1', 'v-2']);
+  assert.equal(kycRes.partialError, false);
+
+  // Account action execution + 1034 re-auth recovery preserves draft and reason
+  const sent = [];
+  let reauthAttempts = 0;
+  t.mock.method(axiosClient, 'post', async (path, body) => {
+    sent.push(['POST', path, body]);
+    if (path.endsWith('/unlock') && reauthAttempts === 0) {
+      reauthAttempts += 1;
+      throw new ApiError(403, { code: 1034, message: 'Reauth required' });
+    }
+    return { code: 1000, result: {} };
+  });
+  t.mock.method(axiosClient, 'delete', async (path, options) => {
+    sent.push(['DELETE', path, options?.data]);
+    return { code: 1000, result: {} };
+  });
+  t.mock.method(axiosClient, 'put', async (path, body) => {
+    sent.push(['PUT', path, body]);
+    return { code: 1000, result: {} };
+  });
+
+  const disabledUser = {
+    userId: uuid(10),
+    userName: 'locked_user',
+    firstName: 'An',
+    lastName: 'Nguyen',
+    email: 'an@example.com',
+    phone: '0912345678',
+    status: 'DISABLE',
+    version: 4,
+  };
+  const unlockPayload = { reason: '  Identity confirmed via support  ', draft: { firstName: 'An', lastName: 'Nguyen', email: 'an@example.com', phone: '0912345678' } };
+
+  // First unlock fails with 1034 and signals reauthRequired without losing reason/draft
+  await assert.rejects(
+    () => model.executeAccountAction({ user: disabledUser, action: 'unlock' }, unlockPayload, adminApi),
+    (err) => isReauthRequiredError(err),
+  );
+  // After re-auth, retrying with preserved state succeeds and hits POST /identity/users/{id}/unlock
+  await model.executeAccountAction({ user: disabledUser, action: 'unlock' }, unlockPayload, adminApi);
+  await model.executeAccountAction(
+    { user: { ...disabledUser, status: 'ACTIVE', version: 5 }, action: 'lock' },
+    { reason: 'Policy violation', draft: unlockPayload.draft },
+    adminApi,
+  );
+  await adminApi.revokeSanction(uuid(20), uuid(30), { reason: 'Appeal approved', expectedVersion: 2 });
+
+  assert.deepEqual(sent, [
+    ['POST', `/identity/users/${uuid(10)}/unlock`, { reason: 'Identity confirmed via support', version: 4 }],
+    ['POST', `/identity/users/${uuid(10)}/unlock`, { reason: 'Identity confirmed via support', version: 4 }],
+    ['DELETE', `/identity/users/${uuid(10)}`, { reason: 'Policy violation', version: 5 }],
+    ['POST', `/identity/providers/${uuid(20)}/sanctions/${uuid(30)}/revoke`, { reason: 'Appeal approved', expectedVersion: 2 }],
+  ]);
+});
+
+test('Task 9 pages & workspaces uphold Next.js exports, zero uiCopy hashes, no security-support leak, and zero hardcoded Vietnamese copy', () => {
+  const files = [
+    '../src/app/[locale]/admin/users/page.tsx',
+    '../src/app/[locale]/admin/providers/page.tsx',
+    '../src/app/[locale]/admin/verifications/page.tsx',
+    '../src/components/admin/AdminProvidersWorkspace.tsx',
+    '../src/components/admin/ProviderPicker.tsx',
+    '../src/components/admin/AdminSanctions.tsx',
+    '../src/components/admin/AdminScoreReviews.tsx',
+    '../src/components/admin/identityWorkspaceModel.ts',
+  ];
+  const VIETNAMESE_COPY_RE = /[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
+
+  const sources = Object.fromEntries(files.map(f => [f, readFileSync(new URL(f, import.meta.url), 'utf8')]));
+
+  for (const [file, src] of Object.entries(sources)) {
+    assert.doesNotMatch(src, /uiCopy\s*\(/, `${file} must not use uiCopy hash keys`);
+    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const ast = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
+    const bad = [];
+    const visit = (node) => {
+      let value;
+      if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+        value = node.text;
+      }
+      if (value && VIETNAMESE_COPY_RE.test(value)) {
+        bad.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ast);
+    assert.deepEqual(bad, [], `Hardcoded Vietnamese text found in ${file}`);
+  }
+
+  // Next.js App Router pages only export default
+  for (const page of [
+    '../src/app/[locale]/admin/users/page.tsx',
+    '../src/app/[locale]/admin/providers/page.tsx',
+    '../src/app/[locale]/admin/verifications/page.tsx',
+  ]) {
+    const src = sources[page];
+    const exports = src.match(/export\s+(?!default\b)(?:async\s+)?(?:function|const|let|var|class)\s+\w+/g) ?? [];
+    assert.deepEqual(exports, [], `${page} must only export default`);
+    assert.match(src, /Suspense/, `${page} must wrap client query reader in Suspense`);
+  }
+
+  // Users page integrates ReauthDialog, unlockUser, status/role filters, and User 360 drawer
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /ReauthDialog/);
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /isReauthRequiredError/);
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /unlockUser|executeAccountAction/);
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /listOrders/);
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /Drawer/);
+  assert.match(sources['../src/app/[locale]/admin/users/page.tsx'], /useSearchParams/);
+
+  // Providers workspace handles both tabs, D09, financiallyRestricted, and objectURL revocation
+  assert.match(sources['../src/app/[locale]/admin/providers/page.tsx'], /AdminProvidersWorkspace/);
+  assert.match(sources['../src/app/[locale]/admin/verifications/page.tsx'], /AdminProvidersWorkspace/);
+  assert.match(sources['../src/components/admin/AdminProvidersWorkspace.tsx'], /getReputation/);
+  assert.match(sources['../src/components/admin/AdminProvidersWorkspace.tsx'], /getSanctions/);
+  assert.match(sources['../src/components/admin/AdminProvidersWorkspace.tsx'], /isProviderFinanciallyRestricted/);
+  assert.match(sources['../src/components/admin/AdminProvidersWorkspace.tsx'], /URL\.revokeObjectURL/);
+  assert.match(sources['../src/components/admin/AdminProvidersWorkspace.tsx'], /Drawer/);
+
+  // Sanctions hub removes security-support, embeds AdminScoreReviews, uses ProviderPicker & ActorBadge & revokeSanction
+  assert.doesNotMatch(sources['../src/components/admin/AdminSanctions.tsx'], /securitySupport|security-support/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /listSanctions/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /revokeSanction/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /ProviderPicker/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /ActorBadge/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /AdminScoreReviews/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /approveRecovery/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /completeRecovery/);
+  assert.match(sources['../src/components/admin/AdminSanctions.tsx'], /initializeProviderReputation/);
+  assert.match(sources['../src/components/admin/AdminScoreReviews.tsx'], /ScoreReviewHistory/);
+  assert.match(sources['../src/components/admin/AdminScoreReviews.tsx'], /retry/);
+});

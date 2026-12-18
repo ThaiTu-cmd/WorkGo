@@ -162,6 +162,7 @@ export const adminApi = {
     return axiosClient.get('/identity' + url, { responseType: 'blob' });
   },
 
+  /** @param {{ page?: number, size?: number, query?: string, status?: string, role?: string }} [params] */
   listUsers: ({ page = 0, size = 10, query = '', status, role } = {}) =>
     axiosClient.get('/identity/users', {
       params: {

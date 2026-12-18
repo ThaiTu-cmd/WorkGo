@@ -52,6 +52,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "SELECT EXISTS(SELECT 1 FROM users WHERE user_name = :userName)", nativeQuery = true)
     boolean existsAnyStatusByUserName(@Param("userName") String userName);
 
+    // Native counts bypass @SQLRestriction("status = 'ACTIVE'") so stats include DISABLE users.
+    @Query(value = "SELECT COUNT(*) FROM users", nativeQuery = true)
+    long countAllAnyStatus();
+
+    @Query(value = "SELECT COUNT(*) FROM users WHERE status = :status", nativeQuery = true)
+    long countByStatusNative(@Param("status") String status);
+
     Page<User> findAll(Pageable pageable);
 
     @Query("select u from User u where lower(u.userName) like concat('%', :query, '%') " +

@@ -29,4 +29,13 @@ public interface RevisionRequestRepository extends JpaRepository<RevisionRequest
         order by r.createdAt asc
         """)
     Page<RevisionRequest> findSupportQueue(@org.springframework.data.repository.query.Param("now") java.time.Instant now, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+        select count(r) from RevisionRequest r
+        where r.deliveryPackage.execution.order.orderStatus = com.workgo.order.enumeration.OrderStatus.IN_PROGRESS
+          and r.status in (com.workgo.order.enumeration.RevisionStatus.OPEN, com.workgo.order.enumeration.RevisionStatus.RESPONDED)
+          and ((r.respondedAt is null and r.responseDueAt <= :now)
+            or (r.agreedRepairDeadline is null and r.deadlineAgreementDueAt <= :now))
+        """)
+    long countSupportQueue(@org.springframework.data.repository.query.Param("now") java.time.Instant now);
 }

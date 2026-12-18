@@ -1,6 +1,7 @@
 package com.workgo.catalog.repository;
 
 import com.workgo.catalog.entity.Service;
+import com.workgo.catalog.enumeration.ServiceStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,5 +32,9 @@ public interface ServiceRepository extends JpaRepository<Service, UUID>, JpaSpec
     boolean existsBySlug(String slug);
 
     Page<Service> findAllByProviderId(UUID providerId, Pageable pageable);
+
+    long countByStatusAndModerationHiddenFalse(ServiceStatus status);
+
+    long countByModerationHiddenTrue();
 
 }

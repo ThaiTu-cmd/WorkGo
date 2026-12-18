@@ -18,4 +18,6 @@ public interface ReportRepository extends JpaRepository<Report, UUID>, JpaSpecif
             """)
     Page<Report> findMyReports(@Param("reporterId") UUID reporterId, @Param("status") ReportStatus status,
             @Param("targetType") ReportTargetType targetType, Pageable pageable);
+
+    long countByStatus(ReportStatus status);
 }

@@ -4,8 +4,14 @@ import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.dto.ApiResponse;
 import com.workgo.identity.dto.response.AdminActorSummaryResponse;
 import com.workgo.identity.entity.User;
+import com.workgo.identity.enumeration.UserStatus;
+import com.workgo.identity.enumeration.VerificationStatus;
 import com.workgo.identity.repository.ProviderProfileRepository;
 import com.workgo.identity.repository.ProviderProfileRepository.ActorProviderProjection;
+import com.workgo.identity.repository.ProviderReputationSnapshotRepository;
+import com.workgo.identity.repository.ProviderVerificationRepository;
+import com.workgo.identity.repository.SanctionAppealRepository;
+import com.workgo.identity.repository.SecuritySupportRequestRepository;
 import com.workgo.identity.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,6 +45,32 @@ public class AdminDirectoryAndOpsController {
 
     UserRepository userRepository;
     ProviderProfileRepository providerProfileRepository;
+    ProviderVerificationRepository providerVerificationRepository;
+    SanctionAppealRepository sanctionAppealRepository;
+    ProviderReputationSnapshotRepository providerReputationSnapshotRepository;
+    SecuritySupportRequestRepository securitySupportRequestRepository;
+
+    @GetMapping("/stats")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> stats() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("totalUsers", userRepository.countAllAnyStatus());
+        result.put("activeUsers", userRepository.countByStatusNative(UserStatus.ACTIVE.name()));
+        result.put("disabledUsers", userRepository.countByStatusNative(UserStatus.DISABLE.name()));
+        result.put("pendingProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.PENDING));
+        result.put("verifiedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.VERIFIED));
+        result.put("suspendedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.SUSPENDED));
+        result.put("pendingVerifications", providerVerificationRepository.countByVerificationStatusAndIsDeleted(VerificationStatus.PENDING, 0));
+        result.put("pendingSanctionAppeals", sanctionAppealRepository.countByStatus("PENDING"));
+        result.put("pendingScoreReviews", providerReputationSnapshotRepository.countPendingScoreReviews());
+        result.put("openSecuritySupport", securitySupportRequestRepository.countByStatus("OPEN"));
+        return ApiResponse.<Map<String, Object>>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(result)
+                .build();
+    }
 
     public record ActorLookupRequest(@NotNull @Size(max = 50) List<UUID> ids) {
     }

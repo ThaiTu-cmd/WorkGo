@@ -35,6 +35,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Page<Order> findByOrderStatus(OrderStatus status, Pageable pageable);
     Page<Order> findByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus status, Pageable pageable);
 
+    long countByOrderStatus(OrderStatus status);
+
+    long countByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus status);
+
     Page<Order> findAllByClientId(UUID clientId, Pageable pageable);
 
     Page<Order> findAllByProviderId(UUID providerId, Pageable pageable);

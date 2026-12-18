@@ -11,7 +11,10 @@ import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController @RequestMapping("/admin") @RequiredArgsConstructor
@@ -23,6 +26,24 @@ public class TrustAdminController {
     private final ReportRepository reports;
     private final DisputeRepository disputes;
     private final TrustAdminAuditRepository audits;
+    private final RewardReviewRepository rewardReviews;
+    private final OnsiteIncidentRepository onsiteIncidents;
+
+    @GetMapping("/stats")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> stats() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("openDisputes", disputes.countByStatus(DisputeStatus.OPEN));
+        result.put("underReviewDisputes", disputes.countByStatus(DisputeStatus.UNDER_REVIEW));
+        result.put("needsReconciliationDecisions", decisions.countByExecutionStatus("NEEDS_RECONCILIATION"));
+        result.put("pendingReports", reports.countByStatus(ReportStatus.PENDING));
+        result.put("reviewingReports", reports.countByStatus(ReportStatus.REVIEWING));
+        result.put("hiddenReviews", reviews.countByModerationStatus(ModerationStatus.HIDDEN));
+        result.put("pendingRewardReviews", rewardReviews.countByStatus("PENDING"));
+        result.put("openOnsiteIncidents", onsiteIncidents.countByConclusionStatus("AWAITING_ADMIN_CONCLUSION"));
+        return ApiResponse.<Map<String, Object>>builder().code(1000).result(result).build();
+    }
     public record Change<T>(@NotNull T status,@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
     public record CaseAction(@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
     public record EvidenceExtensionReq(@NotBlank String party, @NotNull java.time.Instant requestedUntil,

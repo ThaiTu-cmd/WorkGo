@@ -17,4 +17,6 @@ public interface DisputeRepository extends JpaRepository<Dispute, UUID>, JpaSpec
             """)
     Page<Dispute> findMyDisputes(@Param("clientId") UUID clientId, @Param("providerId") UUID providerId,
             @Param("status") DisputeStatus status, Pageable pageable);
+
+    long countByStatus(DisputeStatus status);
 }

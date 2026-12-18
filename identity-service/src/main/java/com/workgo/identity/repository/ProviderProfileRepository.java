@@ -35,6 +35,8 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     boolean existsByUser_UserId(UUID userId);
 
+    long countByVerificationStatus(VerificationStatus status);
+
     interface ActorProviderProjection {
         String getUserId();
         String getProviderProfileId();

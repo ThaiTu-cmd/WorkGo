@@ -18,6 +18,8 @@ public interface FinancialRestrictionRepository extends JpaRepository<FinancialR
             + "or r.catalogSyncedVersion < r.version or r.jobSyncedVersion < r.version order by r.updatedAt asc")
     List<FinancialRestriction> findAllPendingSync();
 
+    long countByRestrictedTrue();
+
     //chi danh dau dung version da gui: trong luc gui ma doi tiep thi van con cho gui
     @Transactional
     @Modifying

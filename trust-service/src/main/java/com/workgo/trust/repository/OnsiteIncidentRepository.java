@@ -10,4 +10,5 @@ import java.util.UUID;
 @Repository
 public interface OnsiteIncidentRepository extends JpaRepository<OnsiteIncident, UUID> {
     Optional<OnsiteIncident> findByOrderId(UUID orderId);
+    long countByConclusionStatus(String conclusionStatus);
 }

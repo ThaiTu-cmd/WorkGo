@@ -25,6 +25,13 @@ public interface WalletPayoutRepository extends JpaRepository<WalletPayout, UUID
 
     List<WalletPayout> findAllByStatusOrderByCreatedAtAsc(PayoutStatus status);
 
+    long countByStatus(PayoutStatus status);
+
+    long countByStatusIn(Collection<PayoutStatus> statuses);
+
+    @Query("select coalesce(sum(p.amount), 0) from WalletPayout p where p.status = :status")
+    long sumAmountByStatus(PayoutStatus status);
+
     List<WalletPayout> findAllByStatusAndProcessingAtBefore(PayoutStatus status, Instant before);
 
     @Query("select coalesce(sum(p.amount), 0) from WalletPayout p where p.userId = :userId "

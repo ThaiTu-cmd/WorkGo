@@ -8,8 +8,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +33,14 @@ public interface EscrowAccountRepository extends JpaRepository<EscrowAccount, UU
             EscrowFundingSource fundingSource, OrderSyncStatus orderSyncStatus, int maxRetry);
 
     List<EscrowAccount> findAllByFundingSourceAndOrderSyncStatusAndStatusOrderByCreatedAtAsc(
+            EscrowFundingSource fundingSource, OrderSyncStatus orderSyncStatus, EscrowStatus status);
+
+    long countByStatus(EscrowStatus status);
+
+    @Query("select coalesce(sum(e.heldAmount), 0) from EscrowAccount e where e.status = :status")
+    BigDecimal sumHeldAmountByStatus(@Param("status") EscrowStatus status);
+
+    long countByFundingSourceAndOrderSyncStatusAndStatus(
             EscrowFundingSource fundingSource, OrderSyncStatus orderSyncStatus, EscrowStatus status);
 
 }

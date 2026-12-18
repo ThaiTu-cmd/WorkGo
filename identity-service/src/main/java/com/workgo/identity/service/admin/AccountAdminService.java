@@ -138,6 +138,19 @@ public class AccountAdminService {
             throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         }
 
+        if (user.getUserName() != null
+                && userRepository.existsByUserNameIgnoreCaseAndUserIdNot(user.getUserName(), user.getUserId())) {
+            throw new AppException(ErrorCode.USERNAME_EXISTED);
+        }
+        if (user.getEmail() != null
+                && userRepository.existsByEmailIgnoreCaseAndUserIdNot(user.getEmail(), user.getUserId())) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+        if (user.getPhone() != null
+                && userRepository.existsByPhoneAndUserIdNot(user.getPhone(), user.getUserId())) {
+            throw new AppException(ErrorCode.PHONE_EXISTED);
+        }
+
         UserStatus beforeStatus = user.getStatus();
 
         user.setStatus(UserStatus.ACTIVE);

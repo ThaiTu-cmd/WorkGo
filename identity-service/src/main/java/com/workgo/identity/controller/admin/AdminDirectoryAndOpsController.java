@@ -3,9 +3,9 @@ package com.workgo.identity.controller.admin;
 import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.dto.ApiResponse;
 import com.workgo.identity.dto.response.AdminActorSummaryResponse;
-import com.workgo.identity.entity.ProviderProfile;
 import com.workgo.identity.entity.User;
 import com.workgo.identity.repository.ProviderProfileRepository;
+import com.workgo.identity.repository.ProviderProfileRepository.ActorProviderProjection;
 import com.workgo.identity.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -76,11 +76,11 @@ public class AdminDirectoryAndOpsController {
             }
         }
 
-        Map<UUID, ProviderProfile> providersByUserId = new LinkedHashMap<>();
+        Map<UUID, ActorProviderProjection> providersByUserId = new LinkedHashMap<>();
         if (!usersById.isEmpty()) {
-            for (ProviderProfile profile : providerProfileRepository.findByUser_UserIdIn(usersById.keySet())) {
-                if (profile.getUser() != null) {
-                    providersByUserId.put(profile.getUser().getUserId(), profile);
+            for (ActorProviderProjection profile : providerProfileRepository.findActorProviderSummariesByUserIds(usersById.keySet())) {
+                if (profile.getUserId() != null) {
+                    providersByUserId.put(UUID.fromString(profile.getUserId()), profile);
                 }
             }
         }
@@ -92,7 +92,7 @@ public class AdminDirectoryAndOpsController {
         return success(summaries);
     }
 
-    private AdminActorSummaryResponse toSummary(User user, ProviderProfile provider) {
+    private AdminActorSummaryResponse toSummary(User user, ActorProviderProjection provider) {
         String fullName = Stream.of(user.getFirstName(), user.getLastName())
                 .filter(Objects::nonNull)
                 .map(String::trim)
@@ -115,15 +115,15 @@ public class AdminDirectoryAndOpsController {
 
         return new AdminActorSummaryResponse(
                 user.getUserId(),
-                provider == null ? null : provider.getProviderProfileId(),
+                provider == null || provider.getProviderProfileId() == null ? null : UUID.fromString(provider.getProviderProfileId()),
                 displayName,
                 user.getUserName(),
                 user.getStatus() == null ? null : user.getStatus().name(),
                 roles,
                 provider == null ? null : provider.getBusinessName(),
-                provider == null || provider.getProviderType() == null ? null : provider.getProviderType().name(),
-                provider == null || provider.getVerificationStatus() == null ? null : provider.getVerificationStatus().name(),
-                provider == null ? null : provider.isFinanciallyRestricted()
+                provider == null ? null : provider.getProviderType(),
+                provider == null ? null : provider.getVerificationStatus(),
+                provider == null ? null : provider.getFinanciallyRestricted()
         );
     }
 

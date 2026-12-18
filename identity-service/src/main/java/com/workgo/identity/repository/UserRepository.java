@@ -37,11 +37,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByUserNameIgnoreCase(String userName);
 
+    boolean existsByUserNameIgnoreCaseAndUserIdNot(String userName, UUID userId);
+
     boolean existsByEmail(@Param("email") String email);
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByEmailIgnoreCaseAndUserIdNot(String email, UUID userId);
+
     boolean existsByPhone(String phone);
+
+    boolean existsByPhoneAndUserIdNot(String phone, UUID userId);
 
     @Query(value = "SELECT EXISTS(SELECT 1 FROM users WHERE user_name = :userName)", nativeQuery = true)
     boolean existsAnyStatusByUserName(@Param("userName") String userName);

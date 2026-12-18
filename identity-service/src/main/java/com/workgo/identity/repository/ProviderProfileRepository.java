@@ -35,10 +35,30 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     boolean existsByUser_UserId(UUID userId);
 
+    interface ActorProviderProjection {
+        String getUserId();
+        String getProviderProfileId();
+        String getBusinessName();
+        String getProviderType();
+        String getVerificationStatus();
+        Boolean getFinanciallyRestricted();
+    }
+
     @org.springframework.data.jpa.repository.Query(value = "SELECT CAST(user_id AS VARCHAR(36)) FROM provider_profiles WHERE is_deleted = 0 AND provider_profile_id IN (:ids) AND user_id IS NOT NULL", nativeQuery = true)
     List<String> findUserIdsByProviderProfileIds(@org.springframework.data.repository.query.Param("ids") Collection<UUID> ids);
 
-    List<ProviderProfile> findByUser_UserIdIn(Collection<UUID> userIds);
+    // Native projection bypasses User @SQLRestriction("status = 'ACTIVE'") so disabled owners retain provider fields.
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT CAST(user_id AS VARCHAR(36)) AS userId,
+                   CAST(provider_profile_id AS VARCHAR(36)) AS providerProfileId,
+                   business_name AS businessName,
+                   provider_type AS providerType,
+                   verification_status AS verificationStatus,
+                   is_financially_restricted AS financiallyRestricted
+            FROM provider_profiles
+            WHERE is_deleted = 0 AND user_id IN (:userIds)
+            """, nativeQuery = true)
+    List<ActorProviderProjection> findActorProviderSummariesByUserIds(@org.springframework.data.repository.query.Param("userIds") Collection<UUID> userIds);
 
     Page<ProviderProfile> findAllByVerificationStatus(VerificationStatus status, Pageable pageable);
 

@@ -486,64 +486,69 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
-    const searchParams = new URLSearchParams(window.location.search);
-    const hasPageParam = searchParams.has("page");
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
 
-    if (hasPageParam && KNOWN_PAGE_KEYS.has(targetPage)) {
-      const redirect = navigationRedirect(targetPage);
-      if (redirect) {
-        showNavigationRestriction(targetPage, redirect);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCurrentPage(redirect);
-        window.history.replaceState(null, "", buildTargetUrl(redirect));
+      const search = window.location.search;
+      const { page: targetPage, params: parsedParams } = parseUrlParams(search);
+      const searchParams = new URLSearchParams(search);
+
+      if (searchParams.has("page") && KNOWN_PAGE_KEYS.has(targetPage)) {
+        const redirect = navigationRedirect(targetPage);
+        if (redirect) {
+          showNavigationRestriction(targetPage, redirect);
+          setCurrentPage(redirect);
+          window.history.replaceState(null, "", buildTargetUrl(redirect));
+          return;
+        }
+        if (targetPage === "detail" && !parsedParams.serviceId) {
+          showToast(uiCopy('cf6df5998f9'));
+          setCurrentPage("catalog");
+          return;
+        }
+
+        setCurrentPage(targetPage);
+        if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
+        if (targetPage === "service-form" && parsedParams.serviceId) {
+          setServiceFormMode("edit");
+          setEditServiceId(parsedParams.serviceId);
+        }
+        if (targetPage === "catalog") {
+          setCatalogFilters({
+            category: parsedParams.category || "ALL",
+            executionType: parsedParams.executionType || "ALL",
+            query: parsedParams.query || "",
+          });
+        }
+        if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
+        if (targetPage === "job-list") setJobListQuery(parsedParams.query || "");
+        if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
+        setSelectedProviderId(parsedParams.providerId || "");
+        setSelectedClientUserId(parsedParams.userId || "");
+        setSelectedOrderId(previous => selectOrderId(targetPage, parsedParams, previous));
+        if (targetPage === "order-payment") {
+          setSelectedOrderId(parsedParams.orderId || "");
+          setSelectedPaymentId(parsedParams.paymentId || "");
+          setPaymentResult(searchParams.get("result") || "");
+        }
+        if (parsedParams.tab) {
+          const t = parsedParams.tab;
+          if (t === "wallet" || t === "deposit" || t === "payout") setFinanceTab(t as FinanceTab);
+        }
         return;
       }
-      if (targetPage === "detail" && !parsedParams.serviceId) {
-        showToast(uiCopy('cf6df5998f9'));
+
+      // R7: signed-in users without specific page param default to catalog
+      if (getAccessToken()) {
+        if (window.sessionStorage.getItem(HOME_INTENT_KEY)) {
+          window.sessionStorage.removeItem(HOME_INTENT_KEY);
+          return;
+        }
         setCurrentPage("catalog");
-        return;
       }
-
-      setCurrentPage(targetPage);
-      if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
-      if (targetPage === "service-form" && parsedParams.serviceId) {
-        setServiceFormMode("edit");
-        setEditServiceId(parsedParams.serviceId);
-      }
-      if (targetPage === "catalog") {
-        setCatalogFilters({
-          category: parsedParams.category || "ALL",
-          executionType: parsedParams.executionType || "ALL",
-          query: parsedParams.query || "",
-        });
-      }
-      if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
-      if (targetPage === "job-list") setJobListQuery(parsedParams.query || "");
-      if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
-      setSelectedProviderId(parsedParams.providerId || "");
-      setSelectedClientUserId(parsedParams.userId || "");
-      setSelectedOrderId(previous => selectOrderId(targetPage, parsedParams, previous));
-      if (targetPage === "order-payment") {
-        setSelectedOrderId(parsedParams.orderId || "");
-        setSelectedPaymentId(parsedParams.paymentId || "");
-        setPaymentResult(searchParams.get("result") || "");
-      }
-      if (parsedParams.tab) {
-        const t = parsedParams.tab;
-        if (t === "wallet" || t === "deposit" || t === "payout") setFinanceTab(t as FinanceTab);
-      }
-      return;
-    }
-
-    // R7: signed-in users without specific page param default to catalog
-    if (getAccessToken()) {
-      if (window.sessionStorage.getItem(HOME_INTENT_KEY)) {
-        window.sessionStorage.removeItem(HOME_INTENT_KEY);
-        return;
-      }
-      setCurrentPage("catalog");
-    }
+    });
+    return () => { active = false; };
   }, [showNavigationRestriction, showToast, uiCopy]);
 
   // 2. Popstate effect: Listen to browser Back / Forward buttons

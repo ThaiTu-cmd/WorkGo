@@ -2325,7 +2325,8 @@ create table if not exists admin_action_logs (
 );
 create index if not exists idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
 create index if not exists idx_admin_action_logs_actor on admin_action_logs (actor_id, created_at);
-alter table revision_requests add column if not exists version bigint;
+alter table revision_requests add column if not exists version bigint default 0;
+alter table revision_requests alter column version set default 0;
 update revision_requests set version = 0 where version is null;
 alter table revision_requests add column if not exists support_resolved_at timestamp(6) with time zone;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS provider_accepted_at timestamptz;

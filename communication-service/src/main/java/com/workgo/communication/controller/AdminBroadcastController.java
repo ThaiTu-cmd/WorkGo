@@ -88,9 +88,7 @@ public class AdminBroadcastController {
         }
 
         Set<UUID> uniqueRecipients = new LinkedHashSet<>(request.recipientIds());
-        String keyBasis = (idempotencyKey != null && !idempotencyKey.isBlank())
-                ? actorId + "|KEY|" + idempotencyKey.strip()
-                : actorId + "|CONTENT|" + title + "|" + body + "|" + reason;
+        String keyBasis = buildKeyBasis(actorId, idempotencyKey, title, body, reason, Instant.now());
         String broadcastDigest = sha256Hex(keyBasis);
         UUID broadcastId = UUID.nameUUIDFromBytes(broadcastDigest.getBytes(StandardCharsets.UTF_8));
 
@@ -156,6 +154,15 @@ public class AdminBroadcastController {
                 .code(1000)
                 .result(new BroadcastResult(broadcastId, uniqueRecipients.size(), createdCount, replayedCount, notificationIds))
                 .build();
+    }
+
+    static String buildKeyBasis(UUID actorId, String idempotencyKey, String title, String body, String reason, Instant now) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            return actorId + "|KEY|" + idempotencyKey.strip();
+        }
+        // Scope content-only deduplication to a 5-minute retry window so repeating an announcement later still delivers.
+        long bucket = now.getEpochSecond() / 300;
+        return actorId + "|CONTENT|" + bucket + "|" + title + "|" + body + "|" + reason;
     }
 
     private static String sha256Hex(String input) {

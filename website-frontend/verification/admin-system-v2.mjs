@@ -1188,9 +1188,10 @@ test('catalogModerationModel builds hierarchical category tree, filters with aut
     { name: 'Web Dev', slug: 'web-dev', description: 'Sites', parent: uuid(100), isActive: false, sortOrder: 3 },
   );
 
-  // CATEGORY_IN_USE detection covers code 1060 and error message fallback.
-  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1060, message: 'Conflict' })), true);
-  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: '1060', message: 'Conflict' })), true);
+  // CATEGORY_IN_USE detection covers code 1063 and error message fallback (and avoids colliding with 1060 SERVICE_PRICE_ALREADY_SET).
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1063, message: 'Conflict' })), true);
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: '1063', message: 'Conflict' })), true);
+  assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1060, message: 'A service can have only one price' })), false);
   assert.equal(model.isCategoryInUseError(new Error('CATEGORY_IN_USE: referenced')), true);
   assert.equal(model.isCategoryInUseError(new ApiError(409, { code: 1008, message: 'Exists' })), false);
 

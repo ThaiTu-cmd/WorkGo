@@ -20,6 +20,7 @@ CREATE INDEX IF NOT EXISTS idx_admin_action_logs_target
 CREATE INDEX IF NOT EXISTS idx_admin_action_logs_actor
     ON admin_action_logs (actor_id, created_at);
 
-ALTER TABLE revision_requests ADD COLUMN IF NOT EXISTS version bigint;
+ALTER TABLE revision_requests ADD COLUMN IF NOT EXISTS version bigint DEFAULT 0;
+ALTER TABLE revision_requests ALTER COLUMN version SET DEFAULT 0;
 UPDATE revision_requests SET version = 0 WHERE version IS NULL;
 ALTER TABLE revision_requests ADD COLUMN IF NOT EXISTS support_resolved_at timestamp(6) with time zone;

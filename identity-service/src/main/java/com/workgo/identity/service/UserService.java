@@ -131,7 +131,10 @@ public class UserService {
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
         String statusValue = status == null ? "" : status.name();
         String roleValue = role == null ? "" : role.name();
         var pageData = userRepository.filterForAdmin(term, statusValue, roleValue, pageable);

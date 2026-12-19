@@ -270,8 +270,8 @@ export const adminApi = {
     ),
 
   // catalog-service categories. body: { name, slug, description, parent (categoryId | null) }
-  listCategories: ({ page = 0, size = 20 } = {}) =>
-    axiosClient.get('/catalog/categories', { params: { page, size } }),
+  listCategories: ({ page = 0, size = 20, includeInactive = true } = {}) =>
+    axiosClient.get('/catalog/admin/categories', { params: { page, size, includeInactive } }),
   createCategory: (body) => axiosClient.post('/catalog/categories', body),
   updateCategory: (categoryId, body) => axiosClient.put(`/catalog/categories/${categoryId}`, body),
   deleteCategory: (categoryId) => axiosClient.delete(`/catalog/categories/${categoryId}`),

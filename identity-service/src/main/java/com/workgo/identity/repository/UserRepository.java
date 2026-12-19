@@ -70,19 +70,19 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             value = "SELECT u.* FROM users u " +
                     "WHERE (:status = '' OR u.status = :status) " +
                     "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
-                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%'))",
+                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%') ESCAPE '!')",
             countQuery = "SELECT COUNT(*) FROM users u " +
                     "WHERE (:status = '' OR u.status = :status) " +
                     "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
-                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%'))",
+                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
+                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%') ESCAPE '!')",
             nativeQuery = true
     )
     Page<User> filterForAdmin(@Param("query") String query,

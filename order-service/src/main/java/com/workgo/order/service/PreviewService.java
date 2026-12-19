@@ -138,7 +138,10 @@ public class PreviewService {
                 ? (token.hasRole("ROLE_ADMIN") || token.hasRole("ROLE_SUPER_ADMIN"))
                 : token.hasRole("ROLE_ADMIN");
         if(!allowed)throw new AppException(ErrorCode.FORBIDDEN);
-        var o=locked(orderId,true);var p=session(orderId,id);
+        var o = (c == null)
+                ? orders.findById(orderId).orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND))
+                : locked(orderId, true);
+        var p = session(orderId, id);
         if(c!=null){version(p,c.expectedVersion());note(c.note());if(p.getActiveSlot()==null||!"CLOSE".equals(c.action()))throw conflict();
             Map<String,Object> before=new LinkedHashMap<>();
             before.put("orderId",orderId.toString());before.put("previewSessionId",id.toString());

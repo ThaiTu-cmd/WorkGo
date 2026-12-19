@@ -103,11 +103,17 @@ public class CategoryService {
     }
 
     public PageResponse<CategoryResponse> getAllCategory(int page, int size){
+        return getAllCategory(page, size, false);
+    }
+
+    public PageResponse<CategoryResponse> getAllCategory(int page, int size, boolean includeInactive){
 
         Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = categoryRepository.findAll(pageable);
+        var pageData = includeInactive
+                ? categoryRepository.findAll(pageable)
+                : categoryRepository.findAllByIsActiveTrue(pageable);
 
         return PageResponse.<CategoryResponse>builder()
                 .currentPage(page)
@@ -125,7 +131,7 @@ public class CategoryService {
         Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = categoryRepository.findAllByParentIsNull(pageable);
+        var pageData = categoryRepository.findAllByParentIsNullAndIsActiveTrue(pageable);
 
         return PageResponse.<CategoryResponse>builder()
                 .totalPages(pageData.getTotalPages())
@@ -147,7 +153,7 @@ public class CategoryService {
         Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.desc("createdAt"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = categoryRepository.findAllByParent_CategoryId(parentId,pageable);
+        var pageData = categoryRepository.findAllByParent_CategoryIdAndIsActiveTrue(parentId, pageable);
 
         return PageResponse.<CategoryResponse>builder()
                 .totalPages(pageData.getTotalPages())

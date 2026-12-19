@@ -112,7 +112,7 @@ export type ReviewModerationFilters = {
 };
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const CATEGORY_IN_USE_CODE = 1060;
+export const CATEGORY_IN_USE_CODE = 1063;
 
 export const JOB_STATUS_OPTIONS = ["OPEN", "PAUSED", "CLOSED", "CANCELLED", "EXPIRED"] as const;
 export const JOB_EXECUTION_TYPE_OPTIONS = [

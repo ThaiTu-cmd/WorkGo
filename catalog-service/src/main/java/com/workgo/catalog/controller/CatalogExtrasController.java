@@ -5,6 +5,7 @@ import com.workgo.catalog.enumeration.ServiceStatus;
 import com.workgo.catalog.repository.CategoryRepository;
 import com.workgo.catalog.repository.ServiceRepository;
 import com.workgo.catalog.service.CatalogExtrasService;
+import com.workgo.catalog.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import jakarta.validation.constraints.NotNull;
 @RestController @RequiredArgsConstructor
 public class CatalogExtrasController {
     private final CatalogExtrasService extras;
+    private final CategoryService categoryService;
     private final CategoryRepository categories;
     private final ServiceRepository services;
     public record Save(@NotNull Boolean saved){}
@@ -35,6 +37,14 @@ public class CatalogExtrasController {
         result.put("publishedServices", services.countByStatusAndModerationHiddenFalse(ServiceStatus.PUBLISHED));
         result.put("hiddenServices", services.countByModerationHiddenTrue());
         return ok(result);
+    }
+    @GetMapping("/admin/categories")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public ApiResponse<PageResponse<CategoryResponse>> adminCategories(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "true") boolean includeInactive) {
+        return ok(categoryService.getAllCategory(page, size, includeInactive));
     }
     @GetMapping("/admin/services") public ApiResponse<PageResponse<ServiceResponse>> moderation(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="12") int size){return ok(extras.moderationQueue(page,size));}
     @PutMapping("/admin/services/{id}/moderation") public ApiResponse<ServiceResponse> moderate(@PathVariable UUID id,@Valid @RequestBody Moderation body){return ok(extras.moderate(id,body.hidden(),body.expectedVersion(),body.reason()));}

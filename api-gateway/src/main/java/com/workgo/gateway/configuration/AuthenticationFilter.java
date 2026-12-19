@@ -178,6 +178,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             return read ? (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"))
                     : roles.contains("ROLE_ADMIN");
         }
+        if (relative.equals("/catalog/admin/categories")) {
+            return read && (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"));
+        }
         if (relative.matches("/catalog/admin/services(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/(identity|catalog|payment|order)/admin(?:/.*)?")) return roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/job/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN") || read && roles.contains("ROLE_SUPER_ADMIN");

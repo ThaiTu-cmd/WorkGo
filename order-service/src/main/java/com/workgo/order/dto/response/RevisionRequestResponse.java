@@ -42,6 +42,8 @@ public class RevisionRequestResponse {
     Instant proposedRepairDeadline;
     Instant agreedRepairDeadline;
     Instant deadlineAgreedAt;
+    Instant supportResolvedAt;
+    Long version;
     boolean adminSuggested;
     boolean supportRequired;
 

@@ -12,6 +12,7 @@ public interface PreviewSessionRepository extends JpaRepository<PreviewSession,U
     List<PreviewSession> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
     List<PreviewSession> findByActiveSlot(Integer slot,Pageable page);
     List<PreviewSession> findByStatus(String status,Pageable page);
+    long countByStatus(String status);
     @Query("select p from PreviewSession p where p.activeSlot=1 and ((p.status='REQUESTED' and (p.responseDueAt<=:now or p.scheduleDueAt<=:now)) or (p.status='CONFIRMED' and p.scheduledAt<=:cutoff)) order by p.createdAt")
     List<PreviewSession> findDue(@Param("now") Instant now,@Param("cutoff") Instant cutoff,Pageable page);
 }

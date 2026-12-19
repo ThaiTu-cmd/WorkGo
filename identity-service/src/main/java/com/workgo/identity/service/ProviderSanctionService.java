@@ -10,6 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import com.workgo.identity.dto.PageResponse;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.*;
 import java.util.*;
 @Service @RequiredArgsConstructor
@@ -26,6 +35,7 @@ public class ProviderSanctionService {
     private final PostingEligibilityService postingEligibility;
     private final NotificationOutbox notifications;
     public record Create(String scope,String reason,String reference,Instant effectiveAt,Instant expiresAt) {}
+    public record RevokeSanctionRequest(@NotBlank @Size(max=1000) String reason,@NotNull Long expectedVersion) {}
     @Transactional(readOnly=true)
     public ProviderSanction get(UUID id) {
         var sanction=sanctions.findById(id).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
@@ -90,6 +100,70 @@ public class ProviderSanctionService {
         return new Admission(provider,reasons.isEmpty(),active&&payout,sanctions.revision(provider)+(score==null?0:score.getSourceVersion()),grant,List.copyOf(reasons));
     }
     public boolean payoutAllowed(UUID user){return users.findById(user).isPresent() && sanctions.active(user,Set.of("ACCOUNT","SECURITY"),Instant.now())==0;}
+    @Transactional(readOnly=true) @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public PageResponse<ProviderSanction> listAdmin(Boolean activeOnly,String scope,UUID providerId,int page,int size) {
+        if(page<0||size<1||size>100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        String normalizedScope=blank(scope)?null:scope.strip().toUpperCase(Locale.ROOT);
+        if(normalizedScope!=null&&!Set.of("PROVIDER","ACCOUNT","SECURITY").contains(normalizedScope)) {
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        }
+        Instant now=Instant.now();
+        Pageable pageable=PageRequest.of(page,size,Sort.by(Sort.Order.desc("effectiveAt"),Sort.Order.desc("id")));
+        Specification<ProviderSanction> spec=(root,query,cb)->{
+            List<Predicate> predicates=new ArrayList<>();
+            if(providerId!=null) predicates.add(cb.equal(root.get("providerId"),providerId));
+            if(normalizedScope!=null) predicates.add(cb.equal(root.get("scope"),normalizedScope));
+            if(Boolean.TRUE.equals(activeOnly)) {
+                predicates.add(cb.isNull(root.get("revokedAt")));
+                predicates.add(cb.lessThanOrEqualTo(root.get("effectiveAt"),now));
+                predicates.add(cb.or(cb.isNull(root.get("expiresAt")),cb.greaterThan(root.get("expiresAt"),now)));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        var pageData=sanctions.findAll(spec,pageable);
+        return PageResponse.<ProviderSanction>builder()
+                .currentPage(pageData.getNumber())
+                .pageSize(pageData.getSize())
+                .totalElements(pageData.getTotalElements())
+                .totalPages(pageData.getTotalPages())
+                .data(pageData.getContent())
+                .build();
+    }
+    @Transactional @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ProviderSanction revoke(UUID providerId,UUID sanctionId,RevokeSanctionRequest req) {
+        if(req==null||blank(req.reason())||req.reason().strip().length()>1000||req.expectedVersion()==null) {
+            throw new AppException(ErrorCode.REASON_REQUIRED);
+        }
+        requireSuperActor();
+        var s=sanctions.lock(sanctionId).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
+        if(!providerId.equals(s.getProviderId())||s.getRevokedAt()!=null) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        if(actor().equals(s.getUserId())) throw new AppException(ErrorCode.SELF_ACCOUNT_CHANGE_NOT_ALLOWED);
+        if(!Objects.equals(req.expectedVersion(),s.getVersion())) throw new AppException(ErrorCode.STALE_VERSION);
+        Instant now=Instant.now();
+        String previousStatus=effectiveStatus(s,now);
+        if("EXPIRED".equals(previousStatus)||"REVOKED".equals(previousStatus)) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        profiles.lockFinancialRestriction(s.getUserId()).orElseThrow(()->new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        String cleanReason=req.reason().strip();
+        s.setRevokedAt(now);
+        s.setRevokedBy(actor());
+        s.setRevocationReason(cleanReason);
+        s=sanctions.saveAndFlush(s);
+        projections.refresh(s.getProviderId());
+        audit.record(AdminAction.builder()
+                .action(AdminActionType.SANCTION_REVOKED)
+                .targetType("PROVIDER_SANCTION")
+                .targetId(s.getId())
+                .reason(cleanReason)
+                .beforeState(Map.of("status",previousStatus,"version",req.expectedVersion()))
+                .afterState(Map.of("status","REVOKED","action","SANCTION_REVOKED","version",s.getVersion()))
+                .build());
+        notifications.enqueue(s.getUserId(),"SANCTION_REVOKED","SANCTION",s.getId(),"A sanction has been revoked",null);
+        return s;
+    }
     public List<ProviderSanction> list(UUID provider){
         var p=profiles.findById(provider).orElseThrow(()->new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
         boolean admin=SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_SUPER_ADMIN"));
@@ -104,5 +178,11 @@ public class ProviderSanctionService {
                 ||sanctions.active(actor.getUserId(),Set.of("ACCOUNT","SECURITY"),Instant.now())>0)throw new AppException(ErrorCode.UNAUTHORIZED);
     }
     private void log(ProviderSanction s,String action,String reason){audit.record(AdminAction.builder().action(AdminActionType.PROVIDER_SANCTION_UPDATED).targetType("PROVIDER_SANCTION").targetId(s.getId()).reason(reason).afterState(Map.of("action",action,"scope",s.getScope(),"providerId",s.getProviderId())).build());}
+    static String effectiveStatus(ProviderSanction s,Instant now){
+        if(s.getRevokedAt()!=null) return "REVOKED";
+        if(s.getExpiresAt()!=null&&!s.getExpiresAt().isAfter(now)) return "EXPIRED";
+        if(s.getEffectiveAt()!=null&&s.getEffectiveAt().isAfter(now)) return "SCHEDULED";
+        return "ACTIVE";
+    }
     private boolean blank(String v){return v==null||v.isBlank();}
 }

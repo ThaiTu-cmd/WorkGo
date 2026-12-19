@@ -278,6 +278,11 @@ public class CancellationService {
         cancelOrder(order, null, RoleName.SYSTEM);
     }
 
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void cancelPreWorkByAdmin(Order order, UUID actorId) {
+        cancelOrder(order, actorId, RoleName.ADMIN);
+    }
+
     @Transactional
     public void cancelUnpaid(UUID orderId) {
 

@@ -7,5 +7,8 @@ public class SecuritySupportRequest {
  @Column(nullable=false,updatable=false,length=2000)private String description;
  @Column(nullable=false,updatable=false)private Instant createdAt=Instant.now();
  @Column(nullable=false)private String status="OPEN";
+ @Column(name="resolved_at")private Instant resolvedAt;
+ @Column(name="resolved_by")private UUID resolvedBy;
+ @Column(name="resolution_note",length=1000)private String resolutionNote;
  @Version private Long version;
 }

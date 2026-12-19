@@ -10,7 +10,10 @@ import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController @RequestMapping("/admin") @RequiredArgsConstructor
@@ -22,6 +25,16 @@ public class JobAdminController {
     public record Moderation(@NotNull Boolean hidden, @NotBlank @Size(max=1000) String reason, @NotNull @PositiveOrZero Long expectedVersion) {}
     public record ModerationResult(UUID jobId, boolean hidden, long version) {}
     public record JobSnapshot(JobSummaryDto job,Long version,boolean moderationHidden) {}
+    @GetMapping("/stats")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> stats() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("totalJobs", jobs.count());
+        result.put("openJobs", jobs.countByStatusAndModerationHiddenFalse(com.workgo.job.enumeration.JobStatus.OPEN));
+        result.put("hiddenJobs", jobs.countByModerationHiddenTrue());
+        return ApiResponse.<Map<String, Object>>builder().code(1000).result(result).build();
+    }
     @GetMapping("/jobs/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<JobSnapshot> detail(@PathVariable UUID id) {
         var j=jobs.findById(id).orElseThrow(com.workgo.job.exception.JobNotFoundException::new);

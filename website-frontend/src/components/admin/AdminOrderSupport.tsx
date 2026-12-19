@@ -1,81 +1,124 @@
 "use client";
 
-import { useState } from "react";
-import { useTranslations } from "next-intl";
-import { adminApi } from "@/components/shell/backend";
-import { ListState, Notice, PageHeader, Pagination, formatDate, errorMessage, useAdminList } from "./ui";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { adminApi, useAuthToken } from "@/components/shell/backend";
+import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
+import OrderContextCard from "./OrderContextCard";
+import { submitSupportAction, supportActions } from "./orderSupportContract";
+import { AdminTable, ConfirmDialog, Notice, PageHeader, ReadOnlyBanner, cx, errorMessage, formatDate, useAdminList } from "./ui";
 import styles from "./admin.module.css";
 
-type InputRow = { orderId: string; reason: string; confirmedAt?: string };
-type RevisionRow = { orderId: string; revisionRequestId: string; reason: string; status: string; responseDueAt?: string; deadlineAgreementDueAt?: string };
-type PreviewRow = { id: string; orderId: string; version: number; status: string; roomStatus: string; lastError?: string; scheduledAt?: string };
-type Queue = "input" | "revision" | "preview";
+const queues = ["input", "revision", "preview", "onsite"] as const;
+type Queue = typeof queues[number];
+type Row = {
+  orderId: string; orderStatus?: string; reason?: string; confirmedAt?: string; orderVersion?: number;
+  revisionRequestId?: string; expectedVersion?: number; responseDueAt?: string; deadlineAgreementDueAt?: string;
+  id?: string; version?: number; roomStatus?: string; lastError?: string; scheduledAt?: string;
+  incidentId?: string; incidentType?: string; allegationSummary?: string; disputeId?: string; incidentReportedAt?: string; status?: string;
+  effectiveScheduledStart?: string; originalScheduledStart?: string; contactAttempts?: number; lastContactAt?: string;
+};
+const loaders = {
+  input: adminApi.listInputSupport, revision: adminApi.listRevisionSupport, preview: adminApi.listPreviewSupport,
+  onsite: (page: number) => adminApi.listOnsiteIncidents({ page }),
+};
 
 export default function AdminOrderSupport() {
+  const token = useAuthToken();
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get("tab") ?? "";
+  const initialQueue: Queue = (queues as readonly string[]).includes(rawTab) ? (rawTab as Queue) : "input";
+  return <AdminOrderSupportContent key={`${token ?? "guest"}|${initialQueue}`} token={token} initialQueue={initialQueue} />;
+}
+
+function AdminOrderSupportContent({ token, initialQueue }: { token: string | null; initialQueue: Queue }) {
   const t = useTranslations("adminOperations");
-  const [queue, setQueue] = useState<Queue>("input");
-  const input = useAdminList<InputRow>(page => adminApi.listInputSupport(page), "input");
-  const revision = useAdminList<RevisionRow>(page => adminApi.listRevisionSupport(page), "revision");
-  const preview = useAdminList<PreviewRow>(page => adminApi.listPreviewSupport(page), "preview");
-  const [selected, setSelected] = useState<PreviewRow | null>(null);
+  const [queue, setQueue] = useState<Queue>(initialQueue);
+  return <section className={styles.stack}>
+    <PageHeader title={t("orderSupport")} sub={t("orderSupportSub")} />
+    {isReadOnlyOversight(token, "order-support") && <ReadOnlyBanner />}
+    <div className={styles.tabs}>{queues.map(value => <button key={value} type="button" aria-pressed={queue === value}
+      className={cx(styles.tab, queue === value && styles.tabActive)} onClick={() => setQueue(value)}>{t(`support${value}`)}</button>)}</div>
+    <SupportQueue key={`${token}:${queue}`} queue={queue} canMutate={canMutateAdminSection(token, "order-support")} />
+  </section>;
+}
+
+function SupportQueue({ queue, canMutate }: { queue: Queue; canMutate: boolean }) {
+  const t = useTranslations("adminOperations");
+  const locale = useLocale();
+  const list = useAdminList<Row>(loaders[queue], queue);
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [action, setAction] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  const list = queue === "input" ? input : queue === "revision" ? revision : preview;
-
-  const close = async () => {
-    if (!selected || !note.trim() || busy) return;
+  const resetSelection = () => { setSelected(null); setAction(""); setNote(""); };
+  const reload = () => { resetSelection(); list.reload(); };
+  const actions = queue === "input" || queue === "revision" ? supportActions[queue] : queue === "preview" ? ["CLOSE"] : [];
+  const submit = async () => {
+    if (!canMutate || !selected || !actions.includes(action) || !note.trim() || lock.current) return;
+    lock.current = true;
     setBusy(true);
     try {
-      const detail = await adminApi.getPreviewSupport(selected.orderId, selected.id);
-      const session = detail?.result?.session;
-      if (session?.id !== selected.id || session?.orderId !== selected.orderId || session?.status !== "SUPPORT_REQUIRED") throw new Error(t("supportChanged"));
-      await adminApi.closePreviewSupport(selected.orderId, selected.id, session.version, note.trim());
-      setSelected(null);
-      setNote("");
-      setNotice({ tone: "success", text: t("supportClosed") });
-      preview.reload();
+      if (queue === "preview") {
+        if (!selected.id) throw new Error(t("supportChanged"));
+        const detail = await adminApi.getPreviewSupport(selected.orderId, selected.id);
+        const session = detail?.result?.session;
+        if (session?.id !== selected.id || session.orderId !== selected.orderId || session.status !== "SUPPORT_REQUIRED"
+          || !Number.isSafeInteger(selected.version) || session.version !== selected.version) throw new Error(t("supportChanged"));
+        await adminApi.closePreviewSupport(selected.orderId, selected.id, selected.version, note.trim());
+      } else {
+        await submitSupportAction(adminApi, queue, selected, action, note);
+      }
+      setNotice({ tone: "success", text: t("supportActionDone") });
     } catch (err) {
       setNotice({ tone: "error", text: errorMessage(err, t) });
-      preview.reload();
     } finally {
+      lock.current = false;
       setBusy(false);
+      reload();
     }
   };
 
   return <>
-    <PageHeader title={t("orderSupport")} sub={t("orderSupportSub")}>
-      <button type="button" className={styles.btn} onClick={() => list.reload()}>{t("reload")}</button>
-    </PageHeader>
+    <button type="button" className={styles.btn} disabled={busy} onClick={reload}>{t("reload")}</button>
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-    <div className={styles.tabs} role="tablist">
-      {(["input", "revision", "preview"] as const).map(value =>
-        <button key={value} type="button" role="tab" aria-selected={queue === value}
-          className={`${styles.tab} ${queue === value ? styles.tabActive : ""}`} onClick={() => setQueue(value)}>{t(`support${value}`)}</button>)}
-    </div>
-    <div className={styles.card}>
-      <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={() => list.reload()} />
-      {!list.loading && !list.error && list.items.length > 0 && <>
-        <div className={styles.tableWrap}><table className={styles.table}><thead><tr>
-          <th>{t("orderId")}</th><th>{t("reason")}</th><th>{t("status")}</th><th>{t("createdAt")}</th>{queue === "preview" && <th>{t("actions")}</th>}
-        </tr></thead><tbody>
-          {queue === "input" && input.items.map(row => <tr key={row.orderId}><td className={styles.mono}>{row.orderId}</td><td>{row.reason}</td><td>—</td><td>{formatDate(row.confirmedAt)}</td></tr>)}
-          {queue === "revision" && revision.items.map(row => <tr key={row.revisionRequestId}><td className={styles.mono}>{row.orderId}</td><td>{row.reason}</td><td>{row.status}</td><td>{formatDate(row.responseDueAt ?? row.deadlineAgreementDueAt)}</td></tr>)}
-          {queue === "preview" && preview.items.map(row => <tr key={row.id}><td className={styles.mono}>{row.orderId}</td><td>{row.lastError || row.roomStatus}</td><td>{row.status}</td><td>{formatDate(row.scheduledAt)}</td><td><button type="button" className={styles.btn} onClick={() => { setSelected(row); setNote(""); setNotice(null); }}>{t("supportClose")}</button></td></tr>)}
-        </tbody></table></div>
-        <Pagination page={list.page} totalPages={list.totalPages} totalElements={list.totalElements} onChange={list.setPage} />
-      </>}
-    </div>
-    {selected && <div className={styles.card} style={{ padding: 16 }}>
-      <h2>{t("supportClose")}: {selected.id}</h2>
-      <p>{t("supportCloseHint")}</p>
-      <label className={styles.field}>{t("reason")}
-        <textarea required value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
-      </label>
+    <AdminTable list={{ ...list, setPage: page => { resetSelection(); list.setPage(page); } }}
+      headers={[t("orderId"), t("reason"), t("status"), t("createdAt"), t("actions")]}>
+      {list.items.map(row => <tr key={row.incidentId ?? row.revisionRequestId ?? row.id ?? row.orderId}>
+        <td>{row.orderId}</td><td>{row.reason || row.lastError || row.roomStatus || [row.incidentType, row.allegationSummary].filter(Boolean).join(" · ")}</td>
+        <td>{row.status ?? row.orderStatus ?? "—"}</td><td>{formatDate(row.confirmedAt ?? row.responseDueAt ?? row.deadlineAgreementDueAt ?? row.scheduledAt ?? row.incidentReportedAt, locale)}</td>
+        <td><button type="button" className={styles.btn} disabled={busy} onClick={() => { setSelected(row); setNotice(null); }}>{t("view")}</button>
+          {queue === "onsite" && row.disputeId && <Link className={styles.btn} href={`/${locale}/admin/disputes?id=${encodeURIComponent(row.disputeId)}`}>{t("openDispute")}</Link>}
+        </td>
+      </tr>)}
+    </AdminTable>
+    {selected && <>
+      {queue === "onsite" && <section className={cx(styles.card, styles.cardPad)}>
+        <h3>{selected.incidentType || t("supportonsite")}</h3>
+        <p>{selected.allegationSummary}</p>
+        <dl>
+          <dt>{t("onsiteScheduled")}</dt><dd>{formatDate(selected.effectiveScheduledStart ?? selected.originalScheduledStart, locale)}</dd>
+          <dt>{t("onsiteContacts")}</dt><dd>{selected.contactAttempts ?? 0}</dd>
+          <dt>{t("onsiteLastContact")}</dt><dd>{formatDate(selected.lastContactAt, locale)}</dd>
+        </dl>
+        {(!selected.incidentType || selected.incidentType.includes("NO_SHOW")) && <p>{t("onsiteNoShowPolicy")}</p>}
+      </section>}
+      <OrderContextCard key={selected.orderId} orderId={selected.orderId} />
       <div className={styles.actions}>
-        <button type="button" className={styles.btn} disabled={busy} onClick={() => setSelected(null)}>{t("cancel")}</button>
-        <button type="button" className={styles.btn} disabled={busy || !note.trim()} onClick={close}>{t("confirm")}</button>
+        <button type="button" className={styles.btn} onClick={resetSelection}>{t("close")}</button>
+        {canMutate && actions.map(value => <button key={value} type="button" className={styles.btn}
+          disabled={busy || (value === "CANCEL_PRE_WORK" && selected.orderStatus !== "CONFIRMED")}
+          onClick={() => { setAction(value); setNote(""); }}>{t(`supportAction_${value}`)}</button>)}
       </div>
-    </div>}
+      {canMutate && action && <ConfirmDialog title={t(`supportAction_${action}`)}
+        body={<label className={styles.field}>{selected.orderId} · {t("reason")}<textarea required maxLength={queue === "preview" ? 2000 : 1000}
+          value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>}
+        confirmLabel={t("confirm")} danger={action === "CANCEL_PRE_WORK"} busy={busy} disabled={!note.trim()}
+        onConfirm={() => void submit()} onCancel={() => { if (!busy) setAction(""); }} />}
+    </>}
   </>;
 }

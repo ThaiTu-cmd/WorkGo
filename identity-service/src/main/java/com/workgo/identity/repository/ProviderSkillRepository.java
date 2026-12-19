@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface ProviderSkillRepository extends JpaRepository<ProviderSkill, ProviderSkillKey> {
     List<ProviderSkill> findByProviderProfileId(UUID providerProfileId);
     void deleteByProviderProfileId(UUID providerProfileId);
+    boolean existsBySkillId(UUID skillId);
 }

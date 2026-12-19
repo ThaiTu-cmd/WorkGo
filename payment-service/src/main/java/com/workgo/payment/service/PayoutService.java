@@ -23,8 +23,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
+import jakarta.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +36,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -168,11 +173,39 @@ public class PayoutService {
                 .orElseThrow(() -> new AppException(ErrorCode.PAYOUT_NOT_FOUND)));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @Transactional(readOnly = true)
     public List<PayoutResponse> getByStatus(PayoutStatus status) {
+        return getByStatus(status, null, null);
+    }
 
-        return walletPayoutRepository.findAllByStatusOrderByCreatedAtAsc(status).stream()
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public List<PayoutResponse> getByStatus(PayoutStatus status, String query, UUID userId) {
+        String trimmed = query == null ? null : query.trim();
+        Specification<WalletPayout> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (userId != null) {
+                predicates.add(cb.equal(root.get("userId"), userId));
+            }
+            if (trimmed != null && !trimmed.isEmpty()) {
+                String pattern = "%" + trimmed.toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_") + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("payoutCode")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("accountName")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("accountNumber")), pattern, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.get("externalReference"), "")), pattern, '\\')
+                ));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return walletPayoutRepository.findAll(spec, Sort.by("createdAt").ascending()).stream()
                 .map(payoutMapper::toResponse)
                 .toList();
     }

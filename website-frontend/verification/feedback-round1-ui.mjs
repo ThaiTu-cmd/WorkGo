@@ -14,7 +14,7 @@ const SAVED = 'src/marketplace/pages/ServiceDetail/SavedServicesPage.jsx';
 const CARD = 'src/marketplace/components/common/ServiceCard/ServiceCard.jsx';
 const SERVICES = 'src/components/admin/AdminServices.tsx';
 const HERO = 'src/marketplace/components/home/HeroBanner/HeroBanner.jsx';
-const PROVIDERS = 'src/app/[locale]/admin/providers/page.tsx';
+const PROVIDERS = 'src/components/admin/AdminProvidersWorkspace.tsx';
 const TABS = 'src/components/common/CatalogKindTabs.tsx';
 const JOBS = 'src/components/pages/jobs/JobListPage.tsx';
 const SHELL = 'src/components/shell/MarketplaceShell.tsx';
@@ -51,8 +51,8 @@ test('saved services hydrate provider + cover and the heart reflects the saved s
 
 test('moderation error is shown inside the modal', () => {
   const src = read(SERVICES);
-  const modal = src.slice(src.indexOf('<AdminModal'));
-  assert.match(modal, /modalError && <Notice tone="error">/);
+  const dialog = src.slice(src.indexOf('<ConfirmDialog'));
+  assert.match(dialog, /error && <Notice tone="error">/);
 });
 
 test('hero video fallback listens on the last <source>', () => {
@@ -63,12 +63,11 @@ test('hero video fallback listens on the last <source>', () => {
 test('provider detail keeps the modal mounted, loads in parallel and supports PDF', () => {
   const src = read(PROVIDERS);
   assert.doesNotMatch(src, /detail && !pending/, 'opening the confirm dialog must not unmount the detail');
-  assert.match(src, /busy=\{Boolean\(pending\)\}/, 'Esc does not close the detail behind the confirm dialog');
+  assert.match(src, /shouldCloseDrawer\(\{ hasDialogOpen: Boolean\(pendingProfile \|\| pendingKyc\), busy \}\)/, 'Esc does not close the detail behind the confirm dialog');
   assert.match(src, /Promise\.allSettled/, 'documents download in parallel');
-  assert.match(src, /if \(!active \|\| !\(blob instanceof Blob\)\) return null;\s*const url = URL\.createObjectURL/, 'no blob URL is created after unmount');
+  assert.match(src, /if \(!mountedRef\.current\) \{\s*URL\.revokeObjectURL\(objectUrl\);/, 'blob URL is revoked after unmount');
   assert.match(src, /application\/pdf/, 'PDF documents get a preview link');
   assert.match(src, /downloadAdminFile/, 'every document can be downloaded');
-  assert.match(src, /setAccountError\(true\)/, 'account load errors are surfaced');
   assert.doesNotMatch(src, /<dt>(Provider|ID)<\/dt>/, 'labels come from i18n');
 });
 

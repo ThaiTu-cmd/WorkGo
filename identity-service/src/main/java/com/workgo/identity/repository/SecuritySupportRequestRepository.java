@@ -1,3 +1,14 @@
 package com.workgo.identity.repository;
-import com.workgo.identity.entity.SecuritySupportRequest;import org.springframework.data.jpa.repository.JpaRepository;import java.util.*;
-public interface SecuritySupportRequestRepository extends JpaRepository<SecuritySupportRequest,UUID>{List<SecuritySupportRequest> findTop100ByStatusOrderByCreatedAtAsc(String status);}
+import com.workgo.identity.entity.SecuritySupportRequest;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import java.util.*;
+public interface SecuritySupportRequestRepository extends JpaRepository<SecuritySupportRequest,UUID>{
+    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select r from SecuritySupportRequest r where r.id=:id")
+    Optional<SecuritySupportRequest> lock(UUID id);
+    List<SecuritySupportRequest> findTop100ByStatusOrderByCreatedAtAsc(String status);
+    List<SecuritySupportRequest> findTop100ByOrderByCreatedAtDesc();
+    long countByStatus(String status);
+}

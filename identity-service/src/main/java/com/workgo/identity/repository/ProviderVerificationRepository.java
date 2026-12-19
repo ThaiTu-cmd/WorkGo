@@ -29,4 +29,6 @@ public interface ProviderVerificationRepository extends JpaRepository<ProviderVe
             UUID providerProfileId, VerificationStatus status);
 
     boolean existsByVerificationStatusAndProviderProfile_ProviderProfileId(VerificationStatus status, UUID id);
+
+    long countByVerificationStatusAndIsDeleted(VerificationStatus status, int isDeleted);
 }

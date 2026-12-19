@@ -8,4 +8,5 @@ public interface DisputeDecisionRepository extends JpaRepository<DisputeDecision
     Optional<DisputeDecision> findByDisputeId(UUID id);
     boolean existsBySupersedesDecisionId(UUID id);
     List<DisputeDecision> findByExecutionStatusAndNextAttemptAtLessThanEqual(String status,Instant now,Pageable limit);
+    long countByExecutionStatus(String status);
 }

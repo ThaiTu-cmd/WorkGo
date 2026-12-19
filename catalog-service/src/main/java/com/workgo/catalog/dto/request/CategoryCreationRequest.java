@@ -25,5 +25,9 @@ public class CategoryCreationRequest {
 
     UUID parent;
 
+    Boolean isActive;
+
+    Integer sortOrder;
+
 
 }

@@ -23,6 +23,10 @@ public interface JobRepository extends JpaRepository<Job, UUID>, JpaSpecificatio
     Page<Job> findByClientId(UUID clientId, Pageable pageable);
     java.util.Optional<Job> findByClientIdAndCreationKey(UUID clientId,String creationKey);
 
+    long countByStatusAndModerationHiddenFalse(JobStatus status);
+
+    long countByModerationHiddenTrue();
+
     @org.springframework.data.jpa.repository.Query(value="select count(*) from jobs where client_id=:client and creation_key=:key",nativeQuery=true)
     long countCreationKeyIncludingDeleted(@org.springframework.data.repository.query.Param("client") UUID client,
                                          @org.springframework.data.repository.query.Param("key") String key);

@@ -21,6 +21,8 @@ public interface CategoryMapper {
     CategorySecondResponse toCategorySecondResponse(Category category);
 
     @Mapping(target = "parent",ignore = true)
+    @Mapping(target = "isActive",ignore = true)
+    @Mapping(target = "sortOrder",ignore = true)
     void updateCategory(@MappingTarget Category category, CategoryUpdateRequest request);
 
 }

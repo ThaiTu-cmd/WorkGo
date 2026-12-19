@@ -1,10 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { AlertCircle, ChevronLeft, ChevronRight, Inbox, Loader2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eye,
+  Inbox,
+  Loader2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { ApiError } from "@/components/shell/backend";
+import { formatActorLabel, useActorDirectory, type AdminActorSummary } from "./useActorDirectory";
 import styles from "./admin.module.css";
+
+export type { AdminActorSummary };
 
 export const cx = (...names: Array<string | false | null | undefined>) =>
   names.filter(Boolean).join(" ");
@@ -289,41 +304,223 @@ export function ConfirmDialog({
   );
 }
 
-/** Khung modal chung cho form / chi tiết trong trang admin (Esc hoặc bấm nền để đóng). */
-export function AdminModal({
+// ---------- V2 Shared Primitives ----------
+
+export function ReadOnlyBanner({ text }: { text?: string }) {
+  const t = useTranslations("adminOperations");
+  return (
+    <div role="status" className={styles.readOnlyBanner}>
+      <Eye size={16} aria-hidden="true" className={styles.readOnlyBannerIcon} />
+      <div>
+        <strong className={styles.readOnlyBannerTitle}>{text || t("readOnlyBanner")}</strong>
+        <p className={styles.readOnlyBannerHint}>{t("readOnlyBannerHint")}</p>
+      </div>
+    </div>
+  );
+}
+
+export function KpiCard({
+  label,
+  value,
+  hint,
+  href,
+  icon: Icon,
+  tone = "default",
+  onClick,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  href?: string;
+  icon?: LucideIcon;
+  tone?: "default" | "warning" | "danger" | "success" | "info";
+  onClick?: () => void;
+}) {
+  const toneClass =
+    tone === "warning" ? styles.kpiWarning
+      : tone === "danger" ? styles.kpiDanger
+        : tone === "success" ? styles.kpiSuccess
+          : tone === "info" ? styles.kpiInfo
+            : undefined;
+  const content = (
+    <>
+      <span className={styles.statLabel}>
+        {Icon && <Icon size={16} aria-hidden="true" />} {label}
+      </span>
+      <span className={styles.statValue}>{value}</span>
+      {hint && <span className={styles.statHint}>{hint}</span>}
+    </>
+  );
+  if (href) {
+    return (
+      <Link href={href} className={cx(styles.card, styles.stat, toneClass)}>
+        {content}
+      </Link>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={cx(styles.card, styles.stat, styles.kpiButton, toneClass)}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={cx(styles.card, styles.stat, toneClass)}>{content}</div>;
+}
+
+export function FilterBar({
+  children,
+  onSubmit,
+  onReset,
+  resetLabel,
+}: {
+  children: ReactNode;
+  onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
+  onReset?: () => void;
+  resetLabel?: string;
+}) {
+  const t = useTranslations("adminOperations");
+  if (onSubmit) {
+    return (
+      <form className={cx(styles.card, styles.filterBar)} onSubmit={onSubmit}>
+        <div className={styles.filters}>{children}</div>
+        {onReset && (
+          <button type="button" className={styles.btn} onClick={onReset}>
+            {resetLabel || t("reset")}
+          </button>
+        )}
+      </form>
+    );
+  }
+  return (
+    <div className={cx(styles.card, styles.filterBar)}>
+      <div className={styles.filters}>{children}</div>
+      {onReset && (
+        <button type="button" className={styles.btn} onClick={onReset}>
+          {resetLabel || t("reset")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Drawer({
+  open,
   title,
-  wide,
-  busy,
+  sub,
   onClose,
+  footer,
   children,
 }: {
+  open: boolean;
   title: ReactNode;
-  wide?: boolean;
-  busy?: boolean;
+  sub?: ReactNode;
   onClose: () => void;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations("adminOperations");
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  }, [open, onClose]);
+
+  if (!open) return null;
 
   return (
-    <div className={styles.dialogBackdrop} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className={cx(styles.modal, wide && styles.modalWide)} role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
-        <div className={styles.modalHead}>
-          <h2 id="admin-modal-title" className={styles.dialogTitle}>{title}</h2>
-          <button type="button" className={styles.btn} onClick={onClose} disabled={busy} aria-label={t("cancel")}>
-            <X size={14} aria-hidden="true" />
+    <div
+      className={styles.drawerBackdrop}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="admin-drawer-title">
+        <div className={styles.drawerHeader}>
+          <div className={styles.drawerHeading}>
+            <h2 id="admin-drawer-title" className={styles.dialogTitle}>{title}</h2>
+            {sub && <div className={styles.pageSub}>{sub}</div>}
+          </div>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={onClose}
+            aria-label={t("drawerClose")}
+          >
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
-        {children}
-      </div>
+        <div className={styles.drawerBody}>{children}</div>
+        {footer && <div className={styles.drawerFooter}>{footer}</div>}
+      </aside>
     </div>
+  );
+}
+
+export function ActorBadge({
+  id,
+  actor,
+  showRole = false,
+}: {
+  id?: string | null;
+  actor?: AdminActorSummary | null;
+  showRole?: boolean;
+}) {
+  const t = useTranslations("adminOperations");
+  const directory = useActorDirectory(actor || !id ? [] : [id]);
+  const [copied, setCopied] = useState(false);
+
+  if (!id && !actor) return <span className={styles.mono}>—</span>;
+  const resolved = actor ?? (id ? directory[id] ?? directory[id.toLowerCase()] : undefined);
+  const label = formatActorLabel(resolved, id);
+  const tooltipParts = [
+    resolved?.displayName,
+    resolved?.userName ? `@${resolved.userName}` : null,
+    resolved?.businessName && resolved.businessName !== resolved.displayName ? resolved.businessName : null,
+    id || resolved?.userId,
+  ].filter(Boolean);
+
+  const handleCopy = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const value = id || resolved?.userId;
+    if (!value || typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(value).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
+
+  return (
+    <span className={styles.actorBadge} title={tooltipParts.join(" • ")}>
+      <span className={styles.actorBadgeMain}>
+        <span className={styles.actorName}>{label}</span>
+        {id && (
+          <span className={styles.actorIdRow}>
+            <span className={styles.mono}>{shortId(id)}</span>
+            <button
+              type="button"
+              className={styles.actorCopyBtn}
+              onClick={handleCopy}
+              aria-label={copied ? t("copiedId") : t("copyId")}
+              title={copied ? t("copiedId") : t("copyId")}
+            >
+              {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+            </button>
+          </span>
+        )}
+      </span>
+      {(showRole && resolved?.roles?.length || resolved?.isFinanciallyRestricted) && (
+        <span className={styles.badgeRow}>
+          {showRole && resolved?.roles?.map((role) => (
+            <span key={role} className={cx(styles.badge, styles.actorRoleChip)}>{role}</span>
+          ))}
+          {resolved?.isFinanciallyRestricted && (
+            <span className={cx(styles.badge, styles.badgeDanger)}>{t("actorRestricted")}</span>
+          )}
+        </span>
+      )}
+    </span>
   );
 }
 

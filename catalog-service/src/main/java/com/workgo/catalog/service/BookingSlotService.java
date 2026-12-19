@@ -186,6 +186,12 @@ public class BookingSlotService {
         }
     }
 
+    @Scheduled(fixedDelay = 60_000)
+    @Transactional
+    public void releaseExpiredHolds() {
+        bookingSlotRepository.releaseExpiredHolds(Instant.now());
+    }
+
     @Transactional
     public BookingSlotResponse holdSlot(UUID slotId, UUID orderId){
 

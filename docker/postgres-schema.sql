@@ -485,6 +485,9 @@ BEGIN;
         primary key (booking_slot_id)
     );
 
+    create index if not exists idx_booking_slots_held_expiry
+        on booking_slots (hold_expires_at) where status = 'HELD';
+
     create table categories (
         is_deleted integer,
         is_active boolean not null default true,

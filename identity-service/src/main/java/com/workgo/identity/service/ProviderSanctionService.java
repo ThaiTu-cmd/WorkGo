@@ -62,9 +62,9 @@ public class ProviderSanctionService {
         if(blank(explanation)||explanation.length()>2000)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         var s=sanctions.lock(id).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
         if(!s.getUserId().equals(actor()))throw new org.springframework.security.access.AccessDeniedException("Sanction owner required");
+        if(s.getRevokedAt()!=null)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         var old=appeals.findBySanctionIdAndUserId(id,actor()).orElse(null);
         if(old!=null){if(!old.getExplanation().equals(explanation.strip()))throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);return old;}
-        if(s.getRevokedAt()!=null)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         if(Instant.now().isAfter(s.getEffectiveAt().plus(Duration.ofDays(7))))throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         var a=new SanctionAppeal();a.setSanctionId(id);a.setUserId(actor());a.setExplanation(explanation.strip());a.setSubmittedAt(Instant.now());
         return appeals.saveAndFlush(a);

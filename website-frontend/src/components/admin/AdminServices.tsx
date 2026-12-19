@@ -169,7 +169,7 @@ export default function AdminServices() {
     <>
       <PageHeader title={t("moderation")} sub={t("moderationSub")} />
       {readOnly && <ReadOnlyBanner />}
-      {error && <Notice tone="error">{error}</Notice>}
+      {!selected && error && <Notice tone="error">{error}</Notice>}
 
       <FilterBar onReset={() => setFilters(EMPTY_SERVICE_FILTERS)}>
         <label className={styles.field}>
@@ -286,18 +286,21 @@ export default function AdminServices() {
         <ConfirmDialog
           title={`${t(selected.moderationHidden ? "restore" : "hide")}: ${selected.title}`}
           body={
-            <label className={styles.field}>
-              {t("reason")}
-              <textarea
-                rows={3}
-                maxLength={1000}
-                value={reason}
-                disabled={busy}
-                placeholder={tOps("svcReasonPlaceholder")}
-                onChange={(e) => setReason(e.target.value)}
-                required
-              />
-            </label>
+            <div className={styles.form}>
+              {error && <Notice tone="error">{error}</Notice>}
+              <label className={styles.field}>
+                {t("reason")}
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={reason}
+                  disabled={busy}
+                  placeholder={tOps("svcReasonPlaceholder")}
+                  onChange={(e) => setReason(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
           }
           confirmLabel={t("save")}
           danger={!selected.moderationHidden}
@@ -308,6 +311,7 @@ export default function AdminServices() {
             if (!busy) {
               setSelected(null);
               setReason("");
+              setError("");
             }
           }}
         />

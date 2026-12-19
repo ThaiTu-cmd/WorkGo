@@ -97,9 +97,7 @@ export function MyServicesScreen() {
             <Text style={styles.title}>{r.title}</Text>
             <Text style={styles.muted}>
               {t('myServicesScreen.goi_don', {
-                p0: r.basePrice === r.maxPrice ? formatVnd(r.basePrice) : `${formatVnd(r.basePrice)} – ${formatVnd(r.maxPrice)}`,
-                p1: r.packagesCount,
-                p2: ' ',
+                p0: formatVnd(r.basePrice),
                 p3: r.ordersCount,
               })}
             </Text>

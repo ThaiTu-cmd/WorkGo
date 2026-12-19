@@ -5,7 +5,7 @@ import { pageItems, toMyServiceRow, toRowStatus, toServiceStatus } from '../api/
 import { buildCategoryLookup, resolveCategoryNode } from '../utils/categoryTree.js';
 
 // The signed-in provider's services (GET /catalog/services/my-services),
-// each joined with its packages (price range) and category name.
+// each joined with its category name. The service owns its single price.
 // status: 'loading' | 'ready' | 'needs-login' | 'forbidden' | 'error'
 export function useMyServices() {
   const [state, setState] = useState({ status: 'loading', services: [] });
@@ -16,10 +16,7 @@ export function useMyServices() {
     try {
       const services = pageItems(await catalogApi.getMyServices());
       const optional = (p) => p.catch(() => null);
-      const [packageLists, rootsRes] = await Promise.all([
-        Promise.all(services.map((s) => optional(catalogApi.getPackages(s.serviceId)))),
-        optional(catalogApi.getRootCategories()),
-      ]);
+      const rootsRes = await optional(catalogApi.getRootCategories());
       const { byId: lookupById } = buildCategoryLookup(pageItems(rootsRes));
       const missingIds = [...new Set(services.map((s) => s.categoryId).filter((id) => id && !lookupById[id]))];
       const fetchedMissing = missingIds.length > 0
@@ -30,10 +27,10 @@ export function useMyServices() {
       );
       setState({
         status: 'ready',
-        services: services.map((s, i) =>
+        services: services.map((s) =>
           toMyServiceRow(
             s,
-            pageItems(packageLists[i]),
+            [],
             resolveCategoryNode(lookupById, s.categoryId, fallbackById[s.categoryId] ?? null)
           )
         ),

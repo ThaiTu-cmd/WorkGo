@@ -20,6 +20,7 @@ export const ONSITE_STATUS = {
   CANCELLED: 'm1579'
 };
 const ORDER_STATUS_LABELS = {
+  PENDING_PROVIDER: 'm1779',
   PENDING_PAYMENT: 'm1574',
   CONFIRMED: 'm1575',
   IN_PROGRESS: 'm1576',
@@ -55,7 +56,7 @@ export default function OrderExecutionInfo({
   // OrderResponse does not say whether a cancellation request exists, and the endpoint
   // answers 404 when there is none. Skip the call where no request can matter:
   // unpaid orders cancel at once, completed orders can no longer be cancelled.
-  const mayHaveCancellation = !['PENDING_PAYMENT', 'COMPLETED'].includes(order?.orderStatus);
+  const mayHaveCancellation = !['PENDING_PROVIDER', 'PENDING_PAYMENT', 'COMPLETED'].includes(order?.orderStatus);
   useEffect(() => {
     if (!orderId) return;
     let cancelled = false;

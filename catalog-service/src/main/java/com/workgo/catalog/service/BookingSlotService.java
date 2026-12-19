@@ -222,6 +222,10 @@ public class BookingSlotService {
         BookingSlot bookingSlot = bookingSlotRepository.findByIdForUpdate(slotId)
                 .orElseThrow(() -> new AppException(ErrorCode.SLOT_NOT_EXISTED));
 
+        if (bookingSlot.getStatus() == BookingStatus.BOOKED && orderId.equals(bookingSlot.getOrder())) {
+            return bookingSlotMapper.toBookingSlotResponse(bookingSlot);
+        }
+
         if(bookingSlot.getStatus() != BookingStatus.HELD
                 || !orderId.equals(bookingSlot.getOrder())){
             throw new AppException(ErrorCode.SLOT_NOT_HELD_BY_ORDER);

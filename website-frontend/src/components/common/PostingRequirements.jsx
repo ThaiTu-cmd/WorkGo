@@ -11,6 +11,7 @@ import styles from './PostingRequirements.module.css';
 export default function PostingRequirements({ posting, asProvider = false, serviceSetup = false }) {
   const tr = useTranslations('posting');
   const [saving, setSaving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState({});
   const data = posting.data;
@@ -46,13 +47,27 @@ export default function PostingRequirements({ posting, asProvider = false, servi
     finally { setSaving(false); }
   };
 
+  const retryEligibility = async () => {
+    setRetrying(true);
+    setError('');
+    try {
+      await posting.reload();
+    } catch {
+      // The eligibility hook sets the status to error so the user can retry again.
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const retryButton = <button type="button" disabled={saving || retrying} onClick={retryEligibility}>{tr('retry')}</button>;
+
   return <section id="posting-requirements" className={styles.panel} aria-label={tr('title')}>
     <h2>{tr('title')}</h2>
-    {posting.status === 'loading' && <p role="status">{tr('loading')}</p>}
+    {(posting.status === 'loading' || retrying) && <p role="status">{tr('loading')}</p>}
     {posting.status === 'login' && <p>{tr('login')}</p>}
     {posting.status === 'error' && <>
-      <p role="alert">{tr('unavailable')}</p>
-      <button type="button" onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>
+      {!retrying && <p role="alert">{tr('unavailable')}</p>}
+      {retryButton}
     </>}
     {posting.status === 'ready' && <>
       {data.personal.profileComplete ? <p className={styles.ready}>{tr(serviceSetup ? 'personalReady' : 'ready')}</p> : <>
@@ -78,9 +93,8 @@ export default function PostingRequirements({ posting, asProvider = false, servi
         )}
         {data.financiallyRestricted && <p>{tr('FINANCIAL_RESTRICTION')}</p>}
         {data.personal.profileComplete && data.provider.reasons?.includes('NOT_ACCEPTING_ORDERS') &&
-          <button type="button" disabled={saving} onClick={enableOrders}>{saving ? tr('saving') : tr(serviceSetup ? 'enableToCreate' : 'enableOrders')}</button>}
-        {data.personal.profileComplete && !posting.canPublish &&
-          <button type="button" disabled={saving} onClick={() => posting.reload().catch(() => {})}>{tr('retry')}</button>}
+          <button type="button" disabled={saving || retrying} onClick={enableOrders}>{saving ? tr('saving') : tr(serviceSetup ? 'enableToCreate' : 'enableOrders')}</button>}
+        {data.personal.profileComplete && !posting.canPublish && retryButton}
         {!posting.canPublish && <p><a href="?page=provider-profile" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
       </>}
     </>}

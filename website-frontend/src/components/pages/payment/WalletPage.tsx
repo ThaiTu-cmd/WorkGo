@@ -22,7 +22,7 @@ import { walletHistory } from './walletHistory';
 import { orderApi } from '@/marketplace/api/orderApi';
 import { pageItems } from '@/marketplace/api/adapters';
 
-type EscrowRow = { orderId: string; status: string; heldAmount?: number; releasedAmount?: number; refundedAmount?: number };
+type EscrowRow = { orderId: string; orderTitle?: string; status: string; heldAmount?: number; releasedAmount?: number; refundedAmount?: number };
 type PayoutRow = { payoutId: string; payoutCode: string; amount: number; status: string; bankCode: string; accountName: string; accountNumber: string };
 
 export type PageProps = {
@@ -123,9 +123,18 @@ export default function WalletPage({
       setLoaded(true);
       setLoadError('');
       const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role, 0, 20)));
-      const ids = [...new Set(orders.flatMap(result => result.status === 'fulfilled' ? pageItems(result.value).map((order: { orderId: string }) => order.orderId) : []))];
-      const escrowResults = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
-      setEscrows(escrowResults.flatMap(result => result.status === 'fulfilled' && result.value?.result ? [result.value.result as EscrowRow] : []));
+      const orderTitles = new Map<string, string | undefined>(orders.flatMap(result =>
+        result.status === 'fulfilled'
+          ? pageItems(result.value).map((order: { orderId: string; title?: string | null }) =>
+              [order.orderId, order.title?.trim()] as const)
+          : []
+      ));
+      const escrowResults = await Promise.allSettled([...orderTitles.keys()].map(id => paymentApi.getEscrow(id)));
+      setEscrows(escrowResults.flatMap(result => {
+        if (result.status !== 'fulfilled' || !result.value?.result) return [];
+        const row = result.value.result as EscrowRow;
+        return [{ ...row, orderTitle: orderTitles.get(row.orderId) }];
+      }));
     } catch {
       setLoadError(historyTr('loadError'));
     } finally {
@@ -207,7 +216,7 @@ export default function WalletPage({
       ) : null}
 
       <div className={styles.walletGrid}>
-        <div className={styles.summaryCol}>
+        <div className={styles.summaryGrid}>
           <section className={`${styles.balance} ${styles.balanceAvailable}`} aria-label={tr("m1291")}>
             <span className={styles.balanceLabel}>{tr("m1297")}</span>
             <strong className={`${styles.balanceValue} ${styles.balanceValueAvailable}`}>
@@ -363,17 +372,26 @@ export default function WalletPage({
             </div>
           )}
         </section>
+        {token && (
+          <section className={styles.historyCol} aria-label={historyTr('escrowTitle')}>
+            <h2 className={styles.sectionTitle}>{historyTr('escrowTitle')}</h2>
+            {!escrows.length && <p>{historyTr('escrowEmpty')}</p>}
+            {escrows.map(row => (
+              <div key={row.orderId} className={styles.escrowRow}>
+                <button
+                  type="button"
+                  className={styles.escrowOrder}
+                  onClick={() => onNavigate('orders', { orderId: row.orderId })}
+                >
+                  {row.orderTitle || historyTr('escrowUntitledOrder')}
+                </button>
+                <strong>{row.status}</strong>
+                <span>{Number(row.heldAmount ?? 0).toLocaleString('vi-VN')} ₫</span>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
-
-      {token && <section className={styles.historyCol} aria-label={historyTr('escrowTitle')}>
-        <h2 className={styles.sectionTitle}>{historyTr('escrowTitle')}</h2>
-        {!escrows.length && <p>{historyTr('escrowEmpty')}</p>}
-        {escrows.map(row => <div key={row.orderId} style={{ padding: 12, borderBottom: '1px solid #ddd' }}>
-          <button type="button" onClick={() => onNavigate('orders', { orderId: row.orderId })}>{row.orderId}</button>
-          <strong style={{ marginLeft: 12 }}>{row.status}</strong>
-          <span style={{ marginLeft: 12 }}>{Number(row.heldAmount ?? 0).toLocaleString('vi-VN')} ₫</span>
-        </div>)}
-      </section>}
       {payoutDetail && <section className={styles.historyCol} aria-label={historyTr('payoutReceipt')}>
         <h2 className={styles.sectionTitle}>{historyTr('payoutReceipt')}</h2>
         <p>{payoutDetail.payoutCode} · {payoutDetail.status} · {payoutDetail.amount.toLocaleString('vi-VN')} ₫</p>

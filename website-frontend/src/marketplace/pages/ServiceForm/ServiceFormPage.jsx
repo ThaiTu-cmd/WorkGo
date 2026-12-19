@@ -1,4 +1,3 @@
-import { useTranslations as useUiCopy } from 'next-intl';
 import { useTranslations } from "next-intl";
 import CatalogFaqEditor from './CatalogFaqEditor';
 import React, { useState, useEffect } from 'react';
@@ -9,9 +8,7 @@ import { invalidateServiceListCache } from '../../hooks/useServiceList';
 import { flattenCategoryTree } from '../../utils/categoryTree';
 import { addonsToForm, applyMediaOp, attachGalleryIds, defaultPackages, mediasToForm, planAddonChanges, planMediaChanges, toAddonBody, toPackageBody, toServiceBody } from './serviceFormSync';
 const TIER_KEYS = {
-  BASIC: 'basic',
-  STANDARD: 'standard',
-  PREMIUM: 'premium'
+  BASIC: 'basic'
 };
 import FormStepper from './components/FormStepper/FormStepper';
 import Step1Info from './components/Step1Info/Step1Info';
@@ -40,7 +37,6 @@ function ServiceFormContent({
   onSaveSuccess,
   onShowToast
 }) {
-  const uiCopy = useUiCopy('ui');
 
   const tr = useTranslations("misc");
   const validationTr=useTranslations("serviceValidation");
@@ -113,7 +109,7 @@ function ServiceFormContent({
             desc: p.description,
             days: p.deliveryDays || defaultFormData.packages[key].days,
             minutes: p.durationMinute || defaultFormData.packages[key].minutes,
-            rev: p.revisionLimit ? uiCopy('c470b0ed095', { p0: (p.revisionLimit) }) : tr("m1045"),
+            rev: p.revisionLimit == null ? '' : String(p.revisionLimit),
             price: p.price
           };
         };
@@ -128,11 +124,7 @@ function ServiceFormContent({
           categoryName: matchedCategory?.displayName || matchedCategory?.name || '',
           executionType: existing.executionType || 'DIGITAL',
           description: existing.description || '',
-          packages: {
-            basic: fromPkg('basic'),
-            standard: fromPkg('standard'),
-            premium: fromPkg('premium')
-          },
+          packages: { basic: fromPkg('basic') },
           addons,
           coverImage: media.cover?.url || '',
           coverStored: Boolean(media.cover?.stored),
@@ -151,7 +143,7 @@ function ServiceFormContent({
     };
     // defaultFormData is rebuilt every render; only the target service matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, serviceId, uiCopy]);
+  }, [isEdit, serviceId]);
   const handleFieldChange = (field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -253,14 +245,14 @@ function ServiceFormContent({
         return;
       }
       if (id) {
-        await catalogApi.updateService(id, serviceBody);
+        await catalogApi.updateService(id, { ...serviceBody, basePrice: undefined });
       } else {
         const res = await catalogApi.createService(serviceBody);
         id = res?.result?.serviceId;
         if (!id) throw new Error(tr("m1124"));
         setCreatedServiceId(id);
       }
-      for (const key of ['basic', 'standard', 'premium']) {
+      for (const key of ['basic']) {
         const body = toPackageBody(formData.packages[key], formData.executionType, key);
         if (pkgIds[key]) {
           await catalogApi.updatePackage(pkgIds[key], body);

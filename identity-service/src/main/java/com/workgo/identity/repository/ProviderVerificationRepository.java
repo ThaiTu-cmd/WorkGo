@@ -16,6 +16,15 @@ public interface ProviderVerificationRepository extends JpaRepository<ProviderVe
 
     Page<ProviderVerification> findAllByVerificationStatus(VerificationStatus status, Pageable pageable);
 
+    Page<ProviderVerification> findAllByVerificationStatusAndIsDeleted(
+            VerificationStatus status, int isDeleted, Pageable pageable);
+
+    Page<ProviderVerification> findAllByProviderProfile_ProviderProfileIdAndIsDeleted(
+            UUID providerProfileId, int isDeleted, Pageable pageable);
+
+    Page<ProviderVerification> findAllByProviderProfile_ProviderProfileIdAndVerificationStatusAndIsDeleted(
+            UUID providerProfileId, VerificationStatus status, int isDeleted, Pageable pageable);
+
     boolean existsByProviderProfile_ProviderProfileIdAndVerificationStatus(
             UUID providerProfileId, VerificationStatus status);
 

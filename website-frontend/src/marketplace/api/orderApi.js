@@ -80,6 +80,7 @@ export const orderApi = {
     axiosClient.post('/order/orders', body, {
       headers: { 'Idempotency-Key': idempotencyKey },
     }),
+  acceptOrder: (orderId) => axiosClient.post(`/order/orders/${encodeURIComponent(orderId)}/accept`),
 
   // Payment goes through payment-service (see paymentApi.js); once it succeeds,
   // payment-service confirms the order here (PENDING_PAYMENT → CONFIRMED).

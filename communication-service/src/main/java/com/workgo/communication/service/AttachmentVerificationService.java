@@ -18,7 +18,6 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -52,9 +51,7 @@ public class AttachmentVerificationService {
     private static final int MAX_UPLOADED_PER_CONVERSATION_USER = 50;
     private static final long LINK_TTL_SECONDS = 300L;
 
-    private static final Pattern TRUSTED_PATH_PATTERN = Pattern.compile(
-            "^/(?:api/v1/)?communication/attachments/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/content$"
-    );
+    private static final Pattern TRUSTED_PATH_PATTERN = Pattern.compile(AttachmentReq.FILE_URL_PATTERN);
 
     private static final Set<String> ALLOWED_MIMES = Set.of(
             "image/png", "image/jpeg", "image/webp", "application/pdf", "application/zip", "video/mp4"
@@ -374,18 +371,9 @@ public class AttachmentVerificationService {
     }
 
     private UUID extractTrustedFileId(String fileUrl) {
-        try {
-            URI uri = URI.create(fileUrl);
-            if (uri.isAbsolute() || uri.getRawAuthority() != null || uri.getPath() == null
-                    || uri.getRawQuery() != null || uri.getRawFragment() != null) return null;
-            Matcher matcher = TRUSTED_PATH_PATTERN.matcher(uri.getPath());
-            if (!matcher.matches()) {
-                return null;
-            }
-            return UUID.fromString(matcher.group(1));
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
+        if (fileUrl == null) return null;
+        Matcher matcher = TRUSTED_PATH_PATTERN.matcher(fileUrl);
+        return matcher.matches() ? UUID.fromString(matcher.group(1)) : null;
     }
 
     private String sign(UUID id, long expiry) {

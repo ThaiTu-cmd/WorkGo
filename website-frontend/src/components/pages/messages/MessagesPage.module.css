@@ -656,6 +656,10 @@
     display: grid;
   }
 
+  .closeChatBtn {
+    display: none;
+  }
+
   .chatHead {
     padding: 10px 12px;
     gap: 8px;

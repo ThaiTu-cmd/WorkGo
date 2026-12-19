@@ -73,6 +73,8 @@ export const authApi = {
   },
 
   getMyInfo: () => axiosClient.get('/identity/users/myInfo'),
+  getPostingEligibility: (provider = false) =>
+    axiosClient.get('/identity/users/myInfo/posting-eligibility', { params: { provider } }),
   requestEmailChallenge: (email, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
   confirmEmailChallenge: (challengeId, code, newPassword, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
   changePassword: (currentPassword, newPassword) =>

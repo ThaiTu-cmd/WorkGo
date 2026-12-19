@@ -3,14 +3,13 @@ import { Text, View } from 'react-native';
 import type { ServiceCard } from '@/api/adapters';
 import { formatVnd } from '@/lib/format';
 import { Avatar, Badge, Card, font, makeStyles, spacing } from '@/ui';
-import { translate, useT } from '@/i18n';
+import { translate } from '@/i18n';
 
 export const EXECUTION_LABEL = { DIGITAL: 'Online', get ONSITE() {
     return translate('serviceCardView.tai_nha');
   } } as const;
 
 export function ServiceCardView({ service, onPress }: { service: ServiceCard; onPress: () => void }) {
-  const t = useT();
   const styles = useStyles();
   return (
     <Card onPress={onPress} accessibilityLabel={service.title}>
@@ -27,7 +26,7 @@ export function ServiceCardView({ service, onPress }: { service: ServiceCard; on
           {service.provider.name}
         </Text>
       </View>
-      <Text style={styles.price}>{t('serviceCardView.tu', { p0: formatVnd(service.basePrice) })}</Text>
+      <Text style={styles.price}>{formatVnd(service.basePrice)}</Text>
     </Card>
   );
 }

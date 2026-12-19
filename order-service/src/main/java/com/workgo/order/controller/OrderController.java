@@ -68,6 +68,12 @@ public class OrderController {
                 .build();
     }
 
+    @PostMapping("/{orderId}/accept")
+    ApiResponse<OrderResponse> acceptOrder(@PathVariable UUID orderId) {
+        return ApiResponse.<OrderResponse>builder().code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage()).result(orderService.acceptOrder(orderId)).build();
+    }
+
     //lay toan bo lich su chinh sua cua mot order
     @GetMapping("/{orderId}/history")
     ApiResponse<PageResponse<OrderStatusHistoryResponse>> getOrderHistory(

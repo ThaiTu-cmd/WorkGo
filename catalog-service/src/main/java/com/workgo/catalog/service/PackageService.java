@@ -15,15 +15,13 @@ import com.workgo.catalog.utils.TokenUtils;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import com.workgo.catalog.enumeration.PackageStatus;
+import org.springframework.transaction.annotation.Transactional;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
@@ -37,20 +35,24 @@ public class PackageService {
 
 
     @PreAuthorize("hasAnyRole('PROVIDER')")
+    @Transactional
     public PackageResponse createPackage(UUID serviceId, PackageCreationRequest request) {
-        Service service = serviceRepository.findById(serviceId)
+        Service service = serviceRepository.findByIdForRatingUpdate(serviceId)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
 
         tokenUtils.assertServiceOwner(service);
 
-        if (packageRepository.existsByService_ServiceIdAndName(serviceId, request.getName()))
-            throw new AppException(ErrorCode.PACKAGE_EXISTED);
+        if (packageRepository.findFirstByService_ServiceIdAndPackageStatusOrderByCreatedAtAscPackageIdAsc(serviceId, PackageStatus.ACTIVE).isPresent())
+            throw new AppException(ErrorCode.SERVICE_PRICE_ALREADY_SET);
+        if (request == null || request.getPrice() == null || service.getBasePrice() == null
+                || request.getPrice().compareTo(service.getBasePrice()) != 0)
+            throw new AppException(ErrorCode.SERVICE_PRICE_MISMATCH);
 
         Package pkg = Package.builder()
                 .name(request.getName())
                 .description(request.getDescription())
-                .price(request.getPrice())
-                .currency(request.getCurrency())
+                .price(service.getBasePrice())
+                .currency(service.getCurrency())
                 .deliveryDay(request.getDeliveryDay())
                 .durationMinute(request.getDurationMinute())
                 .revisionLimit(request.getRevisionLimit())
@@ -64,17 +66,15 @@ public class PackageService {
         serviceRepository.findById(serviceId)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
 
-        Sort sort = Sort.by("createdAt").descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
-
-        var pageData = packageRepository.findAllByService_ServiceId(serviceId, pageable);
+        var primary = packageRepository.findFirstByService_ServiceIdAndPackageStatusOrderByCreatedAtAscPackageIdAsc(serviceId, PackageStatus.ACTIVE);
+        var data = page == 0 && size > 0 ? primary.map(packageMapper::toPackageResponse).stream().toList() : List.<PackageResponse>of();
 
         return PageResponse.<PackageResponse>builder()
                 .currentPage(page)
-                .pageSize(pageData.getSize())
-                .totalElements(pageData.getTotalElements())
-                .totalPages(pageData.getTotalPages())
-                .data(pageData.stream().map(packageMapper::toPackageResponse).toList())
+                .pageSize(size)
+                .totalElements(primary.isPresent() ? 1 : 0)
+                .totalPages(primary.isPresent() ? 1 : 0)
+                .data(data)
                 .build();
     }
 
@@ -82,31 +82,54 @@ public class PackageService {
         Package pkg = packageRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.PACKAGE_NOT_EXISTED));
 
+        assertPrimary(pkg);
+
         return packageMapper.toPackageResponse(pkg);
     }
 
     @PreAuthorize("hasAnyRole('PROVIDER')")
+    @Transactional
     public PackageResponse updatePackage(UUID packageId, PackageUpdateRequest request) {
         Package pkg = packageRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.PACKAGE_NOT_EXISTED));
 
         tokenUtils.assertServiceOwner(pkg.getService());
+        assertPrimary(pkg);
+        serviceRepository.findByIdForRatingUpdate(pkg.getService().getServiceId())
+                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
 
         packageMapper.updatePackage(pkg, request);
         pkg.setUpdatedAt(Instant.now());
+
+        if (request.getPrice() != null || request.getCurrency() != null) {
+            if (request.getPrice() != null) pkg.getService().setBasePrice(request.getPrice());
+            if (request.getCurrency() != null) pkg.getService().setCurrency(request.getCurrency());
+            serviceRepository.save(pkg.getService());
+        }
 
         return packageMapper.toPackageResponse(packageRepository.save(pkg));
     }
 
     @PreAuthorize("hasAnyRole('PROVIDER')")
+    @Transactional
     public void deletePackage(UUID packageId) {
         Package pkg = packageRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.PACKAGE_NOT_EXISTED));
 
         tokenUtils.assertServiceOwner(pkg.getService());
+        assertPrimary(pkg);
+        if (pkg.getService().getStatus() == com.workgo.catalog.enumeration.ServiceStatus.PUBLISHED)
+            throw new AppException(ErrorCode.SERVICE_PRICE_REQUIRED);
 
         pkg.setIsDeleted(tokenUtils.createDeletedMark());
         packageRepository.save(pkg);
+    }
+
+    private void assertPrimary(Package pkg) {
+        var primary = packageRepository.findFirstByService_ServiceIdAndPackageStatusOrderByCreatedAtAscPackageIdAsc(
+                pkg.getService().getServiceId(), PackageStatus.ACTIVE);
+        if (primary.isEmpty() || !primary.get().getPackageId().equals(pkg.getPackageId()))
+            throw new AppException(ErrorCode.PACKAGE_NOT_EXISTED);
     }
 
 }

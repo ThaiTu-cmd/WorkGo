@@ -7,7 +7,6 @@ import { trustApi } from '../../api/trustApi';
 import { getAccessToken } from '../../api/axiosClient';
 import MediaGallery from './components/MediaGallery';
 import PackageSidebar from './components/PackageSidebar';
-import PackageComparisonTable from './components/PackageComparisonTable';
 import ProviderCard from './components/ProviderCard';
 import FaqAccordion from './components/FaqAccordion';
 import SaveServiceButton from './SaveServiceButton';
@@ -31,7 +30,6 @@ export default function ServiceDetailPage({
     status,
     service
   } = useServiceDetail(serviceId);
-  const [pickedPackageId, setSelectedPackageId] = useState(null);
   const [pickedAddonIds, setSelectedAddonIds] = useState([]);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -65,9 +63,9 @@ export default function ServiceDetailPage({
     });
   }, [serviceId]);
 
-  // Picks only count for the loaded service; otherwise default to Standard, else first package.
+  // The catalog exposes one orderable price for each service.
   const packages = service?.packages ?? [];
-  const selectedPackageId = packages.some(p => p.id === pickedPackageId) ? pickedPackageId : packages[1]?.id || packages[0]?.id || null;
+  const selectedPackageId = packages[0]?.id || null;
   const selectedAddonIds = pickedAddonIds.filter(id => (service?.addons ?? []).some(a => a.id === id));
   const handleToggleAddon = addonId => {
     setSelectedAddonIds(prev => prev.includes(addonId) ? prev.filter(id => id !== addonId) : [...prev, addonId]);
@@ -84,7 +82,7 @@ export default function ServiceDetailPage({
     const formattedTotal = new Intl.NumberFormat('vi-VN').format(total) + ' ₫';
     if (onShowToast) {
       onShowToast(tr("m968", {
-        p0: pkg.name,
+        p0: service.title,
         p1: formattedTotal
       }));
     }
@@ -354,9 +352,6 @@ export default function ServiceDetailPage({
                   </div>}
               </section>}
 
-            {/* 3. 3-Package Side-by-Side Comparison Matrix */}
-            <PackageComparisonTable packages={service.packages} matrix={service.comparisonMatrix} selectedPackageId={selectedPackageId} onSelectPackage={setSelectedPackageId} />
-
             {/* 4. Provider Bio & Profile Card */}
             <ProviderCard provider={service.provider} sellerBio={service.sellerBio} responseTime={service.responseTime} lastDelivery={service.lastDelivery} memberSince={service.memberSince} languages={service.languages} avgRating={service.avgRating} reviewCount={service.reviewCount} ordersInQueue={service.ordersInQueue} onContactSeller={handleContactSeller} onOpenProvider={() => onOpenProvider?.(service.providerId)} />
 
@@ -372,7 +367,7 @@ export default function ServiceDetailPage({
             {!isOrderable(service.executionType) && <p className={styles.notOrderable} role="note">
                 {NOT_ORDERABLE_MESSAGE}
               </p>}
-            <PackageSidebar packages={service.packages} selectedPackageId={selectedPackageId} onSelectPackage={setSelectedPackageId} addons={service.addons} selectedAddonIds={selectedAddonIds} onToggleAddon={handleToggleAddon} onOrder={handleOrder} onContactSeller={handleContactSeller} />
+            <PackageSidebar packages={service.packages} selectedPackageId={selectedPackageId} addons={service.addons} selectedAddonIds={selectedAddonIds} onToggleAddon={handleToggleAddon} onOrder={handleOrder} onContactSeller={handleContactSeller} />
           </div>
         </div>
       </div>

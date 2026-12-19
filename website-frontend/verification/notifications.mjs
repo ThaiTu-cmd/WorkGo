@@ -22,3 +22,16 @@ test('notification center requests server pagination and read receipts', async t
   assert.deepEqual(calls[0][2].params, { unreadOnly: true, page: 2, size: 20, sort: 'createdAt,desc' });
   assert.deepEqual(calls.slice(1).map(([method, path]) => `${method} ${path}`), ['POST /communication/notifications/n1/read', 'POST /communication/notifications/read-all']);
 });
+
+test('the bell uses the total unread count from the server', async t => {
+  const items = [{id: 'n1', readAt: null}, {id: 'n2', readAt: '2026-12-18T10:00:00Z'}];
+  t.mock.method(axiosClient, 'get', async (_path, { params }) => ({
+    result: params.unreadOnly ? {data: [items[0]], totalElements: 17} : {data: items},
+  }));
+  assert.deepEqual(await notificationApi.getInbox(), {items, unreadCount: 17});
+});
+
+test('an invalid inbox response does not look like an empty inbox', async t => {
+  t.mock.method(axiosClient, 'get', async () => ({}));
+  await assert.rejects(notificationApi.getInbox(), /Invalid notification inbox response/);
+});

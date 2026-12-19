@@ -4,6 +4,9 @@ import type { Tone } from '@/ui';
 import { translate } from '@/i18n';
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  get PENDING_PROVIDER() {
+    return translate('orderStatus.cho_provider_xac_nhan');
+  },
   get PENDING_PAYMENT() {
     return translate('orderStatus.cho_thanh_toan');
   },
@@ -25,6 +28,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 export const ORDER_STATUS_TONE: Record<OrderStatus, Tone> = {
+  PENDING_PROVIDER: 'warning',
   PENDING_PAYMENT: 'warning',
   CONFIRMED: 'info',
   IN_PROGRESS: 'info',

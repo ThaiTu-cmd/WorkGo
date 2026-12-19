@@ -105,7 +105,7 @@ public class OrderStatusService {
         OrderStatus fromStatus = order.getOrderStatus();
 
         if ((toStatus != OrderStatus.COMPLETED && toStatus != OrderStatus.CANCELLED)
-                || fromStatus == OrderStatus.PENDING_PAYMENT
+                || fromStatus == OrderStatus.PENDING_PAYMENT || fromStatus == OrderStatus.PENDING_PROVIDER
                 || fromStatus == OrderStatus.COMPLETED
                 || fromStatus == OrderStatus.CANCELLED) {
             throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);

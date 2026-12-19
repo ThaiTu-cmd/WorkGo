@@ -99,6 +99,9 @@ public class Order {
     @Column(name = "placed_at")
     Instant placedAt;
 
+    @Column(name = "provider_accepted_at")
+    Instant providerAcceptedAt;
+
     @Column(name = "confirmed_at")
     Instant confirmedAt;
 

@@ -47,6 +47,7 @@ import java.util.UUID;
 public class ServiceService {
 
     ServiceRepository serviceRepository;
+    com.workgo.catalog.repository.PackageRepository packageRepository;
     ServiceMapper serviceMapper;
     CategoryRepository categoryRepository;
     TokenUtils tokenUtils;
@@ -148,15 +149,17 @@ public class ServiceService {
     }
 
 
+    @Transactional
     public ServiceResponse updateService(UUID serviceId, ServiceUpdateRequest request) {
 
-        Service service = serviceRepository.findById(serviceId)
+        Service service = serviceRepository.findByIdForRatingUpdate(serviceId)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
 
         tokenUtils.assertServiceOwner(service);
 
         if (request.getStatus() == ServiceStatus.PUBLISHED && service.getStatus() != ServiceStatus.PUBLISHED) {
             providerRestrictionService.assertMayPublish(service.getProviderId());
+            assertHasPrice(serviceId);
         }
 
         if (request.getCategoryId() != null) {
@@ -166,6 +169,15 @@ public class ServiceService {
         }
 
         serviceMapper.updateService(service, request);
+
+        if (request.getBasePrice() != null || request.getCurrency() != null) {
+            packageRepository.findFirstByService_ServiceIdAndPackageStatusOrderByCreatedAtAscPackageIdAsc(
+                    serviceId, com.workgo.catalog.enumeration.PackageStatus.ACTIVE).ifPresent(pkg -> {
+                if (request.getBasePrice() != null) pkg.setPrice(request.getBasePrice());
+                if (request.getCurrency() != null) pkg.setCurrency(request.getCurrency());
+                packageRepository.save(pkg);
+            });
+        }
 
         if (service.getStatus() == ServiceStatus.PUBLISHED && service.getPublishedAt() == null) {
             service.setPublishedAt(Instant.now());
@@ -211,6 +223,7 @@ public class ServiceService {
 
         if (request.getStatus() == ServiceStatus.PUBLISHED && service.getStatus() != ServiceStatus.PUBLISHED) {
             providerRestrictionService.assertMayPublish(service.getProviderId());
+            assertHasPrice(serviceId);
         }
 
         service.setStatus(request.getStatus());
@@ -224,6 +237,12 @@ public class ServiceService {
         Service savedService = serviceRepository.save(service);
 
         return serviceMapper.toServiceResponse(savedService);
+    }
+
+    private void assertHasPrice(UUID serviceId) {
+        if (packageRepository.findFirstByService_ServiceIdAndPackageStatusOrderByCreatedAtAscPackageIdAsc(
+                serviceId, com.workgo.catalog.enumeration.PackageStatus.ACTIVE).isEmpty())
+            throw new AppException(ErrorCode.SERVICE_PRICE_REQUIRED);
     }
 
     public PageResponse<ServiceResponse> getServices(String keyword,

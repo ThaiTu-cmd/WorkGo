@@ -10,7 +10,6 @@ import { formatVnd } from '@/lib/format';
 import { Avatar, Badge, Button, Card, ErrorState, font, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
 
 import { useServiceDetail } from './hooks';
-import { PackagePicker } from './PackagePicker';
 import { SaveServiceButton } from './CatalogExtras';
 import { EXECUTION_LABEL } from './ServiceCardView';
 import { ServiceReviewsSection } from '@/features/reviews/ServiceReviewsSection';
@@ -26,9 +25,8 @@ export function ServiceDetailScreen() {
   const router = useRouter();
   const { status } = useAuth();
   const detail = useServiceDetail(id);
-  const [packageId, setPackageId] = React.useState<string | null>(null);
   const service = detail.data;
-  const selected = packageId ?? service?.packages[0]?.id ?? null;
+  const selected = service?.packages[0]?.id ?? null;
 
   if (detail.isPending) {
     return (
@@ -72,7 +70,7 @@ export function ServiceDetailScreen() {
         </View>
         <Text style={styles.title}>{service.title}</Text>
         <SaveServiceButton id={service.serviceId} />
-        <Text style={styles.price}>{t('serviceDetailScreen.tu', { p0: formatVnd(service.basePrice) })}</Text>
+        <Text style={styles.price}>{formatVnd(service.basePrice)}</Text>
         {service.avgRating !== null ? (
           <Text style={styles.muted}>{t('serviceDetailScreen.danh_gia_don', { p0: service.avgRating.toFixed(1), p1: service.reviewCount, p2: service.orderCount })}</Text>
         ) : null}
@@ -115,12 +113,9 @@ export function ServiceDetailScreen() {
           </>
         ) : null}
 
-        <Text style={styles.section}>{t('serviceDetailScreen.goi_dich_vu')}</Text>
-        {service.packages.length ? (
-          <PackagePicker packages={service.packages} selectedId={selected} onSelect={setPackageId} />
-        ) : (
+        {!service.packages.length ? (
           <Text style={styles.muted}>{t('serviceDetailScreen.dich_vu_chua_co_goi')}</Text>
-        )}
+        ) : null}
 
         {service.addons.length ? (
           <>

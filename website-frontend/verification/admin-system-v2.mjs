@@ -1942,13 +1942,13 @@ test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee
   const superPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['SUPER_ADMIN'] });
   assert.match(superPayoutsHtml, /data-testid="readonly-banner"/);
   assert.match(superPayoutsHtml, new RegExp(`data-actor="${uuid(55)}"`));
-  assert.doesNotMatch(superPayoutsHtml, /Mark as sent to bank|Confirm failed/);
+  assert.doesNotMatch(superPayoutsHtml, /Mark as processing|Confirm failed/);
   assert.match(superPayoutsHtml, /Payout Count:1/);
   assert.match(superPayoutsHtml, /Total Amount:300000 VND/);
 
   const adminPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['ADMIN'] });
   assert.doesNotMatch(adminPayoutsHtml, /data-testid="readonly-banner"/);
-  assert.match(adminPayoutsHtml, />Mark as sent to bank</);
+  assert.match(adminPayoutsHtml, />Mark as processing</);
   assert.match(adminPayoutsHtml, />Confirm failed</);
 
   const loadingPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', {

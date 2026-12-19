@@ -39,7 +39,7 @@ public class ProviderAdmissionService {
             long completed=jdbc.queryForObject("select count(*) from orders where provider_id=? and order_status='COMPLETED' and payment_status in ('RELEASED','CASH_SETTLED')",Long.class,provider);
             long clients=jdbc.queryForObject("select count(distinct client_id) from orders where provider_id=? and order_status='COMPLETED' and payment_status in ('RELEASED','CASH_SETTLED')",Long.class,provider);
             // Pending payments reserve a slot until the normal expiry workflow releases them.
-            long active=jdbc.queryForObject("select count(*) from orders where provider_id=? and order_status not in ('COMPLETED','CANCELLED')",Long.class,provider);
+            long active=jdbc.queryForObject("select count(*) from orders where provider_id=? and order_status not in ('PENDING_PROVIDER','COMPLETED','CANCELLED')",Long.class,provider);
             if(score.score()>=5&&score.score()<20&&eligibility.recoveryGrantId()!=null&&active==0
                     &&!eligibility.recoveryGrantId().equals(reservation.getLastConsumedRecoveryGrantId())){
                 reservation.setLastConsumedRecoveryGrantId(eligibility.recoveryGrantId());reservation.setReservationGrantId(eligibility.recoveryGrantId());rows.save(reservation);return;

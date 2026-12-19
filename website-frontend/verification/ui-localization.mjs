@@ -37,7 +37,7 @@ test('every public information page has structured content in both locales',()=>
  assert.doesNotMatch(vi,/3[–-]7 ngày|10[–-]15%/);assert.doesNotMatch(en,/3[–-]7 days|10[–-]15%/);
 });
 test('service validation returns localized errors with matching price boundaries',()=>{
- for(const lang of ['vi','en']){const tr=(key,args={})=>dictionaries[lang].serviceValidation[key].replace(/\{(\w+)\}/g,(_,k)=>String(args[k]));assert.equal(validateTitle('short',tr),tr('titleMin',{min:15,max:100}));assert.equal(validatePackagePrices({basic:{price:50000},standard:{price:50001},premium:{price:50002}},tr),null);assert.equal(validatePackagePrices({basic:{price:50000},standard:{price:50000},premium:{price:50002}},tr),tr('priceOrder'));}
+ for(const lang of ['vi','en']){const tr=(key,args={})=>dictionaries[lang].serviceValidation[key].replace(/\{(\w+)\}/g,(_,k)=>String(args[k]));assert.equal(validateTitle('short',tr),tr('titleMin',{min:15,max:100}));assert.equal(validatePackagePrices({basic:{price:50000}},tr),null);assert.equal(validatePackagePrices({basic:{price:49999}},tr),tr('priceMin',{min:50000}));}
 });
 
 test('API messages read the current language and enum labels use React locale dictionaries',()=>{

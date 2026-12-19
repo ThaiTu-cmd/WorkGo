@@ -111,7 +111,7 @@ public class CancellationService {
         OrderStatus orderStatus = order.getOrderStatus();
 
         // 2. Unpaid order cancellation still transitions immediately without refunding uncollected funds.
-        if (orderStatus == OrderStatus.PENDING_PAYMENT) {
+        if (orderStatus == OrderStatus.PENDING_PAYMENT || orderStatus == OrderStatus.PENDING_PROVIDER) {
             if (existing != null) {
                 throw new AppException(ErrorCode.ORDER_CANCELLATION_EXISTED);
             }

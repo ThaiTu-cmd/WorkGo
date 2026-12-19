@@ -6,7 +6,7 @@ import { catalogApi } from '@/api/catalogApi';
 import { ApiError, isNotProvider } from '@/api/errors';
 import { providerApi } from '@/api/providerApi';
 import { qk } from '@/api/queryKeys';
-import type { BookingSlotDto, PackageDto, RuleDto, ServiceDto, ServiceStatus } from '@/api/types';
+import type { BookingSlotDto, RuleDto, ServiceDto, ServiceStatus } from '@/api/types';
 
 import type { PackageInput, ServiceInfo } from './serviceFormSchema';
 import { slugify } from './slugify';
@@ -44,10 +44,7 @@ export function useMyServices(enabled: boolean) {
     retry: (count, err) => !isForbidden(err) && count < 1,
     queryFn: async () => {
       const services = pageItems<ServiceDto>(await catalogApi.getMyServices());
-      const packages = await Promise.all(
-        services.map((s) => catalogApi.getPackages(s.serviceId).then((r) => pageItems<PackageDto>(r), () => []))
-      );
-      return services.map((s, i) => toMyServiceRow(s, packages[i]));
+      return services.map(toMyServiceRow);
     },
   });
 }
@@ -102,13 +99,13 @@ export const newSaveProgress = (): SaveProgress => ({ packageIds: {}, addonIds: 
 // Slugs are unique across all providers: suffix the title so two "Sửa máy lạnh" can coexist.
 const uniqueSlug = (title: string) => `${slugify(title)}-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
 
-const packageBody = (p: PackageInput) => ({
+const packageBody = (p: PackageInput, executionType: ServiceInfo['executionType']) => ({
   name: p.name.trim(),
   description: p.description?.trim() ?? '',
   price: p.price,
   currency: 'VND',
-  deliveryDay: p.deliveryDay ?? null,
-  durationMinute: p.durationMinute ?? null,
+  deliveryDay: executionType === 'DIGITAL' ? p.deliveryDay ?? null : null,
+  durationMinute: executionType === 'ONSITE' ? p.durationMinute ?? null : null,
   revisionLimit: p.revisionLimit ?? null,
 });
 
@@ -123,7 +120,7 @@ export async function saveService(input: SaveServiceInput, progress: SaveProgres
     title: input.info.title.trim(),
     slug: input.currentSlug ?? progress.slug ?? uniqueSlug(input.info.title),
     description: input.info.description.trim(),
-    basePrice: Math.min(...input.packages.map((p) => p.price)),
+    basePrice: input.packages[0].price,
     currency: 'VND',
   };
 
@@ -134,13 +131,13 @@ export async function saveService(input: SaveServiceInput, progress: SaveProgres
     progress.serviceId = serviceId;
   } else if (!isNew) {
     // No status: PUT skips missing fields, so the stored status stays.
-    await catalogApi.updateService(serviceId, body);
+    await catalogApi.updateService(serviceId, { ...body, basePrice: undefined });
   }
 
-  for (const [i, p] of input.packages.entries()) {
-    if (p.id) await catalogApi.updatePackage(p.id, packageBody(p));
+  for (const [i, p] of input.packages.slice(0, 1).entries()) {
+    if (p.id) await catalogApi.updatePackage(p.id, packageBody(p, input.info.executionType));
     else if (!progress.packageIds[i]) {
-      const created = await catalogApi.createPackage(serviceId, packageBody(p));
+      const created = await catalogApi.createPackage(serviceId, packageBody(p, input.info.executionType));
       progress.packageIds[i] = created?.result?.packageId ?? 'created';
     }
   }

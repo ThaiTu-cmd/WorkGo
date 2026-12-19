@@ -117,6 +117,11 @@ export default function AdminCategoriesPage() {
   const [skillDeleteBusy, setSkillDeleteBusy] = useState(false);
   const [skillDeleteError, setSkillDeleteError] = useState<string | null>(null);
 
+  const [togglingSkill, setTogglingSkill] = useState<SkillRecord | null>(null);
+  const [skillToggleReason, setSkillToggleReason] = useState("");
+  const [skillToggleBusy, setSkillToggleBusy] = useState(false);
+  const [skillToggleError, setSkillToggleError] = useState<string | null>(null);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -359,6 +364,8 @@ export default function AdminCategoriesPage() {
         return t("skillErrSlugTooLong");
       case "descriptionTooLong":
         return t("skillErrDescriptionTooLong");
+      case "reasonRequired":
+        return t("reasonRequired");
       case "reasonTooLong":
         return t("skillErrReasonTooLong");
       default:
@@ -393,20 +400,46 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const toggleSkillActive = async (skill: SkillRecord) => {
-    const nextActive = skill.isActive === false;
+  const openToggleSkill = (skill: SkillRecord) => {
+    setTogglingSkill(skill);
+    setSkillToggleReason("");
+    setSkillToggleError(null);
+  };
+
+  const closeToggleSkill = () => {
+    if (skillToggleBusy) return;
+    setTogglingSkill(null);
+    setSkillToggleReason("");
+    setSkillToggleError(null);
+  };
+
+  const confirmToggleSkillActive = async () => {
+    if (!togglingSkill) return;
+    const cleanReason = skillToggleReason.trim();
+    if (!cleanReason) {
+      setSkillToggleError(t("reasonRequired"));
+      return;
+    }
+    const nextActive = togglingSkill.isActive === false;
+    setSkillToggleBusy(true);
+    setSkillToggleError(null);
     setSkillNotice(null);
     try {
-      await adminApi.updateSkill(skill.skillId, {
-        name: skill.name,
-        slug: skill.slug,
-        description: skill.description ?? "",
+      await adminApi.updateSkill(togglingSkill.skillId, {
+        name: togglingSkill.name,
+        slug: togglingSkill.slug,
+        description: togglingSkill.description ?? "",
         isActive: nextActive,
+        reason: cleanReason,
       });
-      setSkillNotice({ tone: "success", text: t("skillUpdatedMsg", { name: skill.name }) });
+      setSkillNotice({ tone: "success", text: t("skillUpdatedMsg", { name: togglingSkill.name }) });
+      setTogglingSkill(null);
+      setSkillToggleReason("");
       skillsList.reload();
     } catch (err) {
-      setSkillNotice({ tone: "error", text: errorMessage(err, t) });
+      setSkillToggleError(errorMessage(err, t));
+    } finally {
+      setSkillToggleBusy(false);
     }
   };
 
@@ -425,13 +458,15 @@ export default function AdminCategoriesPage() {
 
   const confirmDeleteSkill = async () => {
     if (!deletingSkill) return;
+    const cleanReason = skillDeleteReason.trim();
+    if (!cleanReason) {
+      setSkillDeleteError(t("reasonRequired"));
+      return;
+    }
     setSkillDeleteBusy(true);
     setSkillDeleteError(null);
     try {
-      const res = await adminApi.deleteSkill(
-        deletingSkill.skillId,
-        skillDeleteReason.trim() || undefined,
-      );
+      const res = await adminApi.deleteSkill(deletingSkill.skillId, cleanReason);
       const deleted = (res?.result as { deleted?: boolean } | undefined)?.deleted !== false;
       setSkillNotice({
         tone: "success",
@@ -816,7 +851,7 @@ export default function AdminCategoriesPage() {
                                 <button
                                   type="button"
                                   className={cx(styles.btn, active ? undefined : styles.btnSuccess)}
-                                  onClick={() => void toggleSkillActive(skill)}
+                                  onClick={() => openToggleSkill(skill)}
                                   aria-label={t("skillToggleActiveAria", { name: skill.name })}
                                   title={active ? t("catStatusInactive") : t("catStatusActive")}
                                 >
@@ -885,6 +920,7 @@ export default function AdminCategoriesPage() {
               <label className={styles.field}>
                 {t("skillReason")}
                 <textarea
+                  required
                   rows={2}
                   maxLength={500}
                   value={skillForm.reason}
@@ -955,6 +991,34 @@ export default function AdminCategoriesPage() {
         />
       )}
 
+      {togglingSkill && (
+        <ConfirmDialog
+          title={t("skillToggleActiveAria", { name: togglingSkill.name })}
+          body={
+            <div className={styles.inUseBox}>
+              <label className={styles.field}>
+                {t("skillReason")}
+                <textarea
+                  required
+                  rows={2}
+                  maxLength={500}
+                  value={skillToggleReason}
+                  disabled={skillToggleBusy}
+                  placeholder={t("skillReasonPlaceholder")}
+                  onChange={(e) => setSkillToggleReason(e.target.value)}
+                />
+              </label>
+              {skillToggleError && <Notice tone="error">{skillToggleError}</Notice>}
+            </div>
+          }
+          confirmLabel={t("confirm")}
+          busy={skillToggleBusy}
+          disabled={!skillToggleReason.trim()}
+          onConfirm={() => void confirmToggleSkillActive()}
+          onCancel={closeToggleSkill}
+        />
+      )}
+
       {deletingSkill && (
         <ConfirmDialog
           title={t("skillDeleteTitle", { name: deletingSkill.name })}
@@ -964,6 +1028,7 @@ export default function AdminCategoriesPage() {
               <label className={styles.field}>
                 {t("skillDeleteReasonLabel")}
                 <textarea
+                  required
                   rows={2}
                   maxLength={500}
                   value={skillDeleteReason}
@@ -978,6 +1043,7 @@ export default function AdminCategoriesPage() {
           confirmLabel={t("skillDeleteConfirm")}
           danger
           busy={skillDeleteBusy}
+          disabled={!skillDeleteReason.trim()}
           onConfirm={() => void confirmDeleteSkill()}
           onCancel={closeDeleteSkill}
         />

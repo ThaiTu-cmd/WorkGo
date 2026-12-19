@@ -127,7 +127,38 @@ const REVIEW_SORT_KEY_MAP: Record<string, string> = {
   "rating,asc": "modReviewSort_ratingAsc",
 };
 
+function resolveInitialStatus(section: Section, raw: string | null): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  if (section === "jobs") return (JOB_STATUS_OPTIONS as readonly string[]).includes(value) ? value : "";
+  if (section === "reviews") return (REVIEW_STATUS_OPTIONS as readonly string[]).includes(value) ? value : "";
+  return CASE_STATUSES[section].includes(value) ? value : "";
+}
+
 export default function AdminModeration({ section }: { section: Section }) {
+  const searchParams = useSearchParams();
+  const safeInitialStatus = resolveInitialStatus(section, searchParams.get("status"));
+  const rawOrderId = searchParams.get("orderId");
+  const safeInitialOrderId = rawOrderId && UUID_RE.test(rawOrderId) ? rawOrderId : "";
+  return (
+    <AdminModerationContent
+      key={`${section}|${safeInitialStatus}|${safeInitialOrderId}`}
+      section={section}
+      initialStatus={safeInitialStatus}
+      initialOrderId={safeInitialOrderId}
+    />
+  );
+}
+
+function AdminModerationContent({
+  section,
+  initialStatus,
+  initialOrderId,
+}: {
+  section: Section;
+  initialStatus: string;
+  initialOrderId: string;
+}) {
   const t = useTranslations("adminModeration");
   const tOps = useTranslations("adminOperations");
   const locale = useLocale();
@@ -140,22 +171,38 @@ export default function AdminModeration({ section }: { section: Section }) {
   const canMutate = canMutateAdminSection(token, section);
   const readOnly = isReadOnlyOversight(token, section);
 
-  const initialOrderId = searchParams.get("orderId");
-  const safeInitialOrderId = initialOrderId && UUID_RE.test(initialOrderId) ? initialOrderId : "";
-
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
-  const [jobDraft, setJobDraft] = useState<JobModerationFilters>(EMPTY_JOB_FILTERS);
-  const [jobParams, setJobParams] = useState<Record<string, string | boolean>>({});
+  const [jobDraft, setJobDraft] = useState<JobModerationFilters>(() => ({
+    ...EMPTY_JOB_FILTERS,
+    status: section === "jobs" ? initialStatus : "",
+  }));
+  const [jobParams, setJobParams] = useState<Record<string, string | boolean>>((): Record<string, string | boolean> =>
+    section === "jobs" && initialStatus ? { status: initialStatus } : {},
+  );
   const [reviewDraft, setReviewDraft] = useState<ReviewModerationFilters>(() => ({
     ...EMPTY_REVIEW_FILTERS,
-    orderId: safeInitialOrderId,
+    status: section === "reviews" ? initialStatus : "",
+    orderId: initialOrderId,
   }));
-  const [reviewParams, setReviewParams] = useState<Record<string, string>>((): Record<string, string> =>
-    safeInitialOrderId ? { orderId: safeInitialOrderId, sort: "createdAt,desc" } : {},
-  );
+  const [reviewParams, setReviewParams] = useState<Record<string, string>>(() => {
+    if (section !== "reviews") return {};
+    const next: Record<string, string> = {};
+    if (initialStatus) next.status = initialStatus;
+    if (initialOrderId) {
+      next.orderId = initialOrderId;
+      next.sort = "createdAt,desc";
+    }
+    return next;
+  });
   const [filterError, setFilterError] = useState<string | null>(null);
-  const [caseDraft, setCaseDraft] = useState(EMPTY_CASE_FILTERS);
-  const [appliedCase, setAppliedCase] = useState(EMPTY_CASE_FILTERS);
+  const [caseDraft, setCaseDraft] = useState(() => ({
+    ...EMPTY_CASE_FILTERS,
+    status: section === "reports" || section === "disputes" ? initialStatus : "",
+  }));
+  const [appliedCase, setAppliedCase] = useState(() => ({
+    ...EMPTY_CASE_FILTERS,
+    status: section === "reports" || section === "disputes" ? initialStatus : "",
+  }));
 
   useEffect(() => {
     if (section !== "jobs") return;

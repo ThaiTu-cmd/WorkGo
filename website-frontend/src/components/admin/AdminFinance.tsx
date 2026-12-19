@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations, useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Banknote, CheckCircle2, Hash } from "lucide-react";
@@ -243,16 +244,23 @@ export function FeePolicies() {
 }
 
 export function AdminPayouts() {
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get("status") ?? "";
+  const initialStatus = PAYOUT_STATUSES.includes(rawStatus) ? rawStatus : "REQUESTED";
+  return <AdminPayoutsContent key={initialStatus} initialStatus={initialStatus} />;
+}
+
+function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
   const token = useAuthToken();
   const canMutate = canMutateAdminSection(token, "payouts");
   const readOnly = isReadOnlyOversight(token, "payouts");
 
-  const [status, setStatus] = useState("REQUESTED");
+  const [status, setStatus] = useState(initialStatus);
   const [queryInput, setQueryInput] = useState("");
   const [userIdInput, setUserIdInput] = useState("");
-  const [applied, setApplied] = useState({ status: "REQUESTED", query: "", userId: "" });
+  const [applied, setApplied] = useState({ status: initialStatus, query: "", userId: "" });
   const [filterError, setFilterError] = useState<string | null>(null);
 
   const listKey = `payouts:${applied.status}:${applied.query}:${applied.userId}`;
@@ -318,9 +326,9 @@ export function AdminPayouts() {
               const next = e.target.value;
               setStatus(next);
               setSaved(false);
-              setFilterError(null);
               const check = buildPayoutQueryParams({ status: next, query: queryInput, userId: userIdInput });
               if (!check.error) {
+                setFilterError(null);
                 setApplied({ status: next, query: queryInput.trim(), userId: userIdInput.trim() });
               }
             }}

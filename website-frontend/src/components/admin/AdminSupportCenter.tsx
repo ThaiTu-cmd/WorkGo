@@ -176,7 +176,7 @@ function SecuritySupportTab({ canMutate }: { canMutate: boolean }) {
   };
 
   const confirmDecision = async () => {
-    if (!target || busy) return;
+    if (!canMutate || !target || busy) return;
     const cleanNote = note.trim();
     if (!cleanNote) {
       setDialogError(t("reasonRequired"));
@@ -485,9 +485,10 @@ function BroadcastTab({ canMutate }: { canMutate: boolean }) {
     try {
       const res = await adminApi.broadcastNotification(confirmPayload, idemRef.current.key);
       const data = res?.result as BroadcastReceipt | undefined;
-      if (data) {
-        setReceipt(data);
+      if (!data) {
+        throw new Error(t("failedRequest"));
       }
+      setReceipt(data);
       setConfirmPayload(null);
       idemRef.current = null;
       setTitle("");

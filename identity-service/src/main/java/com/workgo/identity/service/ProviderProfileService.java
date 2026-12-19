@@ -85,6 +85,7 @@ public class ProviderProfileService {
     }
 
 
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               String status, int page, int size, String query) {
@@ -100,6 +101,7 @@ public class ProviderProfileService {
         return getProvidersByVerificationStatus(resolvedStatus, page, size, query);
     }
 
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               VerificationStatus status, int page, int size, String query) {

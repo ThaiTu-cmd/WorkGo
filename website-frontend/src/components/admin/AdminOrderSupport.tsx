@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
@@ -26,8 +27,15 @@ const loaders = {
 
 export default function AdminOrderSupport() {
   const token = useAuthToken();
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get("tab") ?? "";
+  const initialQueue: Queue = (queues as readonly string[]).includes(rawTab) ? (rawTab as Queue) : "input";
+  return <AdminOrderSupportContent key={`${token ?? "guest"}|${initialQueue}`} token={token} initialQueue={initialQueue} />;
+}
+
+function AdminOrderSupportContent({ token, initialQueue }: { token: string | null; initialQueue: Queue }) {
   const t = useTranslations("adminOperations");
-  const [queue, setQueue] = useState<Queue>("input");
+  const [queue, setQueue] = useState<Queue>(initialQueue);
   return <section className={styles.stack}>
     <PageHeader title={t("orderSupport")} sub={t("orderSupportSub")} />
     {isReadOnlyOversight(token, "order-support") && <ReadOnlyBanner />}

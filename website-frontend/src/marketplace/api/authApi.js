@@ -47,7 +47,7 @@ export const authApi = {
     const token = body?.result?.token;
     if (!token) throw new Error(clientMessage('c22b27a9a2f'));
     const sub = decodeToken(token)?.sub;
-    if (sub && userName && sub !== userName) {
+    if (userName && sub !== userName) {
       throw new ApiError(403, { code: 'ACCOUNT_MISMATCH', message: 'Authenticated account mismatch' });
     }
     adoptAccessToken(token);

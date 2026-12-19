@@ -296,7 +296,7 @@ function SanctionsListTab() {
                 <tbody>
                   {list.items.map((s) => {
                     const st = getSanctionStatus(s);
-                    const canRevoke = !s.revokedAt && s.version != null;
+                    const canRevoke = (st === "ACTIVE" || st === "SCHEDULED") && s.version != null;
                     return (
                       <tr key={s.id}>
                         <td>

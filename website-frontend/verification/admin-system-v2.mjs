@@ -1203,8 +1203,9 @@ test('catalogModerationModel builds hierarchical category tree, filters with aut
   assert.deepEqual(model.filterSkills(skills, '', 'ACTIVE').map(s => s.skillId), [uuid(201)]);
   assert.deepEqual(model.filterSkills(skills, '', 'INACTIVE').map(s => s.skillId), [uuid(202)]);
 
-  assert.equal(model.buildSkillPayload({ name: '   ', slug: 'x', description: '', isActive: true, reason: '' }).ok, false);
-  assert.equal(model.buildSkillPayload({ name: 'a'.repeat(81), slug: 'a', description: '', isActive: true, reason: '' }).error, 'nameTooLong');
+  assert.equal(model.buildSkillPayload({ name: '   ', slug: 'x', description: '', isActive: true, reason: 'Add' }).ok, false);
+  assert.equal(model.buildSkillPayload({ name: 'a'.repeat(81), slug: 'a', description: '', isActive: true, reason: 'Add' }).error, 'nameTooLong');
+  assert.equal(model.buildSkillPayload({ name: 'UI/UX', slug: '', description: '  Figma  ', isActive: true, reason: '   ' }).error, 'reasonRequired');
   assert.equal(model.buildSkillPayload({ name: 'UI/UX', slug: '', description: '  Figma  ', isActive: true, reason: '  Launch  ' }).ok, true);
   assert.deepEqual(
     model.buildSkillPayload({ name: 'UI/UX', slug: '', description: '  Figma  ', isActive: false, reason: '  Deprecate  ' }).payload,
@@ -1722,6 +1723,7 @@ async function renderTask12Component(
     if (name === './catalogModerationModel') return { UUID_RE: model.UUID_RE };
     if (name === './identityWorkspaceModel') return { shouldShowEmptyState: ({ loading, error, count }) => !loading && !error && count === 0 };
     if (name === './OrderContextCard') return { __esModule: true, default: () => null };
+    if (name === './orderSupportContract') return { submitSupportAction: async () => {}, supportActions: { input: [], revision: [] } };
     if (name === './ui') {
       return {
         cx: (...xs) => xs.filter(Boolean).join(' '),
@@ -2177,4 +2179,141 @@ test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee
 
   const sectionPageSrc = readFileSync(new URL('../src/app/[locale]/admin/[section]/page.tsx', import.meta.url), 'utf8');
   assert.match(sectionPageSrc, /<Suspense[^>]*>\s*<AdminEscrow\s*\/>\s*<\/Suspense>/);
+  assert.match(sectionPageSrc, /<Suspense[^>]*>\s*<AdminPayouts\s*\/>\s*<\/Suspense>/);
+  assert.match(sectionPageSrc, /<Suspense[^>]*>\s*<AdminOrderSupport\s*\/>\s*<\/Suspense>/);
+});
+
+test('final review wave: deep-link query init, sanction revoke guard, broadcast malformed response guard, skill reason, and hardening fixes', async (t) => {
+  // 1. Deep-link ?tab= / ?status= initialization via SSR
+  const previewSupportHtml = await renderTask12Component('../src/components/admin/AdminOrderSupport.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: 'tab=preview',
+  });
+  assert.match(previewSupportHtml, /aria-pressed="true"[^>]*>Preview/);
+
+  const onsiteSupportHtml = await renderTask12Component('../src/components/admin/AdminOrderSupport.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: 'tab=onsite',
+  });
+  assert.match(onsiteSupportHtml, /aria-pressed="true"[^>]*>Onsite/);
+
+  const badTabSupportHtml = await renderTask12Component('../src/components/admin/AdminOrderSupport.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: 'tab=invalid',
+  });
+  assert.match(badTabSupportHtml, /aria-pressed="true"[^>]*>Overdue inputs/);
+
+  const payoutsUnknownHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', {
+    roles: ['ADMIN'],
+    searchParams: 'status=UNKNOWN',
+  });
+  assert.match(payoutsUnknownHtml, /<option[^>]*selected=""[^>]*>UNKNOWN<\/option>/);
+
+  const payoutsBadHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', {
+    roles: ['ADMIN'],
+    searchParams: 'status=BOGUS',
+  });
+  assert.match(payoutsBadHtml, /<option[^>]*selected=""[^>]*>REQUESTED<\/option>/);
+
+  const escrowFrozenHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: 'status=FROZEN',
+  });
+  assert.match(escrowFrozenHtml, /<option[^>]*value="FROZEN"[^>]*selected=""/);
+  assert.match(escrowFrozenHtml, /aria-selected="true"[^>]*>Escrows/);
+
+  // AdminModeration deep-link ?status= for disputes, reports, jobs, reviews
+  const renderModeration = async (section, searchParams) => {
+    const modModel = await import('../src/components/admin/catalogModerationModel.ts');
+    const require = createRequire(import.meta.url);
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const dict = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
+    const sp = new URLSearchParams(searchParams);
+    const src = readFileSync(new URL('../src/components/admin/AdminModeration.tsx', import.meta.url), 'utf8');
+    const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
+    const mod = { exports: {} };
+    const authToken = token(['ADMIN']);
+    vm.runInNewContext(out, {
+      exports: mod.exports, module: mod, URL, URLSearchParams, Intl, Promise, console, Date, Set, Map, Math,
+      require: (name) => {
+        if (name === 'react') return React;
+        if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+        if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+        if (name === 'next/navigation') return { useRouter: () => ({ replace: () => {} }), usePathname: () => `/en/admin/${section}`, useSearchParams: () => sp };
+        if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => 'en' };
+        if (name === 'lucide-react') return new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) });
+        if (name === '@/components/shell/backend') return { adminApi, decodeToken: () => ({ userId: uuid(1) }), hasRole: () => true, useAuthToken: () => authToken };
+        if (name === '../common/PrivateAttachments') return { __esModule: true, default: () => null };
+        if (name === './OrderContextCard') return { __esModule: true, default: () => null };
+    if (name === './orderSupportContract') return { submitSupportAction: async () => {}, supportActions: { input: [], revision: [] } };
+        if (name === './adminPolicy') return policy;
+        if (name === './catalogModerationModel') return modModel;
+        if (name === './moderationPolicy') return { disputeDecisionBody: () => null, moderationActions: () => [], moderationDetailVisible: () => false };
+        if (name === './ui') return {
+          cx: (...xs) => xs.filter(Boolean).join(' '), errorMessage: String, formatDate: String, formatMoney: String,
+          shortId: String, downloadAdminFile: () => {}, ActorBadge: () => null, AdminTable: () => null,
+          FilterBar: ({ children }) => React.createElement('form', null, children), Notice: () => null,
+          PageHeader: ({ title }) => React.createElement('h1', null, title), ReadOnlyBanner: () => null,
+          StatusBadge: () => null, useAdminList: () => ({ items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} }),
+        };
+        if (name.endsWith('.css')) return { default: new Proxy({}, { get: (_, p) => String(p) }) };
+        return require(name);
+      },
+    });
+    return renderToStaticMarkup(React.createElement(mod.exports.default, { section }));
+  };
+
+  assert.match(await renderModeration('disputes', 'status=UNDER_REVIEW'), /<option[^>]*selected=""[^>]*>UNDER_REVIEW<\/option>/);
+  assert.match(await renderModeration('reports', 'status=PENDING'), /<option[^>]*selected=""[^>]*>PENDING<\/option>/);
+  assert.match(await renderModeration('jobs', 'status=OPEN'), /<option[^>]*value="OPEN"[^>]*selected=""/);
+  assert.match(await renderModeration('reviews', 'status=HIDDEN'), /<option[^>]*value="HIDDEN"[^>]*selected=""/);
+
+  // 2. AdminSanctions hides Revoke button on EXPIRED and REVOKED, keeps ACTIVE and SCHEDULED revocable
+  const sanctionsSrc = readFileSync(new URL('../src/components/admin/AdminSanctions.tsx', import.meta.url), 'utf8');
+  assert.match(sanctionsSrc, /const canRevoke = \(st === "ACTIVE" \|\| st === "SCHEDULED"\) && s\.version != null;/);
+
+  // 3. AdminSupportCenter BroadcastTab rejects missing res?.result before clearing state; SecuritySupportTab guards !canMutate
+  const supportSrc = readFileSync(new URL('../src/components/admin/AdminSupportCenter.tsx', import.meta.url), 'utf8');
+  assert.match(supportSrc, /if \(!canMutate \|\| !target \|\| busy\) return;/);
+  assert.match(supportSrc, /if \(!data\) \{\s*throw new Error\(t\("failedRequest"\)\);\s*\}/);
+
+  // 4. categories/page.tsx requires reason for skill create/edit/toggle/delete
+  const catSrc = readFileSync(new URL('../src/app/[locale]/admin/categories/page.tsx', import.meta.url), 'utf8');
+  assert.match(catSrc, /case "reasonRequired":/);
+  assert.match(catSrc, /togglingSkill/);
+  assert.match(catSrc, /!skillDeleteReason\.trim\(\)/);
+
+  // 5. AdminFinance.tsx only clears filterError when !check.error
+  const financeSrc = readFileSync(new URL('../src/components/admin/AdminFinance.tsx', import.meta.url), 'utf8');
+  assert.match(financeSrc, /if \(!check\.error\) \{\s*setFilterError\(null\);\s*setApplied\(/);
+
+  // 6. authApi.reauthenticate rejects tokens missing `sub` with 403 ACCOUNT_MISMATCH
+  const noSubToken = `x.${Buffer.from(JSON.stringify({ userId: uuid(1), scope: 'ROLE_SUPER_ADMIN' })).toString('base64url')}.x`;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ result: { token: noSubToken } }, { status: 200 }));
+  await assert.rejects(
+    () => authApi.reauthenticate('super-admin', 'pw'),
+    (err) => err instanceof ApiError && err.status === 403 && err.code === 'ACCOUNT_MISMATCH',
+  );
+
+  // 7. adminApi.listModeration* keeps explicit page even when params contain a conflicting page
+  const modCalls = [];
+  t.mock.method(axiosClient, 'get', async (path, options) => {
+    modCalls.push([path, options.params]);
+    return { result: { content: [], number: 0, totalElements: 0, totalPages: 0 } };
+  });
+  await adminApi.listModerationJobs(3, { page: 99, status: 'OPEN' });
+  await adminApi.listModerationReviews(2, { page: 99, status: 'HIDDEN' });
+  await adminApi.listModerationReports(1, { page: 99, status: 'PENDING' });
+  await adminApi.listModerationDisputes(4, { page: 99, status: 'OPEN' });
+  assert.deepEqual(modCalls, [
+    ['/job/admin/jobs', { page: 3, status: 'OPEN' }],
+    ['/trust/admin/reviews', { page: 2, status: 'HIDDEN' }],
+    ['/trust/admin/reports', { page: 1, status: 'PENDING' }],
+    ['/trust/admin/disputes', { page: 4, status: 'OPEN' }],
+  ]);
+
+  // 8. ProviderProfileService annotates getProvidersByVerificationStatus with @Transactional(readOnly = true)
+  const providerSvcSrc = readFileSync(new URL('../../identity-service/src/main/java/com/workgo/identity/service/ProviderProfileService.java', import.meta.url), 'utf8');
+  assert.match(providerSvcSrc, /@Transactional\(readOnly = true\)\s*@PreAuthorize\("hasRole\('SUPER_ADMIN'\)"\)\s*public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus/);
 });

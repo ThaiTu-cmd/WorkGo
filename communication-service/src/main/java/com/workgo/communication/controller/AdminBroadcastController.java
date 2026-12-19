@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -37,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/admin/notifications")
 @RequiredArgsConstructor
@@ -95,6 +97,7 @@ public class AdminBroadcastController {
         int createdCount = 0;
         int replayedCount = 0;
         boolean partialFailure = false;
+        RuntimeException primaryFailure = null;
         List<UUID> notificationIds = new ArrayList<>(uniqueRecipients.size());
         try {
             for (UUID recipientId : uniqueRecipients) {
@@ -116,6 +119,7 @@ public class AdminBroadcastController {
             }
         } catch (RuntimeException ex) {
             partialFailure = true;
+            primaryFailure = ex;
             throw ex;
         } finally {
             if (createdCount > 0) {
@@ -124,19 +128,27 @@ public class AdminBroadcastController {
                         + ",\"createdCount\":" + createdCount
                         + ",\"replayedCount\":" + replayedCount
                         + ",\"partialFailure\":" + partialFailure + "}";
-                mongoTemplate.insert(new CommunicationAudit(
-                        UUID.randomUUID(),
-                        actorId,
-                        actorRoles,
-                        "ADMIN_BROADCAST_SENT",
-                        "NOTIFICATION_BROADCAST",
-                        broadcastId,
-                        reason,
-                        null,
-                        afterState,
-                        CorrelationTrace.current(),
-                        "COMMUNICATION",
-                        Instant.now()), "communication_admin_audit");
+                try {
+                    mongoTemplate.insert(new CommunicationAudit(
+                            UUID.randomUUID(),
+                            actorId,
+                            actorRoles,
+                            "ADMIN_BROADCAST_SENT",
+                            "NOTIFICATION_BROADCAST",
+                            broadcastId,
+                            reason,
+                            null,
+                            afterState,
+                            CorrelationTrace.current(),
+                            "COMMUNICATION",
+                            Instant.now()), "communication_admin_audit");
+                } catch (RuntimeException auditEx) {
+                    if (primaryFailure != null) {
+                        primaryFailure.addSuppressed(auditEx);
+                    }
+                    log.error("Failed to persist communication_admin_audit for broadcastId={} createdCount={} partialFailure={}",
+                            broadcastId, createdCount, partialFailure, auditEx);
+                }
             }
         }
 

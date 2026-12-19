@@ -55,7 +55,7 @@ export type SkillPayload = {
   slug: string;
   description: string;
   isActive: boolean;
-  reason?: string;
+  reason: string;
 };
 
 export type SkillValidationError =
@@ -64,6 +64,7 @@ export type SkillValidationError =
   | "slugRequired"
   | "slugTooLong"
   | "descriptionTooLong"
+  | "reasonRequired"
   | "reasonTooLong";
 
 export type ServiceRow = {
@@ -456,6 +457,7 @@ export function buildSkillPayload(
   if (description.length > 255) return { ok: false, error: "descriptionTooLong" };
 
   const reason = form.reason.trim();
+  if (!reason) return { ok: false, error: "reasonRequired" };
   if (reason.length > 500) return { ok: false, error: "reasonTooLong" };
 
   return {
@@ -465,7 +467,7 @@ export function buildSkillPayload(
       slug,
       description,
       isActive: Boolean(form.isActive),
-      ...(reason ? { reason } : {}),
+      reason,
     },
   };
 }

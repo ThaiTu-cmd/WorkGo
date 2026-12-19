@@ -134,7 +134,10 @@ public class PreviewService {
         else if(expire(p))event(p,null,"ESCALATED",p.getLastError());
     }
     @Transactional public Detail support(UUID orderId,UUID id,Command c){
-        if(!token.hasRole("ROLE_ADMIN"))throw new AppException(ErrorCode.FORBIDDEN);
+        boolean allowed = c == null
+                ? (token.hasRole("ROLE_ADMIN") || token.hasRole("ROLE_SUPER_ADMIN"))
+                : token.hasRole("ROLE_ADMIN");
+        if(!allowed)throw new AppException(ErrorCode.FORBIDDEN);
         var o=locked(orderId,true);var p=session(orderId,id);
         if(c!=null){version(p,c.expectedVersion());note(c.note());if(p.getActiveSlot()==null||!"CLOSE".equals(c.action()))throw conflict();
             Map<String,Object> before=new LinkedHashMap<>();

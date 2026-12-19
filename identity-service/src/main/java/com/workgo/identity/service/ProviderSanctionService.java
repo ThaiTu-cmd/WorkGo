@@ -141,9 +141,14 @@ public class ProviderSanctionService {
         }
         if(actor().equals(s.getUserId())) throw new AppException(ErrorCode.SELF_ACCOUNT_CHANGE_NOT_ALLOWED);
         if(!Objects.equals(req.expectedVersion(),s.getVersion())) throw new AppException(ErrorCode.STALE_VERSION);
+        Instant now=Instant.now();
+        String previousStatus=effectiveStatus(s,now);
+        if("EXPIRED".equals(previousStatus)||"REVOKED".equals(previousStatus)) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
         profiles.lockFinancialRestriction(s.getUserId()).orElseThrow(()->new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
         String cleanReason=req.reason().strip();
-        s.setRevokedAt(Instant.now());
+        s.setRevokedAt(now);
         s.setRevokedBy(actor());
         s.setRevocationReason(cleanReason);
         s=sanctions.saveAndFlush(s);
@@ -153,7 +158,7 @@ public class ProviderSanctionService {
                 .targetType("PROVIDER_SANCTION")
                 .targetId(s.getId())
                 .reason(cleanReason)
-                .beforeState(Map.of("status","ACTIVE","version",req.expectedVersion()))
+                .beforeState(Map.of("status",previousStatus,"version",req.expectedVersion()))
                 .afterState(Map.of("status","REVOKED","action","SANCTION_REVOKED","version",s.getVersion()))
                 .build());
         notifications.enqueue(s.getUserId(),"SANCTION_REVOKED","SANCTION",s.getId(),"A sanction has been revoked",null);
@@ -173,5 +178,11 @@ public class ProviderSanctionService {
                 ||sanctions.active(actor.getUserId(),Set.of("ACCOUNT","SECURITY"),Instant.now())>0)throw new AppException(ErrorCode.UNAUTHORIZED);
     }
     private void log(ProviderSanction s,String action,String reason){audit.record(AdminAction.builder().action(AdminActionType.PROVIDER_SANCTION_UPDATED).targetType("PROVIDER_SANCTION").targetId(s.getId()).reason(reason).afterState(Map.of("action",action,"scope",s.getScope(),"providerId",s.getProviderId())).build());}
+    static String effectiveStatus(ProviderSanction s,Instant now){
+        if(s.getRevokedAt()!=null) return "REVOKED";
+        if(s.getExpiresAt()!=null&&!s.getExpiresAt().isAfter(now)) return "EXPIRED";
+        if(s.getEffectiveAt()!=null&&s.getEffectiveAt().isAfter(now)) return "SCHEDULED";
+        return "ACTIVE";
+    }
     private boolean blank(String v){return v==null||v.isBlank();}
 }

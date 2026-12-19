@@ -168,12 +168,15 @@ export default function AdminEscrow() {
   const searchParams = useSearchParams();
   const initialOrderId = searchParams.get("orderId") ?? "";
   const initialEscrowId = searchParams.get("escrowId") ?? "";
+  const rawStatus = searchParams.get("status") ?? "";
+  const initialStatus = (ESCROW_STATUSES as readonly string[]).includes(rawStatus) ? rawStatus : "ALL";
   return (
     <AdminEscrowContent
-      key={`${token ?? "guest"}|${initialOrderId}|${initialEscrowId}`}
+      key={`${token ?? "guest"}|${initialOrderId}|${initialEscrowId}|${initialStatus}`}
       token={token}
       initialOrderId={initialOrderId}
       initialEscrowId={initialEscrowId}
+      initialStatus={initialStatus}
     />
   );
 }
@@ -182,10 +185,12 @@ function AdminEscrowContent({
   token,
   initialOrderId,
   initialEscrowId,
+  initialStatus,
 }: {
   token: string | null;
   initialOrderId: string;
   initialEscrowId: string;
+  initialStatus: string;
 }) {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
@@ -270,6 +275,7 @@ function AdminEscrowContent({
         <EscrowsTab
           locale={locale}
           initialOrderId={initialOrderId}
+          initialStatus={initialStatus}
           onSelect={openEscrowDrawer}
         />
       )}
@@ -426,17 +432,20 @@ function AdminEscrowContent({
 function EscrowsTab({
   locale,
   initialOrderId,
+  initialStatus,
   onSelect,
 }: {
   locale: string;
   initialOrderId: string;
+  initialStatus: string;
   onSelect: (escrowAccountId: string) => void;
 }) {
   const t = useTranslations("adminOperations");
   const validInitial = UUID_RE.test(initialOrderId.trim()) ? initialOrderId.trim() : "";
-  const [status, setStatus] = useState("ALL");
+  const validStatus = (ESCROW_STATUSES as readonly string[]).includes(initialStatus) ? initialStatus : "ALL";
+  const [status, setStatus] = useState(validStatus);
   const [orderIdInput, setOrderIdInput] = useState(validInitial);
-  const [applied, setApplied] = useState({ status: "ALL", orderId: validInitial });
+  const [applied, setApplied] = useState({ status: validStatus, orderId: validInitial });
   const [filterError, setFilterError] = useState<string | null>(null);
 
   const list = useAdminList<EscrowAccount>(async (page) => {

@@ -45,7 +45,7 @@ public class ProfileShowcaseService {
                                      @NotBlank @Size(max = 100) String slug,
                                      @Size(max = 255) String description,
                                      Boolean isActive,
-                                     @Size(max = 500) String reason) {}
+                                     @NotBlank @Size(max = 500) String reason) {}
     public record SkillDeleteResult(UUID skillId, Boolean isActive, boolean deleted) {}
     public record ProviderSkillView(UUID skillId, String name, String slug, String level) {}
     public record PortfolioInput(UUID categoryId, String title, String description, String coverUrl,
@@ -63,6 +63,7 @@ public class ProfileShowcaseService {
     public Skill createSkill(SkillUpsertRequest req) {
         if (req == null || req.name() == null || req.name().isBlank() || req.slug() == null || req.slug().isBlank())
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        String effectiveReason = requireReason(req.reason());
         String name = req.name().strip();
         String slug = req.slug().strip().toLowerCase(Locale.ROOT);
         if (name.length() > 80 || slug.length() > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
@@ -80,7 +81,7 @@ public class ProfileShowcaseService {
                 .action(AdminActionType.SKILL_CREATED)
                 .targetType("SKILL")
                 .targetId(skill.getSkillId())
-                .reason(skillReason(req.reason(), "Created skill"))
+                .reason(effectiveReason)
                 .afterState(Map.of("active", skill.getIsActive(), "action", "SKILL_CREATED"))
                 .build());
         return skill;
@@ -91,6 +92,7 @@ public class ProfileShowcaseService {
     public Skill updateSkill(UUID skillId, SkillUpsertRequest req) {
         if (req == null || req.name() == null || req.name().isBlank() || req.slug() == null || req.slug().isBlank())
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        String effectiveReason = requireReason(req.reason());
         Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
         String name = req.name().strip();
         String slug = req.slug().strip().toLowerCase(Locale.ROOT);
@@ -108,7 +110,7 @@ public class ProfileShowcaseService {
                 .action(AdminActionType.SKILL_UPDATED)
                 .targetType("SKILL")
                 .targetId(skill.getSkillId())
-                .reason(skillReason(req.reason(), "Updated skill"))
+                .reason(effectiveReason)
                 .beforeState(Map.of("active", previousActive))
                 .afterState(Map.of("active", skill.getIsActive(), "action", "SKILL_UPDATED"))
                 .build());
@@ -118,9 +120,8 @@ public class ProfileShowcaseService {
     @Transactional
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public SkillDeleteResult disableOrDeleteSkill(UUID skillId, String reason) {
-        if (reason != null && reason.strip().length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
+        String effectiveReason = requireReason(reason);
         Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
-        String effectiveReason = skillReason(reason, "Skill disabled by super admin");
         boolean referenced = providerSkills.existsBySkillId(skillId);
         Boolean previousActive = skill.getIsActive();
         if (referenced) {
@@ -149,8 +150,8 @@ public class ProfileShowcaseService {
         return new SkillDeleteResult(skillId, false, true);
     }
 
-    private String skillReason(String reason, String fallback) {
-        if (reason == null || reason.isBlank()) return fallback;
+    private String requireReason(String reason) {
+        if (reason == null || reason.isBlank()) throw new AppException(ErrorCode.REASON_REQUIRED);
         String stripped = reason.strip();
         if (stripped.length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
         return stripped;

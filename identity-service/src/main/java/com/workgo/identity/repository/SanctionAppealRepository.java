@@ -7,6 +7,8 @@ public interface SanctionAppealRepository extends JpaRepository<SanctionAppeal,U
     java.util.List<SanctionAppeal> findByUserIdOrderBySubmittedAtDesc(UUID user);
     java.util.List<SanctionAppeal> findTop100ByStatusOrderBySubmittedAtAsc(String status);
     Optional<SanctionAppeal> findBySanctionIdAndUserId(UUID sanctionId,UUID userId);
+    List<SanctionAppeal> findBySanctionIdAndStatus(UUID sanctionId, String status);
+    @Query("select a.sanctionId from SanctionAppeal a where a.id = :id") Optional<UUID> findSanctionId(UUID id);
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select a from SanctionAppeal a where a.id=:id") Optional<SanctionAppeal> lock(UUID id);
     long countByStatus(String status);
 }

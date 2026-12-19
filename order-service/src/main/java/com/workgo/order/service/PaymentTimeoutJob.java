@@ -1,16 +1,19 @@
 package com.workgo.order.service;
 
 
-import com.workgo.order.entity.Order;
 import com.workgo.order.enumeration.OrderStatus;
+import com.workgo.order.enumeration.PaymentStatus;
 import com.workgo.order.reppository.OrderRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -24,15 +27,20 @@ public class PaymentTimeoutJob {
     @Scheduled(fixedDelay = 60_000)
     public void run() {
 
-        int page=0;
-        org.springframework.data.domain.Page<Order> orders;
+        UUID after = null;
+        int batchSize = 100;
+        List<UUID> orderIds;
         do {
-            orders=orderRepository.findByOrderStatus(OrderStatus.PENDING_PAYMENT,
-                    org.springframework.data.domain.PageRequest.of(page++,100,org.springframework.data.domain.Sort.by("orderId")));
-            for (Order order:orders) {
-                try { orderService.expireIfDue(order.getOrderId()); }
-                catch (Exception e) { log.warn("Timeout cancel failed for order {}",order.getOrderId(),e); }
+            orderIds = orderRepository.findPendingOrderIds(List.of(OrderStatus.PENDING_PROVIDER, OrderStatus.PENDING_PAYMENT),
+                    PaymentStatus.PENDING, after, PageRequest.of(0, batchSize));
+            for (UUID orderId : orderIds) {
+                try {
+                    orderService.expireIfDue(orderId);
+                } catch (Exception e) {
+                    log.warn("Timeout cancel failed for order {}", orderId, e);
+                }
+                after = orderId;
             }
-        } while (orders.hasNext());
+        } while (orderIds.size() == batchSize);
     }
 }

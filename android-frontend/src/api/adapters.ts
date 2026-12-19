@@ -24,7 +24,7 @@ export type Package = {
   currency?: string;
   deliveryDays: number | null;
   durationMinute: number | null;
-  revisionLimit: number;
+  revisionLimit: number | null;
 };
 
 export type Addon = { id: string; name: string; description: string; price: number };
@@ -86,7 +86,7 @@ export function toPackages(packages: PackageDto[] = []): Package[] {
       currency: p.currency,
       deliveryDays: p.deliveryDay ?? null,
       durationMinute: p.durationMinute ?? null,
-      revisionLimit: p.revisionLimit ?? 0,
+      revisionLimit: p.revisionLimit ?? null,
     }));
 }
 

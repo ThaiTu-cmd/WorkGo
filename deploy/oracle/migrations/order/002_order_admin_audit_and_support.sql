@@ -1,3 +1,4 @@
+BEGIN;
 CREATE TABLE IF NOT EXISTS admin_action_logs (
     admin_action_log_id uuid NOT NULL,
     actor_id uuid NOT NULL,
@@ -24,3 +25,4 @@ ALTER TABLE revision_requests ADD COLUMN IF NOT EXISTS version bigint DEFAULT 0;
 ALTER TABLE revision_requests ALTER COLUMN version SET DEFAULT 0;
 UPDATE revision_requests SET version = 0 WHERE version IS NULL;
 ALTER TABLE revision_requests ADD COLUMN IF NOT EXISTS support_resolved_at timestamp(6) with time zone;
+COMMIT;

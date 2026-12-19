@@ -17,8 +17,8 @@ export const packageSchema = z.object({
   name: z.string().trim().min(1, { error: () => translate('serviceFormSchema.vui_long_nhap_ten_goi') }),
   description: z.string().optional(),
   price: z.number().positive({ error: () => translate('serviceFormSchema.gia_phai_lon_hon_0') }),
-  deliveryDay: optionalInt,
-  durationMinute: optionalInt,
+  deliveryDay: z.number().int().positive().optional(),
+  durationMinute: z.number().int().positive().optional(),
   revisionLimit: optionalInt,
 });
 

@@ -27,7 +27,8 @@ const formatTime = iso => iso ? new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric'
 }).format(new Date(iso)) : '—';
 const paymentDeadline = order => {
-  const start = order?.createdAt || order?.placedAt;
+  if (order?.payableUntil) return order.payableUntil;
+  const start = order?.providerAcceptedAt || order?.createdAt || order?.placedAt;
   if (!start) return null;
   return new Date(new Date(start).getTime() + ORDER_PAYMENT_TIMEOUT_MINUTES * 60000).toISOString();
 };

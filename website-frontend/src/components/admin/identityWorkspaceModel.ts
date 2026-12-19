@@ -159,8 +159,7 @@ export type ProviderVerificationItem = {
   providerProfileId?: string;
 };
 
-type ListVerificationsFn = (params: {
-  status: string;
+type ListVerificationsFn = (providerProfileId: string, params: {
   page: number;
   size: number;
 }) => Promise<{ result?: { data?: ProviderVerificationItem[]; totalPages?: number } }>;
@@ -168,44 +167,23 @@ type ListVerificationsFn = (params: {
 export async function fetchVerificationsForProvider(
   providerProfileId: string,
   listVerifications: ListVerificationsFn,
-  options: { size?: number; maxPages?: number } = {},
 ): Promise<{ items: ProviderVerificationItem[]; partialError: boolean }> {
-  const size = options.size ?? 50;
-  const maxPages = options.maxPages ?? 5;
-  const target = providerProfileId.toLowerCase();
-  const seen = new Map<string, ProviderVerificationItem>();
-  let partialError = false;
-
-  const results = await Promise.allSettled(
-    KYC_STATUS_FILTERS.map(async (status) => {
-      for (let page = 0; page < maxPages; page += 1) {
-        const res = await listVerifications({ status, page, size });
-        const rows = res?.result?.data ?? [];
-        for (const row of rows) {
-          if (row?.providerProfileId?.toLowerCase() === target && row.providerVerificationId) {
-            if (!seen.has(row.providerVerificationId)) {
-              seen.set(row.providerVerificationId, row);
-            }
-          }
-        }
-        const totalPages = res?.result?.totalPages ?? 0;
-        if (page + 1 >= totalPages || rows.length === 0) return;
-        if (page + 1 === maxPages) partialError = true;
+  const items = new Map<string, ProviderVerificationItem>();
+  try {
+    let totalPages = 1;
+    for (let page = 0; page < totalPages; page += 1) {
+      const response = await listVerifications(providerProfileId, { page, size: 100 });
+      const rows = response.result?.data ?? [];
+      for (const row of rows) {
+        if (!items.has(row.providerVerificationId)) items.set(row.providerVerificationId, row);
       }
-    }),
-  );
-
-  for (const res of results) {
-    if (res.status === "rejected") partialError = true;
+      if (!rows.length) break;
+      totalPages = response.result?.totalPages ?? 0;
+    }
+    return { items: Array.from(items.values()), partialError: false };
+  } catch {
+    return { items: Array.from(items.values()), partialError: true };
   }
-
-  const items = Array.from(seen.values()).sort((a, b) => {
-    const tA = a.submittedAt ? Date.parse(a.submittedAt) : 0;
-    const tB = b.submittedAt ? Date.parse(b.submittedAt) : 0;
-    return tB - tA;
-  });
-
-  return { items, partialError };
 }
 
 export type AccountTarget = {

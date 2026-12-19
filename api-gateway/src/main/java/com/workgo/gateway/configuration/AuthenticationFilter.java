@@ -195,6 +195,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         if (relative.equals("/identity/users/myInfo/posting-eligibility")) return read;
         if (relative.matches("/identity/users(?:/.*)?") && !relative.equals("/identity/users/myInfo")
                 || relative.equals("/identity/provider-verifications") && read
+                || relative.equals("/identity/providers") && read
                 || relative.matches("/identity/provider-verifications/[^/]+/review")
                 || relative.matches("/identity/providers/[^/]+/verification")
                 || relative.matches("/catalog/categories(?:/.*)?") && !read) return roles.contains("ROLE_SUPER_ADMIN");

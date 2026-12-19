@@ -106,22 +106,21 @@ public class ProviderProfileService {
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               VerificationStatus status, int page, int size, String query) {
 
-        Sort sort = Sort.by("joined_at").descending();
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        Sort sort = Sort.by("joinedAt", "providerProfileId").descending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-        String statusValue = status == null ? "" : status.name();
-        var pageData = providerProfileRepository.filterForAdmin(statusValue, term, pageable);
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        var pageData = providerProfileRepository.filterForAdmin(status, "%" + term + "%", pageable);
 
         return PageResponse.<ProviderProfileResponse>builder()
                 .currentPage(page)
                 .pageSize(pageData.getSize())
                 .totalElements(pageData.getTotalElements())
                 .totalPages(pageData.getTotalPages())
-                .data(pageData.stream()
-                        .map(providerProfileMapper::toProviderProfileResponse)
-                        .toList())
+                .data(pageData.getContent())
                 .build();
     }
 

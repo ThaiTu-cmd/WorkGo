@@ -21,6 +21,7 @@ import org.aspectj.apache.bcel.classfile.AttributeUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -42,10 +43,12 @@ public class CategoryService {
     CategoryMapper categoryMapper;
     TokenUtils tokenUtils;
     AdminAuditService adminAuditService;
+    JdbcTemplate jdbc;
 
     @Transactional
     public CategoryCreationResponse createCategory(CategoryCreationRequest request){
 
+        lockCategoryHierarchy();
         if(categoryRepository.existsBySlug(request.getSlug())){
             throw new AppException(ErrorCode.CATEGORY_EXISTED);
         }
@@ -60,6 +63,7 @@ public class CategoryService {
         if(request.getParent() != null){
             parentCategory = categoryRepository.findById(request.getParent())
                     .orElseThrow(() -> new AppException(ErrorCode.PARENT_CATEGORY_NOT_EXISTED));
+            assertActiveParent(parentCategory);
         }
 
         Category category = Category.builder()
@@ -98,7 +102,7 @@ public class CategoryService {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
 
-        return categoryMapper.toCategoryResponse(category);
+        return categoryMapper.toPublicCategoryResponse(category);
 
     }
 
@@ -121,7 +125,8 @@ public class CategoryService {
                 .totalElements(pageData.getTotalElements())
                 .totalPages(pageData.getTotalPages())
                 .data(pageData.stream()
-                        .map(categoryMapper :: toCategoryResponse)
+                        .map(category -> includeInactive ? categoryMapper.toCategoryResponse(category)
+                                : categoryMapper.toPublicCategoryResponse(category))
                         .toList())
                 .build();
 
@@ -139,7 +144,7 @@ public class CategoryService {
                 .pageSize(pageData.getSize())
                 .currentPage(page)
                 .data(pageData.stream()
-                        .map(categoryMapper :: toCategoryResponse)
+                        .map(categoryMapper::toPublicCategoryResponse)
                         .toList())
                 .build();
 
@@ -161,7 +166,7 @@ public class CategoryService {
                 .pageSize(pageData.getSize())
                 .currentPage(page)
                 .data(pageData.stream()
-                        .map(categoryMapper :: toCategoryResponse)
+                        .map(categoryMapper::toPublicCategoryResponse)
                         .toList())
                 .build();
 
@@ -169,6 +174,7 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse updateCategory(UUID id, CategoryUpdateRequest request){
+        lockCategoryHierarchy();
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
 
@@ -176,13 +182,15 @@ public class CategoryService {
 
 
         if(request.getParent() != null){
-           Category parent = categoryRepository.findById(request.getParent())
-                   .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
-
-            category.setParent(parent);
-
-            parent.getChildren().add(category);
-            categoryRepository.save(parent);
+            Category parent = categoryRepository.findById(request.getParent())
+                    .orElseThrow(() -> new AppException(ErrorCode.PARENT_CATEGORY_NOT_EXISTED));
+            if (categoryRepository.descendantIds(id).contains(parent.getCategoryId().toString())) {
+                throw new AppException(ErrorCode.CATEGORY_PARENT_CYCLE);
+            }
+            if (category.getParent() == null || !parent.getCategoryId().equals(category.getParent().getCategoryId())) {
+                assertActiveParent(parent);
+                category.setParent(parent);
+            }
         }
         else category.setParent(null);
 
@@ -209,6 +217,7 @@ public class CategoryService {
 
     @Transactional
     public void deleteCategory(UUID id){
+        lockCategoryHierarchy();
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
 
@@ -233,7 +242,13 @@ public class CategoryService {
 
     }
 
-    //=====================================
+    private void lockCategoryHierarchy() {
+        jdbc.execute("LOCK TABLE categories IN SHARE ROW EXCLUSIVE MODE");
+    }
+
+    private void assertActiveParent(Category parent) {
+        if (!Boolean.TRUE.equals(parent.getIsActive())) throw new AppException(ErrorCode.CATEGORY_INACTIVE);
+    }
 
     private Map<String, Object> categoryState(Category category){
         Map<String, Object> state = new LinkedHashMap<>();

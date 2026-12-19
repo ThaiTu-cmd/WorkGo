@@ -32,8 +32,10 @@ public class SecuritySupportController {
   List<SecuritySupportRequest> result;
   if("ALL".equals(normalized)){
    result=rows.findTop100ByOrderByCreatedAtDesc();
-  }else if(Set.of("OPEN","RESOLVED","REJECTED").contains(normalized)){
+  }else if("OPEN".equals(normalized)){
    result=rows.findTop100ByStatusOrderByCreatedAtAsc(normalized);
+  }else if(Set.of("RESOLVED","REJECTED").contains(normalized)){
+   result=rows.findTop100ByStatusOrderByResolvedAtDescCreatedAtDesc(normalized);
   }else{
    throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
   }

@@ -106,24 +106,16 @@ public class ProviderVerificationService {
 
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional(readOnly = true)
     public PageResponse<ProviderVerificationResponse> getVerificationsByStatus(
             VerificationStatus status, UUID providerProfileId, int page, int size) {
 
-        Sort sort = Sort.by("submittedAt").descending();
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        Sort sort = Sort.by("submittedAt", "providerVerificationId").descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        //khong truyen gi thi mac dinh PENDING, bo qua ho so da xoa mem
-        Page<ProviderVerification> pageData;
-        if (providerProfileId == null) {
-            pageData = providerVerificationRepository.findAllByVerificationStatusAndIsDeleted(
-                    status != null ? status : VerificationStatus.PENDING, 0, pageable);
-        } else if (status == null) {
-            pageData = providerVerificationRepository.findAllByProviderProfile_ProviderProfileIdAndIsDeleted(
-                    providerProfileId, 0, pageable);
-        } else {
-            pageData = providerVerificationRepository.findAllByProviderProfile_ProviderProfileIdAndVerificationStatusAndIsDeleted(
-                    providerProfileId, status, 0, pageable);
-        }
+        VerificationStatus filter = status == null && providerProfileId == null ? VerificationStatus.PENDING : status;
+        Page<ProviderVerification> pageData = providerVerificationRepository.findAdminVerifications(providerProfileId, filter, pageable);
 
         return PageResponse.<ProviderVerificationResponse>builder()
                 .currentPage(page)

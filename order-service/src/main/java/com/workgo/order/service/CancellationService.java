@@ -283,22 +283,6 @@ public class CancellationService {
         cancelOrder(order, actorId, RoleName.ADMIN);
     }
 
-    @Transactional
-    public void cancelUnpaid(UUID orderId) {
-
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
-
-        //nap lai order, co the tien vua ve
-        if (order == null
-                || order.getOrderStatus() != OrderStatus.PENDING_PAYMENT
-                || order.getPaymentStatus() != PaymentStatus.PENDING) {
-            return;
-        }
-
-        log.info("Order {} not paid in time, cancel by system", orderId);
-        cancelOrder(order, null, RoleName.SYSTEM);
-    }
-
     //=====================================
 
     private record OnsiteCancellationAssessment(boolean exemptBefore24h, long projectedFee) {}

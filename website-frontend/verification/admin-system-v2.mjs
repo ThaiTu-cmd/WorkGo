@@ -836,39 +836,21 @@ test('identityWorkspaceModel covers D09 bands, sanction filters/payloads, financ
   assert.equal(model.isProviderFinanciallyRestricted(null, { isFinanciallyRestricted: true }), true);
   assert.equal(model.isProviderFinanciallyRestricted({}, {}), false);
 
-  // KYC verification aggregation across all 4 statuses with dedup and sorting
+  // KYC verification uses the provider-scoped endpoint and follows its pages.
   const targetPid = uuid(77);
   const kycCalls = [];
   const kycRes = await model.fetchVerificationsForProvider(
     targetPid,
-    async ({ status, page }) => {
-      kycCalls.push(`${status}:${page}`);
-      if (status === 'PENDING') {
-        return {
-          result: {
-            totalPages: 1,
-            data: [
-              { providerVerificationId: 'v-1', providerProfileId: targetPid, verificationStatus: 'PENDING', submittedAt: '2026-12-18T10:00:00Z' },
-              { providerVerificationId: 'v-other', providerProfileId: uuid(88), verificationStatus: 'PENDING', submittedAt: '2026-12-18T11:00:00Z' },
-            ],
-          },
-        };
-      }
-      if (status === 'VERIFIED') {
-        return {
-          result: {
-            totalPages: 1,
-            data: [
-              { providerVerificationId: 'v-2', providerProfileId: targetPid, verificationStatus: 'VERIFIED', submittedAt: '2026-12-10T10:00:00Z' },
-              { providerVerificationId: 'v-1', providerProfileId: targetPid, verificationStatus: 'PENDING', submittedAt: '2026-12-18T10:00:00Z' },
-            ],
-          },
-        };
-      }
-      return { result: { totalPages: 1, data: [] } };
+    async (providerId, { page, size }) => {
+      kycCalls.push({ providerId, page, size });
+      return { result: { totalPages: 2, data: [{
+        providerVerificationId: `v-${page + 1}`,
+        providerProfileId: providerId,
+        verificationStatus: page === 0 ? 'PENDING' : 'VERIFIED',
+      }] } };
     },
   );
-  assert.deepEqual(kycCalls.sort(), ['PENDING:0', 'REJECTED:0', 'SUSPENDED:0', 'VERIFIED:0']);
+  assert.deepEqual(kycCalls, [{ providerId: targetPid, page: 0, size: 100 }, { providerId: targetPid, page: 1, size: 100 }]);
   assert.deepEqual(kycRes.items.map(v => v.providerVerificationId), ['v-1', 'v-2']);
   assert.equal(kycRes.partialError, false);
 
@@ -1682,6 +1664,7 @@ async function renderTask12Component(
   { roles, props = {}, stateOverrides = {}, locale = 'en', searchParams = '', arrayOverride, listOverride },
 ) {
   const model = await import('../src/components/admin/financeAndAuditModel.ts');
+  const { decodeToken } = await import('../src/marketplace/utils/jwt.js');
   const require = createRequire(import.meta.url);
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
@@ -1717,7 +1700,7 @@ async function renderTask12Component(
     if (name === 'next/navigation') return { useRouter: () => ({ replace: () => {} }), usePathname: () => `/${locale}/admin`, useSearchParams: () => sp };
     if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => locale };
     if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
-    if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken, ApiError };
+    if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken, ApiError, decodeToken };
     if (name === './adminPolicy' || name === '@/components/admin/adminPolicy') return policy;
     if (name === './adminNav') return { adminHref: (loc, p) => (p ? `/${loc}/admin/${p}` : `/${loc}/admin`) };
     if (name === './financeAndAuditModel') return model;

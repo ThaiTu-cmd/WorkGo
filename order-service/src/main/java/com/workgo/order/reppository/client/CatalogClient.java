@@ -36,6 +36,9 @@ public interface CatalogClient {
     @PostMapping("/internal/slots/{slotId}/confirm")
     BookingSlotResponse confirmSlot(@PathVariable UUID slotId, @RequestBody SlotActionRequest request);
 
+    @PostMapping("/internal/slots/{slotId}/renew")
+    BookingSlotResponse renewSlot(@PathVariable UUID slotId, @RequestBody SlotActionRequest request);
+
     @PostMapping("/internal/slots/{slotId}/release")
     BookingSlotResponse releaseSlot(@PathVariable UUID slotId, @RequestBody SlotActionRequest request);
 

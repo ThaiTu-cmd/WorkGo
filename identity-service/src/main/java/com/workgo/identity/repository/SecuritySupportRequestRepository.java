@@ -9,6 +9,7 @@ public interface SecuritySupportRequestRepository extends JpaRepository<Security
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select r from SecuritySupportRequest r where r.id=:id")
     Optional<SecuritySupportRequest> lock(UUID id);
     List<SecuritySupportRequest> findTop100ByStatusOrderByCreatedAtAsc(String status);
+    List<SecuritySupportRequest> findTop100ByStatusOrderByResolvedAtDescCreatedAtDesc(String status);
     List<SecuritySupportRequest> findTop100ByOrderByCreatedAtDesc();
     long countByStatus(String status);
 }

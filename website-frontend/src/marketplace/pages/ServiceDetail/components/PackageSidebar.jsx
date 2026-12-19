@@ -35,15 +35,15 @@ export default function PackageSidebar({
 
         {/* 3. Delivery Time & Revisions Meta */}
         <div className={styles.metaRow}>
-          <div className={styles.metaItem}>
+          {(currentPackage.durationMinute > 0 || currentPackage.deliveryDays > 0) && <div className={styles.metaItem}>
             <Clock size={16} className={styles.metaIcon} />
             <span>{uiCopy('cdcd81e7a8d')}{" "}<strong>{currentPackage.durationMinute
               ? tr('m1569', { p0: currentPackage.durationMinute })
               : `${currentPackage.deliveryDays}${tr('m1465')}`}</strong></span>
-          </div>
+          </div>}
           <div className={styles.metaItem}>
             <RotateCcw size={16} className={styles.metaIcon} />
-            <span>{tr("m941")}<strong>{currentPackage.revisionLimit}</strong></span>
+            <span>{tr("m941")}<strong>{currentPackage.revisionLimit ?? tr('unlimitedRevisions')}</strong></span>
           </div>
         </div>
 

@@ -81,7 +81,7 @@ export function OrderDetailScreen({
     void once(() => onsiteAction.mutateAsync(action).catch(() => undefined));
   const acceptAction = useMutation({
     mutationFn: () => orderApi.acceptOrder(id),
-    onSuccess: () => {
+    onSettled: () => {
       for (const queryKey of [qk.order(id), qk.orderHistory(id), qk.orderExecution(id), qk.orders('PROVIDER')]) {
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -174,7 +174,7 @@ export function OrderDetailScreen({
 
       <CancellationCard order={o} role={role} cancellation={cancellation} />
 
-      {!awaitingPayment && !cash ? <EscrowCard orderId={o.orderId} role={role} /> : null}
+      {!awaitingPayment && !cash && o.orderStatus !== 'PENDING_PROVIDER' ? <EscrowCard orderId={o.orderId} role={role} /> : null}
 
       <Card>
         <Line label={t('orderDetailScreen.tam_tinh')} value={money(o.subtotal)} />

@@ -47,6 +47,10 @@ public class CatalogExtrasController {
         return ok(categoryService.getAllCategory(page, size, includeInactive));
     }
     @GetMapping("/admin/services") public ApiResponse<PageResponse<ServiceResponse>> moderation(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="12") int size){return ok(extras.moderationQueue(page,size));}
+    @GetMapping("/admin/services/{id}")
+    public ApiResponse<ServiceResponse> moderationDetails(@PathVariable UUID id) {
+        return ok(extras.moderationDetails(id));
+    }
     @PutMapping("/admin/services/{id}/moderation") public ApiResponse<ServiceResponse> moderate(@PathVariable UUID id,@Valid @RequestBody Moderation body){return ok(extras.moderate(id,body.hidden(),body.expectedVersion(),body.reason()));}
     @PutMapping("/slots/{id}/block") public ApiResponse<BookingSlotResponse> block(@PathVariable UUID id,@Valid @RequestBody Slot body){return ok(extras.blockSlot(id,body.blocked(),body.expectedVersion()));}
     private <T> ApiResponse<T> ok(T result){return ApiResponse.<T>builder().code(1000).result(result).build();}

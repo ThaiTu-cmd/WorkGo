@@ -33,6 +33,7 @@ export const avatarColor = (seed: string) => {
 export const ROLE_LABEL = { CLIENT: "CLIENT", PROVIDER: "PROVIDER" } as const;
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {
+  PENDING_PROVIDER: "PENDING_PROVIDER",
   PENDING_PAYMENT: "PENDING_PAYMENT",
   CONFIRMED: "CONFIRMED",
   IN_PROGRESS: "IN_PROGRESS",

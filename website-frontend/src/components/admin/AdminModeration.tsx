@@ -661,6 +661,7 @@ function AdminModerationContent({
           <label><input type="checkbox" checked={caseDraft.mine} disabled={!userId}
             onChange={e => setCaseDraft({ ...caseDraft, mine: e.target.checked })} /> {tOps("casesAssignedToMe")}</label>
         </>}
+        <button type="submit" className={cx(styles.btn, styles.btnPrimary)}>{tOps("modApplyFilters")}</button>
       </FilterBar>}
       {filterError && <Notice tone="error">{filterError}</Notice>}
 
@@ -735,7 +736,7 @@ function AdminModerationContent({
 
       {selectedId && (
         <div className={cx(styles.card, styles.cardPad, styles.stack)}>
-          {section === "reports" && (
+          {section === "reports" && canMutate && (
             <PrivateAttachments key={selectedId} kind="report" id={selectedId} canUpload={false} />
           )}
           <h2>{t("detail")}</h2>
@@ -924,6 +925,9 @@ function AdminModerationContent({
                       onClick={() => {
                         setPending(action);
                         setReason("");
+                        setEvidenceSummary("");
+                        setOperation("REJECT");
+                        setBranch("CLIENT");
                         setFaultType("NONE");
                         setLateCycles(1);
                         setSupersedesDecisionId("");
@@ -991,7 +995,11 @@ function AdminModerationContent({
                     <>
                       <label className={styles.field}>
                         {t("operation")}
-                        <select value={operation} onChange={(event) => setOperation(event.target.value)}>
+                        <select value={operation} onChange={(event) => {
+                          const next = event.target.value;
+                          setOperation(next);
+                          if (next === "REFUND" && branch === "NONE") setBranch("CLIENT");
+                        }}>
                           {(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "")
                             ? ["REJECT", "SUPPORT"]
                             : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]

@@ -191,6 +191,11 @@ export const KNOWN_PAGE_KEYS = new Set<string>([...CORE_PAGE_KEYS, ...SECONDARY_
 // Account-only pages: a guest gets the sign-in modal instead of the page.
 const AUTH_REQUIRED_PAGES = new Set<PageKey>([
   "orders",
+  "order-payment",
+  "messages",
+  "finance",
+  "service-form",
+  "availability",
   "notifications",
   "notification-detail",
   "saved-services",
@@ -207,6 +212,13 @@ const AUTH_REQUIRED_PAGES = new Set<PageKey>([
   "submit-proposal",
   "proposal-review",
 ]);
+
+function navigationRedirect(page: PageKey): PageKey | null {
+  const token = getAccessToken();
+  if (!token && AUTH_REQUIRED_PAGES.has(page)) return "home";
+  if ((page === "service-form" || page === "availability") && !hasRole(token, "PROVIDER")) return "provider-onboarding";
+  return null;
+}
 
 export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}): string {
   if (typeof window === "undefined") return "";
@@ -322,8 +334,13 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const uiCopy = useUiCopy('ui');
 
   const [currentPage, setCurrentPage] = useState<PageKey>(() => {
-    if (typeof window !== "undefined") return parseUrlParams(window.location.search).page;
-    if (initialPage && KNOWN_PAGE_KEYS.has(initialPage)) return serviceEntryPage(initialPage, initialServiceId) as PageKey;
+    if (typeof window !== "undefined") {
+      const page = parseUrlParams(window.location.search).page;
+      return navigationRedirect(page) ?? page;
+    }
+    if (initialPage && KNOWN_PAGE_KEYS.has(initialPage) && !AUTH_REQUIRED_PAGES.has(initialPage)) {
+      return serviceEntryPage(initialPage, initialServiceId) as PageKey;
+    }
     return "home";
   }); // 'home' | 'catalog' | 'detail' | 'my-services' | 'service-form' | 'availability' | 'checkout' | 'orders' + secondary feature pages
   const [previousPage, setPreviousPage] = useState<PageKey>("home");
@@ -456,6 +473,15 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     showToast(uiCopy('loggedOut'));
   }, [showToast, uiCopy]);
 
+  const showNavigationRestriction = useCallback((page: PageKey, redirect: PageKey) => {
+    if (redirect === "home") {
+      showToast(uiCopy(page === "messages" ? 'c95a55948f6' : page === "finance" ? 'ce73fc3737a' : 'c7033d4ec16'));
+      setAuthModal("login");
+    } else {
+      showToast(NOT_PROVIDER_MESSAGE());
+    }
+  }, [showToast, uiCopy]);
+
   // 1. Mount effect: Sync with URL parameters or fallback to signed-in catalog
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -465,16 +491,12 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     const hasPageParam = searchParams.has("page");
 
     if (hasPageParam && KNOWN_PAGE_KEYS.has(targetPage)) {
-      if ((targetPage === "messages" || targetPage === "finance") && !getAccessToken()) {
-        showToast(targetPage === "messages" ? uiCopy('c95a55948f6') : uiCopy('ce73fc3737a'));
+      const redirect = navigationRedirect(targetPage);
+      if (redirect) {
+        showNavigationRestriction(targetPage, redirect);
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setAuthModal("login");
-        setCurrentPage("home");
-        return;
-      }
-      if ((targetPage === "service-form" || targetPage === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-        showToast(NOT_PROVIDER_MESSAGE());
-        setCurrentPage("provider-onboarding");
+        setCurrentPage(redirect);
+        window.history.replaceState(null, "", buildTargetUrl(redirect));
         return;
       }
       if (targetPage === "detail" && !parsedParams.serviceId) {
@@ -497,6 +519,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         });
       }
       if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
+      if (targetPage === "job-list") setJobListQuery(parsedParams.query || "");
       if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
       setSelectedProviderId(parsedParams.providerId || "");
       setSelectedClientUserId(parsedParams.userId || "");
@@ -521,7 +544,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       }
       setCurrentPage("catalog");
     }
-  }, [showToast, uiCopy]);
+  }, [showNavigationRestriction, showToast, uiCopy]);
 
   // 2. Popstate effect: Listen to browser Back / Forward buttons
   useEffect(() => {
@@ -529,6 +552,13 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
     const onPopState = () => {
       const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
+      const redirect = navigationRedirect(targetPage);
+      if (redirect) {
+        showNavigationRestriction(targetPage, redirect);
+        setCurrentPage(redirect);
+        window.history.replaceState(null, "", buildTargetUrl(redirect));
+        return;
+      }
       setReference(parsedParams);
       setCurrentPage(targetPage);
       if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
@@ -544,6 +574,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         });
       }
       if (parsedParams.serviceId) setSelectedServiceId(parsedParams.serviceId);
+      if (targetPage === "job-list") setJobListQuery(parsedParams.query || "");
       if (parsedParams.jobId) setSelectedJobId(parsedParams.jobId);
       setSelectedProviderId(parsedParams.providerId || "");
       setSelectedClientUserId(parsedParams.userId || "");
@@ -561,7 +592,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [showNavigationRestriction]);
 
   // Deep links or back/forward into an account-only page while signed out: lock it.
   useEffect(() => {
@@ -603,33 +634,13 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   // Navigate handler from Header or links
   const handleNavigate = (page: PageKey, params: CatalogFilterParams = {}) => {
     page = serviceEntryPage(page, params.serviceId) as PageKey;
-    // Conversations belong to an account: ask for sign-in first.
-    if (page === "messages" && !getAccessToken()) {
-      showToast(uiCopy('c95a55948f6'));
-      setAuthModal("login");
-      return;
-    }
-    // Same for the Finance hub: wallet / top-up / payout are account features.
-    if (page === "finance" && !getAccessToken()) {
-      showToast(uiCopy('ce73fc3737a'));
-      setAuthModal("login");
-      return;
-    }
-    // Account-only pages: ask for sign-in instead of rendering a dead page.
-    if (AUTH_REQUIRED_PAGES.has(page) && !getAccessToken()) {
-      showToast(uiCopy('c7033d4ec16'));
-      setAuthModal("login");
-      return;
-    }
-    // Gating for provider-only management pages
-    if ((page === "service-form" || page === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-      showToast(NOT_PROVIDER_MESSAGE());
-      if (!getAccessToken()) {
-        setAuthModal("login");
-      } else {
+    const redirect = navigationRedirect(page);
+    if (redirect) {
+      showNavigationRestriction(page, redirect);
+      if (redirect !== "home") {
         setPreviousPage(currentPage);
-        setCurrentPage("provider-onboarding");
-        window.history.pushState(null, "", buildTargetUrl("provider-onboarding"));
+        setCurrentPage(redirect);
+        window.history.pushState(null, "", buildTargetUrl(redirect));
       }
       return;
     }
@@ -1031,7 +1042,10 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       )}
 
       {currentPage === "job-list" && (
-        <JobListPage onNavigate={handleNavigate} onShowToast={showToast} initialQuery={jobListQuery} />
+        <JobListPage onNavigate={handleNavigate} query={jobListQuery} onQueryChange={query => {
+          setJobListQuery(query);
+          window.history.replaceState(window.history.state, "", buildTargetUrl("job-list", { query }));
+        }} />
       )}
 
       {currentPage === "job-detail" && (

@@ -26,7 +26,8 @@ export function ServiceDetailScreen() {
   const { status } = useAuth();
   const detail = useServiceDetail(id);
   const service = detail.data;
-  const selected = service?.packages[0]?.id ?? null;
+  const offer = service?.packages[0];
+  const selected = offer?.id ?? null;
 
   if (detail.isPending) {
     return (
@@ -113,9 +114,16 @@ export function ServiceDetailScreen() {
           </>
         ) : null}
 
-        {!service.packages.length ? (
+        {offer ? (
+          <Card>
+            {offer.description ? <Text style={styles.text}>{offer.description}</Text> : null}
+            {service.executionType === 'DIGITAL' && offer.deliveryDays ? <Text style={styles.text}>{t('packagePicker.giao_trong_ngay', { p0: offer.deliveryDays })}</Text> : null}
+            {service.executionType === 'ONSITE' && offer.durationMinute ? <Text style={styles.text}>{t('packagePicker.phut', { p0: offer.durationMinute })}</Text> : null}
+            <Text style={styles.text}>{offer.revisionLimit == null ? t('packagePicker.unlimited') : t('packagePicker.lan_chinh_sua', { p0: offer.revisionLimit })}</Text>
+          </Card>
+        ) : (
           <Text style={styles.muted}>{t('serviceDetailScreen.dich_vu_chua_co_goi')}</Text>
-        ) : null}
+        )}
 
         {service.addons.length ? (
           <>

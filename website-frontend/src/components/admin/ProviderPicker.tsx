@@ -144,7 +144,7 @@ export default function ProviderPicker({
                       <span className={styles.mono}>{shortId(item.providerProfileId)}</span>
                     </div>
                     <div className={styles.badgeRow}>
-                      {item.userId && <ActorBadge id={item.userId} />}
+                      {item.userId && <ActorBadge id={item.userId} copyable={false} />}
                       {item.verificationStatus && <StatusBadge status={item.verificationStatus} />}
                     </div>
                   </button>

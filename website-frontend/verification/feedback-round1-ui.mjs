@@ -79,7 +79,8 @@ test('catalog kind tabs are navigation and keep the search query', () => {
   const jobs = read(JOBS);
   assert.doesNotMatch(jobs, /mode === "all" && <CatalogKindTabs/, 'tabs stay visible on every job mode');
   assert.match(jobs, /onNavigate\("catalog", \{ query:/);
-  assert.match(read(SHELL), /initialQuery=\{jobListQuery\}/);
+  assert.match(read(SHELL), /query=\{jobListQuery\}/);
+  assert.match(read(SHELL), /replaceState\(window\.history\.state, "", buildTargetUrl\("job-list", \{ query \}\)/);
 });
 
 test('mobile drawer hides provider-only links from non-providers', () => {

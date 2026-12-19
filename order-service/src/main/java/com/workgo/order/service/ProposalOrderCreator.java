@@ -110,7 +110,7 @@ public class ProposalOrderCreator {
                 || !"ACCEPTED".equals(source.applicationStatus()) || !frozen.equals(source.snapshot())||!java.util.Objects.equals(request.rewardQuoteRef(),source.rewardQuoteRef())||!java.util.Objects.equals(request.acceptedAt(),source.acceptedAt())) {
             throw new AppException(ErrorCode.PROPOSAL_ORDER_CONFLICT);
         }
-        providerFinancialEligibility.assertMayStartNewWork(request.providerId());
+        UUID recoveryGrant = providerFinancialEligibility.reserveNewWork(request.providerId(), null);
         FeePolicyResponse feePolicy=request.rewardQuoteRef()==null?orderFeeService.currentPolicy():orderFeeService.version(rewardQuotes.historic(request.rewardQuoteRef()).input().feePolicyVersionId());
         BigDecimal fee = orderFeeService.successFee(request.price(), feePolicy.getSuccessFeeRate());
         BigDecimal net = request.price().subtract(fee);
@@ -118,7 +118,7 @@ public class ProposalOrderCreator {
                 rewardQuotes.referenceAt(proposalQuoteInput(request,feePolicy.getFeePolicyVersionId()),request.rewardQuoteRef(),request.acceptedAt());
         Instant placedAt = request.acceptedAt()==null?Instant.now():request.acceptedAt();
         Order order = orders.saveAndFlush(Order.builder()
-                .recoveryGrantId(providerFinancialEligibility.recoveryGrant(request.providerId()))
+                .recoveryGrantId(recoveryGrant)
                 .orderNumber("WG-P-" + UUID.randomUUID())
                 .sourceType(SourceType.PROPOSAL).sourceId(request.proposalId())
                 .clientId(request.clientId()).providerId(request.providerId())

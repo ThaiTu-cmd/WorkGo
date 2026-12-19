@@ -207,11 +207,11 @@ export default function CheckoutPage({
                       <strong className={styles.packagePrice}>{formatPrice(pkg.price)}</strong>
                     </div>
                     <ul className={styles.packageMeta}>
-                      <li>
+                      {(isOnsite ? pkg.durationMinute > 0 : pkg.deliveryDays > 0) && <li>
                         <Clock size={15} /> {" "}{uiCopy('cdcd81e7a8d')}{" "}<strong>{isOnsite ? tr('m1569', { p0: pkg.durationMinute }) : `${pkg.deliveryDays}${tr('m1465')}`}</strong>
-                      </li>
+                      </li>}
                       <li>
-                        <RotateCcw size={15} />{tr("m483")}<strong>{pkg.revisionLimit}</strong>
+                        <RotateCcw size={15} />{tr("m483")}<strong>{pkg.revisionLimit ?? tr('unlimitedRevisions')}</strong>
                       </li>
                       {service.executionType === 'DIGITAL' && <li>
                           <ShieldCheck size={15} />{tr("m484")}<strong>{uiCopy('c69deaf2d1c')}</strong>{tr("m485")}</li>}

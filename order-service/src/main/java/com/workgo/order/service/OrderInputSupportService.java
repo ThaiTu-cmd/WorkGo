@@ -90,7 +90,7 @@ public class OrderInputSupportService {
             boolean accepted="ORDER_PROVIDER_ACCEPTED".equals(row.getType());
             var response=notifications.send(new OrderNotificationClient.Notice(row.getId().toString(),row.getRecipientId(),row.getType(),
                     accepted ? "Provider accepted your order" : "Order inputs required",
-                    accepted ? "Your order is accepted. Pay in the app if you chose wallet, or pay on site if you chose cash."
+                    accepted ? "Your order is accepted. Complete payment in the app."
                             : "Please provide or confirm the agreed inputs. Contact support if you need help.","ORDER",row.getOrderId()));
             var ack=response==null?null:response.getResult();
             if (ack!=null && ack.id()!=null && row.getRecipientId().equals(ack.recipientId()) && row.getType().equals(ack.type())

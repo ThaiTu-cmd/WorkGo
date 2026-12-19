@@ -25,8 +25,35 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "SELECT * FROM users WHERE user_id = :id FOR UPDATE", nativeQuery = true)
     Optional<User> lockById(@Param("id") UUID id);
 
-    @Query(value = "SELECT * FROM users WHERE user_id IN (:ids)", nativeQuery = true)
-    List<User> findAllByIdAnyStatus(@Param("ids") Collection<UUID> ids);
+    interface ActorUserProjection {
+        String getUserId();
+        String getFirstName();
+        String getLastName();
+        String getUserName();
+        String getStatus();
+    }
+
+    interface UserRoleProjection {
+        String getUserId();
+        String getRoleName();
+    }
+
+    @Query(value = """
+            SELECT cast(u.user_id AS varchar(36)) AS "userId", u.first_name AS "firstName",
+                   u.last_name AS "lastName", u.user_name AS "userName", u.status AS status
+              FROM users u
+             WHERE u.user_id IN (:ids) OR EXISTS (
+                 SELECT 1 FROM provider_profiles p WHERE p.user_id = u.user_id
+                   AND p.is_deleted = 0 AND p.provider_profile_id IN (:ids)
+             )
+            """, nativeQuery = true)
+    List<ActorUserProjection> findActorUsers(@Param("ids") Collection<UUID> ids);
+
+    @Query(value = """
+            SELECT cast(user_id AS varchar(36)) AS "userId", role_name AS "roleName"
+              FROM user_role WHERE user_id IN (:ids) ORDER BY role_name
+            """, nativeQuery = true)
+    List<UserRoleProjection> findRoleNames(@Param("ids") Collection<UUID> ids);
 
     User findByUserName(String userName);
 
@@ -65,29 +92,5 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "or lower(u.email) like concat('%', :query, '%') or lower(u.firstName) like concat('%', :query, '%') " +
             "or lower(u.lastName) like concat('%', :query, '%') or u.phone like concat('%', :query, '%')")
     Page<User> searchForAdmin(@Param("query") String query, Pageable pageable);
-
-    @Query(
-            value = "SELECT u.* FROM users u " +
-                    "WHERE (:status = '' OR u.status = :status) " +
-                    "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
-                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%') ESCAPE '!')",
-            countQuery = "SELECT COUNT(*) FROM users u " +
-                    "WHERE (:status = '' OR u.status = :status) " +
-                    "AND (:role = '' OR EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.user_id AND ur.role_name = :role)) " +
-                    "AND (:query = '' OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.first_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR LOWER(COALESCE(u.last_name, '')) LIKE CONCAT('%', :query, '%') ESCAPE '!' " +
-                    "OR COALESCE(u.phone, '') LIKE CONCAT('%', :query, '%') ESCAPE '!')",
-            nativeQuery = true
-    )
-    Page<User> filterForAdmin(@Param("query") String query,
-                              @Param("status") String status,
-                              @Param("role") String role,
-                              Pageable pageable);
 
 }

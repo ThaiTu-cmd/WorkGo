@@ -43,27 +43,76 @@ class OrderAcceptanceTest {
     @Mock PasswordEncoder encoder;
     @Mock TextEncryptor encryptor;
     @Mock OrderInputService inputs;
+    @Mock OrderAgreementService agreements;
     @Mock CancellationService cancellations;
     @Mock ProviderFinancialEligibility eligibility;
     @InjectMocks OrderService service;
 
     @Test void providerAcceptanceOpensPaymentAndIsIdempotent() {
         UUID id=UUID.randomUUID(), provider=UUID.randomUUID(), client=UUID.randomUUID();
+        var now = java.time.Instant.parse("2026-12-18T00:00:00Z");
+        ReflectionTestUtils.setField(service, "providerAcceptanceTimeoutMinutes", 30L);
         Order order=Order.builder().orderId(id).providerId(provider).clientId(client)
-                .paymentMethod(OrderPaymentMethod.WALLET).orderStatus(OrderStatus.PENDING_PROVIDER).build();
+                .createdAt(now.minusSeconds(60)).paymentMethod(OrderPaymentMethod.WALLET)
+                .orderStatus(OrderStatus.PENDING_PROVIDER).build();
         when(orders.findByIdForUpdate(id)).thenReturn(Optional.of(order));
         when(tokens.hasRole("ROLE_PROVIDER")).thenReturn(true);
         when(tokens.getCurrentProviderIdOrNull()).thenReturn(provider);
         when(tokens.getCurrentUserId()).thenReturn(UUID.randomUUID());
-        when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-18T00:00:00Z"));
+        when(clock.instant()).thenReturn(now);
+        UUID grant = UUID.randomUUID();
+        when(eligibility.reserveNewWork(provider, null)).thenReturn(grant);
         when(mapper.toOrderResponse(order)).thenAnswer(call -> com.workgo.order.dto.response.OrderResponse.builder().orderStatus(order.getOrderStatus()).build());
         doAnswer(call -> { order.setOrderStatus(OrderStatus.PENDING_PAYMENT); return null; })
                 .when(statuses).transition(eq(order), eq(OrderStatus.PENDING_PAYMENT), any(), any());
 
         assertEquals(OrderStatus.PENDING_PAYMENT,service.acceptOrder(id).getOrderStatus());
+        assertEquals(grant, order.getRecoveryGrantId());
         assertEquals(OrderStatus.PENDING_PAYMENT,service.acceptOrder(id).getOrderStatus());
         verify(statuses,times(1)).transition(eq(order),eq(OrderStatus.PENDING_PAYMENT),any(),any());
         verify(notices,times(1)).enqueueAccepted(order);
+        verify(agreements).currentVersion(order);
+    }
+
+    @Test void expiredProviderRequestIsCancelledWithoutReservingWork() {
+        UUID id = UUID.randomUUID(), provider = UUID.randomUUID();
+        var now = java.time.Instant.parse("2026-12-18T00:30:00Z");
+        ReflectionTestUtils.setField(service, "providerAcceptanceTimeoutMinutes", 30L);
+        Order order = Order.builder().orderId(id).providerId(provider).createdAt(now.minusSeconds(1800))
+                .executionType(ExecutionType.DIGITAL).paymentStatus(PaymentStatus.PENDING)
+                .orderStatus(OrderStatus.PENDING_PROVIDER).build();
+        when(orders.findByIdForUpdate(id)).thenReturn(Optional.of(order));
+        when(tokens.hasRole("ROLE_PROVIDER")).thenReturn(true);
+        when(tokens.getCurrentProviderIdOrNull()).thenReturn(provider);
+        when(clock.instant()).thenReturn(now);
+
+        assertThrows(com.workgo.order.exception.AppException.class, () -> service.acceptOrder(id));
+        verify(cancellations).cancelBySystem(order);
+        verifyNoInteractions(eligibility, agreements, notices);
+    }
+
+    @Test void providerAcceptanceRenewsAnOnsiteHoldWithoutBookingTheSlot() {
+        UUID id = UUID.randomUUID(), provider = UUID.randomUUID(), slotId = UUID.randomUUID(), executionId = UUID.randomUUID();
+        var now = java.time.Instant.parse("2026-12-18T00:10:00Z");
+        var newExpiry = now.plusSeconds(1800);
+        ReflectionTestUtils.setField(service, "providerAcceptanceTimeoutMinutes", 30L);
+        Order order = Order.builder().orderId(id).providerId(provider).createdAt(now.minusSeconds(600))
+                .executionType(ExecutionType.ONSITE).paymentMethod(OrderPaymentMethod.WALLET)
+                .orderStatus(OrderStatus.PENDING_PROVIDER).build();
+        OnsiteExecution onsite = OnsiteExecution.builder().bookingSlotId(slotId).slotHoldExpiresAt(now.plusSeconds(1200)).build();
+        when(orders.findByIdForUpdate(id)).thenReturn(Optional.of(order));
+        when(tokens.hasRole("ROLE_PROVIDER")).thenReturn(true);
+        when(tokens.getCurrentProviderIdOrNull()).thenReturn(provider);
+        when(clock.instant()).thenReturn(now);
+        when(executions.findByOrder_OrderId(id)).thenReturn(Optional.of(Execution.builder().executionId(executionId).build()));
+        when(onsiteExecutions.findByExecution_ExecutionId(executionId)).thenReturn(Optional.of(onsite));
+        when(catalog.renewSlot(eq(slotId), any())).thenReturn(
+                com.workgo.order.dto.response.client.BookingSlotResponse.builder().holdExpiresAt(newExpiry).build());
+
+        service.acceptOrder(id);
+        assertEquals(newExpiry, onsite.getSlotHoldExpiresAt());
+        assertNull(onsite.getCheckinCodeHash());
+        verify(catalog, never()).confirmSlot(any(), any());
     }
 
     @Test void differentProviderCannotAccept() {

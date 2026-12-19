@@ -30,6 +30,10 @@ public interface WalletPayoutRepository extends JpaRepository<WalletPayout, UUID
 
     long countByStatusIn(Collection<PayoutStatus> statuses);
 
+    @Query("select count(p) > 0 from WalletPayout p where p.payoutId <> :payoutId "
+            + "and trim(p.externalReference) = :reference")
+    boolean existsOtherBankReference(UUID payoutId, String reference);
+
     @Query("select coalesce(sum(p.amount), 0) from WalletPayout p where p.status = :status")
     long sumAmountByStatus(PayoutStatus status);
 

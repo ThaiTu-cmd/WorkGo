@@ -3,7 +3,6 @@ package com.workgo.identity.controller.admin;
 import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.dto.ApiResponse;
 import com.workgo.identity.dto.response.AdminActorSummaryResponse;
-import com.workgo.identity.entity.User;
 import com.workgo.identity.enumeration.UserStatus;
 import com.workgo.identity.enumeration.VerificationStatus;
 import com.workgo.identity.repository.ProviderProfileRepository;
@@ -13,6 +12,7 @@ import com.workgo.identity.repository.ProviderVerificationRepository;
 import com.workgo.identity.repository.SanctionAppealRepository;
 import com.workgo.identity.repository.SecuritySupportRequestRepository;
 import com.workgo.identity.repository.UserRepository;
+import com.workgo.identity.repository.UserRepository.ActorUserProjection;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,43 +90,28 @@ public class AdminDirectoryAndOpsController {
             return success(List.of());
         }
 
-        List<User> directUsers = userRepository.findAllByIdAnyStatus(requestedIds);
-        Map<UUID, User> usersById = new LinkedHashMap<>();
-        for (User user : directUsers) {
-            usersById.put(user.getUserId(), user);
-        }
-
-        Set<UUID> missingOwnerIds = new LinkedHashSet<>();
-        for (String rawOwnerId : providerProfileRepository.findUserIdsByProviderProfileIds(requestedIds)) {
-            UUID ownerId = UUID.fromString(rawOwnerId);
-            if (!usersById.containsKey(ownerId)) {
-                missingOwnerIds.add(ownerId);
-            }
-        }
-
-        if (!missingOwnerIds.isEmpty()) {
-            for (User user : userRepository.findAllByIdAnyStatus(missingOwnerIds)) {
-                usersById.put(user.getUserId(), user);
-            }
-        }
+        var users = userRepository.findActorUsers(requestedIds);
+        if (users.isEmpty()) return success(List.of());
+        var userIds = users.stream().map(user -> UUID.fromString(user.getUserId())).toList();
 
         Map<UUID, ActorProviderProjection> providersByUserId = new LinkedHashMap<>();
-        if (!usersById.isEmpty()) {
-            for (ActorProviderProjection profile : providerProfileRepository.findActorProviderSummariesByUserIds(usersById.keySet())) {
-                if (profile.getUserId() != null) {
-                    providersByUserId.put(UUID.fromString(profile.getUserId()), profile);
-                }
-            }
+        for (ActorProviderProjection profile : providerProfileRepository.findActorProviderSummariesByUserIds(userIds)) {
+            providersByUserId.put(UUID.fromString(profile.getUserId()), profile);
+        }
+        Map<String, List<String>> rolesByUser = new LinkedHashMap<>();
+        for (var role : userRepository.findRoleNames(userIds)) {
+            rolesByUser.computeIfAbsent(role.getUserId(), ignored -> new ArrayList<>()).add(role.getRoleName());
         }
 
-        List<AdminActorSummaryResponse> summaries = usersById.values().stream()
-                .map(user -> toSummary(user, providersByUserId.get(user.getUserId())))
+        List<AdminActorSummaryResponse> summaries = users.stream()
+                .map(user -> toSummary(user, providersByUserId.get(UUID.fromString(user.getUserId())),
+                        rolesByUser.getOrDefault(user.getUserId(), List.of())))
                 .toList();
 
         return success(summaries);
     }
 
-    private AdminActorSummaryResponse toSummary(User user, ActorProviderProjection provider) {
+    private AdminActorSummaryResponse toSummary(ActorUserProjection user, ActorProviderProjection provider, List<String> roles) {
         String fullName = Stream.of(user.getFirstName(), user.getLastName())
                 .filter(Objects::nonNull)
                 .map(String::trim)
@@ -141,17 +127,12 @@ public class AdminDirectoryAndOpsController {
             displayName = user.getUserName();
         }
 
-        List<String> roles = user.getUserRoles() == null ? List.of() : user.getUserRoles().stream()
-                .map(ur -> ur.getRole().getRoleName().name())
-                .sorted()
-                .toList();
-
         return new AdminActorSummaryResponse(
-                user.getUserId(),
+                UUID.fromString(user.getUserId()),
                 provider == null || provider.getProviderProfileId() == null ? null : UUID.fromString(provider.getProviderProfileId()),
                 displayName,
                 user.getUserName(),
-                user.getStatus() == null ? null : user.getStatus().name(),
+                user.getStatus(),
                 roles,
                 provider == null ? null : provider.getBusinessName(),
                 provider == null ? null : provider.getProviderType(),

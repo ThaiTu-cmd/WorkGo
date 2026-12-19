@@ -66,6 +66,12 @@ public class WalletPayout {
     @Column(name = "external_reference", unique = true)
     String externalReference;
 
+    UUID manualConfirmationId;
+    UUID manualConfirmationProposedBy;
+    String manualConfirmationReference;
+    @Column(length = 1000)
+    String manualConfirmationReason;
+
     @Column(name = "failure_reason", columnDefinition = "TEXT")
     String failureReason;
 

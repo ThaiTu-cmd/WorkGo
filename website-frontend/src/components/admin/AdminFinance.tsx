@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations, useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Banknote, CheckCircle2, Hash } from "lucide-react";
-import { adminApi, useAuthToken } from "@/components/shell/backend";
+import { adminApi, decodeToken, useAuthToken } from "@/components/shell/backend";
 import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
 import { adminHref } from "./adminNav";
 import {
@@ -63,6 +63,7 @@ type Payout = {
   status: string;
   verifiedBeneficiaryId?: string;
   externalReference?: string;
+  manualConfirmation?: { id: string; proposedBy: string; reference: string; reason: string };
   failureReason?: string;
   createdAt: string;
 };
@@ -271,6 +272,11 @@ function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
   }, listKey);
   const [pending, setPending] = useState<{ payout: Payout; action: PayoutAction } | null>(null);
   const [saved, setSaved] = useState(false);
+  const actorId = decodeToken(token)?.userId;
+  const approval = pending?.action === "paid-manually" && pending.payout.manualConfirmation?.proposedBy !== actorId
+    ? pending.payout.manualConfirmation : undefined;
+  const manualActionLabel = (payout: Payout) => t(!payout.manualConfirmation ? "paid-manually"
+    : payout.manualConfirmation.proposedBy === actorId ? "manualPayoutEdit" : "manualPayoutApprove");
 
   const summary = summarizePayouts(list.items);
   const showSummary = !list.loading && !list.error;
@@ -373,7 +379,9 @@ function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
             <td><ActorBadge id={payout.userId} /></td>
             <td>{payout.bankCode} · {payout.accountNumber}<div className={styles.cellSub}>{payout.accountName}</div></td>
             <td>{formatMoney(locale, payout.amount, payout.currency)}</td>
-            <td><StatusBadge status={payout.status} /><div className={styles.cellSub}>{payout.failureReason}</div></td>
+            <td><StatusBadge status={payout.status} /><div className={styles.cellSub}>{payout.failureReason}</div>
+              {payout.manualConfirmation && <div className={styles.cellSub}>{t("manualPayoutAwaitingApproval")}</div>}
+            </td>
             <td>{formatDate(payout.createdAt, locale)}</td>
             {canMutate && (
               <td>
@@ -381,7 +389,9 @@ function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
                   {PAYOUT_ACTIONS[payout.status as keyof typeof PAYOUT_ACTIONS]
                     ?.filter((action) => action !== "paid-manually" || payout.verifiedBeneficiaryId)
                     .map((action) => (
-                      <button key={action} className={styles.btn} type="button" onClick={() => { setSaved(false); setPending({ payout, action }); }}>{t(action)}</button>
+                      <button key={action} className={styles.btn} type="button" onClick={() => { setSaved(false); setPending({ payout, action }); }}>
+                        {action === "paid-manually" ? manualActionLabel(payout) : t(action)}
+                      </button>
                     ))}
                 </div>
               </td>
@@ -390,12 +400,17 @@ function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
         ))}
       </AdminTable>
       {canMutate && pending && <PaymentOperation
-        title={t(pending.action)}
+        title={pending.action === "paid-manually" ? manualActionLabel(pending.payout) : t(pending.action)}
         description={pending.payout.payoutCode + " · " + formatMoney(locale, pending.payout.amount, pending.payout.currency)}
-        instructions={pending.action === "paid-manually" ? t("manualPayoutInstructions") : undefined}
+        instructions={pending.action === "paid-manually" ? t(approval ? "manualPayoutApprovalInstructions" : "manualPayoutInstructions") : undefined}
+        initialReference={pending.action === "paid-manually" ? pending.payout.manualConfirmation?.reference : undefined}
+        initialReason={pending.action === "paid-manually" && !approval ? pending.payout.manualConfirmation?.reason : undefined}
+        referenceReadOnly={Boolean(approval)}
+        proposalReason={approval?.reason}
         requireReference={pending.action === "paid-manually" || pending.action === "paid" || pending.action === "failed"}
         requireEvidence={pending.action === "paid" || pending.action === "failed"}
-        onSubmit={(input) => adminApi.markPayout(pending.payout.payoutId, pending.action, input)}
+        onSubmit={(input) => adminApi.markPayout(pending.payout.payoutId, pending.action,
+          approval ? { ...input, manualConfirmationId: approval.id } : input)}
         onCancel={() => setPending(null)}
         onDone={() => {
           setPending(null);
@@ -470,11 +485,16 @@ export function AdminReconciliation() {
 type PaymentEvidence = { sourceEvidence?: Record<string, string>; reason: string; externalReference?: string; result?: "SUCCEEDED" | "FAILED" };
 
 function PaymentOperation({
-  title, description, instructions, requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
+  title, description, instructions, initialReference, initialReason, referenceReadOnly, proposalReason,
+  requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
 }: {
   title: string;
   description: string;
   instructions?: string;
+  initialReference?: string;
+  initialReason?: string;
+  referenceReadOnly?: boolean;
+  proposalReason?: string;
   requireReference?: boolean;
   requireOutcome?: boolean;
   requireEvidence?: boolean;
@@ -485,8 +505,8 @@ function PaymentOperation({
   const uiCopy = useUiCopy("ui");
 
   const t = useTranslations("adminOperations");
-  const [reason, setReason] = useState("");
-  const [reference, setReference] = useState("");
+  const [reason, setReason] = useState(initialReason ?? "");
+  const [reference, setReference] = useState(initialReference ?? "");
   const [sourceEvidence, setSourceEvidence] = useState<Record<string, string> | null>(null);
   const [result, setResult] = useState<"" | "SUCCEEDED" | "FAILED">("");
   const [busy, setBusy] = useState(false);
@@ -523,6 +543,7 @@ function PaymentOperation({
       body={<div className={styles.form}>
         <p>{description}</p>
         {instructions && <p>{instructions}</p>}
+        {proposalReason && <p>{t("manualPayoutProposalReason", { reason: proposalReason })}</p>}
         {requireOutcome && <label className={styles.field}>
           {t("gatewayResult")}
           <select required disabled={busy} value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
@@ -545,11 +566,11 @@ function PaymentOperation({
         }} /></label>}
         {requireReference && <label className={styles.field}>
           {t("bankReference")}
-          <input required maxLength={255} value={reference} onChange={(e) => setReference(e.target.value)} disabled={busy} />
+          <input required maxLength={255} value={reference} onChange={(e) => setReference(e.target.value)} readOnly={referenceReadOnly} disabled={busy} />
         </label>}
         <label className={styles.field}>
           {t("reason")}
-          <textarea required value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+          <textarea required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
         </label>
         {error && <Notice tone="error">{error}</Notice>}
       </div>}

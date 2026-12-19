@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { adminApi, joinFullName, trustApi } from "@/components/shell/backend";
+import { adminApi, ApiError, joinFullName, trustApi } from "@/components/shell/backend";
 import {
   ActorBadge,
   AdminTable,
@@ -476,7 +476,7 @@ export default function AdminProvidersWorkspace({
                                 onClick={() => v.providerProfileId && void openProvider360ById(v.providerProfileId)}
                                 disabled={!v.providerProfileId || drawerLoading}
                               >
-                                <ActorBadge id={v.providerProfileId} />
+                                <ActorBadge id={v.providerProfileId} copyable={false} />
                               </button>
                             </td>
                             <td>{formatDate(v.submittedAt, locale)}</td>
@@ -637,7 +637,7 @@ function Provider360Drawer({
         adminApi.getProvider(pid),
         trustApi.getReputation(pid),
         trustApi.getSanctions(pid),
-        fetchVerificationsForProvider(pid, (params) => adminApi.listVerifications(params)),
+        fetchVerificationsForProvider(pid, adminApi.listProviderVerifications),
         provider.userId ? adminApi.getUser(provider.userId) : Promise.resolve({ result: null }),
       ]);
 
@@ -671,7 +671,7 @@ function Provider360Drawer({
           detail,
           owner,
           score: typeof repScore === "number" ? repScore : null,
-          reputationError: repRes.status === "rejected",
+          reputationError: repRes.status === "rejected" && (!(repRes.reason instanceof ApiError) || repRes.reason.status !== 404),
           sanctions,
           sanctionsError,
           kycItems,

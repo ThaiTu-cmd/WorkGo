@@ -307,14 +307,14 @@ function UsersContent({ initialQuery }: { initialQuery: string }) {
                               <details>
                                 <summary className={styles.btn}>{t("manageAccount")}</summary>
                                 <div className={styles.badgeRow} style={{ marginTop: 6 }}>
-                                  <button
+                                  {u.status === "ACTIVE" && <button
                                     type="button"
                                     className={styles.btn}
                                     onClick={() => choose({ user: u, action: "edit" })}
                                   >
                                     {t("editUser")}
-                                  </button>
-                                  {MANAGED_ROLES.map((role) => {
+                                  </button>}
+                                  {u.status === "ACTIVE" && MANAGED_ROLES.map((role) => {
                                     const action = roles.includes(role) ? "revoke" : "grant";
                                     return (
                                       <button
@@ -531,9 +531,9 @@ function User360Drawer({
         <>
           {canManage && (
             <>
-              <button type="button" className={styles.btn} onClick={() => onAction("edit")}>
+              {user.status === "ACTIVE" && <button type="button" className={styles.btn} onClick={() => onAction("edit")}>
                 {t("editUser")}
-              </button>
+              </button>}
               {user.status === "ACTIVE" && (
                 <button type="button" className={cx(styles.btn, styles.btnDanger)} onClick={() => onAction("lock")}>
                   <Lock size={14} aria-hidden="true" /> {t("lock")}

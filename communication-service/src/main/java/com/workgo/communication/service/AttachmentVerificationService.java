@@ -51,8 +51,6 @@ public class AttachmentVerificationService {
     private static final int MAX_UPLOADED_PER_CONVERSATION_USER = 50;
     private static final long LINK_TTL_SECONDS = 300L;
 
-    private static final Pattern TRUSTED_PATH_PATTERN = Pattern.compile(AttachmentReq.FILE_URL_PATTERN);
-
     private static final Set<String> ALLOWED_MIMES = Set.of(
             "image/png", "image/jpeg", "image/webp", "application/pdf", "application/zip", "video/mp4"
     );
@@ -65,6 +63,7 @@ public class AttachmentVerificationService {
     private final Clock clock;
     private final byte[] signingKey;
     private final String publicBaseUrl;
+    private final Pattern trustedFileUrl;
 
     private final Map<UUID, StoredAttachmentRecord> recordsById = new ConcurrentHashMap<>();
     private final Map<String, UUID> readyByConvUserSha = new ConcurrentHashMap<>();
@@ -88,6 +87,9 @@ public class AttachmentVerificationService {
         this.signingKey = signingKey == null || signingKey.length() < 32 ? randomKey() : signingKey.getBytes(StandardCharsets.UTF_8);
         this.publicBaseUrl = (publicBaseUrl == null || publicBaseUrl.isBlank() ? "/api/v1/communication" : publicBaseUrl)
                 .replaceAll("/+$", "");
+        this.trustedFileUrl = Pattern.compile("(?:" + Pattern.quote(this.publicBaseUrl)
+                + "|/(?:api/v1/)?communication)/attachments/"
+                + "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/content");
     }
 
     public record FileDescriptor(
@@ -372,7 +374,7 @@ public class AttachmentVerificationService {
 
     private UUID extractTrustedFileId(String fileUrl) {
         if (fileUrl == null) return null;
-        Matcher matcher = TRUSTED_PATH_PATTERN.matcher(fileUrl);
+        Matcher matcher = trustedFileUrl.matcher(fileUrl);
         return matcher.matches() ? UUID.fromString(matcher.group(1)) : null;
     }
 

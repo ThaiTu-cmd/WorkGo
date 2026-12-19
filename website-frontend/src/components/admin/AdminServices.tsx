@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import axiosClient from "@/marketplace/api/axiosClient";
+import axiosClient, { ApiError } from "@/marketplace/api/axiosClient";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
 import {
@@ -131,8 +131,17 @@ export default function AdminServices() {
       setSelected(null);
       setReason("");
       list.reload();
-    } catch {
-      setError(t("saveFailed"));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("saveFailed"));
+      if (err instanceof ApiError && err.status === 409) {
+        try {
+          const response = await axiosClient.get(`/catalog/admin/services/${selected.serviceId}`);
+          if (response.result?.serviceId === selected.serviceId) setSelected(response.result as ServiceRow);
+          else setSelected(null);
+        } catch {
+          setSelected(null);
+        }
+      }
       list.reload();
     } finally {
       setBusy(false);

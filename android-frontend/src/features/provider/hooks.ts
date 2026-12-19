@@ -129,16 +129,17 @@ export async function saveService(input: SaveServiceInput, progress: SaveProgres
     progress.slug = body.slug;
     serviceId = (await catalogApi.createService(body)).result.serviceId;
     progress.serviceId = serviceId;
-  } else if (!isNew) {
+  } else {
     // No status: PUT skips missing fields, so the stored status stays.
-    await catalogApi.updateService(serviceId, { ...body, basePrice: undefined });
+    await catalogApi.updateService(serviceId, body);
   }
 
   for (const [i, p] of input.packages.slice(0, 1).entries()) {
-    if (p.id) await catalogApi.updatePackage(p.id, packageBody(p, input.info.executionType));
-    else if (!progress.packageIds[i]) {
+    const packageId = p.id ?? progress.packageIds[i];
+    if (packageId) await catalogApi.updatePackage(packageId, packageBody(p, input.info.executionType));
+    else {
       const created = await catalogApi.createPackage(serviceId, packageBody(p, input.info.executionType));
-      progress.packageIds[i] = created?.result?.packageId ?? 'created';
+      progress.packageIds[i] = created.result.packageId;
     }
   }
   for (const [i, addon] of (input.addons ?? []).entries()) {

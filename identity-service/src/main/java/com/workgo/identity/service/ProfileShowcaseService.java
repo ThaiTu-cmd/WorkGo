@@ -67,6 +67,7 @@ public class ProfileShowcaseService {
         String name = req.name().strip();
         String slug = req.slug().strip().toLowerCase(Locale.ROOT);
         if (name.length() > 80 || slug.length() > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        skills.lockNames();
         if (skills.existsByNameIgnoreCase(name) || skills.existsBySlugIgnoreCase(slug))
             throw new AppException(ErrorCode.SKILL_EXISTED);
         Skill skill = new Skill();
@@ -93,7 +94,8 @@ public class ProfileShowcaseService {
         if (req == null || req.name() == null || req.name().isBlank() || req.slug() == null || req.slug().isBlank())
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
         String effectiveReason = requireReason(req.reason());
-        Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
+        skills.lockNames();
+        Skill skill = skills.lock(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
         String name = req.name().strip();
         String slug = req.slug().strip().toLowerCase(Locale.ROOT);
         if (name.length() > 80 || slug.length() > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
@@ -121,7 +123,7 @@ public class ProfileShowcaseService {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public SkillDeleteResult disableOrDeleteSkill(UUID skillId, String reason) {
         String effectiveReason = requireReason(reason);
-        Skill skill = skills.findById(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
+        Skill skill = skills.lock(skillId).orElseThrow(() -> new AppException(ErrorCode.SKILL_NOT_EXISTED));
         boolean referenced = providerSkills.existsBySkillId(skillId);
         Boolean previousActive = skill.getIsActive();
         if (referenced) {
@@ -175,7 +177,7 @@ public class ProfileShowcaseService {
                 || selected.stream().map(SkillSelection::skillId).distinct().count() != selected.size())
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
         List<Skill> foundSkills = selected.isEmpty() ? List.of()
-                : skills.findAllById(selected.stream().map(SkillSelection::skillId).toList());
+                : skills.lockSelections(selected.stream().map(SkillSelection::skillId).toList());
         if (foundSkills.size() != selected.size()
                 || foundSkills.stream().anyMatch(skill -> Boolean.FALSE.equals(skill.getIsActive())))
             throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);

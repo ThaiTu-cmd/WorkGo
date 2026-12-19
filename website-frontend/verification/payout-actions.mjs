@@ -33,9 +33,9 @@ test('wallet opens a payout receipt by payout ID through the gateway', async () 
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('manual payout confirmation sends the bank reference and reason to the admin endpoint', async () => {
+test('manual payout approval sends the bank reference, reason, and proposal ID', async () => {
   const originalFetch = globalThis.fetch;
-  const receipt = { externalReference: 'BANK-001', reason: 'Matched the bank receipt' };
+  const receipt = { externalReference: 'BANK-001', reason: 'Matched the bank receipt', manualConfirmationId: 'proposal-id' };
   globalThis.fetch = async (url, options) => {
     assert.equal(url, '/api/v1/payment/admin/payouts/payout-id/paid-manually');
     assert.equal(options.method, 'POST');

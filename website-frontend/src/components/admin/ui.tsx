@@ -462,10 +462,12 @@ export function ActorBadge({
   id,
   actor,
   showRole = false,
+  copyable = true,
 }: {
   id?: string | null;
   actor?: AdminActorSummary | null;
   showRole?: boolean;
+  copyable?: boolean;
 }) {
   const t = useTranslations("adminOperations");
   const directory = useActorDirectory(actor || !id ? [] : [id]);
@@ -498,7 +500,7 @@ export function ActorBadge({
         {id && (
           <span className={styles.actorIdRow}>
             <span className={styles.mono}>{shortId(id)}</span>
-            <button
+            {copyable && <button
               type="button"
               className={styles.actorCopyBtn}
               onClick={handleCopy}
@@ -506,7 +508,7 @@ export function ActorBadge({
               title={copied ? t("copiedId") : t("copyId")}
             >
               {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-            </button>
+            </button>}
           </span>
         )}
       </span>

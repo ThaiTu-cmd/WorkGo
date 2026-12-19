@@ -105,10 +105,10 @@ function ServiceFormContent({
           const p = byTier[key];
           if (!p) return defaultFormData.packages[key];
           return {
-            title: p.name,
+            title: p.name?.trim() || defaultFormData.packages[key].title,
             desc: p.description,
-            days: p.deliveryDays || defaultFormData.packages[key].days,
-            minutes: p.durationMinute || defaultFormData.packages[key].minutes,
+            days: p.deliveryDays,
+            minutes: p.durationMinute,
             rev: p.revisionLimit == null ? '' : String(p.revisionLimit),
             price: p.price
           };
@@ -124,7 +124,7 @@ function ServiceFormContent({
           categoryName: matchedCategory?.displayName || matchedCategory?.name || '',
           executionType: existing.executionType || 'DIGITAL',
           description: existing.description || '',
-          packages: { basic: fromPkg('basic') },
+          packages: { basic: byTier.basic ? fromPkg('basic') : { ...fromPkg('basic'), price: existing.basePrice } },
           addons,
           coverImage: media.cover?.url || '',
           coverStored: Boolean(media.cover?.stored),
@@ -170,6 +170,10 @@ function ServiceFormContent({
     if (step === 2) {
       const priceErr = validatePackagePrices(formData.packages,validationTr);
       if (priceErr) errs.price = priceErr;
+      const revisions = String(formData.packages.basic.rev ?? '').trim();
+      if (revisions && (!/^\d+$/.test(revisions) || Number(revisions) > 2147483647)) {
+        errs.revisions = validationTr('revisionLimit');
+      }
       const addonErr = validateAddons(formData.addons,validationTr);
       if (addonErr) errs.addons = addonErr;
     }
@@ -245,7 +249,7 @@ function ServiceFormContent({
         return;
       }
       if (id) {
-        await catalogApi.updateService(id, { ...serviceBody, basePrice: undefined });
+        await catalogApi.updateService(id, serviceBody);
       } else {
         const res = await catalogApi.createService(serviceBody);
         id = res?.result?.serviceId;
@@ -253,7 +257,7 @@ function ServiceFormContent({
         setCreatedServiceId(id);
       }
       for (const key of ['basic']) {
-        const body = toPackageBody(formData.packages[key], formData.executionType, key);
+        const body = toPackageBody(formData.packages[key], formData.executionType);
         if (pkgIds[key]) {
           await catalogApi.updatePackage(pkgIds[key], body);
         } else {

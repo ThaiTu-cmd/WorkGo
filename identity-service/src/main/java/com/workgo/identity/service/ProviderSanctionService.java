@@ -64,6 +64,7 @@ public class ProviderSanctionService {
         if(!s.getUserId().equals(actor()))throw new org.springframework.security.access.AccessDeniedException("Sanction owner required");
         var old=appeals.findBySanctionIdAndUserId(id,actor()).orElse(null);
         if(old!=null){if(!old.getExplanation().equals(explanation.strip()))throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);return old;}
+        if(s.getRevokedAt()!=null)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         if(Instant.now().isAfter(s.getEffectiveAt().plus(Duration.ofDays(7))))throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         var a=new SanctionAppeal();a.setSanctionId(id);a.setUserId(actor());a.setExplanation(explanation.strip());a.setSubmittedAt(Instant.now());
         return appeals.saveAndFlush(a);
@@ -72,13 +73,15 @@ public class ProviderSanctionService {
     public SanctionAppeal review(UUID id,boolean accepted,String reason,Long version) {
         if(blank(reason)||reason.length()>1000)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         requireSuperActor();
+        UUID sanctionId = appeals.findSanctionId(id).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
+        var s = sanctions.lock(sanctionId).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
+        if(s.getRevokedAt()!=null)throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         var a=appeals.lock(id).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
         if(!Objects.equals(version,a.getVersion())||!"PENDING".equals(a.getStatus()))throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
-        var s=sanctions.lock(a.getSanctionId()).orElseThrow();
         if(actor().equals(s.getUserId())||actor().equals(s.getActorId()))throw new org.springframework.security.access.AccessDeniedException("Independent reviewer required");
         a.setStatus(accepted?"ACCEPTED":"REJECTED");a.setReviewedBy(actor());a.setReviewedAt(Instant.now());a.setDecisionReason(reason.strip());
         if(accepted){s.setRevokedAt(Instant.now());s.setRevokedBy(actor());s.setRevocationReason(reason.strip());sanctions.save(s);}
-        projections.refresh(s.getProviderId());log(s,accepted?"SANCTION_REVOKED":"APPEAL_REJECTED",reason);notifications.enqueue(s.getUserId(),"SANCTION_APPEAL_REVIEWED","SANCTION",s.getId(),"Your sanction appeal has been reviewed",null);return appeals.save(a);
+        projections.refresh(s.getProviderId(),s.getUserId());log(s,accepted?"SANCTION_REVOKED":"APPEAL_REJECTED",reason);notifications.enqueue(s.getUserId(),"SANCTION_APPEAL_REVIEWED","SANCTION",s.getId(),"Your sanction appeal has been reviewed",null);return appeals.save(a);
     }
     @Transactional(readOnly=true)
     public Admission admission(UUID provider) {
@@ -136,7 +139,7 @@ public class ProviderSanctionService {
         }
         requireSuperActor();
         var s=sanctions.lock(sanctionId).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));
-        if(!providerId.equals(s.getProviderId())||s.getRevokedAt()!=null) {
+        if(!providerId.equals(s.getProviderId())) {
             throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         }
         if(actor().equals(s.getUserId())) throw new AppException(ErrorCode.SELF_ACCOUNT_CHANGE_NOT_ALLOWED);
@@ -146,13 +149,20 @@ public class ProviderSanctionService {
         if("EXPIRED".equals(previousStatus)||"REVOKED".equals(previousStatus)) {
             throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         }
-        profiles.lockFinancialRestriction(s.getUserId()).orElseThrow(()->new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        profiles.lockProviderIncludingDeleted(s.getProviderId(), s.getUserId())
+                .orElseThrow(()->new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
         String cleanReason=req.reason().strip();
         s.setRevokedAt(now);
         s.setRevokedBy(actor());
         s.setRevocationReason(cleanReason);
         s=sanctions.saveAndFlush(s);
-        projections.refresh(s.getProviderId());
+        for (SanctionAppeal appeal : appeals.findBySanctionIdAndStatus(s.getId(), "PENDING")) {
+            appeal.setStatus("CLOSED");
+            appeal.setReviewedBy(s.getRevokedBy());
+            appeal.setReviewedAt(now);
+            appeal.setDecisionReason(cleanReason);
+        }
+        projections.refresh(s.getProviderId(),s.getUserId());
         audit.record(AdminAction.builder()
                 .action(AdminActionType.SANCTION_REVOKED)
                 .targetType("PROVIDER_SANCTION")

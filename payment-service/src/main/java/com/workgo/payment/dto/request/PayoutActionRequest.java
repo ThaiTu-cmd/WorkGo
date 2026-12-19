@@ -15,6 +15,8 @@ public class PayoutActionRequest {
 
     String externalReference;
 
+    java.util.UUID manualConfirmationId;
+
     java.util.Map<String, String> sourceEvidence;
 
 }

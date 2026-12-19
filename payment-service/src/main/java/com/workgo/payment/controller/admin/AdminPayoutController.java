@@ -65,6 +65,7 @@ public class AdminPayoutController {
     }
 
     @PostMapping("/{payoutId}/paid-manually")
+    @PreAuthorize("hasRole('ADMIN')")
     ApiResponse<PayoutResponse> markPaidManually(
             @PathVariable UUID payoutId,
             @RequestBody PayoutActionRequest request) {

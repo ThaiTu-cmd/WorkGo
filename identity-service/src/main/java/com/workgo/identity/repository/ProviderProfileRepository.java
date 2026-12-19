@@ -1,6 +1,7 @@
 package com.workgo.identity.repository;
 
 import com.workgo.identity.entity.ProviderProfile;
+import com.workgo.identity.dto.response.ProviderProfileResponse;
 import com.workgo.identity.enumeration.VerificationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,9 +47,6 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
         Boolean getFinanciallyRestricted();
     }
 
-    @org.springframework.data.jpa.repository.Query(value = "SELECT CAST(user_id AS VARCHAR(36)) FROM provider_profiles WHERE is_deleted = 0 AND provider_profile_id IN (:ids) AND user_id IS NOT NULL", nativeQuery = true)
-    List<String> findUserIdsByProviderProfileIds(@org.springframework.data.repository.query.Param("ids") Collection<UUID> ids);
-
     // Native projection bypasses User @SQLRestriction("status = 'ACTIVE'") so disabled owners retain provider fields.
     @org.springframework.data.jpa.repository.Query(value = """
             SELECT CAST(user_id AS VARCHAR(36)) AS userId,
@@ -69,29 +67,23 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
     Page<ProviderProfile> searchForAdmin(@org.springframework.data.repository.query.Param("status") VerificationStatus status,
                                          @org.springframework.data.repository.query.Param("query") String query, Pageable pageable);
 
-    @org.springframework.data.jpa.repository.Query(
-            value = "SELECT p.* FROM provider_profiles p " +
-                    "JOIN users u ON u.user_id = p.user_id " +
-                    "WHERE p.is_deleted = 0 AND u.status = 'ACTIVE' " +
-                    "AND (:status = '' OR p.verification_status = :status) " +
-                    "AND (:query = '' " +
-                    "OR LOWER(COALESCE(p.business_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(p.bio, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%'))",
-            countQuery = "SELECT COUNT(*) FROM provider_profiles p " +
-                    "JOIN users u ON u.user_id = p.user_id " +
-                    "WHERE p.is_deleted = 0 AND u.status = 'ACTIVE' " +
-                    "AND (:status = '' OR p.verification_status = :status) " +
-                    "AND (:query = '' " +
-                    "OR LOWER(COALESCE(p.business_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(p.bio, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.user_name, '')) LIKE CONCAT('%', :query, '%') " +
-                    "OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', :query, '%'))",
-            nativeQuery = true
-    )
-    Page<ProviderProfile> filterForAdmin(@org.springframework.data.repository.query.Param("status") String status,
-                                         @org.springframework.data.repository.query.Param("query") String query,
-                                         Pageable pageable);
+    String ADMIN_FILTER = """
+             from ProviderProfile p join p.user u
+             where u.status = com.workgo.identity.enumeration.UserStatus.ACTIVE
+               and (cast(:status as string) is null or p.verificationStatus = :status)
+               and (:pattern = '%%' or lower(p.businessName) like :pattern escape '!'
+                   or lower(p.bio) like :pattern escape '!'
+                   or lower(u.userName) like :pattern escape '!'
+                   or lower(u.email) like :pattern escape '!')
+            """;
+
+    @org.springframework.data.jpa.repository.Query(value = """
+            select new com.workgo.identity.dto.response.ProviderProfileResponse(
+                p.providerProfileId, p.providerType, p.businessName, p.bio, p.headline, p.coverUrl,
+                u.avatarUrl, p.serviceArea, p.yearsOfExperience, p.languages, p.workingHours,
+                p.certificationsJson, p.isFinanciallyRestricted, p.verificationStatus,
+                p.ratingAvg, p.ratingCount, p.completedOrderCount, p.isAcceptingOrders, p.joinedAt, u.userId)
+            """ + ADMIN_FILTER, countQuery = "select count(p) " + ADMIN_FILTER)
+    Page<ProviderProfileResponse> filterForAdmin(VerificationStatus status, String pattern, Pageable pageable);
 
 }

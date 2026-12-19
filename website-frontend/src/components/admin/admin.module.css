@@ -1504,3 +1504,112 @@
   color: var(--primary-text);
   text-decoration: underline;
 }
+
+/* ---------- Financial Ledger, Audit Trace & Support Center ---------- */
+
+.activePolicyCard {
+  border-left: 4px solid var(--success);
+  display: grid;
+  gap: 12px;
+}
+
+.activePolicyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.activePolicyValue {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.amountDanger {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.amountWarning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.actorRoleLine {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.statusChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.serviceChip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.serviceChipOk {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.serviceChipWarn {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.serviceChipError {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.serviceChipSkipped {
+  border-color: var(--border-strong);
+  background: var(--bg-muted);
+  color: var(--text-muted);
+}
+
+.matchBox {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  font-size: 0.78rem;
+}
+
+.recipientSelectedBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.charCount {
+  align-self: flex-end;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}

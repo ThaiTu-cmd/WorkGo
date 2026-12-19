@@ -19,7 +19,7 @@ export default async function AdminSection({ params }: { params: Promise<{ local
   if (section === "payouts") return <AdminPayouts />;
   if (["jobs", "reviews", "reports", "disputes"].includes(section)) return <Suspense fallback={null}><AdminModeration key={section} section={section as "jobs" | "reviews" | "reports" | "disputes"} /></Suspense>;
   if (section === "sanctions") return <AdminSanctions />;
-  if (section === "escrow") return <AdminEscrow />;
+  if (section === "escrow") return <Suspense fallback={null}><AdminEscrow /></Suspense>;
   if (section === "score-reviews") return <AdminScoreReviews />;
   if (section === "reward-reviews") return <AdminRewardReviews />;
   if (section === "order-support") return <AdminOrderSupport />;

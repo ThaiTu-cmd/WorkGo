@@ -1481,3 +1481,386 @@ test('AdminServices SSR enforces read-only oversight for SUPER_ADMIN and Task 10
   assert.match(modSrc, /\/admin\/monitoring\?orderId=/);
   assert.match(modSrc, /\?page=detail&serviceId=/);
 });
+
+test('financeAndAuditModel handles 7-service cross-trace, UUID guards, partial failures, active fee policy, payout summaries, ledger filters, and broadcast parsing', async () => {
+  const model = await import('../src/components/admin/financeAndAuditModel.ts');
+
+  assert.deepEqual([...model.AUDIT_SOURCES], ['identity', 'catalog', 'payment', 'order', 'communication', 'job', 'trust']);
+  assert.deepEqual([...model.ESCROW_STATUSES], ['HOLDING', 'FROZEN', 'RELEASED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'PENDING']);
+  assert.deepEqual([...model.PAYMENT_GATEWAYS], ['MOMO', 'VNPAY', 'MOCK']);
+  assert.equal(model.MAX_BROADCAST_RECIPIENTS, 100);
+
+  // Ledger query param builders
+  const orderId = uuid(101);
+  const userId = uuid(102);
+  assert.deepEqual(
+    model.buildEscrowQueryParams({ status: 'FROZEN', orderId, page: 1, size: 20 }),
+    { params: { status: 'FROZEN', orderId, page: 1, size: 20 }, error: null },
+  );
+  assert.equal(model.buildEscrowQueryParams({ status: 'ALL', orderId: 'bad', page: 0, size: 20 }).error, 'invalidOrderId');
+  assert.deepEqual(
+    model.buildPaymentQueryParams({ status: 'SUCCEEDED', paymentMethod: 'CASH', orderId, page: 0, size: 15 }),
+    { params: { status: 'SUCCEEDED', paymentMethod: 'CASH', orderId, page: 0, size: 15 }, error: null },
+  );
+  assert.deepEqual(
+    model.buildTopUpQueryParams({ status: 'UNKNOWN', gateway: 'MOMO', userId, page: 0, size: 15 }),
+    { params: { status: 'UNKNOWN', gateway: 'MOMO', userId, page: 0, size: 15 }, error: null },
+  );
+  assert.equal(model.buildTopUpQueryParams({ status: 'ALL', gateway: 'ALL', userId: 'nope', page: 0, size: 15 }).error, 'invalidUserId');
+  assert.deepEqual(
+    model.buildRefundQueryParams({ status: 'COMPLETED', orderId, page: 2, size: 15 }),
+    { params: { status: 'COMPLETED', orderId, page: 2, size: 15 }, error: null },
+  );
+  assert.deepEqual(
+    model.buildPayoutQueryParams({ status: 'REQUESTED', query: '  VCB-123  ', userId }),
+    { params: { status: 'REQUESTED', query: 'VCB-123', userId }, error: null },
+  );
+  assert.equal(model.buildPayoutQueryParams({ status: 'PAID', query: '', userId: 'bad-uuid' }).error, 'invalidUserId');
+
+  // Active fee policy resolver selects latest effectiveFrom <= now (breaking ties by highest versionNo)
+  const nowMs = Date.parse('2026-12-19T00:00:00Z');
+  const versions = [
+    { feePolicyVersionId: 'v1', versionNo: 1, successFeeRate: 0.1, cancellationFeeRate: 0.05, cancellationFeeCap: 50000, effectiveFrom: '2026-01-01T00:00:00Z' },
+    { feePolicyVersionId: 'v2', versionNo: 2, successFeeRate: 0.08, cancellationFeeRate: 0.04, cancellationFeeCap: 40000, effectiveFrom: '2026-12-01T00:00:00Z' },
+    { feePolicyVersionId: 'v3', versionNo: 3, successFeeRate: 0.07, cancellationFeeRate: 0.03, cancellationFeeCap: 30000, effectiveFrom: '2026-12-01T00:00:00Z' },
+    { feePolicyVersionId: 'v4', versionNo: 4, successFeeRate: 0.05, cancellationFeeRate: 0.02, cancellationFeeCap: 20000, effectiveFrom: '2027-01-01T00:00:00Z' },
+  ];
+  assert.equal(model.resolveActiveFeePolicy(versions, nowMs)?.feePolicyVersionId, 'v3');
+  assert.equal(model.resolveActiveFeePolicy([versions[3]], nowMs), null);
+
+  // Payout summary totals
+  assert.deepEqual(
+    model.summarizePayouts([
+      { amount: 250000, currency: 'VND' },
+      { amount: 150000, currency: 'VND' },
+    ]),
+    { count: 2, totalAmount: 400000, currency: 'VND' },
+  );
+  assert.deepEqual(model.summarizePayouts([]), { count: 0, totalAmount: 0, currency: 'VND' });
+
+  // Broadcast recipient parser: merges selected + pasted, deduplicates case-insensitively, catches invalid & >100
+  const parsed = model.parseBroadcastRecipients(`${uuid(1).toUpperCase()}, ${uuid(2)}\n${uuid(3)}`, [uuid(1)]);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.ids, [uuid(1), uuid(2), uuid(3)]);
+  assert.equal(parsed.duplicateCount, 1);
+  assert.deepEqual(parsed.invalidTokens, []);
+  assert.equal(parsed.exceedsLimit, false);
+
+  const badParsed = model.parseBroadcastRecipients(`${uuid(1)}, not-a-uuid, not-a-uuid`);
+  assert.equal(badParsed.ok, false);
+  assert.deepEqual(badParsed.invalidTokens, ['not-a-uuid']);
+
+  const overCap = model.parseBroadcastRecipients(Array.from({ length: 101 }, (_, i) => uuid(i + 1)).join('\n'));
+  assert.equal(overCap.ok, false);
+  assert.equal(overCap.exceedsLimit, true);
+  assert.equal(overCap.ids.length, 101);
+
+  assert.equal(model.buildBroadcastPayload({ recipientIds: [uuid(1)], title: '  Hi  ', body: '  Body ', reason: ' Ops ' }).ok, true);
+  assert.equal(model.buildBroadcastPayload({ recipientIds: [uuid(1)], title: 'a'.repeat(161), body: 'b', reason: 'r' }).error, 'titleTooLong');
+  assert.equal(model.buildBroadcastPayload({ recipientIds: [uuid(1)], title: 't', body: 'b'.repeat(1001), reason: 'r' }).error, 'bodyTooLong');
+  assert.equal(model.buildBroadcastPayload({ recipientIds: [uuid(1)], title: 't', body: 'b', reason: 'r'.repeat(501) }).error, 'reasonTooLong');
+  assert.equal(model.buildBroadcastPayload({ recipientIds: [], title: 't', body: 'b', reason: 'r' }).error, 'recipientsRequired');
+
+  // Cross-Service Trace: targetId with non-UUID skips communication, job, trust cleanly without HTTP calls
+  const targetCalls = [];
+  const nonUuidTrace = await model.runCrossServiceTrace({
+    mode: 'targetId',
+    query: 'ORD-2026-001',
+    fetchAuditLogs: async (source, params) => {
+      targetCalls.push([source, params]);
+      if (source === 'order') {
+        return {
+          result: {
+            totalPages: 1,
+            data: [{ adminActionLogId: 'o1', actorId: uuid(9), actorRole: 'ADMIN', action: 'ORDER_HOLD', targetType: 'ORDER', targetId: 'ORD-2026-001', createdAt: '2026-12-19T00:02:00Z' }],
+          },
+        };
+      }
+      if (source === 'payment') {
+        throw new Error('Payment down');
+      }
+      return { result: { totalPages: 1, data: [] } };
+    },
+  });
+  assert.equal(nonUuidTrace.error, null);
+  assert.deepEqual(targetCalls.map(([s]) => s).sort(), ['catalog', 'identity', 'order', 'payment']);
+  assert.equal(nonUuidTrace.statuses.find(s => s.source === 'communication').status, 'skipped');
+  assert.equal(nonUuidTrace.statuses.find(s => s.source === 'job').status, 'skipped');
+  assert.equal(nonUuidTrace.statuses.find(s => s.source === 'trust').status, 'skipped');
+  assert.equal(nonUuidTrace.statuses.find(s => s.source === 'payment').status, 'error');
+  assert.equal(nonUuidTrace.events.length, 1);
+  assert.equal(nonUuidTrace.events[0].source, 'order');
+
+  // Cross-Service Trace: targetId with UUID queries all 7 services and sorts ascending by createdAt
+  const uuidCalls = [];
+  const uuidTrace = await model.runCrossServiceTrace({
+    mode: 'targetId',
+    query: orderId,
+    fetchAuditLogs: async (source, params) => {
+      uuidCalls.push([source, params]);
+      const tsMap = {
+        payment: '2026-12-19T00:03:00Z',
+        identity: '2026-12-19T00:01:00Z',
+        trust: '2026-12-19T00:04:00Z',
+        order: '2026-12-19T00:02:00Z',
+      };
+      if (!tsMap[source]) return { result: { totalPages: 1, data: [] } };
+      return {
+        result: {
+          totalPages: source === 'payment' ? 2 : 1,
+          data: [{ adminActionLogId: `id-${source}`, actorId: uuid(8), actorRole: 'ADMIN', action: `ACT_${source}`, targetType: 'ORDER', targetId: orderId, createdAt: tsMap[source] }],
+        },
+      };
+    },
+  });
+  assert.equal(uuidCalls.length, 7);
+  assert.equal(uuidCalls[0][1].size, 50);
+  assert.deepEqual(uuidTrace.events.map(e => e.source), ['identity', 'order', 'payment', 'trust']);
+  assert.equal(uuidTrace.truncated, true);
+  assert.equal(uuidTrace.statuses.find(s => s.source === 'payment').truncated, true);
+
+  // Cross-Service Trace: correlationId NEVER passes correlationId param, scans bounded pages, filters strictly, flags truncation
+  const corrCalls = [];
+  const corrTrace = await model.runCrossServiceTrace({
+    mode: 'correlationId',
+    query: 'corr-xyz-99',
+    from: '2026-12-18T00:00:00Z',
+    to: '2026-12-19T23:59:59Z',
+    maxCorrelationPages: 2,
+    fetchAuditLogs: async (source, params) => {
+      corrCalls.push([source, params]);
+      assert.equal('correlationId' in params, false, 'Backend does not accept correlationId query param');
+      if (source === 'identity') {
+        return {
+          result: {
+            totalPages: 5,
+            data: params.page === 0
+              ? [
+                  { adminActionLogId: 'i1', actorId: uuid(1), actorRole: 'SUPER_ADMIN', action: 'MATCH', targetType: 'USER', correlationId: 'corr-xyz-99', createdAt: '2026-12-19T00:05:00Z' },
+                  { adminActionLogId: 'i2', actorId: uuid(1), actorRole: 'SUPER_ADMIN', action: 'NO_MATCH', targetType: 'USER', correlationId: 'other', createdAt: '2026-12-19T00:04:00Z' },
+                ]
+              : [
+                  { adminActionLogId: 'i3', actorId: uuid(1), actorRole: 'SUPER_ADMIN', action: 'MATCH_2', targetType: 'USER', correlationId: 'corr-xyz-99', createdAt: '2026-12-19T00:01:00Z' },
+                ],
+          },
+        };
+      }
+      if (source === 'communication') {
+        throw new Error('Mongo timeout');
+      }
+      return { result: { totalPages: 1, data: [] } };
+    },
+  });
+  assert.equal(corrTrace.error, null);
+  assert.equal(corrTrace.truncated, true);
+  assert.equal(corrTrace.statuses.find(s => s.source === 'identity').truncated, true);
+  assert.equal(corrTrace.statuses.find(s => s.source === 'identity').scannedCount, 3);
+  assert.equal(corrTrace.statuses.find(s => s.source === 'communication').status, 'error');
+  assert.deepEqual(corrTrace.events.map(e => e.adminActionLogId), ['i3', 'i1']);
+  assert.equal(corrCalls.filter(([s]) => s === 'identity').length, 2);
+  assert.equal(corrCalls.filter(([s]) => s === 'order').length, 1);
+  assert.equal(corrCalls[0][1].size, 100);
+
+  // Date range validation
+  const badRange = await model.runCrossServiceTrace({
+    mode: 'correlationId',
+    query: 'corr-1',
+    from: '2026-12-20T00:00:00Z',
+    to: '2026-12-19T00:00:00Z',
+    fetchAuditLogs: async () => { throw new Error('must not be called'); },
+  });
+  assert.equal(badRange.error, 'invalidDateRange');
+});
+
+async function renderTask12Component(relPath, exportName, { roles, props = {}, stateOverrides = {}, locale = 'en', searchParams = '' }) {
+  const model = await import('../src/components/admin/financeAndAuditModel.ts');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const dict = JSON.parse(readFileSync(new URL(`../src/dictionaries/${locale}.json`, import.meta.url), 'utf8'));
+  const authToken = token(roles);
+  const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
+  const sp = new URLSearchParams(searchParams);
+
+  let stateIdx = 0;
+  const compile = (file, customRequire) => {
+    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+    const out = ts.transpileModule(src, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+    }).outputText;
+    const mod = { exports: {} };
+    vm.runInNewContext(out, { exports: mod.exports, module: mod, require: customRequire, URL, URLSearchParams, Intl, Promise, console, crypto: globalThis.crypto, Date, Set, Map, Math });
+    return mod.exports;
+  };
+
+  const mockedRequire = (name) => {
+    if (name === 'react') {
+      return {
+        ...React,
+        useState(initial) {
+          const idx = stateIdx++;
+          const value = idx in stateOverrides ? stateOverrides[idx] : initial;
+          return React.useState(value);
+        },
+      };
+    }
+    if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+    if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+    if (name === 'next/navigation') return { useRouter: () => ({ replace: () => {} }), usePathname: () => `/${locale}/admin`, useSearchParams: () => sp };
+    if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => locale };
+    if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
+    if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken, ApiError };
+    if (name === './adminPolicy' || name === '@/components/admin/adminPolicy') return policy;
+    if (name === './adminNav') return { adminHref: (loc, p) => (p ? `/${loc}/admin/${p}` : `/${loc}/admin`) };
+    if (name === './financeAndAuditModel') return model;
+    if (name === './catalogModerationModel') return { UUID_RE: model.UUID_RE };
+    if (name === './identityWorkspaceModel') return { shouldShowEmptyState: ({ loading, error, count }) => !loading && !error && count === 0 };
+    if (name === './OrderContextCard') return { __esModule: true, default: () => null };
+    if (name === './ui') {
+      return {
+        cx: (...xs) => xs.filter(Boolean).join(' '),
+        errorMessage: (e) => String(e),
+        formatMoney: (_loc, v, c = 'VND') => (v == null ? '—' : `${v} ${c}`),
+        formatDate: (v) => String(v ?? '—'),
+        shortId: (v) => (v ? `${String(v).slice(0, 8)}…` : '—'),
+        downloadAdminFile: () => {},
+        ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
+        AdminTable: ({ children }) => React.createElement('table', null, React.createElement('tbody', null, children)),
+        ConfirmDialog: () => null,
+        Drawer: ({ open, children, title }) => (open ? React.createElement('aside', { 'data-testid': 'drawer' }, title, children) : null),
+        FilterBar: ({ children }) => React.createElement('form', null, children),
+        KpiCard: ({ label, value }) => React.createElement('div', { 'data-testid': 'kpi' }, label, ':', value),
+        ListState: () => null,
+        Notice: ({ tone, children }) => React.createElement('div', { 'data-tone': tone ?? 'info' }, children),
+        PageHeader: ({ title, sub, children }) => React.createElement('header', null, React.createElement('h1', null, title), sub ? React.createElement('p', null, sub) : null, children),
+        Pagination: () => null,
+        ReadOnlyBanner: () => React.createElement('div', { 'data-testid': 'readonly-banner' }, 'Read-only oversight'),
+        StatusBadge: ({ status }) => React.createElement('span', { 'data-status': status }, status),
+        useAdminArray: (_loader, key) => {
+          if (key === 'feeVersions') {
+            return {
+              items: [
+                { feePolicyVersionId: 'fv-1', versionNo: 1, successFeeRate: 0.1, cancellationFeeRate: 0.05, cancellationFeeCap: 50000, effectiveFrom: '2026-01-01T00:00:00Z', reason: 'Launch policy' },
+                { feePolicyVersionId: 'fv-2', versionNo: 2, successFeeRate: 0.08, cancellationFeeRate: 0.04, cancellationFeeCap: 40000, effectiveFrom: '2026-11-01T00:00:00Z', reason: 'Winter promo' },
+              ],
+              loading: false,
+              error: null,
+              reload: () => {},
+            };
+          }
+          if (key === 'REQUESTED' || String(key).startsWith('payouts:')) {
+            return {
+              items: [{
+                payoutId: 'p-1',
+                payoutCode: 'PO-001',
+                userId: uuid(55),
+                amount: 300000,
+                currency: 'VND',
+                bankCode: 'VCB',
+                accountNumber: '123456',
+                accountName: 'Alice',
+                status: 'REQUESTED',
+                createdAt: '2026-12-18T00:00:00Z',
+              }],
+              loading: false,
+              error: null,
+              reload: () => {},
+            };
+          }
+          return { items: [], loading: false, error: null, reload: () => {} };
+        },
+        useAdminList: () => ({ items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} }),
+      };
+    }
+    if (name.endsWith('.css')) return { default: stylesProxy };
+    return require(name);
+  };
+
+  const mod = compile(relPath, mockedRequire);
+  const Comp = exportName === 'default' ? mod.default : mod[exportName];
+  return renderToStaticMarkup(React.createElement(Comp, props));
+}
+
+test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee policy, 7-service audit trace, support/broadcast center, and i18n rules', async () => {
+  // AdminEscrow renders all 4 tabs
+  const escrowHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', { roles: ['ADMIN'] });
+  assert.match(escrowHtml, /role="tablist"/);
+  assert.match(escrowHtml, /Escrows/);
+  assert.match(escrowHtml, /Payments/);
+  assert.match(escrowHtml, /Refunds/);
+  assert.match(escrowHtml, /Financial Restrictions/);
+
+  // AdminPayouts enforces read-only oversight for SUPER_ADMIN and shows ActorBadge + summary KPIs for ADMIN
+  const superPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['SUPER_ADMIN'] });
+  assert.match(superPayoutsHtml, /data-testid="readonly-banner"/);
+  assert.match(superPayoutsHtml, new RegExp(`data-actor="${uuid(55)}"`));
+  assert.doesNotMatch(superPayoutsHtml, /Mark as sent to bank|Confirm failed/);
+  assert.match(superPayoutsHtml, /data-testid="kpi"/);
+
+  const adminPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['ADMIN'] });
+  assert.doesNotMatch(adminPayoutsHtml, /data-testid="readonly-banner"/);
+  assert.match(adminPayoutsHtml, />Mark as sent to bank</);
+  assert.match(adminPayoutsHtml, />Confirm failed</);
+
+  // FeePolicies shows active fee policy highlight BEFORE the creation form
+  const feeHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'FeePolicies', { roles: ['SUPER_ADMIN'] });
+  const activeIdx = feeHtml.indexOf('Active Fee Policy');
+  const formIdx = feeHtml.indexOf('<form');
+  assert.ok(activeIdx >= 0, 'Active Fee Policy card rendered');
+  assert.ok(formIdx > activeIdx, 'Active Fee Policy card appears before create form');
+  assert.match(feeHtml, /Winter promo/);
+
+  // AdminAudit includes "order" source and Cross-Service Trace mode tab
+  const auditHtml = await renderTask12Component('../src/components/admin/AdminMonitoring.tsx', 'AdminAudit', { roles: ['SUPER_ADMIN'] });
+  assert.match(auditHtml, /value="order"/);
+  assert.match(auditHtml, /Cross-Service Trace/);
+
+  // AdminSupportCenter renders both tabs for SUPER_ADMIN and forbids ADMIN-only
+  const superSupportHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', { roles: ['SUPER_ADMIN'] });
+  assert.match(superSupportHtml, /Security Support/);
+  assert.match(superSupportHtml, /Broadcast Notification/);
+  const adminSupportHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', { roles: ['ADMIN'] });
+  assert.match(adminSupportHtml, /data-tone="error"/);
+  assert.doesNotMatch(adminSupportHtml, /Broadcast Notification/);
+
+  // Static checks: support/page.tsx exports only default, zero hardcoded Vietnamese, zero new uiCopy hashes
+  const files = [
+    '../src/components/admin/financeAndAuditModel.ts',
+    '../src/components/admin/AdminEscrow.tsx',
+    '../src/components/admin/AdminFinance.tsx',
+    '../src/components/admin/AdminMonitoring.tsx',
+    '../src/components/admin/AdminSupportCenter.tsx',
+    '../src/app/[locale]/admin/support/page.tsx',
+  ];
+  const VIETNAMESE_COPY_RE = /[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
+  for (const file of files) {
+    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+    // Only pre-existing evidence-file label in AdminFinance.tsx is tolerated
+    const uiCopyMatches = src.match(/uiCopy\s*\(\s*['"]([^'"]+)['"]\s*\)/g) ?? [];
+    const unexpected = uiCopyMatches.filter(m => !(file.endsWith('AdminFinance.tsx') && m.includes('c1e2f14a857')));
+    assert.deepEqual(unexpected, [], `${file} must not introduce new uiCopy hash keys`);
+
+    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const ast = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
+    const bad = [];
+    const visit = (node) => {
+      let value;
+      if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+        value = node.text;
+      }
+      if (value && VIETNAMESE_COPY_RE.test(value)) {
+        bad.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ast);
+    assert.deepEqual(bad, [], `Hardcoded Vietnamese text found in ${file}`);
+  }
+
+  const supportPageSrc = readFileSync(new URL('../src/app/[locale]/admin/support/page.tsx', import.meta.url), 'utf8');
+  const supportExports = supportPageSrc.match(/export\s+(?!default\b)(?:async\s+)?(?:function|const|let|var|class)\s+\w+/g) ?? [];
+  assert.deepEqual(supportExports, [], 'support/page.tsx must only export default');
+
+  const sectionPageSrc = readFileSync(new URL('../src/app/[locale]/admin/[section]/page.tsx', import.meta.url), 'utf8');
+  assert.match(sectionPageSrc, /<Suspense[^>]*>\s*<AdminEscrow\s*\/>\s*<\/Suspense>/);
+});

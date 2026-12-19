@@ -91,12 +91,18 @@ public class OrderService {
     JdbcTemplate jdbcTemplate;
     ObjectMapper objectMapper;
     OrderInputService orderInputService;
+    OrderAgreementService orderAgreementService;
+    OrderInputSupportService orderInputSupportService;
     java.time.Clock clock;
     OrderRewardQuoteService rewardQuotes;
 
     @NonFinal
     @Value("${order.payment-timeout-minutes}")
     long paymentTimeoutMinutes;
+
+    @NonFinal
+    @Value("${order.provider-acceptance-timeout-minutes:30}")
+    long providerAcceptanceTimeoutMinutes;
 
     @NonFinal
     @Value("${order.cash.max-amount:2000000}")
@@ -179,7 +185,9 @@ public class OrderService {
             throw new AppException(ErrorCode.ORDER_CANNOT_BUY_OWN_SERVICE);
         }
 
-        providerFinancialEligibility.assertMayStartNewWork(serviceResponse.getProviderId());
+        if (paymentMethod == OrderPaymentMethod.WALLET) {
+            providerFinancialEligibility.checkMayStartNewWork(serviceResponse.getProviderId());
+        }
 
         //tinh subtotal
         BigDecimal subtotal = packageResponse.getPrice();
@@ -195,6 +203,8 @@ public class OrderService {
         if (paymentMethod == OrderPaymentMethod.CASH) {
             assertCashAllowed(serviceResponse.getProviderId(), totalAmount);
         }
+        UUID recoveryGrant = paymentMethod == OrderPaymentMethod.CASH
+                ? providerFinancialEligibility.reserveNewWork(serviceResponse.getProviderId(), null) : null;
         BigDecimal providerNetAmount = subtotal.subtract(platformFee);
         var quoteInput = new OrderRewardQuoteService.Input(clientId, serviceResponse.getProviderId(),
                 "SERVICE", serviceResponse.getServiceId(), serviceResponse.getTitle()+(packageResponse.getName()==null||packageResponse.getName().isBlank()?"":"\n"+packageResponse.getName()),
@@ -203,9 +213,10 @@ public class OrderService {
 
         //luu order -> lay id
         Order order = orderRepository.save(Order.builder()
-                .recoveryGrantId(providerFinancialEligibility.recoveryGrant(serviceResponse.getProviderId()))
+                .recoveryGrantId(recoveryGrant)
                 .orderNumber(generateOrderNumber())
-                .orderStatus(OrderStatus.PENDING_PAYMENT)
+                .orderStatus(paymentMethod == OrderPaymentMethod.CASH
+                        ? OrderStatus.PENDING_PAYMENT : OrderStatus.PENDING_PROVIDER)
                 .paymentStatus(paymentMethod == OrderPaymentMethod.CASH
                         ? PaymentStatus.CASH_ON_SITE : PaymentStatus.PENDING)
                 .paymentMethod(paymentMethod)
@@ -244,17 +255,50 @@ public class OrderService {
         //ghi lai order status history
         orderStatusService.recordCreated(order, clientId);
 
-        //tien mat tra tai cho, khong qua payment -> chot slot va xac nhan luon
+        // Cash is paid on site; reserve the slot and confirm the order at creation.
         if (paymentMethod == OrderPaymentMethod.CASH) {
-
             if (bookOnsiteSlot(order) == null) {
                 throw new AppException(ErrorCode.ORDER_SLOT_NOT_AVAILABLE);
             }
-
             orderStatusService.transition(order, OrderStatus.CONFIRMED, null, RoleName.SYSTEM);
         }
 
         return orderMapper.toOrderResponse(order);
+    }
+
+    @Transactional(noRollbackFor = AcceptanceExpiredException.class)
+    public OrderResponse acceptOrder(UUID orderId) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        if (!tokenUtils.hasRole("ROLE_PROVIDER")
+                || !Objects.equals(tokenUtils.getCurrentProviderIdOrNull(), order.getProviderId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (order.getOrderStatus() != OrderStatus.PENDING_PROVIDER) {
+            if (order.getProviderAcceptedAt() != null && order.getOrderStatus() != OrderStatus.CANCELLED) {
+                return orderMapper.toOrderResponse(order);
+            }
+            throw new AppException(ErrorCode.ORDER_INVALID_STATUS_TRANSITION);
+        }
+        Instant now = clock.instant();
+        if (!now.isBefore(providerAcceptanceDeadline(order))
+                || (order.getExecutionType() == ExecutionType.ONSITE && !renewOnsiteHold(order))) {
+            cancellationService.cancelBySystem(order);
+            throw new AcceptanceExpiredException();
+        }
+        order.setRecoveryGrantId(providerFinancialEligibility.reserveNewWork(order.getProviderId(), order.getRecoveryGrantId()));
+        order.setProviderAcceptedAt(now);
+        orderStatusService.transition(order, OrderStatus.PENDING_PAYMENT,
+                tokenUtils.getCurrentUserId(), RoleName.PROVIDER);
+        orderAgreementService.currentVersion(order);
+        orderInputSupportService.enqueueAccepted(order);
+        return orderMapper.toOrderResponse(order);
+    }
+
+    private static class AcceptanceExpiredException extends AppException {
+        AcceptanceExpiredException() {
+            super(ErrorCode.ORDER_ACCEPTANCE_EXPIRED);
+        }
     }
 
     private String creationRequestHash(OrderCreationRequest request) {
@@ -366,14 +410,29 @@ public class OrderService {
 
     @Transactional
     public void expireIfDue(UUID orderId) {
-        Order order=orderRepository.findByIdForUpdate(orderId).orElse(null);
-        if (order!=null && order.getOrderStatus()==OrderStatus.PENDING_PAYMENT
-                && order.getPaymentStatus()==PaymentStatus.PENDING && !clock.instant().isBefore(payableUntil(order)))
-            cancellationService.cancelUnpaid(orderId);
+        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
+        if (order == null || order.getPaymentStatus() != PaymentStatus.PENDING) return;
+        Instant deadline = switch (order.getOrderStatus()) {
+            case PENDING_PROVIDER -> providerAcceptanceDeadline(order);
+            case PENDING_PAYMENT -> payableUntil(order);
+            default -> null;
+        };
+        if (deadline != null && !clock.instant().isBefore(deadline)) {
+            cancellationService.cancelBySystem(order);
+        }
+    }
+
+    private Instant providerAcceptanceDeadline(Order order) {
+        return limitedBySlotHold(order, order.getCreatedAt().plus(Duration.ofMinutes(providerAcceptanceTimeoutMinutes)));
     }
 
     public Instant payableUntil(Order order) {
-        Instant until=order.getCreatedAt().plus(Duration.ofMinutes(paymentTimeoutMinutes));
+        Instant until=(order.getProviderAcceptedAt() == null ? order.getCreatedAt() : order.getProviderAcceptedAt())
+                .plus(Duration.ofMinutes(paymentTimeoutMinutes));
+        return limitedBySlotHold(order, until);
+    }
+
+    private Instant limitedBySlotHold(Order order, Instant until) {
         if (order.getExecutionType()==ExecutionType.ONSITE) {
             Instant slotExpiry=executionRepository.findByOrder_OrderId(order.getOrderId())
                     .flatMap(e->onsiteExecutionRepository.findByExecution_ExecutionId(e.getExecutionId()))
@@ -443,23 +502,40 @@ public class OrderService {
         }
     }
 
-    //slot HELD -> BOOKED va sinh ma checkin, slot het han giu -> null
-    private OnsiteExecution bookOnsiteSlot(Order order) {
-
+    private OnsiteExecution loadOnsiteExecution(Order order) {
         Execution execution = executionRepository.findByOrder_OrderId(order.getOrderId())
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_EXECUTION_NOT_FOUND));
-
-        OnsiteExecution onsite = onsiteExecutionRepository
+        return onsiteExecutionRepository
                 .findByExecution_ExecutionId(execution.getExecutionId())
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_EXECUTION_NOT_FOUND));
+    }
+
+    private boolean renewOnsiteHold(Order order) {
+        OnsiteExecution onsite = loadOnsiteExecution(order);
+        try {
+            var slot = catalogClient.renewSlot(onsite.getBookingSlotId(),
+                    SlotActionRequest.builder().orderId(order.getOrderId()).build());
+            onsite.setSlotHoldExpiresAt(slot.getHoldExpiresAt());
+            return true;
+        } catch (FeignException e) {
+            if (e.status() == HttpStatus.CONFLICT.value() || e.status() == HttpStatus.NOT_FOUND.value()) return false;
+            throw new AppException(ErrorCode.CATALOG_UNAVAILABLE);
+        }
+    }
+
+    // Confirm the hold and issue the check-in code once money is secured or cash is chosen.
+    private OnsiteExecution bookOnsiteSlot(Order order) {
+        OnsiteExecution onsite = loadOnsiteExecution(order);
 
         if (!confirmSlot(onsite.getBookingSlotId(), order.getOrderId())) {
             return null;
         }
+        if (onsite.getCheckinCodeHash() != null) return onsite;
 
         String checkinCode = generateCheckinCode();
         onsite.setCheckinCodeHash(passwordEncoder.encode(checkinCode));
         onsite.setCheckinCodeEncrypted(checkinCodeEncryptor.encrypt(checkinCode));
+        onsite.setSlotHoldExpiresAt(null);
 
         return onsiteExecutionRepository.save(onsite);
     }
@@ -476,7 +552,7 @@ public class OrderService {
                     .build());
             return true;
         } catch (FeignException e) {
-            if (e.status() == HttpStatus.CONFLICT.value()) {
+            if (e.status() == HttpStatus.CONFLICT.value() || e.status() == HttpStatus.NOT_FOUND.value()) {
                 return false;
             }
             throw new AppException(ErrorCode.CATALOG_UNAVAILABLE);
@@ -632,8 +708,12 @@ public class OrderService {
                 .map(orderSnapshotMapper::toOrderSnapshotResponse)
                 .orElse(null);
 
+        OrderResponse response = orderMapper.toOrderResponse(order);
+        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT && order.getPaymentStatus() == PaymentStatus.PENDING) {
+            response.setPayableUntil(payableUntil(order));
+        }
         return OrderDetailResponse.builder()
-                .order(orderMapper.toOrderResponse(order))
+                .order(response)
                 .items(items)
                 .snapshot(snapshot)
                 .execution(executionService.getExecutionOfOrder(order))

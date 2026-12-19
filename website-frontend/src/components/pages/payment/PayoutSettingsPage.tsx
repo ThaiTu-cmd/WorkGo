@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { Landmark, ArrowDownToLine, AlertCircle, Loader2 } from "lucide-react";
+import { Landmark, ArrowDownToLine, AlertCircle, Loader2, Plus } from "lucide-react";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import { paymentApi, useAuthToken, decodeToken } from "../../shell/backend";
 import styles from "./PayoutSettingsPage.module.css";
@@ -18,29 +18,7 @@ type Wallet = { balance: number; outstandingFee: number; currency?: string };
 type Beneficiary = Bank & {id:string};
 type Bank = { bankCode: string; accountName: string; accountNumber: string };
 type Payout = { payoutId: string; payoutCode?: string; amount: number; status: string; createdAt: string };
-type FieldErrors = { bankName?: string; accountName?: string; accountNumber?: string };
-
-function sanitizeText(value: unknown): string {
-  return String(value ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-}
-
-export function maskAccount(value: string): string {
-  const digits = value.replace(/\D/g, "");
-  return digits.length <= 4 ? digits : "****" + digits.slice(-4);
-}
-
-export function validatePayoutBank(raw: string, tr: Tr): string | undefined {
-  return sanitizeText(raw).length < 2 ? tr("m1676") : undefined;
-}
-
-export function validatePayoutHolder(raw: string, tr: Tr): string | undefined {
-  return sanitizeText(raw).length < 2 ? tr("m1677") : undefined;
-}
-
-// Account numbers have 8-19 digits.
-export function validatePayoutAccount(raw: string, tr: Tr): string | undefined {
-  return /^\d{8,19}$/.test(sanitizeText(raw)) ? undefined : tr("m1678");
-}
+const maskAccount = (accountNumber: string) => "•••• " + accountNumber.slice(-4);
 
 export function validatePayoutAmount(amount: number, available: number, debt: number, tr: Tr): string | undefined {
   if (!Number.isSafeInteger(amount) || amount < 50000) return tr("minimum");
@@ -54,16 +32,13 @@ export default function PayoutSettingsPage(props:PageProps){const token=useAuthT
 function PayoutSettingsContent({ onShowToast }: PageProps) {
   const uiCopy = useUiCopy('ui');
 
-  const tr = useTranslations("misc");
   const t = useTranslations("payout");
   const locale = useLocale();
   const token = useAuthToken();
-  const [bank, setBank] = useState<Bank>({ bankCode: "", accountName: "", accountNumber: "" });
   const [beneficiaries,setBeneficiaries] = useState<Beneficiary[]>([]);
   const [beneficiaryId,setBeneficiaryId] = useState("");
   const userId=String(decodeToken(token)?.userId??"");
   const storageKey="workgo.payout.pending:"+userId;
-  const [errors, setErrors] = useState<FieldErrors>({});
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [payoutHistory, setPayoutHistory] = useState<Payout[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -76,6 +51,8 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
   const initialized = useRef(false);
   const flight = useRef(false);
   const request = useRef<{ payload: string; key: string } | null>(null);
+  const addAccount = useRef<HTMLDetailsElement>(null);
+  const bank = beneficiaries.find(item => item.id === beneficiaryId);
   const money = (amount: number) => new Intl.NumberFormat(locale, { style: "currency", currency: wallet?.currency ?? "VND" }).format(amount);
   const cancelPayout = async (payoutId: string) => {
     if (cancellingId) return;
@@ -115,7 +92,7 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
             }else{
               const b=banks.find((v:Beneficiary)=>v.id===saved.verifiedBeneficiaryId);
               if(b){
-                setBank(b);setBeneficiaryId(b.id);setAmountRaw(String(saved.amount));
+                setBeneficiaryId(b.id);setAmountRaw(String(saved.amount));
                 request.current={key:saved.key,payload:JSON.stringify({amount:saved.amount,bankCode:b.bankCode,accountName:b.accountName,accountNumber:b.accountNumber,verifiedBeneficiaryId:b.id})};
               }else{
                 // Explicit404 establishes no original command. A new verified target requires a new command.
@@ -136,26 +113,20 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
 
   const handleRequestPayout = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!token || !wallet || loadError || restoring || flight.current) return;
-    const next = {
-      bankName: validatePayoutBank(bank.bankCode, tr),
-      accountName: validatePayoutHolder(bank.accountName, tr),
-      accountNumber: validatePayoutAccount(bank.accountNumber, tr),
-    };
-    setErrors(next);
+    if (!token || !wallet || !bank || loadError || restoring || flight.current) return;
     const amount = Number(amountRaw);
     const payload = {
       amount,
-      bankCode: sanitizeText(bank.bankCode),
-      accountName: sanitizeText(bank.accountName),
-      accountNumber: sanitizeText(bank.accountNumber),
-      verifiedBeneficiaryId: beneficiaryId,
+      bankCode: bank.bankCode,
+      accountName: bank.accountName,
+      accountNumber: bank.accountNumber,
+      verifiedBeneficiaryId: bank.id,
     };
     const fingerprint = JSON.stringify(payload);
     const isReplay = request.current?.payload === fingerprint;
     const amountError = isReplay ? undefined : validatePayoutAmount(amount, wallet.balance, wallet.outstandingFee, t);
     setWithdrawError(amountError ?? "");
-    if (next.bankName || next.accountName || next.accountNumber || amountError || !beneficiaryId) return;
+    if (amountError) return;
     if (request.current?.payload !== fingerprint) request.current = { payload: fingerprint, key: crypto.randomUUID() };
     flight.current = true;
     setBusy(true);
@@ -172,7 +143,7 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
       // A request creates a held obligation. Only the refreshed wallet determines available funds.
       setWallet(null);
       try {
-        const [balance, payouts] = await Promise.all([paymentApi.getWallet(), paymentApi.getPayouts(), paymentApi.getBeneficiaries()]);
+        const [balance, payouts] = await Promise.all([paymentApi.getWallet(), paymentApi.getPayouts()]);
         if (!balance?.result) throw new Error(t("loadFailed"));
         setWallet(balance.result);
         setPayoutHistory(Array.isArray(payouts?.result) ? payouts.result : []);
@@ -204,41 +175,13 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
               <span className={styles.withdrawBalanceVal}>{money(wallet.balance)}</span>
             </div>}
             {wallet && wallet.outstandingFee > 0 && <p className={styles.error} role="status"><AlertCircle size={16} />{t("hasDebt")}</p>}
-            <BankVerificationForm onVerified={b=>{setBeneficiaries(old=>[b,...old.filter(row=>row.id!==b.id)]);setBeneficiaryId(b.id);setBank(b);}} />
             <form onSubmit={handleRequestPayout} noValidate className={styles.form}>
-              <label className={styles.field}>{uiCopy('c108937bf76')}<select value={beneficiaryId} disabled={busy} onChange={e=>{const b=beneficiaries.find(v=>v.id===e.target.value);setBeneficiaryId(b?.id??'');if(b)setBank(b);}}>
-                  <option value="">{uiCopy('c83fe92d020')}</option>{beneficiaries.map(b=><option key={b.id} value={b.id}>{b.bankCode} · {maskAccount(b.accountNumber)}</option>)}
-                </select></label>
-              {!beneficiaries.length&&<p role="status">{uiCopy('c9ee8be8933')}</p>}
               <label className={styles.field}>
-                <span>{t("bankCode")}</span>
-                <input
-                  readOnly name="bankCode" value={bank.bankCode} autoComplete="off" disabled={busy}
-                  onChange={e => setBank({ ...bank, bankCode: e.target.value })}
-                  onBlur={() => setErrors(previous => ({ ...previous, bankName: validatePayoutBank(bank.bankCode, tr) }))}
-                  aria-invalid={Boolean(errors.bankName)} aria-describedby={errors.bankName ? "payout-bank-error" : undefined}
-                />
-                {errors.bankName && <em id="payout-bank-error" className={styles.error}>{errors.bankName}</em>}
-              </label>
-              <label className={styles.field}>
-                <span>{t("accountHolder")}</span>
-                <input
-                  readOnly name="accountName" value={bank.accountName} autoComplete="off" disabled={busy}
-                  onChange={e => setBank({ ...bank, accountName: e.target.value.toUpperCase() })}
-                  onBlur={() => setErrors(previous => ({ ...previous, accountName: validatePayoutHolder(bank.accountName, tr) }))}
-                  aria-invalid={Boolean(errors.accountName)} aria-describedby={errors.accountName ? "payout-holder-error" : undefined}
-                />
-                {errors.accountName && <em id="payout-holder-error" className={styles.error}>{errors.accountName}</em>}
-              </label>
-              <label className={styles.field}>
-                <span>{t("accountNumber")}</span>
-                <input
-                  readOnly name="accountNumber" value={bank.accountNumber} inputMode="numeric" autoComplete="off" disabled={busy}
-                  onChange={e => setBank({ ...bank, accountNumber: e.target.value })}
-                  onBlur={() => setErrors(previous => ({ ...previous, accountNumber: validatePayoutAccount(bank.accountNumber, tr) }))}
-                  aria-invalid={Boolean(errors.accountNumber)} aria-describedby={errors.accountNumber ? "payout-account-error" : undefined}
-                />
-                {errors.accountNumber && <em id="payout-account-error" className={styles.error}>{errors.accountNumber}</em>}
+                {t("destination")}
+                <select name="beneficiary" value={bank?.id ?? ""} disabled={busy || restoring || !beneficiaries.length} onChange={e => setBeneficiaryId(e.target.value)}>
+                  <option value="">{uiCopy('c83fe92d020')}</option>
+                  {beneficiaries.map(b => <option key={b.id} value={b.id}>{b.bankCode} · {maskAccount(b.accountNumber)} · {b.accountName}</option>)}
+                </select>
               </label>
               <label className={styles.field}>
                 <span>{t("amountLabel")}</span>
@@ -246,19 +189,46 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
                 <span id="payout-limits" className={styles.sub}>{t("limits")}</span>
               </label>
               {withdrawError && <p role="alert" className={styles.error}>{withdrawError}</p>}
-              <button type="submit" className={styles.submit} disabled={busy || restoring || !wallet || Boolean(loadError)}>
+              <button type="submit" className={styles.submit} disabled={busy || restoring || !wallet || !bank || Boolean(loadError)}>
                 {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowDownToLine size={16} />}
                 {t(busy ? "requesting" : "request")}
               </button>
             </form>
           </>}
         </div>
-        {token && !loadError && <div className={styles.card}>
-          <h2>{t("historyTitle")}</h2>
+        {token && <section className={styles.card} aria-labelledby="payout-bank-accounts">
+          <h2 id="payout-bank-accounts" className={styles.sectionTitle}>{t("manageAccounts")}</h2>
+          {restoring ? <p className={styles.sub}>{t("loadingAccounts")}</p>
+            : loadError ? <p className={styles.sub}>{t("loadAccountsFailed")}</p>
+            : beneficiaries.length === 0 ? <p className={styles.sub}>{t("noAccounts")}</p>
+            : <ul className={styles.accounts}>{beneficiaries.map(item => (
+              <li key={item.id} className={styles.account}>
+                <Landmark size={20} className={styles.titleIcon} aria-hidden="true" />
+                <div>
+                  <strong>{item.bankCode} · {maskAccount(item.accountNumber)}</strong>
+                  <p>{item.accountName}</p>
+                </div>
+              </li>
+            ))}</ul>}
+          <details ref={addAccount} className={styles.addAccount}>
+            <summary><Plus size={16} aria-hidden="true" />{t("addBtn")}</summary>
+            <BankVerificationForm onVerified={item => {
+              setBeneficiaries(previous => [item, ...previous.filter(row => row.id !== item.id)]);
+              if (!flight.current) setBeneficiaryId(item.id);
+              if (addAccount.current) {
+                addAccount.current.open = false;
+                addAccount.current.querySelector("summary")?.focus();
+              }
+              onShowToast(t("addSuccess"));
+            }} />
+          </details>
+        </section>}
+        {token && !loadError && <section className={`${styles.card} ${styles.history}`} aria-labelledby="payout-history">
+          <h2 id="payout-history" className={styles.sectionTitle}>{t("historyTitle")}</h2>
           {!wallet ? <p className={styles.sub}>{t("loading")}</p> : payoutHistory.length === 0 ? (
             <p className={styles.sub}>{t("historyEmpty")}</p>
-          ) : <div style={{ overflowX: "auto" }}>
-            <table>
+          ) : <div className={styles.tableWrap}>
+            <table className={styles.table}>
               <thead><tr>
                 <th>{t("historyCode")}</th>
                 <th>{t("historyAmount")}</th>
@@ -269,13 +239,13 @@ function PayoutSettingsContent({ onShowToast }: PageProps) {
               <tbody>{payoutHistory.map(payout => <tr key={payout.payoutId}>
                 <td>{payout.payoutCode ?? payout.payoutId}</td>
                 <td>{money(payout.amount)}</td>
-                <td>{payout.status}</td>
+                <td>{t.has(`status.${payout.status}`) ? t(`status.${payout.status}`) : payout.status}</td>
                 <td>{payout.createdAt?.slice(0, 10)}</td>
                 <td>{payout.status === 'REQUESTED' && <button type="button" disabled={Boolean(cancellingId)} onClick={() => void cancelPayout(payout.payoutId)}>{t(cancellingId === payout.payoutId ? 'cancelling' : 'cancel')}</button>}</td>
               </tr>)}</tbody>
             </table>
           </div>}
-        </div>}
+        </section>}
       </div>
     </main>
   );

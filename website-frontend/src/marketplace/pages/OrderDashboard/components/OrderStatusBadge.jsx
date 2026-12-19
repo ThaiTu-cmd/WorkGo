@@ -4,6 +4,7 @@ import styles from './OrderStatusBadge.module.css';
 
 // Labels for order-service OrderStatus (keys of the "misc" dictionary).
 export const ORDER_STATUS_LABELS = {
+  PENDING_PROVIDER: 'm1779',
   PENDING_PAYMENT: 'm1574',
   CONFIRMED: 'm1575',
   IN_PROGRESS: 'm1576',
@@ -12,6 +13,7 @@ export const ORDER_STATUS_LABELS = {
   CANCELLED: 'm1579'
 };
 const CLASS_BY_STATUS = {
+  PENDING_PROVIDER: styles.pending,
   PENDING_PAYMENT: styles.pending,
   CONFIRMED: styles.confirmed,
   IN_PROGRESS: styles.progress,

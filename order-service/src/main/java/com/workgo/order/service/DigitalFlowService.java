@@ -15,16 +15,27 @@ import com.workgo.order.mapper.DeliveryPackageMapper;
 import com.workgo.order.mapper.ExecutionMapper;
 import com.workgo.order.mapper.RevisionRequestMapper;
 import com.workgo.order.reppository.*;
+import com.workgo.order.reppository.client.IdentityClient;
+import com.workgo.order.reppository.client.OrderNotificationClient;
+import com.workgo.order.service.admin.OrderAdminAuditService;
 import com.workgo.order.utils.TokenUtils;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -33,6 +44,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
+@Slf4j
 public class DigitalFlowService {
 
 
@@ -54,6 +66,10 @@ public class DigitalFlowService {
     DeadlinePolicyService deadlinePolicyService;
     TrustDisputeGuard trustDisputeGuard;
     DeliveryReadinessService deliveryReadinessService;
+    OrderNotificationClient orderNotificationClient;
+    IdentityClient identityClient;
+    OrderAdminAuditService orderAdminAuditService;
+    TransactionTemplate transactionTemplate;
 
     @Transactional
     public void submitRequirements(UUID orderId, RequirementSubmissionRequest request) {
@@ -305,15 +321,151 @@ public class DigitalFlowService {
     }
 
     @Transactional(readOnly = true)
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public org.springframework.data.domain.Page<RevisionSupportItem> revisionSupportQueue(int page, int size) {
         return revisionRequestRepository.findSupportQueue(clock.instant(), PageRequest.of(Math.max(0, page), Math.max(1, Math.min(100, size))))
-                .map(r -> new RevisionSupportItem(r.getDeliveryPackage().getExecution().getOrder().getOrderId(),
-                        r.getRevisionRequestId(), r.getDeliveryVersion(), r.getReason(), r.getResponseDueAt(),
-                        r.getDeadlineAgreementDueAt(), r.getStatus()));
+                .map(r -> {
+                    Order order = r.getDeliveryPackage().getExecution().getOrder();
+                    return new RevisionSupportItem(order.getOrderId(),
+                            r.getRevisionRequestId(), r.getDeliveryVersion(), r.getReason(), r.getResponseDueAt(),
+                            r.getDeadlineAgreementDueAt(), r.getStatus(), r.getVersion(),
+                            order.getOrderStatus() == null ? null : order.getOrderStatus().name());
+                });
     }
+
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public RevisionRequestResponse revisionSupportAction(UUID orderId, UUID revisionRequestId, RevisionSupportActionRequest request) {
+        if (request == null || request.action() == null || request.reason() == null || request.reason().isBlank()
+                || request.reason().length() > 1000 || request.expectedVersion() == null) {
+            throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+        }
+        String action = request.action().trim();
+        if (!"MEDIATE_NOTE".equals(action) && !"CLOSE_RESOLVED".equals(action)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+        }
+        String reason = request.reason().trim();
+
+        // Resolve provider userId before acquiring any FOR UPDATE row lock.
+        UUID preflightProviderId = null;
+        UUID resolvedProviderUserId = null;
+        if ("MEDIATE_NOTE".equals(action)) {
+            preflightProviderId = transactionTemplate.execute(status -> {
+                Order snapshot = orderRepository.findById(orderId)
+                        .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+                RevisionRequest revSnapshot = loadValidatedRevisionSupportTarget(snapshot, orderId, revisionRequestId, request.expectedVersion(), clock.instant());
+                return revSnapshot.getDeliveryPackage().getExecution().getOrder().getProviderId();
+            });
+            var provider = identityClient.getProviderProfile(preflightProviderId);
+            if (provider == null || provider.getUserId() == null) {
+                throw new AppException(ErrorCode.PROVIDER_ADMISSION_UNAVAILABLE);
+            }
+            resolvedProviderUserId = provider.getUserId();
+        }
+
+        UUID expectedProviderId = preflightProviderId;
+        UUID providerUserId = resolvedProviderUserId;
+        return transactionTemplate.execute(status -> {
+            Order order = loadOrder(orderId);
+            Instant now = clock.instant();
+            RevisionRequest revision = loadValidatedRevisionSupportTarget(order, orderId, revisionRequestId, request.expectedVersion(), now);
+
+            java.util.Map<String, Object> beforeState = new java.util.LinkedHashMap<>();
+            beforeState.put("orderId", orderId.toString());
+            beforeState.put("orderStatus", order.getOrderStatus().name());
+            beforeState.put("revisionRequestId", revisionRequestId.toString());
+            beforeState.put("status", revision.getStatus().name());
+            beforeState.put("supportResolvedAt", revision.getSupportResolvedAt());
+            beforeState.put("responseDueAt", revision.getResponseDueAt());
+            beforeState.put("deadlineAgreementDueAt", revision.getDeadlineAgreementDueAt());
+            beforeState.put("version", revision.getVersion());
+
+            if ("MEDIATE_NOTE".equals(action)) {
+                if (providerUserId == null || !java.util.Objects.equals(expectedProviderId, order.getProviderId())) {
+                    throw new AppException(ErrorCode.ORDER_REVISION_STALE);
+                }
+                java.util.Map<String, Object> afterState = new java.util.LinkedHashMap<>(beforeState);
+                AdminActionLog auditLog = orderAdminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                        "REVISION_SUPPORT_MEDIATED", "REVISION_REQUEST", revisionRequestId.toString(),
+                        reason, beforeState, afterState));
+                UUID auditLogId = auditLog.getAdminActionLogId();
+                UUID clientId = order.getClientId();
+                dispatchMediationAfterCommit(auditLogId, orderId, clientId, providerUserId, reason);
+            } else {
+                revision.setSupportResolvedAt(now);
+                revision = revisionRequestRepository.saveAndFlush(revision);
+
+                java.util.Map<String, Object> afterState = new java.util.LinkedHashMap<>(beforeState);
+                afterState.put("supportResolvedAt", revision.getSupportResolvedAt());
+                afterState.put("version", revision.getVersion());
+                orderAdminAuditService.record(new OrderAdminAuditService.AuditEntry(
+                        "REVISION_SUPPORT_CLOSED", "REVISION_REQUEST", revisionRequestId.toString(),
+                        reason, beforeState, afterState));
+            }
+
+            return revisionResponse(revision, revision.getDeliveryPackage().getExecution());
+        });
+    }
+
+    private RevisionRequest loadValidatedRevisionSupportTarget(Order order, UUID orderId, UUID revisionRequestId,
+                                                               Long expectedVersion, Instant now) {
+        RevisionRequest revision = revisionRequestRepository.findById(revisionRequestId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_REVISION_NOT_FOUND));
+        if (revision.getDeliveryPackage() == null || revision.getDeliveryPackage().getExecution() == null
+                || revision.getDeliveryPackage().getExecution().getOrder() == null
+                || !orderId.equals(revision.getDeliveryPackage().getExecution().getOrder().getOrderId())) {
+            throw new AppException(ErrorCode.ORDER_REVISION_NOT_FOUND);
+        }
+        if (!java.util.Objects.equals(revision.getVersion(), expectedVersion)) {
+            throw new AppException(ErrorCode.ORDER_REVISION_STALE);
+        }
+        boolean overdue = (revision.getRespondedAt() == null && revision.getResponseDueAt() != null && !now.isBefore(revision.getResponseDueAt()))
+                || (revision.getAgreedRepairDeadline() == null && revision.getDeadlineAgreementDueAt() != null && !now.isBefore(revision.getDeadlineAgreementDueAt()));
+        if (order.getOrderStatus() != OrderStatus.IN_PROGRESS
+                || (revision.getStatus() != RevisionStatus.OPEN && revision.getStatus() != RevisionStatus.RESPONDED)
+                || revision.getSupportResolvedAt() != null
+                || !overdue) {
+            throw new AppException(ErrorCode.ORDER_REVISION_STALE);
+        }
+        return revision;
+    }
+
+    private void dispatchMediationAfterCommit(UUID auditLogId, UUID orderId, UUID clientId, UUID providerUserId, String reason) {
+        Runnable send = () -> {
+            String clientEventId = UUID.nameUUIDFromBytes((auditLogId + ":CLIENT").getBytes(StandardCharsets.UTF_8)).toString();
+            String providerEventId = UUID.nameUUIDFromBytes((auditLogId + ":PROVIDER").getBytes(StandardCharsets.UTF_8)).toString();
+            try {
+                orderNotificationClient.send(new OrderNotificationClient.Notice(
+                        clientEventId, clientId, "ORDER_REVISION_ADMIN_MEDIATION",
+                        "Revision mediation note", reason, "ORDER", orderId));
+            } catch (RuntimeException ex) {
+                log.warn("Failed to send revision mediation notice {} to client {} for order {}", clientEventId, clientId, orderId, ex);
+            }
+            try {
+                orderNotificationClient.send(new OrderNotificationClient.Notice(
+                        providerEventId, providerUserId, "ORDER_REVISION_ADMIN_MEDIATION",
+                        "Revision mediation note", reason, "ORDER", orderId));
+            } catch (RuntimeException ex) {
+                log.warn("Failed to send revision mediation notice {} to provider {} for order {}", providerEventId, providerUserId, orderId, ex);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { send.run(); }
+        });
+    }
+
     public record RevisionSupportItem(UUID orderId, UUID revisionRequestId, Integer deliveryVersion, String reason,
-            Instant responseDueAt, Instant deadlineAgreementDueAt, RevisionStatus status) {}
+            Instant responseDueAt, Instant deadlineAgreementDueAt, RevisionStatus status,
+            Long expectedVersion, String orderStatus) {}
+
+    public record RevisionSupportActionRequest(
+            @NotBlank String action,
+            @NotBlank @Size(max = 1000) String reason,
+            @NotNull Long expectedVersion
+    ) {}
 
     private java.util.Optional<RevisionRequest> currentRevision(Execution execution) {
         return revisionRequestRepository.findByDeliveryPackage_Execution_ExecutionIdOrderByCreatedAtDesc(execution.getExecutionId())
@@ -329,7 +481,8 @@ public class DigitalFlowService {
         Instant first = history.stream().map(RevisionRequest::getCreatedAt).filter(java.util.Objects::nonNull)
                 .min(Instant::compareTo).orElse(revision.getCreatedAt());
         response.setAdminSuggested(history.size() >= 3 || (first != null && !clock.instant().isBefore(first.plus(Duration.ofDays(7)))));
-        response.setSupportRequired(revision.getStatus() != RevisionStatus.RESOLVED && revision.getStatus() != RevisionStatus.REJECTED
+        response.setSupportRequired(revision.getSupportResolvedAt() == null
+                && revision.getStatus() != RevisionStatus.RESOLVED && revision.getStatus() != RevisionStatus.REJECTED
                 && ((revision.getRespondedAt() == null && revision.getResponseDueAt() != null && !clock.instant().isBefore(revision.getResponseDueAt()))
                 || (revision.getAgreedRepairDeadline() == null && revision.getDeadlineAgreementDueAt() != null && !clock.instant().isBefore(revision.getDeadlineAgreementDueAt()))));
         return response;

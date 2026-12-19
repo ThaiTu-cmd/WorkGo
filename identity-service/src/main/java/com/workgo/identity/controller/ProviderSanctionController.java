@@ -15,6 +15,26 @@ public class ProviderSanctionController {
     @GetMapping("/sanction-appeals/pending")@org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")public ApiResponse<java.util.List<SanctionAppeal>> pending(){return ApiResponse.<java.util.List<SanctionAppeal>>builder().code(1000).result(appeals.findTop100ByStatusOrderBySubmittedAtAsc("PENDING")).build();}
     public record Appeal(String explanation) {}
     public record Review(boolean accepted,String reason,Long expectedVersion) {}
+    @GetMapping("/admin/sanctions")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<com.workgo.identity.dto.PageResponse<ProviderSanction>> listAdmin(
+            @RequestParam(required=false) Boolean activeOnly,
+            @RequestParam(required=false) String scope,
+            @RequestParam(required=false) UUID providerId,
+            @RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="20") int size){
+        return ApiResponse.<com.workgo.identity.dto.PageResponse<ProviderSanction>>builder()
+                .code(1000).result(service.listAdmin(activeOnly,scope,providerId,page,size)).build();
+    }
+    @PostMapping("/providers/{providerId}/sanctions/{sanctionId}/revoke")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<ProviderSanction> revoke(
+            @PathVariable UUID providerId,
+            @PathVariable UUID sanctionId,
+            @jakarta.validation.Valid @RequestBody ProviderSanctionService.RevokeSanctionRequest req){
+        return ApiResponse.<ProviderSanction>builder()
+                .code(1000).result(service.revoke(providerId,sanctionId,req)).build();
+    }
     @GetMapping("/providers/{id}/sanctions")
     public ApiResponse<java.util.List<ProviderSanction>> list(@PathVariable UUID id){return ApiResponse.<java.util.List<ProviderSanction>>builder().code(1000).result(service.list(id)).build();}
     @PostMapping("/providers/{id}/sanctions")

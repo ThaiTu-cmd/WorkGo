@@ -6,14 +6,13 @@
 }
 
 .container {
-  max-width: 600px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
 .card {
+  min-width: 0;
   background: var(--wg-surface, #ffffff);
   border: 1px solid var(--wg-border, #e2e8f0);
   border-radius: 16px;
@@ -54,10 +53,15 @@
   overflow-wrap: break-word;
 }
 
-.form {
+.form,
+.bankFields {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+}
+
+.form {
   margin-top: 20px;
 }
 
@@ -142,6 +146,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding: 12px 16px;
   background: var(--wg-surface-alt);
   border: 1px solid var(--wg-border);
@@ -187,14 +193,68 @@
   background: var(--wg-primary-light);
 }
 
-.historyTitle {
+.accounts {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--wg-border);
+  border-radius: 10px;
+  color: var(--wg-text);
+  overflow-wrap: anywhere;
+}
+
+.account p {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--wg-text-secondary);
+}
+
+.addAccount {
+  margin-top: 16px;
+}
+
+.addAccount > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--wg-border);
+  border-radius: 10px;
+  color: var(--wg-primary-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addAccount > summary:hover {
+  background: var(--wg-surface-alt);
+}
+
+.addAccount > summary:focus-visible {
+  outline: 2px solid var(--wg-primary-active);
+  outline-offset: 2px;
+}
+
+.sectionTitle {
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--wg-text);
-  margin: 0 0 12px;
+}
+
+.history {
+  grid-column: 1 / -1;
 }
 
 .tableWrap {
+  margin-top: 12px;
   overflow-x: auto;
   border: 1px solid var(--wg-border);
   border-radius: 12px;
@@ -229,6 +289,11 @@
 }
 
 @media (max-width: 768px) {
+  .container {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
   .wrap {
     padding-left: 16px;
     padding-right: 16px;

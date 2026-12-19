@@ -186,6 +186,12 @@ public class BookingSlotService {
         }
     }
 
+    @Scheduled(fixedDelay = 60_000)
+    @Transactional
+    public void releaseExpiredHolds() {
+        bookingSlotRepository.releaseExpiredHolds(Instant.now());
+    }
+
     @Transactional
     public BookingSlotResponse holdSlot(UUID slotId, UUID orderId){
 
@@ -208,7 +214,7 @@ public class BookingSlotService {
 
         bookingSlot.setStatus(BookingStatus.HELD);
         bookingSlot.setOrder(orderId);
-        bookingSlot.setHoldExpiresAt(now.plus(Duration.ofMinutes(30)));
+        bookingSlot.setHoldExpiresAt(holdExpiresAt(bookingSlot, now));
         bookingSlot.setUpdatedAt(now);
 
         BookingSlot savedSlot = bookingSlotRepository.save(bookingSlot);
@@ -217,19 +223,45 @@ public class BookingSlotService {
     }
 
     @Transactional
+    public BookingSlotResponse renewSlot(UUID slotId, UUID orderId) {
+        BookingSlot slot = bookingSlotRepository.findByIdForUpdate(slotId)
+                .orElseThrow(() -> new AppException(ErrorCode.SLOT_NOT_EXISTED));
+        Instant now = Instant.now();
+        assertLiveHold(slot, orderId, now);
+        slot.setHoldExpiresAt(holdExpiresAt(slot, now));
+        slot.setUpdatedAt(now);
+        return bookingSlotMapper.toBookingSlotResponse(bookingSlotRepository.save(slot));
+    }
+
+    private Instant holdExpiresAt(BookingSlot slot, Instant now) {
+        Instant timeout = now.plus(Duration.ofMinutes(30));
+        return slot.getStartedAt().isBefore(timeout) ? slot.getStartedAt() : timeout;
+    }
+
+    private void assertLiveHold(BookingSlot slot, UUID orderId, Instant now) {
+        if (slot.getStatus() != BookingStatus.HELD || !orderId.equals(slot.getOrder())
+                || slot.getHoldExpiresAt() == null || !now.isBefore(slot.getHoldExpiresAt())
+                || !now.isBefore(slot.getStartedAt())) {
+            throw new AppException(ErrorCode.SLOT_NOT_HELD_BY_ORDER);
+        }
+    }
+
+    @Transactional
     public BookingSlotResponse confirmSlot(UUID slotId, UUID orderId){
 
         BookingSlot bookingSlot = bookingSlotRepository.findByIdForUpdate(slotId)
                 .orElseThrow(() -> new AppException(ErrorCode.SLOT_NOT_EXISTED));
 
-        if(bookingSlot.getStatus() != BookingStatus.HELD
-                || !orderId.equals(bookingSlot.getOrder())){
-            throw new AppException(ErrorCode.SLOT_NOT_HELD_BY_ORDER);
+        if (bookingSlot.getStatus() == BookingStatus.BOOKED && orderId.equals(bookingSlot.getOrder())) {
+            return bookingSlotMapper.toBookingSlotResponse(bookingSlot);
         }
+
+        Instant now = Instant.now();
+        assertLiveHold(bookingSlot, orderId, now);
 
         bookingSlot.setStatus(BookingStatus.BOOKED);
         bookingSlot.setHoldExpiresAt(null);
-        bookingSlot.setUpdatedAt(Instant.now());
+        bookingSlot.setUpdatedAt(now);
 
         BookingSlot savedSlot = bookingSlotRepository.save(bookingSlot);
 

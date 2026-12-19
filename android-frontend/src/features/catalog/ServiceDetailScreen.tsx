@@ -10,7 +10,6 @@ import { formatVnd } from '@/lib/format';
 import { Avatar, Badge, Button, Card, ErrorState, font, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
 
 import { useServiceDetail } from './hooks';
-import { PackagePicker } from './PackagePicker';
 import { SaveServiceButton } from './CatalogExtras';
 import { EXECUTION_LABEL } from './ServiceCardView';
 import { ServiceReviewsSection } from '@/features/reviews/ServiceReviewsSection';
@@ -26,9 +25,9 @@ export function ServiceDetailScreen() {
   const router = useRouter();
   const { status } = useAuth();
   const detail = useServiceDetail(id);
-  const [packageId, setPackageId] = React.useState<string | null>(null);
   const service = detail.data;
-  const selected = packageId ?? service?.packages[0]?.id ?? null;
+  const offer = service?.packages[0];
+  const selected = offer?.id ?? null;
 
   if (detail.isPending) {
     return (
@@ -72,7 +71,7 @@ export function ServiceDetailScreen() {
         </View>
         <Text style={styles.title}>{service.title}</Text>
         <SaveServiceButton id={service.serviceId} />
-        <Text style={styles.price}>{t('serviceDetailScreen.tu', { p0: formatVnd(service.basePrice) })}</Text>
+        <Text style={styles.price}>{formatVnd(service.basePrice)}</Text>
         {service.avgRating !== null ? (
           <Text style={styles.muted}>{t('serviceDetailScreen.danh_gia_don', { p0: service.avgRating.toFixed(1), p1: service.reviewCount, p2: service.orderCount })}</Text>
         ) : null}
@@ -115,9 +114,13 @@ export function ServiceDetailScreen() {
           </>
         ) : null}
 
-        <Text style={styles.section}>{t('serviceDetailScreen.goi_dich_vu')}</Text>
-        {service.packages.length ? (
-          <PackagePicker packages={service.packages} selectedId={selected} onSelect={setPackageId} />
+        {offer ? (
+          <Card>
+            {offer.description ? <Text style={styles.text}>{offer.description}</Text> : null}
+            {service.executionType === 'DIGITAL' && offer.deliveryDays ? <Text style={styles.text}>{t('packagePicker.giao_trong_ngay', { p0: offer.deliveryDays })}</Text> : null}
+            {service.executionType === 'ONSITE' && offer.durationMinute ? <Text style={styles.text}>{t('packagePicker.phut', { p0: offer.durationMinute })}</Text> : null}
+            <Text style={styles.text}>{offer.revisionLimit == null ? t('packagePicker.unlimited') : t('packagePicker.lan_chinh_sua', { p0: offer.revisionLimit })}</Text>
+          </Card>
         ) : (
           <Text style={styles.muted}>{t('serviceDetailScreen.dich_vu_chua_co_goi')}</Text>
         )}

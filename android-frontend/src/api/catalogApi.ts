@@ -67,7 +67,7 @@ export const catalogApi = {
 
   createService: (body: ServiceBody) => http.post<ApiResponse<ServiceDto>>('/catalog/services', body),
 
-  updateService: (serviceId: string, body: ServiceBody) => http.put<ApiResponse<ServiceDto>>(`/catalog/services/${serviceId}`, body),
+  updateService: (serviceId: string, body: Partial<ServiceBody>) => http.put<ApiResponse<ServiceDto>>(`/catalog/services/${serviceId}`, body),
 
   deleteService: (serviceId: string) => http.delete<ApiResponse<unknown>>(`/catalog/services/${serviceId}`),
 

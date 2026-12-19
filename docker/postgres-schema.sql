@@ -132,7 +132,7 @@ BEGIN;
         effective_at timestamp(6) with time zone not null,
         expires_at timestamp(6) with time zone,
         revoked_at timestamp(6) with time zone,
-        version bigint,
+        version bigint default 0,
         actor_id uuid not null,
         id uuid not null,
         provider_id uuid not null,
@@ -235,10 +235,13 @@ BEGIN;
 
     create table security_support_requests (
         created_at timestamp(6) with time zone not null,
+        resolved_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
+        resolved_by uuid,
         contact varchar(254) not null,
         description varchar(2000) not null,
+        resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
     );
@@ -319,6 +322,7 @@ CREATE INDEX IF NOT EXISTS idx_email_challenge_delivery ON email_challenges(crea
         name varchar(80) not null unique,
         slug varchar(100) not null unique,
         description varchar(255),
+        is_active boolean not null default true,
         created_at timestamp(6) with time zone not null default now()
     );
 
@@ -481,8 +485,13 @@ BEGIN;
         primary key (booking_slot_id)
     );
 
+    create index if not exists idx_booking_slots_held_expiry
+        on booking_slots (hold_expires_at) where status = 'HELD';
+
     create table categories (
         is_deleted integer,
+        is_active boolean not null default true,
+        sort_order integer not null default 0,
         created_at timestamp(6) with time zone,
         updated_at timestamp(6) with time zone,
         category_id uuid not null,
@@ -775,6 +784,7 @@ COMMIT;
 SELECT :'workgo_service' = 'order' AS workgo_apply \gset
 \if :workgo_apply
 BEGIN;
+create table admin_action_logs (admin_action_log_id uuid not null, actor_id uuid not null, actor_role varchar(32) not null, action varchar(64) not null, target_type varchar(64) not null, target_id varchar(128), reason varchar(1000), before_state TEXT, after_state TEXT, correlation_id varchar(128), source varchar(32) not null default 'ORDER', created_at timestamp(6) with time zone not null default now(), primary key (admin_action_log_id));
 create table cancellation_requests (counterpart_agreed boolean, fee_exempt_before_24h boolean, refund_percent integer, created_at timestamp(6) with time zone, projected_cancellation_fee bigint, responded_at timestamp(6) with time zone, cancellation_request_id uuid not null, case_id uuid, decision_id uuid, order_id uuid not null unique, requested_by uuid, responded_by uuid, execution_status varchar(255), note TEXT, reason_code varchar(255), requested_by_role varchar(255) check (requested_by_role in ('ADMIN','CLIENT','PROVIDER','SYSTEM')), status varchar(255) check (status in ('PENDING','ACCEPTED','REJECTED','AUTO_APPROVED','AWAITING_ADMIN_DECISION','DECISION_LINKED')), primary key (cancellation_request_id));
 create table delivery_files (created_at timestamp(6) with time zone, size_bytes bigint, delivery_file_id uuid not null, delivery_package_id uuid, stored_file_id uuid, file_hash varchar(255), file_name varchar(255), file_url TEXT, mime_type varchar(255), primary key (delivery_file_id));
 create table delivery_packages (version_no integer, created_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, delivery_package_id uuid not null, execution_id uuid, message TEXT, status varchar(255) check (status in ('SUBMITTED','ACCEPTED','REVISION_REQUESTED','REJECTED')), primary key (delivery_package_id), constraint uk_delivery_version unique (execution_id, version_no));
@@ -791,23 +801,25 @@ create table order_input_notices (attempts integer not null, acknowledged_at tim
 create table order_items (amount numeric(38,2), quantity integer, sort_order integer, unit_price numeric(38,2), created_at timestamp(6) with time zone, order_id uuid, order_item_id uuid not null, reference_id uuid, item_type varchar(255) check (item_type in ('PACKAGE','ADDON','PLATFORM_FEE','PROPOSAL')), name varchar(255), primary key (order_item_id));
 create table order_lateness_states (escalated_7d boolean not null, verification_opened boolean not null, deadline_snapshot timestamp(6) with time zone, escalated_7d_at timestamp(6) with time zone, explanation_due_at timestamp(6) with time zone, explanation_submitted_at timestamp(6) with time zone, progress_responded_at timestamp(6) with time zone, proposed_remedy_at timestamp(6) with time zone, verification_ack_at timestamp(6) with time zone, verification_opened_at timestamp(6) with time zone, version bigint, order_id uuid not null, verification_notice_id uuid, explanation_evidence_ref varchar(500), progress_evidence_ref varchar(500), explanation_text TEXT, progress_summary TEXT, proposed_remedy TEXT, primary key (order_id));
 create table order_snapshots (created_at timestamp(6) with time zone, order_id uuid not null, reward_quote_ref varchar(255), add_on_snapshot jsonb, execution_snapshot jsonb, package_snapshot jsonb, pricing_snapshot jsonb, proposal_snapshot jsonb, provider_snapshot jsonb, requirement_values jsonb, service_snapshot jsonb, primary key (order_id));
-create table order_status_history (created_at timestamp(6) with time zone, actor_id uuid, order_id uuid, order_status_history_id uuid not null, from_status varchar(255) check (from_status in ('PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), role_name varchar(255) check (role_name in ('ADMIN','CLIENT','PROVIDER','SYSTEM')), to_status varchar(255) check (to_status in ('PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), primary key (order_status_history_id));
+create table order_status_history (created_at timestamp(6) with time zone, actor_id uuid, order_id uuid, order_status_history_id uuid not null, from_status varchar(255) check (from_status in ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), role_name varchar(255) check (role_name in ('ADMIN','CLIENT','PROVIDER','SYSTEM')), to_status varchar(255) check (to_status in ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), primary key (order_status_history_id));
 create table order_timer_notices (attempts integer not null, obsolete boolean not null, acknowledged_at timestamp(6) with time zone, deadline_at timestamp(6) with time zone, next_attempt_at timestamp(6) with time zone not null, id uuid not null, order_id uuid not null, recipient_id uuid not null, submission_id varchar(255) not null, type varchar(255) not null, primary key (id));
 create table order_timer_pause_durations (elapsed_seconds bigint, order_id uuid not null, source_key varchar(255) not null, primary key (order_id, source_key));
 create table order_timer_pauses (paused_at timestamp(6) with time zone, order_id uuid not null, source_key varchar(255) not null, primary key (order_id, source_key));
 create table order_timer_receipts (paused boolean not null, require_new_delivery boolean not null, requires_new_delivery boolean not null, expected_version bigint, resume_at timestamp(6) with time zone, timer_version bigint not null, command_id uuid not null, order_id uuid not null, source_key varchar(255) not null, primary key (command_id));
 create table order_timer_released (order_id uuid not null, source_key varchar(255));
 create table order_timer_states (extension_used boolean not null, extension_reason varchar(1000), requires_new_delivery boolean not null, accepted_at timestamp(6) with time zone, due_at timestamp(6) with time zone, lock_version bigint, notification_ack_at timestamp(6) with time zone, paused_at timestamp(6) with time zone, remaining_seconds bigint not null, started_at timestamp(6) with time zone, timer_version bigint not null, total_paused_seconds bigint not null, order_id uuid not null, policy_version varchar(255) not null, submission_id varchar(255), primary key (order_id));
-create table orders (is_deleted integer, platform_fee numeric(38,2), proposal_slot integer, provider_net_amount numeric(38,2), sub_total numeric(38,2), total_amount numeric(38,2), auto_completed_at timestamp(6) with time zone, cancelled_at timestamp(6) with time zone, completed_at timestamp(6) with time zone, confirmed_at timestamp(6) with time zone, created_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, placed_at timestamp(6) with time zone, start_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, client_id uuid, order_id uuid not null, package_id uuid, payment_id uuid, provider_id uuid, recovery_grant_id uuid unique, service_id uuid, source_id uuid, creation_request_hash varchar(64), idempotency_key varchar(128), currency varchar(255), execution_type varchar(255) check (execution_type in ('ONSITE','DIGITAL')), input_support_reason varchar(255), order_number varchar(255) unique, order_status varchar(255) check (order_status in ('PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), payment_method varchar(255) check (payment_method in ('WALLET','CASH')), payment_status varchar(255) check (payment_status in ('PENDING','SUCCEEDED','RELEASED','REFUNDED','CASH_ON_SITE','CASH_SETTLED')), source_type varchar(255) check (source_type in ('SERVICE','PROPOSAL')), title varchar(255), primary key (order_id), constraint orderId_orderNumber unique (order_id, order_number), constraint uq_order_proposal_source unique (source_type, source_id, proposal_slot), constraint uq_order_client_creation_key unique (client_id, idempotency_key), constraint ck_order_proposal_slot check ((source_type = 'PROPOSAL' and source_id is not null and proposal_slot is not null and proposal_slot = 1) or ((source_type is null or source_type <> 'PROPOSAL') and proposal_slot is null)));
+create table orders (is_deleted integer, platform_fee numeric(38,2), proposal_slot integer, provider_net_amount numeric(38,2), sub_total numeric(38,2), total_amount numeric(38,2), auto_completed_at timestamp(6) with time zone, cancelled_at timestamp(6) with time zone, completed_at timestamp(6) with time zone, confirmed_at timestamp(6) with time zone, created_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, placed_at timestamp(6) with time zone, provider_accepted_at timestamp(6) with time zone, start_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, client_id uuid, order_id uuid not null, package_id uuid, payment_id uuid, provider_id uuid, recovery_grant_id uuid unique, service_id uuid, source_id uuid, creation_request_hash varchar(64), idempotency_key varchar(128), currency varchar(255), execution_type varchar(255) check (execution_type in ('ONSITE','DIGITAL')), input_support_reason varchar(255), order_number varchar(255) unique, order_status varchar(255) check (order_status in ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED')), payment_method varchar(255) check (payment_method in ('WALLET','CASH')), payment_status varchar(255) check (payment_status in ('PENDING','SUCCEEDED','RELEASED','REFUNDED','CASH_ON_SITE','CASH_SETTLED')), source_type varchar(255) check (source_type in ('SERVICE','PROPOSAL')), title varchar(255), primary key (order_id), constraint orderId_orderNumber unique (order_id, order_number), constraint uq_order_proposal_source unique (source_type, source_id, proposal_slot), constraint uq_order_client_creation_key unique (client_id, idempotency_key), constraint ck_order_proposal_slot check ((source_type = 'PROPOSAL' and source_id is not null and proposal_slot is not null and proposal_slot = 1) or ((source_type is null or source_type <> 'PROPOSAL') and proposal_slot is null)));
 create table preview_events (occurred_at timestamp(6) with time zone, preview_version bigint not null, actor_id uuid, id uuid not null, preview_id uuid, note varchar(2000), type varchar(255), primary key (id));
 create table preview_sessions (active_slot integer, pause_active boolean not null, closed_at timestamp(6) with time zone, created_at timestamp(6) with time zone, lock_version bigint, response_due_at timestamp(6) with time zone, schedule_due_at timestamp(6) with time zone, scheduled_at timestamp(6) with time zone, version bigint not null, attempt_id uuid, host_user_id uuid, id uuid not null, order_id uuid not null, request_key uuid not null, requester_id uuid, schedule_proposer_id uuid, last_error varchar(255), meeting_uri varchar(255), room_status varchar(255), space_name varchar(255) unique, status varchar(255), submission_id varchar(255), primary key (id), unique (order_id, active_slot), unique (order_id, request_key));
 create table provider_admissions (last_consumed_recovery_grant_id uuid, provider_id uuid not null, reservation_grant_id uuid, primary key (provider_id));
 create table provider_restriction_projections (blocked boolean not null, source_version bigint not null, version bigint, provider_id uuid, id varchar(255) not null, source varchar(255), primary key (id));
 create table revision_criterion_refs (ref_index integer not null, revision_request_id uuid not null, criterion_ref varchar(255), primary key (ref_index, revision_request_id));
-create table revision_requests (agreement_version integer, delivery_version integer, agreed_repair_deadline timestamp(6) with time zone, created_at timestamp(6) with time zone, deadline_agreed_at timestamp(6) with time zone, deadline_agreement_due_at timestamp(6) with time zone, proposed_repair_deadline timestamp(6) with time zone, resolved_at timestamp(6) with time zone, responded_at timestamp(6) with time zone, response_due_at timestamp(6) with time zone, delivery_package_id uuid, requested_by uuid, revision_request_id uuid not null, criteria_snapshot TEXT, provider_response TEXT, reason TEXT, scope_snapshot TEXT, status varchar(255) check (status in ('OPEN','RESPONDED','AGREED','RESOLVED','REJECTED')), primary key (revision_request_id));
+create table revision_requests (agreement_version integer, delivery_version integer, agreed_repair_deadline timestamp(6) with time zone, created_at timestamp(6) with time zone, deadline_agreed_at timestamp(6) with time zone, deadline_agreement_due_at timestamp(6) with time zone, proposed_repair_deadline timestamp(6) with time zone, resolved_at timestamp(6) with time zone, responded_at timestamp(6) with time zone, response_due_at timestamp(6) with time zone, support_resolved_at timestamp(6) with time zone, version bigint, delivery_package_id uuid, requested_by uuid, revision_request_id uuid not null, criteria_snapshot TEXT, provider_response TEXT, reason TEXT, scope_snapshot TEXT, status varchar(255) check (status in ('OPEN','RESPONDED','AGREED','RESOLVED','REJECTED')), primary key (revision_request_id));
 create table reward_commit_outbox (acknowledged boolean not null, confirmed_at timestamp(6) with time zone not null, client_id uuid not null, order_id uuid not null, provider_id uuid not null, last_error varchar(255), quote_ref varchar(255) not null, primary key (order_id));
 create table stored_files (evidence_hold boolean, created_at timestamp(6) with time zone not null, retention_until timestamp(6) with time zone, size_bytes bigint not null, order_id uuid not null, stored_file_id uuid not null, uploaded_by uuid not null, status varchar(32), context varchar(255) not null, mime_type varchar(255) not null, original_name varchar(255), sha256 varchar(255) not null, storage_key varchar(255) not null, primary key (stored_file_id));
 create table work_evidences (latitude float(53), longitude float(53), captured_at timestamp(6) with time zone, created_at timestamp(6) with time zone, execution_id uuid, stored_file_id uuid, uploaded_by uuid, work_evidence_id uuid not null, file_url TEXT, phase varchar(255) check (phase in ('BEFORE','DURING','AFTER','ISSUE')), primary key (work_evidence_id));
+create index idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
+create index idx_admin_action_logs_actor on admin_action_logs (actor_id, created_at);
 create index idx_order_amendments_order on order_amendments (order_id, created_at);
 create index ix_order_completed_outbox_due on order_completed_outbox (status, next_attempt_at);
 create index idx_stored_files_order on stored_files (order_id, created_at);
@@ -862,6 +874,11 @@ CREATE INDEX IF NOT EXISTS idx_beneficiary_verification_rate ON beneficiary_veri
 create table wallet_accounts (balance bigint not null, created_at timestamp(6) with time zone not null, updated_at timestamp(6) with time zone, version bigint, wallet_account_id uuid not null, account_type varchar(255) not null, currency varchar(255) not null, owner_key varchar(255) not null, primary key (wallet_account_id), constraint uk_wallet_account_type_owner unique (account_type, owner_key));
 create table wallet_ledger_entries (amount bigint not null, balance_after bigint not null, created_at timestamp(6) with time zone not null, wallet_account_id uuid not null, wallet_ledger_entry_id uuid not null, wallet_transaction_id uuid not null, primary key (wallet_ledger_entry_id));
 create table wallet_payouts (amount bigint not null, created_at timestamp(6) with time zone not null, finished_at timestamp(6) with time zone, processing_at timestamp(6) with time zone, source_verified_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, hold_transaction_id uuid, payout_id uuid not null, settle_transaction_id uuid, user_id uuid not null, verified_beneficiary_id uuid, payout_code varchar(34) not null unique, payload_hash varchar(64), source_evidence_hash varchar(64), account_name varchar(255) not null, account_number varchar(255) not null, bank_code varchar(255) not null, currency varchar(255) not null, external_reference varchar(255) unique, failure_reason TEXT, idempotency_key varchar(255) not null unique, status varchar(255) not null check (status in ('REQUESTED','PROCESSING','UNKNOWN','PAID','FAILED','CANCELLED')), primary key (payout_id));
+alter table wallet_payouts
+    add column manual_confirmation_id uuid,
+    add column manual_confirmation_proposed_by uuid,
+    add column manual_confirmation_reference varchar(255),
+    add column manual_confirmation_reason varchar(1000);
 create table wallet_top_ups (amount bigint not null, confirmed_at timestamp(6) with time zone, created_at timestamp(6) with time zone not null, expires_at timestamp(6) with time zone not null, updated_at timestamp(6) with time zone, version bigint, top_up_id uuid not null, user_id uuid not null, wallet_transaction_id uuid, top_up_code varchar(34) not null unique, currency varchar(255) not null, deeplink TEXT, failure_code varchar(255), failure_message varchar(255), gateway varchar(255) not null check (gateway in ('MOCK','VNPAY','MOMO')), gateway_txn_id varchar(255), idempotency_key varchar(255) not null unique, payment_method varchar(255) check (payment_method in ('QR','WALLET','ATM_CARD','INTL_CARD','CASH')), payment_url TEXT, qr_code_url TEXT, raw_response TEXT, status varchar(255) not null check (status in ('INITIATED','PENDING','SUCCEEDED','FAILED','UNKNOWN')), primary key (top_up_id), constraint uk_wallet_top_up_gateway_txn unique (gateway, gateway_txn_id));
 create table wallet_transactions (created_at timestamp(6) with time zone not null, obligation_id uuid not null, wallet_transaction_id uuid not null, description varchar(255), idempotency_key varchar(255) not null, payload_hash varchar(255) not null, posting_type varchar(255) not null, primary key (wallet_transaction_id), constraint uk_wallet_transaction_idempotency unique (idempotency_key));
 create index idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
@@ -1340,6 +1357,7 @@ CREATE TABLE IF NOT EXISTS skills (
     name VARCHAR(80) NOT NULL UNIQUE,
     slug VARCHAR(100) NOT NULL UNIQUE,
     description VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS provider_skills (
@@ -1976,7 +1994,7 @@ create table if not exists provider_sanctions (
         effective_at timestamp(6) with time zone not null,
         expires_at timestamp(6) with time zone,
         revoked_at timestamp(6) with time zone,
-        version bigint,
+        version bigint default 0,
         actor_id uuid not null,
         id uuid not null,
         provider_id uuid not null,
@@ -2040,10 +2058,13 @@ create table if not exists sanction_projections (
     );
 create table if not exists security_support_requests (
         created_at timestamp(6) with time zone not null,
+        resolved_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
+        resolved_by uuid,
         contact varchar(254) not null,
         description varchar(2000) not null,
+        resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
     );
@@ -2291,5 +2312,63 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
  attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
 );
 CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+\endif
+SELECT :'workgo_service' = 'order' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+create table if not exists admin_action_logs (
+    admin_action_log_id uuid not null,
+    actor_id uuid not null,
+    actor_role varchar(32) not null,
+    action varchar(64) not null,
+    target_type varchar(64) not null,
+    target_id varchar(128),
+    reason varchar(1000),
+    before_state text,
+    after_state text,
+    correlation_id varchar(128),
+    source varchar(32) not null default 'ORDER',
+    created_at timestamp(6) with time zone not null default now(),
+    primary key (admin_action_log_id)
+);
+create index if not exists idx_admin_action_logs_target on admin_action_logs (target_type, target_id, created_at);
+create index if not exists idx_admin_action_logs_actor on admin_action_logs (actor_id, created_at);
+alter table revision_requests add column if not exists version bigint default 0;
+alter table revision_requests alter column version set default 0;
+update revision_requests set version = 0 where version is null;
+alter table revision_requests add column if not exists support_resolved_at timestamp(6) with time zone;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS provider_accepted_at timestamptz;
+DO $order_status_check$ DECLARE r record; BEGIN
+ FOR r IN SELECT c.conname, t.relname FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+          WHERE t.relname IN ('orders','order_status_history') AND c.contype='c'
+            AND (pg_get_constraintdef(c.oid) LIKE '%order_status%' OR pg_get_constraintdef(c.oid) LIKE '%from_status%' OR pg_get_constraintdef(c.oid) LIKE '%to_status%') LOOP
+  EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I',r.relname,r.conname);
+ END LOOP;
+END $order_status_check$;
+ALTER TABLE orders ADD CONSTRAINT ck_orders_status_flow CHECK (order_status IN ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED'));
+ALTER TABLE order_status_history ADD CONSTRAINT ck_order_history_from_flow CHECK (from_status IS NULL OR from_status IN ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED'));
+ALTER TABLE order_status_history ADD CONSTRAINT ck_order_history_to_flow CHECK (to_status IS NULL OR to_status IN ('PENDING_PROVIDER','PENDING_PAYMENT','CONFIRMED','IN_PROGRESS','DELIVERED','COMPLETED','CANCELLED'));
+COMMIT;
+-- Rollback after clearing PENDING_PROVIDER rows: drop the three named flow checks,
+-- restore the prior status checks, then drop provider_accepted_at.
+\endif
+SELECT :'workgo_service' = 'identity' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+ALTER TABLE provider_sanctions ADD COLUMN IF NOT EXISTS version bigint DEFAULT 0;
+UPDATE provider_sanctions SET version = 0 WHERE version IS NULL;
+ALTER TABLE provider_sanctions ALTER COLUMN version SET DEFAULT 0;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolution_note varchar(1000);
+ALTER TABLE skills ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+COMMIT;
+\endif
+SELECT :'workgo_service' = 'catalog' AS workgo_apply \gset
+\if :workgo_apply
+BEGIN;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
+COMMIT;
 \endif
 SELECT pg_advisory_unlock(hashtext('workgo.schema:' || :'workgo_service'));

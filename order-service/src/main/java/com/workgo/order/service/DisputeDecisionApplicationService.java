@@ -68,7 +68,8 @@ public class DisputeDecisionApplicationService {
         if (orderDisputeDecisionRepository.existsByOrderId(orderId)
                 || order.getOrderStatus() == OrderStatus.COMPLETED
                 || order.getOrderStatus() == OrderStatus.CANCELLED
-                || order.getOrderStatus() == OrderStatus.PENDING_PAYMENT) {
+                || order.getOrderStatus() == OrderStatus.PENDING_PAYMENT
+                || order.getOrderStatus() == OrderStatus.PENDING_PROVIDER) {
             throw new AppException(ErrorCode.ORDER_DECISION_TERMINAL_CONFLICT);
         }
 

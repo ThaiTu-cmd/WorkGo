@@ -1,13 +1,14 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { Search } from "lucide-react";
 import { ME } from "../../shell/backend";
 import { avatarColor, formatListTime, initialOf, ROLE_LABEL } from "./format";
 import type { ConversationView } from "./types";
 import styles from "./MessagesPage.module.css";
 type Props = {
+  titleRef: Ref<HTMLHeadingElement>;
   conversations: ConversationView[];
   activeId: string | null;
   onSelect: (id: string) => void;
@@ -17,6 +18,7 @@ type Props = {
   onLoadMore: () => Promise<unknown>;
 };
 export default function ConversationList({
+  titleRef,
   conversations,
   activeId,
   onSelect,
@@ -36,7 +38,7 @@ export default function ConversationList({
   const visible = conversations.filter(c => (!unreadOnly || c.unread > 0) && (q === "" || c.participantName.toLowerCase().includes(q) || c.context?.title.toLowerCase().includes(q) || c.lastMessage?.text.toLowerCase().includes(q)));
   return <aside className={styles.listPane} aria-label={tr("m1233")}>
       <div className={styles.listHead}>
-        <h1 className={styles.listTitle}>{tr("m50")}</h1>
+        <h1 className={styles.listTitle} ref={titleRef} tabIndex={-1}>{tr("m50")}</h1>
         <label className={styles.search}>
           <Search size={16} aria-hidden="true" />
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tr("m1234")} aria-label={tr("m1235")} />

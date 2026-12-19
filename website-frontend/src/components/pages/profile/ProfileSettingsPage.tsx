@@ -212,74 +212,81 @@ export default function ProfileSettingsPage({
         </div>
       </main>;
   }
+  const isProvider = me?.roles?.some(role => role.roleName === 'PROVIDER');
+  // Provider tái xác minh có thể bị trả về trùng role: khử trùng trước khi render.
+  const roleNames = [...new Set((me?.roles ?? []).map(role => role.roleName).filter((name): name is string => Boolean(name)))];
+  // Bố cục ngang: cột trái là danh tính + điều hướng, cột phải là nội dung tab.
   return <main className={styles.wrap}>
-      <div className={styles.card}>
-        <h1 className={styles.title}>
-          <UserCog size={24} className={styles.titleIcon} aria-hidden="true" />{tr("m1338")}</h1>
-        <p className={styles.sub}>{tr("m46")}<strong>{me?.userName}</strong>
-          {me?.email ? ` • ${me.email}` : ""}
-        </p>
-        {me?.createdAt ? <p className={styles.sub}>{profileTr('joined')}: {new Date(me.createdAt).toLocaleDateString()}</p> : null}
-        {me?.roles?.length ? <p className={styles.sub}>{me.roles.map(role => role.roleName).filter(Boolean).join(', ')}</p> : null}
-        {me?.status ? <p className={styles.sub}>{profileTr('status')}: {me.status}</p> : null}
-        {avatarUrl.trim() !== "" ? <Image className={styles.preview} src={sanitizeText(avatarUrl)} alt={tr("m1336")} width={96} height={96} unoptimized /> : null}
-        <div className={styles.tabs} role="tablist" aria-label={profileTr('title')}>
-          <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')}>{profileTr('edit')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{profileTr('overview')}</button>
-        </div>
-        {tab === 'edit' ? <form onSubmit={submit} noValidate className={styles.form}>
-          <label className={styles.field}>
-            <span>{tr("m1342")}</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarFileChange} style={{ minHeight: "auto", padding: "8px" }} />
-            {avatarFile ? <span>{avatarFile.name}</span> : null}
-          </label>
-          <label className={styles.field}>
-            <span>{tr("m295")}</span>
-            <input type="text" autoFocus autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder={tr("m66")} aria-invalid={errors.name ? true : undefined} />
-            {errors.name ? <em className={styles.error}>{errors.name}</em> : null}
-          </label>
-          <label className={styles.field}>
-            <span>{tr("m1155")}</span>
-            <input type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="0901234567" inputMode="tel" aria-invalid={errors.phone ? true : undefined} />
-            {errors.phone ? <em className={styles.error}>{errors.phone}</em> : null}
-          </label>
-          <label className={styles.field}><span>Email</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} aria-invalid={!!errors.email} />{errors.email ? <em className={styles.error}>{errors.email}</em> : null}</label>
-          <label className={styles.field}><span>{profileTr('bio')}</span><textarea value={bio} maxLength={5000} onChange={e => setBio(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('birthDate')}</span><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('gender')}</span><input type="text" maxLength={20} value={gender} onChange={e => setGender(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('city')}</span><input type="text" maxLength={120} value={city} onChange={e => setCity(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('languages')}</span><input type="text" maxLength={255} value={languages} onChange={e => setLanguages(e.target.value)} /></label>
-          <button type="submit" className={styles.submit} disabled={saving}>
-            {saving ? tr("m1130") : tr("m1337")}
-          </button>
-        </form> : <section className={styles.overview} role="tabpanel" aria-label={profileTr('overview')}>
-          {overviewLoading ? <p>{profileTr('loading')}</p> : <dl className={styles.stats}>
-            <div><dt>{profileTr('orders')}</dt><dd>{overview?.orders ?? '—'}</dd></div>
-            <div><dt>{profileTr('wallet')}</dt><dd>{overview?.balance == null ? '—' : `${overview.balance.toLocaleString('vi-VN')} ${overview.currency}`}</dd></div>
-            <div><dt>{profileTr('addresses')}</dt><dd>{overview?.addresses ?? '—'}</dd></div>
-            <div><dt>{profileTr('clientReviews')}</dt><dd>{overview?.reviews ?? '—'}</dd></div>
-            <div><dt>{profileTr('myReviews')}</dt><dd>{overview?.writtenReviews ?? '—'}</dd></div>
-          </dl>}
-        </section>}
-        {tab === 'edit' && <form onSubmit={changePassword} className={styles.form}>
-          <h2>{profileTr('changePassword')}</h2>
-          <label className={styles.field}><span>{profileTr('currentPassword')}</span><input type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('newPassword')}</span><input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
-          <label className={styles.field}><span>{profileTr('confirmNewPassword')}</span><input type="password" autoComplete="new-password" required value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} /></label>
-          {passwordError && <p role="alert" className={styles.error}>{passwordError}</p>}
-          <button type="submit" className={styles.submit} disabled={passwordBusy}>{profileTr('changePassword')}</button>
-        </form>}
+      <div className={styles.layout}>
+        <aside className={`${styles.card} ${styles.aside}`}>
+          <h1 className={styles.title}>
+            <UserCog size={24} className={styles.titleIcon} aria-hidden="true" />{tr("m1338")}</h1>
+          {avatarUrl.trim() !== "" ? <Image className={styles.preview} src={sanitizeText(avatarUrl)} alt={tr("m1336")} width={96} height={96} unoptimized /> : null}
+          <p className={styles.sub}>{tr("m46")} <strong>{me?.userName}</strong></p>
+          {me?.email ? <p className={styles.sub}>{me.email}</p> : null}
+          {me?.createdAt ? <p className={styles.sub}>{profileTr('joined')}: {new Date(me.createdAt).toLocaleDateString()}</p> : null}
+          {roleNames.length ? <p className={styles.roleRow}>{roleNames.map(role => <span key={role} className={styles.roleChip}>{role}</span>)}</p> : null}
+          {me?.status ? <p className={styles.sub}>{profileTr('status')}: {me.status}</p> : null}
+          <div className={styles.tabs} role="tablist" aria-label={profileTr('title')}>
+            <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')}>{profileTr('edit')}</button>
+            <button type="button" role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{profileTr('overview')}</button>
+          </div>
+          <div className={styles.footerLinks}>
+            <button type="button" onClick={() => onNavigate("address-book")} className={styles.secondaryBtn}>
+              {profileTr('addresses')}
+            </button>
+            <button type="button" onClick={() => onNavigate("orders")} className={styles.secondaryBtn}>{profileTr('orders')}</button>
+            <button type="button" onClick={() => onNavigate("wallet")} className={styles.secondaryBtn}>{profileTr('wallet')}</button>
+            <button type="button" onClick={() => onNavigate("review-form")} className={styles.secondaryBtn}>{profileTr('myReviews')}</button>
+            <button type="button" onClick={() => onNavigate(isProvider ? "provider-profile" : "provider-onboarding")} className={styles.secondaryBtn}>
+              {profileTr(isProvider ? 'providerProfile' : 'becomeProvider')}
+            </button>
+          </div>
+        </aside>
 
-        <div className={styles.footerLinks}>
-          <button type="button" onClick={() => onNavigate("address-book")} className={styles.secondaryBtn}>
-            {profileTr('addresses')}
-          </button>
-          <button type="button" onClick={() => onNavigate("orders")} className={styles.secondaryBtn}>{profileTr('orders')}</button>
-          <button type="button" onClick={() => onNavigate("wallet")} className={styles.secondaryBtn}>{profileTr('wallet')}</button>
-          <button type="button" onClick={() => onNavigate("review-form")} className={styles.secondaryBtn}>{profileTr('myReviews')}</button>
-          <button type="button" onClick={() => onNavigate(me?.roles?.some(role => role.roleName === 'PROVIDER') ? "provider-profile" : "provider-onboarding")} className={styles.secondaryBtn}>
-            {profileTr(me?.roles?.some(role => role.roleName === 'PROVIDER') ? 'providerProfile' : 'becomeProvider')}
-          </button>
+        <div className={styles.content}>
+          {tab === 'edit' ? <form onSubmit={submit} noValidate className={`${styles.card} ${styles.form} ${styles.formGrid}`}>
+            <label className={`${styles.field} ${styles.full}`}>
+              <span>{tr("m1342")}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarFileChange} style={{ minHeight: "auto", padding: "8px" }} />
+              {avatarFile ? <span>{avatarFile.name}</span> : null}
+            </label>
+            <label className={styles.field}>
+              <span>{tr("m295")}</span>
+              <input type="text" autoFocus autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder={tr("m66")} aria-invalid={errors.name ? true : undefined} />
+              {errors.name ? <em className={styles.error}>{errors.name}</em> : null}
+            </label>
+            <label className={styles.field}>
+              <span>{tr("m1155")}</span>
+              <input type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="0901234567" inputMode="tel" aria-invalid={errors.phone ? true : undefined} />
+              {errors.phone ? <em className={styles.error}>{errors.phone}</em> : null}
+            </label>
+            <label className={styles.field}><span>Email</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} aria-invalid={!!errors.email} />{errors.email ? <em className={styles.error}>{errors.email}</em> : null}</label>
+            <label className={styles.field}><span>{profileTr('birthDate')}</span><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} /></label>
+            <label className={styles.field}><span>{profileTr('gender')}</span><input type="text" maxLength={20} value={gender} onChange={e => setGender(e.target.value)} /></label>
+            <label className={styles.field}><span>{profileTr('city')}</span><input type="text" maxLength={120} value={city} onChange={e => setCity(e.target.value)} /></label>
+            <label className={`${styles.field} ${styles.full}`}><span>{profileTr('languages')}</span><input type="text" maxLength={255} value={languages} onChange={e => setLanguages(e.target.value)} /></label>
+            <label className={`${styles.field} ${styles.full}`}><span>{profileTr('bio')}</span><textarea value={bio} maxLength={5000} onChange={e => setBio(e.target.value)} /></label>
+            <button type="submit" className={`${styles.submit} ${styles.full}`} disabled={saving}>
+              {saving ? tr("m1130") : tr("m1337")}
+            </button>
+          </form> : <section className={`${styles.card} ${styles.overview}`} role="tabpanel" aria-label={profileTr('overview')}>
+            {overviewLoading ? <p>{profileTr('loading')}</p> : <dl className={styles.stats}>
+              <div><dt>{profileTr('orders')}</dt><dd>{overview?.orders ?? '—'}</dd></div>
+              <div><dt>{profileTr('wallet')}</dt><dd>{overview?.balance == null ? '—' : `${overview.balance.toLocaleString('vi-VN')} ${overview.currency}`}</dd></div>
+              <div><dt>{profileTr('addresses')}</dt><dd>{overview?.addresses ?? '—'}</dd></div>
+              <div><dt>{profileTr('clientReviews')}</dt><dd>{overview?.reviews ?? '—'}</dd></div>
+              <div><dt>{profileTr('myReviews')}</dt><dd>{overview?.writtenReviews ?? '—'}</dd></div>
+            </dl>}
+          </section>}
+          {tab === 'edit' && <form onSubmit={changePassword} className={`${styles.card} ${styles.form} ${styles.formGrid}`}>
+            <h2 className={styles.full}>{profileTr('changePassword')}</h2>
+            <label className={`${styles.field} ${styles.full}`}><span>{profileTr('currentPassword')}</span><input type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
+            <label className={styles.field}><span>{profileTr('newPassword')}</span><input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+            <label className={styles.field}><span>{profileTr('confirmNewPassword')}</span><input type="password" autoComplete="new-password" required value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} /></label>
+            {passwordError && <p role="alert" className={`${styles.error} ${styles.full}`}>{passwordError}</p>}
+            <button type="submit" className={`${styles.submit} ${styles.full}`} disabled={passwordBusy}>{profileTr('changePassword')}</button>
+          </form>}
         </div>
       </div>
     </main>;

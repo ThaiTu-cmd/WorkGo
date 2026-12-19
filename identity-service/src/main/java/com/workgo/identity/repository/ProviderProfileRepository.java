@@ -1,6 +1,7 @@
 package com.workgo.identity.repository;
 
 import com.workgo.identity.entity.ProviderProfile;
+import com.workgo.identity.dto.response.ProviderProfileResponse;
 import com.workgo.identity.enumeration.VerificationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,11 +36,54 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     boolean existsByUser_UserId(UUID userId);
 
+    long countByVerificationStatus(VerificationStatus status);
+
+    interface ActorProviderProjection {
+        String getUserId();
+        String getProviderProfileId();
+        String getBusinessName();
+        String getProviderType();
+        String getVerificationStatus();
+        Boolean getFinanciallyRestricted();
+    }
+
+    // Native projection bypasses User @SQLRestriction("status = 'ACTIVE'") so disabled owners retain provider fields.
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT CAST(user_id AS VARCHAR(36)) AS userId,
+                   CAST(provider_profile_id AS VARCHAR(36)) AS providerProfileId,
+                   business_name AS businessName,
+                   provider_type AS providerType,
+                   verification_status AS verificationStatus,
+                   is_financially_restricted AS financiallyRestricted
+            FROM provider_profiles
+            WHERE is_deleted = 0 AND user_id IN (:userIds)
+            """, nativeQuery = true)
+    List<ActorProviderProjection> findActorProviderSummariesByUserIds(@org.springframework.data.repository.query.Param("userIds") Collection<UUID> userIds);
+
     Page<ProviderProfile> findAllByVerificationStatus(VerificationStatus status, Pageable pageable);
 
     @org.springframework.data.jpa.repository.Query("select p from ProviderProfile p where p.verificationStatus = :status " +
             "and (lower(p.businessName) like concat('%', :query, '%') or lower(p.user.userName) like concat('%', :query, '%'))")
     Page<ProviderProfile> searchForAdmin(@org.springframework.data.repository.query.Param("status") VerificationStatus status,
                                          @org.springframework.data.repository.query.Param("query") String query, Pageable pageable);
+
+    String ADMIN_FILTER = """
+             from ProviderProfile p join p.user u
+             where u.status = com.workgo.identity.enumeration.UserStatus.ACTIVE
+               and (cast(:status as string) is null or p.verificationStatus = :status)
+               and (:pattern = '%%' or lower(p.businessName) like :pattern escape '!'
+                   or lower(p.bio) like :pattern escape '!'
+                   or lower(u.userName) like :pattern escape '!'
+                   or lower(u.email) like :pattern escape '!')
+            """;
+
+    @org.springframework.data.jpa.repository.Query(value = """
+            select new com.workgo.identity.dto.response.ProviderProfileResponse(
+                p.providerProfileId, p.providerType, p.businessName, p.bio, p.headline, p.coverUrl,
+                u.avatarUrl, p.serviceArea, p.yearsOfExperience, p.languages, p.workingHours,
+                p.certificationsJson, p.isFinanciallyRestricted, p.verificationStatus,
+                p.ratingAvg, p.ratingCount, p.completedOrderCount, p.isAcceptingOrders, p.joinedAt, u.userId)
+            """ + ADMIN_FILTER, countQuery = "select count(p) " + ADMIN_FILTER)
+    Page<ProviderProfileResponse> filterForAdmin(VerificationStatus status, String pattern, Pageable pageable);
 
 }

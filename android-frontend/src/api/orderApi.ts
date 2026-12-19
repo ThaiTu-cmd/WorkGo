@@ -109,6 +109,7 @@ export const orderApi = {
   // Pricing is computed server-side. ONSITE requires bookingSlotId + address.
   createOrder: (body: OrderCreationRequest, idempotencyKey?: string) =>
     http.post<ApiResponse<OrderDto>>('/order/orders', body, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+  acceptOrder: (orderId: string) => http.post<ApiResponse<OrderDto>>(`/order/orders/${orderId}/accept`, {}),
 
   // 404 until someone asks to cancel. Answers AUTO_APPROVED for an unpaid
   // order, PENDING for a paid one until the other side responds.

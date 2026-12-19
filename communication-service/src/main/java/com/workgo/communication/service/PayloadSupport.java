@@ -9,7 +9,6 @@ import jakarta.annotation.PreDestroy;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.springframework.stereotype.Component;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.HexFormat;
@@ -53,12 +52,6 @@ public class PayloadSupport {
                     || file.sizeBytes() > Math.min(maxFile, 20L * 1024 * 1024) || file.sizeBytes() > remaining)
                 invalidAttachment();
             remaining -= file.sizeBytes();
-            try {
-                URI uri = URI.create(file.fileUrl());
-                if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                        || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawFragment() != null)
-                    invalidAttachment();
-            } catch (IllegalArgumentException | NullPointerException e) { invalidAttachment(); }
         }
         validate(request);
     }

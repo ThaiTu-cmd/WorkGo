@@ -43,6 +43,9 @@ public enum ErrorCode {
     CATEGORY_EXISTED(1008, "Category is already existed ", HttpStatus.BAD_REQUEST),
     CATEGORY_NOT_EXISTED(1009, "Category is not existed !", HttpStatus.BAD_REQUEST),
     PARENT_CATEGORY_NOT_EXISTED(1010, "The parent of this category is not existed", HttpStatus.BAD_REQUEST),
+    CATEGORY_IN_USE(1063, "Category is referenced by child categories or services. Set isActive = false instead.", HttpStatus.CONFLICT),
+    CATEGORY_INACTIVE(1064, "Category is inactive and cannot accept new services.", HttpStatus.CONFLICT),
+    CATEGORY_PARENT_CYCLE(1065, "A category cannot use itself or a descendant as its parent", HttpStatus.CONFLICT),
 
     //===============SERVICE==============================
     SERVICE_EXISTED(1011, "This service is already existed !", HttpStatus.BAD_REQUEST),
@@ -57,6 +60,9 @@ public enum ErrorCode {
     //===============PACKAGE==============================
     PACKAGE_EXISTED(1013, "This package name already exists in this service !", HttpStatus.BAD_REQUEST),
     PACKAGE_NOT_EXISTED(1014, "This package does not exist !", HttpStatus.NOT_FOUND),
+    SERVICE_PRICE_ALREADY_SET(1060, "A service can have only one price", HttpStatus.CONFLICT),
+    SERVICE_PRICE_MISMATCH(1061, "The service price and ordering price must match", HttpStatus.CONFLICT),
+    SERVICE_PRICE_REQUIRED(1062, "Configure the service price before publishing", HttpStatus.CONFLICT),
 
     //===============MEDIA==============================
     MEDIA_EXISTED(1015, "This media URL already exists in this service !", HttpStatus.BAD_REQUEST),

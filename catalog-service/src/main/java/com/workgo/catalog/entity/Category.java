@@ -54,6 +54,16 @@ public class Category {
     @Column(name = "is_deleted")
     int isDeleted = 0;
 
+    @Builder.Default
+    @org.hibernate.annotations.ColumnDefault("true")
+    @Column(name = "is_active", nullable = false)
+    Boolean isActive = true;
+
+    @Builder.Default
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Column(name = "sort_order", nullable = false)
+    Integer sortOrder = 0;
+
     //========Relation=========
 
     @ManyToOne(fetch = FetchType.LAZY)

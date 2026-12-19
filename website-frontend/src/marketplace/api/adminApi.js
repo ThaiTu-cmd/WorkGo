@@ -2,6 +2,9 @@ import axiosClient, { getSessionGeneration } from './axiosClient.js';
 import { pendingScoreReviews, scoreReviewHistory, scoreReviewReceipt } from './scoreReviewContract.js';
 import { previewSupportPage, previewSupportReceipt } from '../../components/admin/orderSupportContract.js';
 
+const AUDIT_SOURCES = ['identity', 'catalog', 'payment', 'order', 'communication', 'job', 'trust'];
+const STATS_SOURCES = ['identity', 'catalog', 'payment', 'order', 'job', 'trust'];
+
 const springPage = async (request) => {
   const response = await request;
   const page = response?.result;
@@ -19,32 +22,48 @@ const springPage = async (request) => {
 /** @typedef {{reason: string, version: number}} AccountChange */
 /** @typedef {AccountChange & {roleName: 'ADMIN' | 'SUPER_ADMIN'}} RoleChange */
 /** @typedef {{successFeeRate: number, cancellationFeeRate: number, cancellationFeeCap: number, effectiveFrom?: string, reason: string}} FeeVersion */
-/** @typedef {'processing' | 'paid' | 'failed' | 'unknown'} PayoutAction */
-/** @typedef {{reason: string, externalReference?: string, sourceEvidence?: Record<string,string>}} PayoutEvidence */
+/** @typedef {'processing' | 'paid' | 'paid-manually' | 'failed' | 'unknown'} PayoutAction */
+/** @typedef {{reason: string, externalReference?: string, sourceEvidence?: Record<string,string>, manualConfirmationId?: string}} PayoutEvidence */
 /** @typedef {{reason: string, externalReference: string, result: 'SUCCEEDED' | 'FAILED', sourceEvidence?: Record<string,string>}} TopUpResolution */
+/** @typedef {'identity' | 'catalog' | 'payment' | 'order' | 'communication' | 'job' | 'trust'} AuditSource */
+/** @typedef {'identity' | 'catalog' | 'payment' | 'order' | 'job' | 'trust'} StatsSource */
 
 export const adminApi = {
+  /** @param {string[]} ids */
+  lookupActors: (ids) => axiosClient.post('/identity/admin/actors/lookup', { ids }),
+  /** @param {StatsSource} service */
+  getStats: (service) => {
+    if (!STATS_SOURCES.includes(service)) throw new Error('Unsupported stats source');
+    return axiosClient.get(`/${service}/admin/stats`);
+  },
+
   listInputSupport: (page = 0) => springPage(axiosClient.get('/order/admin/input-support', { params: { page, size: 20 } })),
+  actionInputSupport: (orderId, body) =>
+    axiosClient.post(`/order/admin/input-support/${encodeURIComponent(orderId)}/actions`, body),
   listRevisionSupport: (page = 0) => springPage(axiosClient.get('/order/admin/revision-support', { params: { page, size: 20 } })),
+  actionRevisionSupport: (orderId, revisionRequestId, body) =>
+    axiosClient.post(`/order/admin/revision-support/${encodeURIComponent(orderId)}/${encodeURIComponent(revisionRequestId)}/actions`, body),
   listPreviewSupport: (page = 0) => axiosClient.get('/order/admin/preview-support', { params: { page } }).then(response => previewSupportPage(response, page)),
   getPreviewSupport: (orderId, previewId) => axiosClient.get(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`),
   closePreviewSupport: (orderId, previewId, version, note) =>
     axiosClient.post(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`,
       { expectedVersion: version, action: 'CLOSE', note }).then(response => previewSupportReceipt(response, orderId, previewId)),
-  listModerationJobs: (page = 0) => springPage(axiosClient.get('/job/admin/jobs', { params: { page } })),
+
+  listModerationJobs: (page = 0, params = {}) => springPage(axiosClient.get('/job/admin/jobs', { params: { ...params, page } })),
   getModerationJob: (id) => axiosClient.get(`/job/admin/jobs/${id}`),
   getModerationJobHistory: (id, page = 0) => springPage(axiosClient.get(`/job/admin/jobs/${id}/history`, { params: { page } })),
   moderateJob: (id, body) => axiosClient.put(`/job/admin/jobs/${id}/moderation`, body),
-  listModerationReviews: (page = 0) => springPage(axiosClient.get('/trust/admin/reviews', { params: { page } })),
+  listModerationReviews: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/reviews', { params: { ...params, page } })),
   getModerationReview: (id) => axiosClient.get(`/trust/admin/reviews/${id}`),
   moderateReview: (id, body) => axiosClient.put(`/trust/admin/reviews/${id}/moderation`, body),
-  listModerationReports: (page = 0) => springPage(axiosClient.get('/trust/admin/reports', { params: { page } })),
+  listModerationReports: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/reports', { params: { ...params, page } })),
   getModerationReport: (id) => axiosClient.get(`/trust/admin/reports/${id}`),
   updateReport: (id, body) => axiosClient.put(`/trust/admin/reports/${id}/status`, body),
-  listModerationDisputes: (page = 0) => springPage(axiosClient.get('/trust/admin/disputes', { params: { page } })),
+  listModerationDisputes: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/disputes', { params: { ...params, page } })),
   getModerationDispute: (id) => axiosClient.get(`/trust/admin/disputes/${id}`),
   getDisputeDecision: (id) => axiosClient.get(`/trust/admin/disputes/${id}/decision`),
   listDisputeEvidence: (id) => axiosClient.get(`/trust/disputes/${id}/evidence`),
+  listOnsiteIncidents: (params = {}) => springPage(axiosClient.get('/trust/admin/onsite-incidents', { params })),
   downloadDisputeEvidence: async (id) => {
     const { result } = await axiosClient.get(`/trust/evidence/${id}/download-url`);
     const prefix = `/api/v1/trust/evidence/${id}/content?`;
@@ -56,7 +75,21 @@ export const adminApi = {
   extendDisputeEvidence: (id, body) => axiosClient.post(`/trust/admin/disputes/${encodeURIComponent(id)}/evidence-extension`, body),
   resolveDispute: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/resolve`, body),
   initializeProviderReputation: (id, reason) => axiosClient.post(`/identity/providers/${encodeURIComponent(id)}/reputation-initialization`, { reason }),
-  securitySupport: () => axiosClient.get('/identity/admin/security-support'),
+
+  securitySupport: (params = {}) => {
+    const resolved = typeof params === 'string' ? { status: params } : (params ?? {});
+    const { status = 'OPEN', ...rest } = resolved;
+    return axiosClient.get('/identity/admin/security-support', { params: { status, ...rest } });
+  },
+  resolveSecuritySupport: (id, body) =>
+    axiosClient.post(`/identity/admin/security-support/${encodeURIComponent(id)}/resolve`, body),
+
+  listSkills: (params = {}) => axiosClient.get('/identity/admin/skills', { params }),
+  createSkill: (body) => axiosClient.post('/identity/admin/skills', body),
+  updateSkill: (skillId, body) => axiosClient.put(`/identity/admin/skills/${encodeURIComponent(skillId)}`, body),
+  deleteSkill: (skillId, reason) =>
+    axiosClient.delete(`/identity/admin/skills/${encodeURIComponent(skillId)}`, reason ? { params: { reason } } : undefined),
+
   listCases: (section, params = {}) => {
     if (!['jobs','reviews','reports','disputes'].includes(section)) throw new Error('Unsupported case section');
     return axiosClient.get(`/${section === 'jobs' ? 'job' : 'trust'}/admin/${section}`, { params });
@@ -72,8 +105,22 @@ export const adminApi = {
   },
   getCaseDecision: (id) => axiosClient.get(`/trust/admin/disputes/${encodeURIComponent(id)}/decision`),
   retryDecision: (id, body) => axiosClient.post(`/trust/admin/decisions/${encodeURIComponent(id)}/retry`, body),
-  listEscrows: (page = 0) => axiosClient.get('/payment/admin/escrows', { params: { page } }),
+
+  /** @param {number | Record<string, unknown>} [pageOrParams] */
+  listEscrows: (pageOrParams = 0) => {
+    const params = typeof pageOrParams === 'number' ? { page: pageOrParams } : { ...(pageOrParams ?? {}) };
+    return axiosClient.get('/payment/admin/escrows', { params });
+  },
+  getEscrow: (escrowAccountId) => axiosClient.get(`/payment/admin/escrows/${encodeURIComponent(escrowAccountId)}`),
+  listPayments: (params = {}) => springPage(axiosClient.get('/payment/admin/payments', { params })),
+  listTopUps: (params = {}) => springPage(axiosClient.get('/payment/admin/top-ups', { params })),
+  listRefunds: (params = {}) => springPage(axiosClient.get('/payment/admin/refunds', { params })),
+  listFinancialRestrictions: (params = {}) => springPage(axiosClient.get('/payment/admin/financial-restrictions', { params })),
+
+  listSanctions: (params = {}) => axiosClient.get('/identity/admin/sanctions', { params }),
   createSanction: (id, body) => axiosClient.post(`/identity/providers/${encodeURIComponent(id)}/sanctions`, body),
+  revokeSanction: (providerId, sanctionId, body) =>
+    axiosClient.post(`/identity/providers/${encodeURIComponent(providerId)}/sanctions/${encodeURIComponent(sanctionId)}/revoke`, body),
   pendingSanctionAppeals: () => axiosClient.get('/identity/sanction-appeals/pending'),
   reviewSanctionAppeal: (id, body) => axiosClient.post(`/identity/sanction-appeals/${encodeURIComponent(id)}/review`, body),
   approveRecovery: (id, reason) => axiosClient.post(`/identity/providers/${encodeURIComponent(id)}/recovery-grants`, { reason }),
@@ -86,6 +133,7 @@ export const adminApi = {
   pendingRewardReviews: () => axiosClient.get('/trust/admin/reward-reviews'),
   getRewardReview: (id) => axiosClient.get(`/trust/admin/reward-reviews/${encodeURIComponent(id)}`),
   reviewReward: (id, body) => axiosClient.post(`/trust/admin/reward-reviews/${encodeURIComponent(id)}`, body),
+
   // identity-service provider profiles. `status` is required: the backend
   // filters with an exact match, so a missing status returns nothing.
   listProviders: ({ status = 'PENDING', page = 0, size = 10, query = '' } = {}) =>
@@ -98,6 +146,9 @@ export const adminApi = {
 
   listVerifications: ({ status = 'PENDING', page = 0, size = 10 } = {}) =>
     axiosClient.get('/identity/provider-verifications', { params: { status, page, size } }),
+  // Mọi hồ sơ KYC của một provider (bỏ qua status) — dùng cho panel chi tiết ở trang Duyệt provider.
+  listProviderVerifications: (providerProfileId, { page = 0, size = 10 } = {}) =>
+    axiosClient.get('/identity/provider-verifications', { params: { providerProfileId, page, size } }),
   reviewVerification: (verificationId, verificationStatus) =>
     axiosClient.put(`/identity/provider-verifications/${verificationId}/review`, { verificationStatus }),
 
@@ -115,10 +166,21 @@ export const adminApi = {
     return axiosClient.get('/identity' + url, { responseType: 'blob' });
   },
 
-  listUsers: ({ page = 0, size = 10, query = '' } = {}) =>
-    axiosClient.get('/identity/users', { params: { page, size, ...(query ? { query } : {}) } }),
+  /** @param {{ page?: number, size?: number, query?: string, status?: string, role?: string }} [params] */
+  listUsers: ({ page = 0, size = 10, query = '', status, role } = {}) =>
+    axiosClient.get('/identity/users', {
+      params: {
+        page,
+        size,
+        ...(query ? { query } : {}),
+        ...(status ? { status } : {}),
+        ...(role ? { role } : {}),
+      },
+    }),
   getUser: (userId) => axiosClient.get(`/identity/users/${userId}`),
   updateUser: (userId, body) => axiosClient.put(`/identity/users/${userId}`, body),
+  /** @param {string} userId @param {AccountChange} body */
+  unlockUser: (userId, body) => axiosClient.post(`/identity/users/${encodeURIComponent(userId)}/unlock`, body),
   /** @param {string} userId @param {AccountChange} body */
   deleteUser: (userId, body) => axiosClient.delete(`/identity/users/${userId}`, { data: body }),
   /** @param {string} userId @param {RoleChange} body */
@@ -133,9 +195,9 @@ export const adminApi = {
   /** @param {string} orderId @param {number} page */
   getOrderHistory: (orderId, page) => axiosClient.get(`/order/admin/orders/${orderId}/history`, { params: { page } }),
 
-  /** @param {'identity' | 'catalog' | 'payment' | 'communication' | 'job' | 'trust'} service @param {Record<string, string | number>} params */
+  /** @param {AuditSource} service @param {Record<string, string | number>} params */
   listAuditLogs: async (service, params) => {
-    if (!['identity', 'catalog', 'payment', 'communication', 'job', 'trust'].includes(service)) throw new Error('Unsupported audit source');
+    if (!AUDIT_SOURCES.includes(service)) throw new Error('Unsupported audit source');
     const response = await axiosClient.get(`/${service}/admin/audit-logs`, { params });
     const page = response?.result;
     if (!page) return response;
@@ -145,9 +207,9 @@ export const adminApi = {
       pageSize: page.pageSize ?? page.size, data: rows.map(row => ({ ...row, adminActionLogId: row.adminActionLogId ?? row.id })) } };
   },
 
-  /** @param {'identity' | 'catalog' | 'payment' | 'communication' | 'job' | 'trust'} service @param {Record<string, string>} params */
+  /** @param {AuditSource} service @param {Record<string, string>} params */
   exportAuditLogs: async (service, params) => {
-    if (!['identity', 'catalog', 'payment', 'communication', 'job', 'trust'].includes(service)) throw new Error('Unsupported audit source');
+    if (!AUDIT_SOURCES.includes(service)) throw new Error('Unsupported audit source');
     const generation = getSessionGeneration();
     // A closed interval excludes the audit entries generated by this export itself.
     const upper = new Date(params.to).getTime();
@@ -186,8 +248,11 @@ export const adminApi = {
   /** @param {string} status */
   listFeeAssessments: (status) => axiosClient.get('/payment/admin/fee-assessments', { params: { status } }),
 
-  /** @param {string} status */
-  listPayouts: (status) => axiosClient.get('/payment/admin/payouts', { params: { status } }),
+  /** @param {string | Record<string, string | number | undefined>} statusOrParams */
+  listPayouts: (statusOrParams = 'REQUESTED') => {
+    const params = typeof statusOrParams === 'string' ? { status: statusOrParams } : { ...(statusOrParams ?? {}) };
+    return axiosClient.get('/payment/admin/payouts', { params });
+  },
   /** @param {string} payoutId @param {PayoutAction} action @param {PayoutEvidence} body */
   markPayout: (payoutId, action, body) => axiosClient.post(`/payment/admin/payouts/${payoutId}/${action}`, body),
 
@@ -197,9 +262,16 @@ export const adminApi = {
   /** @param {string} orderId @param {{reason: string}} body */
   retryOrderSync: (orderId, body) => axiosClient.post(`/payment/admin/reconciliation/orders/${orderId}/retry-order-sync`, body),
 
+  broadcastNotification: (body, idempotencyKey) =>
+    axiosClient.post(
+      '/communication/admin/notifications/broadcast',
+      body,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
+    ),
+
   // catalog-service categories. body: { name, slug, description, parent (categoryId | null) }
-  listCategories: ({ page = 0, size = 20 } = {}) =>
-    axiosClient.get('/catalog/categories', { params: { page, size } }),
+  listCategories: ({ page = 0, size = 20, includeInactive = true } = {}) =>
+    axiosClient.get('/catalog/admin/categories', { params: { page, size, includeInactive } }),
   createCategory: (body) => axiosClient.post('/catalog/categories', body),
   updateCategory: (categoryId, body) => axiosClient.put(`/catalog/categories/${categoryId}`, body),
   deleteCategory: (categoryId) => axiosClient.delete(`/catalog/categories/${categoryId}`),

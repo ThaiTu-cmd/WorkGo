@@ -20,6 +20,7 @@ import com.workgo.identity.util.AttributeUtil;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -105,13 +106,16 @@ public class ProviderVerificationService {
 
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional(readOnly = true)
     public PageResponse<ProviderVerificationResponse> getVerificationsByStatus(
-            VerificationStatus status, int page, int size) {
+            VerificationStatus status, UUID providerProfileId, int page, int size) {
 
-        Sort sort = Sort.by("submittedAt").descending();
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        Sort sort = Sort.by("submittedAt", "providerVerificationId").descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        var pageData = providerVerificationRepository.findAllByVerificationStatus(status, pageable);
+        VerificationStatus filter = status == null && providerProfileId == null ? VerificationStatus.PENDING : status;
+        Page<ProviderVerification> pageData = providerVerificationRepository.findAdminVerifications(providerProfileId, filter, pageable);
 
         return PageResponse.<ProviderVerificationResponse>builder()
                 .currentPage(page)

@@ -33,7 +33,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     boolean existsProposalSourceIncludingDeleted(@Param("id") UUID proposalId);
 
     Page<Order> findByOrderStatus(OrderStatus status, Pageable pageable);
+
+    @Query("SELECT o.orderId FROM Order o WHERE o.orderStatus IN :statuses AND o.paymentStatus = :payment "
+            + "AND (cast(:after AS uuid) IS NULL OR o.orderId > :after) ORDER BY o.orderId")
+    List<UUID> findPendingOrderIds(Collection<OrderStatus> statuses, PaymentStatus payment, UUID after, Pageable pageable);
     Page<Order> findByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus status, Pageable pageable);
+
+    long countByOrderStatus(OrderStatus status);
+
+    long countByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus status);
 
     Page<Order> findAllByClientId(UUID clientId, Pageable pageable);
 

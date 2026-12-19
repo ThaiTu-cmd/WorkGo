@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { decodeToken, jobApi, useAuthToken } from "../../shell/backend";
 import type { CatalogFilterParams, PageKey } from "../../shell/MarketplaceShell";
 import type { JobDetail } from "./types";
+import styles from "./JobDetailPage.module.css";
 
 export default function JobDetailPage({ jobId, onNavigate }: {
   jobId: string; onNavigate: (page: PageKey, params?: CatalogFilterParams) => void;
@@ -53,31 +54,40 @@ export default function JobDetailPage({ jobId, onNavigate }: {
     } finally { setBusy(false); }
   };
 
-  if (!jobId) return <p>{t("missing")}</p>;
-  if (!job || job.jobId !== jobId) return <main style={{ maxWidth: 850, margin: "40px auto", padding: 20 }}><p>{error || t("loading")}</p><button onClick={() => { setError(""); setRevision(v => v + 1); }}>{t("reload")}</button></main>;
+  if (!jobId) return <main className={styles.wrap}><p className={styles.state}>{t("missing")}</p></main>;
+  if (!job || job.jobId !== jobId) return <main className={styles.wrap}>
+    <div className={styles.card}>
+      <p className={error ? styles.error : styles.state}>{error || t("loading")}</p>
+      <button type="button" className={styles.ghost} onClick={() => { setError(""); setRevision(v => v + 1); }}>{t("reload")}</button>
+    </div>
+  </main>;
   const owner = !!userId && job.clientId === userId;
-  return <main style={{ maxWidth: 850, margin: "40px auto", padding: 20 }}>
-    <button type="button" onClick={() => onNavigate("job-list")}>{t("back")}</button>
-    <h1>{job.title}</h1>
-    <p>{t("status")}: {job.status} · {job.executionType}</p>
-    <p>{job.description}</p>
-    <p>{t("budget")}: {Number(job.budgetMin).toLocaleString()}–{Number(job.budgetMax).toLocaleString()} VND</p>
-    {job.deadlineAt && <p>{t("deadline")}: {new Date(job.deadlineAt).toLocaleString()}</p>}
-    {job.attachments?.map(file => <p key={file.attachmentId ?? file.fileUrl}>{file.fileName}</p>)}
-    {error && <p role="alert">{error}</p>}
-    {owner ? <div style={{ display: "grid", gap: 12, marginTop: 20 }}>
-      <button type="button" onClick={() => onNavigate("proposal-review", { jobId })}>{t("applications")}</button>
-      {(job.status === "OPEN" || job.status === "PAUSED") && <>
-        <button type="button" onClick={() => setEditing(v => !v)}>{t("edit")}</button>
-        {editing && <div style={{ display: "grid", gap: 8 }}>
-          <label>{t("title")}<input value={title} onChange={event => setTitle(event.target.value)} /></label>
-          <label>{t("description")}<textarea value={description} onChange={event => setDescription(event.target.value)} /></label>
-          <button type="button" disabled={busy || !title.trim() || !description.trim()} onClick={() => void mutate("edit")}>{t("save")}</button>
-        </div>}
-        <button type="button" disabled={busy} onClick={() => void mutate(job.status === "OPEN" ? "pause" : "open")}>{job.status === "OPEN" ? t("pause") : t("publish")}</button>
-        <button type="button" disabled={busy} onClick={() => void mutate("close")}>{t("close")}</button>
-        <button type="button" disabled={busy} onClick={() => void mutate("delete")}>{t("delete")}</button>
-      </>}
-    </div> : job.status === "OPEN" && <button type="button" onClick={() => onNavigate("submit-proposal", { jobId })}>{t("apply")}</button>}
+  return <main className={styles.wrap}>
+    <div className={styles.card}>
+      <button type="button" className={styles.back} onClick={() => onNavigate("job-list")}>{t("back")}</button>
+      <h1 className={styles.title}>{job.title}</h1>
+      <p className={styles.meta}>{t("status")}: <span className={styles.status} data-status={job.status}>{job.status}</span> · {job.executionType}</p>
+      <p className={styles.description}>{job.description}</p>
+      <p className={styles.budget}>{t("budget")}: {Number(job.budgetMin).toLocaleString()}–{Number(job.budgetMax).toLocaleString()} VND</p>
+      {job.deadlineAt && <p className={styles.deadline}>{t("deadline")}: {new Date(job.deadlineAt).toLocaleString()}</p>}
+      {job.attachments?.map(file => <p className={styles.attachment} key={file.attachmentId ?? file.fileUrl}>{file.fileName}</p>)}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {owner ? <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={() => onNavigate("proposal-review", { jobId })}>{t("applications")}</button>
+        {(job.status === "OPEN" || job.status === "PAUSED") && <>
+          <button type="button" className={styles.ghost} onClick={() => setEditing(v => !v)}>{t("edit")}</button>
+          {editing && <div className={styles.form}>
+            <label className={styles.field}>{t("title")}<input value={title} onChange={event => setTitle(event.target.value)} /></label>
+            <label className={styles.field}>{t("description")}<textarea value={description} onChange={event => setDescription(event.target.value)} /></label>
+            <button type="button" className={styles.primary} disabled={busy || !title.trim() || !description.trim()} onClick={() => void mutate("edit")}>{t("save")}</button>
+          </div>}
+          <button type="button" className={styles.ghost} disabled={busy} onClick={() => void mutate(job.status === "OPEN" ? "pause" : "open")}>{job.status === "OPEN" ? t("pause") : t("publish")}</button>
+          <button type="button" className={styles.ghost} disabled={busy} onClick={() => void mutate("close")}>{t("close")}</button>
+          <button type="button" className={styles.danger} disabled={busy} onClick={() => void mutate("delete")}>{t("delete")}</button>
+        </>}
+      </div> : job.status === "OPEN" && <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={() => onNavigate("submit-proposal", { jobId })}>{t("apply")}</button>
+      </div>}
+    </div>
   </main>;
 }

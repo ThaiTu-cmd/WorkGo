@@ -1,5 +1,6 @@
 import { clientMessage } from '../i18n/clientMessages.js';
-import axiosClient, { getAccessToken, getSessionGeneration, setAccessToken, adoptAccessToken, refreshSession } from './axiosClient.js';
+import axiosClient, { ApiError, getAccessToken, getSessionGeneration, setAccessToken, adoptAccessToken, refreshSession } from './axiosClient.js';
+import { decodeToken } from '../utils/jwt.js';
 
 export { splitFullName, joinFullName } from './adapters.js';
 
@@ -10,6 +11,45 @@ export const authApi = {
     const res = await axiosClient.post('/identity/auth/token', { userName, password });
     const token = res?.result?.token;
     if (!token) throw new Error(clientMessage('c22b27a9a2f'));
+    adoptAccessToken(token);
+    return token;
+  },
+
+  // Refreshes authTime for the currently signed-in account without clearing the
+  // active token on a wrong password or changing sessionGeneration.
+  reauthenticate: async (userName, password) => {
+    const generation = getSessionGeneration();
+    let res;
+    try {
+      res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-WorkGo-Session': generation,
+        },
+        body: JSON.stringify({ userName, password }),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      throw new ApiError(0, null);
+    }
+    const contentType = res.headers.get('content-type') || '';
+    const body = await res.json().catch(() => null);
+    if (generation !== getSessionGeneration()) {
+      throw new ApiError(401, { code: 'SESSION_CHANGED', message: 'Session changed' });
+    }
+    if (!res.ok) {
+      throw new ApiError(res.status, body, contentType);
+    }
+    const token = body?.result?.token;
+    if (!token) throw new Error(clientMessage('c22b27a9a2f'));
+    const sub = decodeToken(token)?.sub;
+    if (userName && sub !== userName) {
+      throw new ApiError(403, { code: 'ACCOUNT_MISMATCH', message: 'Authenticated account mismatch' });
+    }
     adoptAccessToken(token);
     return token;
   },

@@ -49,6 +49,9 @@ public enum ErrorCode {
     RATING_SNAPSHOT_CONFLICT(1031, "Rating version already has a different snapshot", HttpStatus.CONFLICT),
     FINANCIAL_RESTRICTION_INVALID(1050, "Financial restriction must have a status and a positive version", HttpStatus.BAD_REQUEST),
     PROFILE_FIELD_INVALID(1052, "Profile field is invalid", HttpStatus.BAD_REQUEST),
+    SKILL_EXISTED(1053, "Skill name or slug already exists", HttpStatus.CONFLICT),
+    SKILL_NOT_EXISTED(1054, "Skill does not exist", HttpStatus.NOT_FOUND),
+    SECURITY_SUPPORT_NOT_EXISTED(1055, "Security support request does not exist", HttpStatus.NOT_FOUND),
 
     //===============ACCOUNT ADMIN====================
     REASON_REQUIRED(1032, "Reason is required and must be at most 500 characters", HttpStatus.BAD_REQUEST),

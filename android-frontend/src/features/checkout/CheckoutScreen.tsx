@@ -14,7 +14,6 @@ import type { AddressDto, BookingSlotDto, OrderCreationRequest, OrderPaymentMeth
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { useServiceDetail } from '@/features/catalog/hooks';
-import { PackagePicker } from '@/features/catalog/PackagePicker';
 import { upcomingAvailableSlots } from '@/features/orders/orderStatus';
 import { newIdempotencyKey } from '@/features/payment/payment';
 import { formatDateTime, formatVnd } from '@/lib/format';
@@ -38,7 +37,7 @@ export function CheckoutScreen() {
   const service = detail.data;
   const onsite = service?.executionType === 'ONSITE';
 
-  const [packageId, setPackageId] = React.useState<string | null>(params.packageId ?? null);
+  const packageId = service?.packages[0]?.id ?? null;
   const [addonIds, setAddonIds] = React.useState<string[]>([]);
   const [slotId, setSlotId] = React.useState<string | null>(null);
   const [addressId, setAddressId] = React.useState<string | null>(null);
@@ -76,11 +75,7 @@ export function CheckoutScreen() {
       void queryClient.invalidateQueries({ queryKey: qk.orders('CLIENT') });
       void queryClient.invalidateQueries({ queryKey: qk.slots(params.serviceId) });
       const created = res.result;
-      if (created.paymentMethod === 'CASH') {
-        router.replace({ pathname: '/orders/[id]', params: { id: created.orderId, role: 'CLIENT' } });
-        return;
-      }
-      router.replace({ pathname: '/payment/[orderId]', params: { orderId: created.orderId } });
+      router.replace({ pathname: '/orders/[id]', params: { id: created.orderId, role: 'CLIENT' } });
     },
     onError: (err) => setSubmitError(orderErrorMessage(err)),
   });
@@ -101,7 +96,7 @@ export function CheckoutScreen() {
     );
   }
 
-  const selectedPackage = service.packages.find((p) => p.id === packageId) ?? null;
+  const selectedPackage = service.packages[0] ?? null;
   const addressList = addresses.data ?? [];
   const slotList = slots.data ?? [];
   const check = validateCheckout({
@@ -121,8 +116,7 @@ export function CheckoutScreen() {
     <Screen edges={['bottom']}>
       <Text style={styles.title}>{service.title}</Text>
 
-      <Text style={styles.section}>{t('checkoutScreen.chon_goi')}</Text>
-      <PackagePicker packages={service.packages} selectedId={packageId} onSelect={setPackageId} />
+      <Text style={styles.section}>{t('checkoutScreen.chon_goi')}: {formatVnd(selectedPackage?.price ?? service.basePrice)}</Text>
 
       {service.addons.length ? (
         <>

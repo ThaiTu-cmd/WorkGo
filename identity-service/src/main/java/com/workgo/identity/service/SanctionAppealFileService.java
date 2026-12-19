@@ -34,7 +34,8 @@ public class SanctionAppealFileService {
  @Transactional public Receipt upload(UUID sanctionId,MultipartFile file){
   var s=sanctions.lock(sanctionId).orElseThrow(()->new AppException(ErrorCode.INVALID_STATE_TRANSITION));UUID user=actor.getCurrentUser().getUserId();
   if(!s.getUserId().equals(user))throw new AppException(ErrorCode.UNAUTHORIZED);
-  if(clock.instant().isAfter(s.getEffectiveAt().plus(Duration.ofDays(7)))||appeals.findBySanctionIdAndUserId(sanctionId,user).filter(a->!"PENDING".equals(a.getStatus())).isPresent())throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+  if(s.getRevokedAt()!=null||clock.instant().isAfter(s.getEffectiveAt().plus(Duration.ofDays(7)))
+    ||appeals.findBySanctionIdAndUserId(sanctionId,user).filter(a->!"PENDING".equals(a.getStatus())).isPresent())throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
   if(file==null||!detector.isSafeFilename(file.getOriginalFilename()))throw new AppException(ErrorCode.FILE_TYPE_NOT_ALLOWED);
   if(file.getSize()>MAX)throw new AppException(ErrorCode.FILE_TOO_LARGE);byte[] bytes;
   try(var in=file.getInputStream()){bytes=in.readNBytes(MAX+1);}catch(java.io.IOException e){throw new AppException(ErrorCode.FILE_STORAGE_ERROR);}

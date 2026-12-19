@@ -70,9 +70,10 @@ public class OrderAgreementService {
 
         Order order = loadOrder(orderId);
         tokenUtils.assertParticipant(order);
-        currentVersion(order);
-
-        return orderAgreementVersionRepository.findAllByOrderIdOrderByVersionNoAsc(orderId).stream()
+        var versions = orderAgreementVersionRepository.findAllByOrderIdOrderByVersionNoAsc(orderId);
+        if (versions.isEmpty()) versions = List.of(currentVersion(order));
+        return versions.stream()
+                .map(version -> confirmInitialVersion(order, version))
                 .map(orderAgreementMapper::toOrderAgreementVersionResponse)
                 .toList();
     }
@@ -93,7 +94,25 @@ public class OrderAgreementService {
     public OrderAgreementVersion currentVersion(Order order) {
 
         return orderAgreementVersionRepository.findTopByOrderIdOrderByVersionNoDesc(order.getOrderId())
+                .map(version -> confirmInitialVersion(order, version))
                 .orElseGet(() -> orderAgreementVersionRepository.save(initialFromSnapshot(order)));
+    }
+
+    private Instant initialProviderConfirmation(Order order) {
+        if (order.getSourceType() == com.workgo.order.enumeration.SourceType.PROPOSAL
+                || order.getPaymentMethod() == OrderPaymentMethod.CASH) {
+            return order.getPlacedAt() == null ? order.getCreatedAt() : order.getPlacedAt();
+        }
+        return order.getProviderAcceptedAt();
+    }
+
+    private OrderAgreementVersion confirmInitialVersion(Order order, OrderAgreementVersion version) {
+        Instant confirmedAt = initialProviderConfirmation(order);
+        if (version.getVersionNo() == 1 && version.getProviderConfirmedAt() == null && confirmedAt != null) {
+            orderAgreementVersionRepository.confirmInitialVersion(order.getOrderId(), confirmedAt);
+            return version.toBuilder().providerConfirmedAt(confirmedAt).build();
+        }
+        return version;
     }
 
     @Transactional
@@ -327,7 +346,7 @@ public class OrderAgreementService {
                 .rewardQuoteRef(snapshot==null?null:snapshot.getRewardQuoteRef())
                 .price(order.getSubtotal())
                 .currency(order.getCurrency())
-                .providerConfirmedAt(order.getPlacedAt())
+                .providerConfirmedAt(initialProviderConfirmation(order))
                 .clientConfirmedAt(order.getPlacedAt());
 
         if (proposal != null) {

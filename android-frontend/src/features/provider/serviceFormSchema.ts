@@ -11,19 +11,19 @@ export const serviceInfoSchema = z.object({
 
 const optionalInt = z.number().int().nonnegative().optional();
 
-// Step 2 — 1 to 3 packages (BASIC / STANDARD / PREMIUM by price).
+// Step 2 — one service price; optional work is an add-on.
 export const packageSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1, { error: () => translate('serviceFormSchema.vui_long_nhap_ten_goi') }),
   description: z.string().optional(),
   price: z.number().positive({ error: () => translate('serviceFormSchema.gia_phai_lon_hon_0') }),
-  deliveryDay: optionalInt,
-  durationMinute: optionalInt,
+  deliveryDay: z.number().int().positive().optional(),
+  durationMinute: z.number().int().positive().optional(),
   revisionLimit: optionalInt,
 });
 
 export const packagesSchema = z.object({
-  packages: z.array(packageSchema).min(1, { error: () => translate('serviceFormSchema.can_it_nhat_1_goi') }).max(3, { error: () => translate('serviceFormSchema.toi_da_3_goi') }),
+  packages: z.array(packageSchema).length(1, { error: () => translate('serviceFormSchema.can_it_nhat_1_goi') }),
 });
 
 // Step 3 — up to 5 new images (data URLs).

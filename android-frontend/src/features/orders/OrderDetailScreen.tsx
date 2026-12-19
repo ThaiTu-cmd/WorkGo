@@ -79,6 +79,14 @@ export function OrderDetailScreen({
   });
   const runAction = (action: () => ReturnType<typeof orderApi.confirmCashReceived>) =>
     void once(() => onsiteAction.mutateAsync(action).catch(() => undefined));
+  const acceptAction = useMutation({
+    mutationFn: () => orderApi.acceptOrder(id),
+    onSettled: () => {
+      for (const queryKey of [qk.order(id), qk.orderHistory(id), qk.orderExecution(id), qk.orders('PROVIDER')]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
+  });
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
   if (order.isPending) {
@@ -99,6 +107,7 @@ export function OrderDetailScreen({
   const o = order.data;
   const cash = o.paymentMethod === 'CASH';
   const awaitingPayment = !cash && o.orderStatus === 'PENDING_PAYMENT';
+  const awaitingProvider = o.orderStatus === 'PENDING_PROVIDER';
   const canConfirmCash = cash && role === 'PROVIDER' && !onsite?.cashReceivedAt &&
     (o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
   const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
@@ -125,7 +134,12 @@ export function OrderDetailScreen({
         {role === 'CLIENT' && o.providerId ? <Button title={t('providerProfile.view_profile')} variant="secondary"
           onPress={() => router.push({ pathname: '/provider/[id]', params: { id: o.providerId } })} /> : null}
         {awaitingPayment ? <Text style={styles.muted}>{t('orderDetailScreen.don_dang_cho_thanh_toan')}</Text> : null}
+        {awaitingProvider ? <Text style={styles.muted}>{t('orderDetailScreen.cho_provider_xac_nhan')}</Text> : null}
         <View style={styles.actionRow}>
+          {awaitingProvider && role === 'PROVIDER' ? (
+            <Button title={t('orderDetailScreen.xac_nhan_don')} style={styles.flexBtn}
+              loading={acceptAction.isPending} onPress={() => void once(() => acceptAction.mutateAsync().catch(() => undefined))} />
+          ) : null}
           {awaitingPayment && role === 'CLIENT' ? (
             <Button
               title={t('orderDetailScreen.thanh_toan')}
@@ -151,6 +165,7 @@ export function OrderDetailScreen({
             }
           />
         </View>
+        {acceptAction.isError ? <Text style={styles.muted}>{orderErrorMessage(acceptAction.error)}</Text> : null}
       </Card>
 
       {o.orderStatus === 'COMPLETED' ? (
@@ -159,7 +174,7 @@ export function OrderDetailScreen({
 
       <CancellationCard order={o} role={role} cancellation={cancellation} />
 
-      {!awaitingPayment && !cash ? <EscrowCard orderId={o.orderId} role={role} /> : null}
+      {!awaitingPayment && !cash && o.orderStatus !== 'PENDING_PROVIDER' ? <EscrowCard orderId={o.orderId} role={role} /> : null}
 
       <Card>
         <Line label={t('orderDetailScreen.tam_tinh')} value={money(o.subtotal)} />

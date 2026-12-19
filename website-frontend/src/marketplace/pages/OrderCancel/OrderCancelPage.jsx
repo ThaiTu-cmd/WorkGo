@@ -85,7 +85,8 @@ export default function OrderCancelPage({
   const title = isProvider ? tr("m619") : isRequest ? tr("m620") : tr("m621");
   const submitLabel = isProvider ? tr("m622") : isRequest ? tr("m623") : tr("m624");
   const partnerLabel = isProvider ? tr("m625") : tr("m60");
-  const subtitle = isProvider ? tr("m626") : isRequest ? tr("m627") : tr("m628");
+  const subtitle = isProvider ? tr(order.orderStatus === 'PENDING_PROVIDER' ? 'rejectUnpaidOrder' : 'm626')
+    : isRequest ? tr("m627") : tr("m628");
   const handleSubmit = async e => {
     e.preventDefault();
     setNoteTouched(true);

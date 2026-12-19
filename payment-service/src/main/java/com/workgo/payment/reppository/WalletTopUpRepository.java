@@ -4,6 +4,7 @@ import com.workgo.payment.entity.WalletTopUp;
 import com.workgo.payment.enumeration.TopUpStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -14,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface WalletTopUpRepository extends JpaRepository<WalletTopUp, UUID> {
+public interface WalletTopUpRepository extends JpaRepository<WalletTopUp, UUID>, JpaSpecificationExecutor<WalletTopUp> {
 
     Optional<WalletTopUp> findByIdempotencyKey(String idempotencyKey);
 
@@ -27,6 +28,8 @@ public interface WalletTopUpRepository extends JpaRepository<WalletTopUp, UUID> 
     List<WalletTopUp> findAllByStatusAndExpiresAtBefore(TopUpStatus status, Instant now);
 
     List<WalletTopUp> findAllByStatusOrderByCreatedAtAsc(TopUpStatus status);
+
+    long countByStatus(TopUpStatus status);
 
     @Query("select coalesce(sum(t.amount), 0) from WalletTopUp t where t.userId = :userId "
             + "and t.createdAt >= :from and t.currency = 'VND' and t.status <> :ignored")

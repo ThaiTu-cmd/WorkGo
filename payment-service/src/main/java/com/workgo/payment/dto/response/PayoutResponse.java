@@ -41,6 +41,11 @@ public class PayoutResponse {
 
     String externalReference;
 
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    ManualConfirmation manualConfirmation;
+
+    public record ManualConfirmation(UUID id, UUID proposedBy, String reference, String reason) {}
+
     String failureReason;
 
     Instant processingAt;

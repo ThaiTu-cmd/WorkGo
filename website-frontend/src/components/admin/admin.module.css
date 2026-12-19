@@ -159,13 +159,153 @@
 }
 
 .topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  min-height: 58px;
+  padding: 10px 28px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.mobileMenuBtn {
   display: none;
+}
+
+.topbarMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.quickJumpForm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  max-width: 520px;
+}
+
+.quickJumpSelect {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.quickJumpInputWrap {
+  position: relative;
+  flex: 1;
+  min-width: 140px;
+}
+
+.quickJumpIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.quickJumpInput {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px 6px 30px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.quickJumpInput:focus,
+.quickJumpSelect:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+  border-color: var(--primary);
+}
+
+.quickJumpBtn {
+  min-height: 36px;
+  flex-shrink: 0;
+}
+
+.quickJumpError {
+  padding: 8px 28px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.navItemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navCountBadge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.whoBlock {
+  padding: 2px 4px 8px;
+}
+
+.roleChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.roleChipRowCompact {
+  padding: 0;
+}
+
+.roleChip {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+}
+
+.roleChipAdmin {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.roleChipSuper {
+  background: var(--primary-subtle);
+  color: var(--primary-text);
 }
 
 .content {
   width: 100%;
   max-width: 1280px;
-  padding: 32px;
+  padding: 28px 32px;
 }
 
 .backdrop {
@@ -194,17 +334,23 @@
     background: rgba(0, 0, 0, 0.55);
   }
 
+  .mobileMenuBtn {
+    display: inline-flex;
+  }
+
   .topbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    position: sticky;
-    top: 0;
-    z-index: var(--z-header);
-    padding: 12px 16px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border-default);
-    font-weight: 700;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+
+  .quickJumpForm {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .quickJumpError {
+    padding: 8px 16px;
   }
 
   .content {
@@ -705,4 +851,765 @@
   max-width: 520px;
   color: var(--text-secondary);
   line-height: 1.6;
+}
+
+/* ---------- V2 Shared Primitives ---------- */
+
+.readOnlyBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+}
+
+.readOnlyBannerIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.readOnlyBannerTitle {
+  display: block;
+  font-weight: 700;
+  color: var(--warning);
+}
+
+.readOnlyBannerHint {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.kpiButton {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kpiWarning {
+  border-left: 4px solid var(--warning);
+}
+
+.kpiDanger {
+  border-left: 4px solid var(--danger);
+}
+
+.kpiSuccess {
+  border-left: 4px solid var(--success);
+}
+
+.kpiInfo {
+  border-left: 4px solid var(--info);
+}
+
+.filterBar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.filterBar .filters {
+  flex: 1 1 320px;
+}
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: 100%;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-default);
+  box-shadow: var(--shadow-lg);
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.drawerHeading {
+  min-width: 0;
+}
+
+.drawerBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.drawerFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.actorBadge {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.actorBadgeMain {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.actorName {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.actorIdRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actorCopyBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.actorCopyBtn:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+.actorRoleChip {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+}
+
+.reauthHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reauthIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  flex-shrink: 0;
+}
+
+/* ---------- Command Center Dashboard ---------- */
+
+.ccSection {
+  margin-bottom: 24px;
+}
+
+.ccSectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ccSectionTitle {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.ccQueueGroups {
+  display: grid;
+  gap: 18px;
+}
+
+.ccQueueGroup {
+  padding: 16px;
+}
+
+.ccQueueGroupHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ccQueueGroupTitle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccQueueGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 12px;
+}
+
+.ccHealthGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.ccHealthChip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.ccHealthChipError {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.ccHealthTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ccHealthName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ccHealthDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ccHealthDotOk {
+  background: var(--success);
+}
+
+.ccHealthDotError {
+  background: var(--danger);
+}
+
+.ccHealthDotLoading {
+  background: var(--warning);
+}
+
+.ccHealthMeta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.ccHealthErrorText {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.ccGuideList {
+  margin-top: 10px;
+  padding-left: 20px;
+  list-style: decimal;
+  display: grid;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+/* ---------- Identity, Providers 360 & Sanctions Hub ---------- */
+
+.sectionCard {
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  display: grid;
+  gap: 10px;
+}
+
+.sectionHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.detailItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detailLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.detailValue {
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.miniList {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.miniListItem {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.miniListHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pickerRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pickerRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pickerSelected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-control);
+  background: var(--primary-subtle);
+}
+
+.pickerSelectedInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pickerResults {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.pickerResultBtn {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerResultBtn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--bg-muted);
+}
+
+.pickerResultMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.docPreviewFrame {
+  width: 100%;
+  height: 440px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.docPreviewImg {
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.radioRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.radioOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.dangerBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.rowClickable {
+  cursor: pointer;
+}
+
+.rowClickable:hover td {
+  background: var(--bg-muted);
+}
+
+/* ---------- Categories Tree, Skills & Moderation Filters ---------- */
+
+.treeCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.treeToggle {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.treeToggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.treeSpacer {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.treeNodeText {
+  min-width: 0;
+}
+
+.treeRowChild td {
+  background: color-mix(in srgb, var(--bg-muted) 42%, var(--bg-surface));
+}
+
+.checkboxRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.checkboxRow input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  accent-color: var(--primary);
+}
+
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.inlineLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quickLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quickLink:hover {
+  text-decoration: underline;
+}
+
+.metaHint {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.inUseBox {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.participantStack {
+  display: grid;
+  gap: 6px;
+}
+
+.participantLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.commentPreview {
+  margin-top: 2px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.formErrorMargin {
+  margin-top: 12px;
+}
+
+.detailMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.serviceLink {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.serviceLink:hover {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+
+/* ---------- Financial Ledger, Audit Trace & Support Center ---------- */
+
+.activePolicyCard {
+  border-left: 4px solid var(--success);
+  display: grid;
+  gap: 12px;
+}
+
+.activePolicyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.activePolicyValue {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.amountDanger {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.amountWarning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.actorRoleLine {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.statusChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.serviceChip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.serviceChipOk {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.serviceChipWarn {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.serviceChipError {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.serviceChipSkipped {
+  border-color: var(--border-strong);
+  background: var(--bg-muted);
+  color: var(--text-muted);
+}
+
+.matchBox {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  font-size: 0.78rem;
+}
+
+.recipientSelectedBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.charCount {
+  align-self: flex-end;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }

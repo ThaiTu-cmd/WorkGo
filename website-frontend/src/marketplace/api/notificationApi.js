@@ -1,6 +1,12 @@
 import axiosClient from './axiosClient.js';
 
 export const isUnread = (item) => !item.readAt;
+
+export function notificationText(item, translate) {
+  return item.type === 'ORDER_PROVIDER_ACCEPTED'
+    ? { title: translate('orderAcceptedTitle'), content: translate('orderAcceptedContent') }
+    : { title: item.title, content: item.content };
+}
 export function notificationTarget(item) {
   if (!item.referenceId) return null;
   switch (item.referenceType) {
@@ -27,7 +33,12 @@ export const notificationApi = {
       notificationApi.listNotifications({ size: 15 }),
       notificationApi.listNotifications({ unreadOnly: true, size: 1 }),
     ]);
-    return { items: list?.result?.data ?? [], unreadCount: unread?.result?.totalElements ?? 0 };
+    const items = list?.result?.data;
+    const unreadCount = unread?.result?.totalElements;
+    if (!Array.isArray(items) || !Number.isSafeInteger(unreadCount) || unreadCount < 0) {
+      throw new Error('Invalid notification inbox response');
+    }
+    return { items, unreadCount };
   },
   listNotifications: ({ unreadOnly = false, page = 0, size = 20, sort = 'createdAt,desc' } = {}) =>
     axiosClient.get('/communication/notifications', {

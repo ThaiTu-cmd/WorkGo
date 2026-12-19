@@ -47,7 +47,7 @@ public class ReconciliationService {
     AdminAuditService adminAuditService;
 
     //moi case ghi ro buoc nao da commit (kem ma but toan) va buoc nao dang cho
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @Transactional(readOnly = true)
     public List<ReconciliationCase> getCases() {
 

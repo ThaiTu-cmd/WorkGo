@@ -23,8 +23,12 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
+import jakarta.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +37,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -57,6 +63,7 @@ public class PayoutService {
     PayoutSourceVerifier sourceVerifier;
     NotificationOutbox notifications;
     com.workgo.payment.reppository.client.IdentityInternalClient identity;
+    JdbcTemplate jdbc;
 
     @NonFinal
     @Value("${payment.payout.min-amount:50000}")
@@ -168,13 +175,51 @@ public class PayoutService {
                 .orElseThrow(() -> new AppException(ErrorCode.PAYOUT_NOT_FOUND)));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @Transactional(readOnly = true)
     public List<PayoutResponse> getByStatus(PayoutStatus status) {
+        return getByStatus(status, null, null);
+    }
 
-        return walletPayoutRepository.findAllByStatusOrderByCreatedAtAsc(status).stream()
-                .map(payoutMapper::toResponse)
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @Transactional(readOnly = true)
+    public List<PayoutResponse> getByStatus(PayoutStatus status, String query, UUID userId) {
+        String trimmed = query == null ? null : query.trim();
+        Specification<WalletPayout> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (userId != null) {
+                predicates.add(cb.equal(root.get("userId"), userId));
+            }
+            if (trimmed != null && !trimmed.isEmpty()) {
+                String pattern = "%" + trimmed.toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_") + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("payoutCode")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("accountName")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("accountNumber")), pattern, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.get("manualConfirmationReference"), "")), pattern, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.get("externalReference"), "")), pattern, '\\')
+                ));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return walletPayoutRepository.findAll(spec, Sort.by("createdAt").ascending()).stream()
+                .map(this::adminResponse)
                 .toList();
+    }
+
+    private PayoutResponse adminResponse(WalletPayout payout) {
+        PayoutResponse response = payoutMapper.toResponse(payout);
+        if (payout.getManualConfirmationId() != null && payout.getStatus().canTransitionTo(PayoutStatus.PAID)) {
+            response.setManualConfirmation(new PayoutResponse.ManualConfirmation(payout.getManualConfirmationId(),
+                    payout.getManualConfirmationProposedBy(), payout.getManualConfirmationReference(), payout.getManualConfirmationReason()));
+        }
+        return response;
     }
 
     //ADMIN da gui lenh chuyen khoan ra ngan hang
@@ -209,21 +254,108 @@ public class PayoutService {
         sourceVerifier.verifyResult(payout, request.getSourceEvidence(), request.getExternalReference(), true);
 
         //bam lai cung ma xac nhan sau timeout: tra ket qua cu, khong ghi but toan lan 2
-        if (payout.getStatus() == PayoutStatus.PAID && request.getExternalReference().equals(payout.getExternalReference())) {
+        if (payout.getStatus() == PayoutStatus.PAID && matchesBankReference(payout, request.getExternalReference())) {
             return payoutMapper.toResponse(payout);
         }
 
         Map<String, Object> before = state(payout);
 
-        transition(payout, PayoutStatus.PAID);
         payout.setSourceEvidenceHash(sourceVerifier.evidenceHash(request.getSourceEvidence()));
         payout.setSourceVerifiedAt(Instant.parse(request.getSourceEvidence().get("verifiedAt")));
-        payout.setExternalReference(request.getExternalReference());
+        clearManualConfirmation(payout);
+        settlePaid(payout, request.getExternalReference());
+        return auditPaid(payout, request, before, "BANK_VERIFIED");
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public PayoutResponse markPaidManually(UUID payoutId, PayoutActionRequest request) {
+        assertReason(request);
+        if (isBlank(request.getExternalReference()) || request.getExternalReference().strip().length() > 255) {
+            throw new AppException(ErrorCode.PAYOUT_REFERENCE_REQUIRED);
+        }
+        String reference = request.getExternalReference().strip();
+        WalletPayout payout = lockPayout(payoutId);
+        if (payout.getVerifiedBeneficiaryId() == null) {
+            throw new AppException(ErrorCode.PAYOUT_REFERENCE_REQUIRED);
+        }
+        UUID actorId = tokenUtils.getCurrentUserId();
+        if (request.getManualConfirmationId() == null) {
+            assertEligibleForManualConfirmation(payout);
+            return proposeManualConfirmation(payout, request, actorId, reference);
+        }
+
+        if (!request.getManualConfirmationId().equals(payout.getManualConfirmationId())
+                || !reference.equals(payout.getManualConfirmationReference())) {
+            throw new AppException(ErrorCode.PAYOUT_MANUAL_CONFIRMATION_STALE);
+        }
+        if (actorId.equals(payout.getManualConfirmationProposedBy())) {
+            throw new AppException(ErrorCode.PAYOUT_MANUAL_CONFIRMATION_INDEPENDENT);
+        }
+        if (payout.getStatus() == PayoutStatus.PAID) return adminResponse(payout);
+        assertEligibleForManualConfirmation(payout);
+
+        Map<String, Object> before = state(payout);
+        settlePaid(payout, reference);
+        return auditPaid(payout, request, before, "MANUAL");
+    }
+
+    private PayoutResponse proposeManualConfirmation(WalletPayout payout, PayoutActionRequest request,
+                                                      UUID actorId, String reference) {
+        String reason = request.getReason().strip();
+        if (payout.getManualConfirmationId() != null) {
+            if (!actorId.equals(payout.getManualConfirmationProposedBy())) {
+                throw new AppException(ErrorCode.PAYOUT_MANUAL_CONFIRMATION_STALE);
+            }
+            if (reference.equals(payout.getManualConfirmationReference()) && reason.equals(payout.getManualConfirmationReason())) {
+                return adminResponse(payout);
+            }
+        }
+
+        assertUnusedBankReference(payout, reference);
+        Map<String, Object> before = state(payout);
+        payout.setManualConfirmationId(UUID.randomUUID());
+        payout.setManualConfirmationProposedBy(actorId);
+        payout.setManualConfirmationReference(reference);
+        payout.setManualConfirmationReason(reason);
+        audited(payout, AdminActionType.PAYOUT_MANUAL_PROPOSED, request, before);
+        return adminResponse(payout);
+    }
+
+    private void assertEligibleForManualConfirmation(WalletPayout payout) {
+        if (!payout.getStatus().canTransitionTo(PayoutStatus.PAID)) throw new AppException(ErrorCode.PAYOUT_INVALID_STATUS);
+    }
+
+    private void clearManualConfirmation(WalletPayout payout) {
+        payout.setManualConfirmationId(null);
+        payout.setManualConfirmationProposedBy(null);
+        payout.setManualConfirmationReference(null);
+        payout.setManualConfirmationReason(null);
+    }
+
+    private PayoutResponse auditPaid(WalletPayout payout, PayoutActionRequest request,
+                                     Map<String, Object> before, String method) {
+        Map<String, Object> after = state(payout);
+        after.put("confirmationMethod", method);
+        return audited(payout, AdminActionType.PAYOUT_PAID, request, before, after);
+    }
+
+    private void settlePaid(WalletPayout payout, String reference) {
+        transition(payout, PayoutStatus.PAID);
+        assertUnusedBankReference(payout, reference);
+        payout.setExternalReference(reference.strip());
         payout.setSettleTransactionId(post("PAYOUT_PAID:", WalletPostingType.PAYOUT_PAID, payout,
                 WalletAccountRef.payoutPending(payout.getUserId()), WalletAccountRef.externalClearing()));
         payout.setFinishedAt(Instant.now());
+    }
 
-        return audited(payout, AdminActionType.PAYOUT_PAID, request, before);
+    private void assertUnusedBankReference(WalletPayout payout, String reference) {
+        String normalizedReference = reference.strip();
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> { },
+                "payout-bank-reference:" + normalizedReference);
+        if (walletPayoutRepository.existsOtherBankReference(payout.getPayoutId(), normalizedReference)) {
+            throw new AppException(ErrorCode.PAYOUT_REFERENCE_REUSED);
+        }
     }
 
     //ngan hang tra ve / tu choi: tien ve lai vi user
@@ -237,15 +369,17 @@ public class PayoutService {
         // A reference entered by an operator is not evidence that the bank did not pay.
         sourceVerifier.verifyResult(payout, request.getSourceEvidence(), request.getExternalReference(), false);
         if (payout.getStatus() == PayoutStatus.FAILED
-                && request.getExternalReference().equals(payout.getExternalReference())) return payoutMapper.toResponse(payout);
+                && matchesBankReference(payout, request.getExternalReference())) return payoutMapper.toResponse(payout);
 
         Map<String, Object> before = state(payout);
 
         transition(payout, PayoutStatus.FAILED);
+        assertUnusedBankReference(payout, request.getExternalReference());
+        clearManualConfirmation(payout);
         payout.setSourceEvidenceHash(sourceVerifier.evidenceHash(request.getSourceEvidence()));
         payout.setSourceVerifiedAt(Instant.parse(request.getSourceEvidence().get("verifiedAt")));
         payout.setFailureReason(request.getReason());
-        payout.setExternalReference(request.getExternalReference());
+        payout.setExternalReference(request.getExternalReference().strip());
         payout.setSettleTransactionId(returnToWallet(payout));
         payout.setFinishedAt(Instant.now());
 
@@ -308,7 +442,11 @@ public class PayoutService {
 
     private PayoutResponse audited(WalletPayout payout, AdminActionType action, PayoutActionRequest request,
                                    Map<String, Object> before) {
+        return audited(payout, action, request, before, state(payout));
+    }
 
+    private PayoutResponse audited(WalletPayout payout, AdminActionType action, PayoutActionRequest request,
+                                   Map<String, Object> before, Map<String, Object> after) {
         walletPayoutRepository.save(payout);
 
         adminAuditService.record(AdminAction.builder()
@@ -317,7 +455,7 @@ public class PayoutService {
                 .targetId(payout.getPayoutId())
                 .reason(request.getReason())
                 .beforeState(before)
-                .afterState(state(payout))
+                .afterState(after)
                 .build());
 
         return payoutMapper.toResponse(payout);
@@ -329,7 +467,15 @@ public class PayoutService {
         state.put("status", payout.getStatus());
         state.put("amount", payout.getAmount());
         state.put("externalReference", payout.getExternalReference());
+        if (payout.getManualConfirmationId() != null) {
+            state.put("manualConfirmationId", payout.getManualConfirmationId());
+            state.put("proposedBy", payout.getManualConfirmationProposedBy());
+        }
         return state;
+    }
+
+    private boolean matchesBankReference(WalletPayout payout, String reference) {
+        return payout.getExternalReference() != null && reference.strip().equals(payout.getExternalReference().strip());
     }
 
     private void transition(WalletPayout payout, PayoutStatus toStatus) {
@@ -351,7 +497,7 @@ public class PayoutService {
 
     private void assertReason(PayoutActionRequest request) {
 
-        if (request == null || isBlank(request.getReason())) {
+        if (request == null || isBlank(request.getReason()) || request.getReason().strip().length() > 1000) {
             throw new AppException(ErrorCode.PAYOUT_REFERENCE_REQUIRED);
         }
     }

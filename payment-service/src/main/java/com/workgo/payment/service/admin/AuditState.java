@@ -9,7 +9,8 @@ final class AuditState {
     private AuditState() {}
     private static final Set<String> FIELDS = Set.of("status", "roles", "updatedFields", "deleted",
         "rowCount", "from", "to", "actorId", "action", "targetType", "targetId", "version",
-        "orderSyncStatus", "moderationHidden", "active", "amount", "currency", "rate",
+        "orderSyncStatus", "moderationHidden", "active", "amount", "currency", "rate", "confirmationMethod",
+        "manualConfirmationId", "proposedBy",
         "page", "limit", "cursor", "nextCursor", "feePolicyVersionId", "versionNo", "successFeeRate", "cancellationFeeRate", "cancellationFeeCap", "effectiveFrom", "createdBy", "createdAt", "payoutId", "payoutCode", "topUpId", "topUpCode", "userId", "gateway", "paymentMethod", "processingAt", "finishedAt", "confirmedAt", "expiresAt");
     static JsonNode redact(JsonNode node) {
         if (node == null || node.isNull()) return NullNode.instance;

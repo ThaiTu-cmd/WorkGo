@@ -5,7 +5,6 @@ import styles from './PackageSidebar.module.css';
 export default function PackageSidebar({
   packages = [],
   selectedPackageId,
-  onSelectPackage,
   addons = [],
   selectedAddonIds = [],
   onToggleAddon,
@@ -24,22 +23,11 @@ export default function PackageSidebar({
   const totalPrice = (currentPackage.price || 0) + addonsTotal;
   const formatPrice = num => new Intl.NumberFormat('vi-VN').format(num) + ' ₫';
   return <aside className={styles.sidebarContainer}>
-      {/* 1. Package Tabs (Basic / Standard / Premium) */}
-      <div className={styles.tabsHeader}>
-        {packages.map(pkg => {
-        const isActive = pkg.id === currentPackage.id;
-        return <button key={pkg.id} type="button" className={`${styles.tabBtn} ${isActive ? styles.tabActive : ''}`} onClick={() => onSelectPackage(pkg.id)}>
-              <span className={styles.tabName}>{pkg.tier === 'BASIC' ? tr("m450") : pkg.tier === 'STANDARD' ? tr("m451") : tr("m452")}</span>
-              {pkg.popular && <span className={styles.popularBadge}>{tr("m939")}</span>}
-            </button>;
-      })}
-      </div>
-
       <div className={styles.sidebarContent}>
         {/* 2. Package Overview & Price */}
         <div className={styles.priceSection}>
           <div className={styles.packageTitleRow}>
-            <h3 className={styles.packageName}>{currentPackage.name}</h3>
+            <h3 className={styles.packageName}>{tr('m1064')}</h3>
             <div className={styles.packagePrice}>{formatPrice(currentPackage.price)}</div>
           </div>
           <p className={styles.packageDesc}>{currentPackage.description}</p>
@@ -47,13 +35,15 @@ export default function PackageSidebar({
 
         {/* 3. Delivery Time & Revisions Meta */}
         <div className={styles.metaRow}>
-          <div className={styles.metaItem}>
+          {(currentPackage.durationMinute > 0 || currentPackage.deliveryDays > 0) && <div className={styles.metaItem}>
             <Clock size={16} className={styles.metaIcon} />
-            <span>{uiCopy('cdcd81e7a8d')}{" "}<strong>{currentPackage.deliveryDays}{tr("m1465")}</strong></span>
-          </div>
+            <span>{uiCopy('cdcd81e7a8d')}{" "}<strong>{currentPackage.durationMinute
+              ? tr('m1569', { p0: currentPackage.durationMinute })
+              : `${currentPackage.deliveryDays}${tr('m1465')}`}</strong></span>
+          </div>}
           <div className={styles.metaItem}>
             <RotateCcw size={16} className={styles.metaIcon} />
-            <span>{tr("m941")}<strong>{currentPackage.revisionLimit}</strong></span>
+            <span>{tr("m941")}<strong>{currentPackage.revisionLimit ?? tr('unlimitedRevisions')}</strong></span>
           </div>
         </div>
 

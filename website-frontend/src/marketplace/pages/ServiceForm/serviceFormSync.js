@@ -1,4 +1,4 @@
-// Pure helpers that turn the service form into catalog package / add-on / media
+// Pure helpers that turn the service form into catalog price / add-on / media
 // calls (React-free so node:test can import them directly).
 import { clampPrice, sanitizeText } from './formValidation.js';
 
@@ -23,35 +23,30 @@ export function toServiceBody(form) {
   };
 }
 
-// ONSITE packages: minutes of work per visit (PackageRequest.durationMinute).
+// ONSITE work: minutes per visit (stored with the single internal package).
 export const DURATION_OPTIONS = [30, 60, 90, 120, 180, 240, 360, 480];
-export const DEFAULT_MINUTES = { basic: 60, standard: 120, premium: 240 };
+export const DEFAULT_MINUTES = { basic: 60 };
 
-// Starting values for the three packages of a new service: neutral tier names,
-// no description (the inputs show examples as placeholders) and rising prices.
+// One price and execution terms per service; extra work belongs in add-ons.
 export const defaultPackages = (tr) => ({
-  basic: { title: tr('m1764'), desc: '', days: 3, minutes: DEFAULT_MINUTES.basic, rev: '2', price: 2500000 },
-  standard: { title: tr('m1765'), desc: '', days: 5, minutes: DEFAULT_MINUTES.standard, rev: '5', price: 5000000 },
-  premium: { title: tr('m1766'), desc: '', days: 10, minutes: DEFAULT_MINUTES.premium, rev: tr('m1045'), price: 8500000 },
+  basic: { title: tr('m1064'), desc: '', days: 3, minutes: DEFAULT_MINUTES.basic, rev: '2', price: 2500000 },
 });
 
 // Example texts shown as placeholders in the package inputs.
 export const PACKAGE_EXAMPLES = {
   basic: { title: 'm1039', desc: 'm1040' },
-  standard: { title: 'm1041', desc: 'm1042' },
-  premium: { title: 'm1043', desc: 'm1044' },
 };
 
 // '3 lần' → 3; 'Không giới hạn' / 'Unlimited' → null (unlimited).
 export const parseRevisions = (rev) => {
   const n = parseInt(String(rev ?? ''), 10);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
 // One form package → PackageCreationRequest / PackageUpdateRequest. DIGITAL work
 // has a delivery time in days, ONSITE work a duration in minutes; the other
 // field is sent as null (PUT overwrites every column).
-export function toPackageBody(pkg, executionType, tier) {
+export function toPackageBody(pkg, executionType) {
   const onsite = executionType === 'ONSITE';
   const positiveInt = (v) => {
     const n = Number(v);
@@ -63,7 +58,7 @@ export function toPackageBody(pkg, executionType, tier) {
     price: clampPrice(pkg.price),
     currency: 'VND',
     deliveryDay: onsite ? null : positiveInt(pkg.days),
-    durationMinute: onsite ? positiveInt(pkg.minutes) ?? DEFAULT_MINUTES[tier] ?? null : null,
+    durationMinute: onsite ? positiveInt(pkg.minutes) : null,
     revisionLimit: parseRevisions(pkg.rev),
   };
 }

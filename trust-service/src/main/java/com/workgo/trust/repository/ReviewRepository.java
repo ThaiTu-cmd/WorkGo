@@ -1,6 +1,7 @@
 package com.workgo.trust.repository;
 
 import com.workgo.trust.entity.Review;
+import com.workgo.trust.enumeration.ModerationStatus;
 import com.workgo.trust.enumeration.ReviewDirection;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.*;
@@ -54,4 +55,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID>, JpaSpecif
             and r.publishEligibleAt <= :now order by r.publishEligibleAt, r.reviewId
             """)
     List<Review> findDueUnpublishedReviews(@Param("now") Instant now, Pageable limit);
+
+    long countByModerationStatus(ModerationStatus status);
 }

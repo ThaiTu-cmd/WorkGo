@@ -4,6 +4,7 @@ import com.workgo.payment.entity.WalletPayout;
 import com.workgo.payment.enumeration.PayoutStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface WalletPayoutRepository extends JpaRepository<WalletPayout, UUID> {
+public interface WalletPayoutRepository extends JpaRepository<WalletPayout, UUID>, JpaSpecificationExecutor<WalletPayout> {
 
     Optional<WalletPayout> findByIdempotencyKey(String idempotencyKey);
 
@@ -24,6 +25,17 @@ public interface WalletPayoutRepository extends JpaRepository<WalletPayout, UUID
     List<WalletPayout> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
     List<WalletPayout> findAllByStatusOrderByCreatedAtAsc(PayoutStatus status);
+
+    long countByStatus(PayoutStatus status);
+
+    long countByStatusIn(Collection<PayoutStatus> statuses);
+
+    @Query("select count(p) > 0 from WalletPayout p where p.payoutId <> :payoutId "
+            + "and trim(p.externalReference) = :reference")
+    boolean existsOtherBankReference(UUID payoutId, String reference);
+
+    @Query("select coalesce(sum(p.amount), 0) from WalletPayout p where p.status = :status")
+    long sumAmountByStatus(PayoutStatus status);
 
     List<WalletPayout> findAllByStatusAndProcessingAtBefore(PayoutStatus status, Instant before);
 

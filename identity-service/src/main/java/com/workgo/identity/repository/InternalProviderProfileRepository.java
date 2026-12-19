@@ -72,6 +72,12 @@ public class InternalProviderProfileRepository {
                 .stream().findFirst();
     }
 
+    public Optional<UUID> lockProviderIncludingDeleted(UUID providerId, UUID userId) {
+        return jdbcTemplate.query("select provider_profile_id from provider_profiles "
+                        + "where provider_profile_id = ? and user_id = ? for update",
+                (rs, row) -> rs.getObject(1, UUID.class), providerId, userId).stream().findFirst();
+    }
+
     public int updateFinancialRestriction(UUID providerId, boolean restricted, long version) {
         return jdbcTemplate.update("""
                 UPDATE provider_profiles

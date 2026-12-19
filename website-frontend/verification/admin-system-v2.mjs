@@ -1359,7 +1359,9 @@ async function createServicesRenderer() {
         errorMessage: (e) => String(e),
         formatMoney: (_loc, v, c = 'VND') => `${v} ${c}`,
         ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
-        AdminTable: ({ children }) => React.createElement('table', null, React.createElement('tbody', null, children)),
+        AdminTable: ({ children, list }) => (list && (list.loading || list.error))
+          ? React.createElement('div', { 'data-state': list.loading ? 'loading' : 'error' }, list.error ?? 'Loading...')
+          : React.createElement('table', null, React.createElement('tbody', null, children)),
         ConfirmDialog: () => null,
         FilterBar: ({ children }) => React.createElement('form', null, children),
         Notice: ({ children }) => React.createElement('div', null, children),
@@ -1672,7 +1674,11 @@ test('financeAndAuditModel handles 7-service cross-trace, UUID guards, partial f
   assert.equal(badRange.error, 'invalidDateRange');
 });
 
-async function renderTask12Component(relPath, exportName, { roles, props = {}, stateOverrides = {}, locale = 'en', searchParams = '' }) {
+async function renderTask12Component(
+  relPath,
+  exportName,
+  { roles, props = {}, stateOverrides = {}, locale = 'en', searchParams = '', arrayOverride, listOverride },
+) {
   const model = await import('../src/components/admin/financeAndAuditModel.ts');
   const require = createRequire(import.meta.url);
   const React = require('react');
@@ -1725,18 +1731,29 @@ async function renderTask12Component(relPath, exportName, { roles, props = {}, s
         shortId: (v) => (v ? `${String(v).slice(0, 8)}…` : '—'),
         downloadAdminFile: () => {},
         ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
-        AdminTable: ({ children }) => React.createElement('table', null, React.createElement('tbody', null, children)),
+        AdminTable: ({ children, list }) => (list && (list.loading || list.error))
+          ? React.createElement('div', { 'data-state': list.loading ? 'loading' : 'error' }, list.error ?? 'Loading...')
+          : React.createElement('table', null, React.createElement('tbody', null, children)),
         ConfirmDialog: () => null,
         Drawer: ({ open, children, title }) => (open ? React.createElement('aside', { 'data-testid': 'drawer' }, title, children) : null),
         FilterBar: ({ children }) => React.createElement('form', null, children),
         KpiCard: ({ label, value }) => React.createElement('div', { 'data-testid': 'kpi' }, label, ':', value),
-        ListState: () => null,
+        ListState: ({ loading, error, empty }) => {
+          if (loading) return React.createElement('div', { 'data-state': 'loading' }, 'Loading...');
+          if (error) return React.createElement('div', { 'data-state': 'error' }, error);
+          if (empty) return React.createElement('div', { 'data-state': 'empty' }, 'No data');
+          return null;
+        },
         Notice: ({ tone, children }) => React.createElement('div', { 'data-tone': tone ?? 'info' }, children),
         PageHeader: ({ title, sub, children }) => React.createElement('header', null, React.createElement('h1', null, title), sub ? React.createElement('p', null, sub) : null, children),
         Pagination: () => null,
         ReadOnlyBanner: () => React.createElement('div', { 'data-testid': 'readonly-banner' }, 'Read-only oversight'),
         StatusBadge: ({ status }) => React.createElement('span', { 'data-status': status }, status),
         useAdminArray: (_loader, key) => {
+          if (arrayOverride) {
+            const custom = arrayOverride(key);
+            if (custom) return custom;
+          }
           if (key === 'feeVersions') {
             return {
               items: [
@@ -1769,7 +1786,13 @@ async function renderTask12Component(relPath, exportName, { roles, props = {}, s
           }
           return { items: [], loading: false, error: null, reload: () => {} };
         },
-        useAdminList: () => ({ items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} }),
+        useAdminList: (_loader, key) => {
+          if (listOverride) {
+            const custom = listOverride(key);
+            if (custom) return custom;
+          }
+          return { items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} };
+        },
       };
     }
     if (name.endsWith('.css')) return { default: stylesProxy };
@@ -1782,25 +1805,186 @@ async function renderTask12Component(relPath, exportName, { roles, props = {}, s
 }
 
 test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee policy, 7-service audit trace, support/broadcast center, and i18n rules', async () => {
-  // AdminEscrow renders all 4 tabs
-  const escrowHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', { roles: ['ADMIN'] });
+  const sampleEscrowId = uuid(601);
+  const sampleOrderId = uuid(602);
+  const sampleUserId = uuid(603);
+  const sampleProviderId = uuid(604);
+
+  // (a) AdminEscrow renders all 4 tabs + Detail Drawer (transactions, empty, and error states with mutual exclusion)
+  const escrowHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    listOverride: (key) => String(key).startsWith('escrows:')
+      ? {
+          items: [{ escrowAccountId: sampleEscrowId, orderId: sampleOrderId, clientId: sampleUserId, providerId: sampleProviderId, heldAmount: 500000, releasedAmount: 0, refundedAmount: 0, status: 'HOLDING', fundingSource: 'WALLET', currency: 'VND' }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
   assert.match(escrowHtml, /role="tablist"/);
   assert.match(escrowHtml, /Escrows/);
   assert.match(escrowHtml, /Payments/);
   assert.match(escrowHtml, /Refunds/);
   assert.match(escrowHtml, /Financial Restrictions/);
+  assert.match(escrowHtml, new RegExp(`data-actor="${sampleUserId}"`));
+  assert.match(escrowHtml, /data-status="HOLDING"/);
 
-  // AdminPayouts enforces read-only oversight for SUPER_ADMIN and shows ActorBadge + summary KPIs for ADMIN
+  const drawerWithTx = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: `escrowId=${sampleEscrowId}`,
+    stateOverrides: {
+      1: sampleEscrowId,
+      2: {
+        id: sampleEscrowId,
+        detail: {
+          escrow: { escrowAccountId: sampleEscrowId, orderId: sampleOrderId, clientId: sampleUserId, providerId: sampleProviderId, heldAmount: 500000, platformFeeAmount: 50000, providerNetAmount: 450000, releasedAmount: 0, refundedAmount: 0, status: 'HOLDING', fundingSource: 'VNPAY', currency: 'VND', holdTransactionId: 'hold-tx-1' },
+          transactions: [{ escrowTransactionId: 'tx-1', escrowAccountId: sampleEscrowId, txnType: 'HOLD', amount: 500000, balanceAfter: 500000, triggeredBy: 'SYSTEM', actorId: sampleUserId, reasonCode: 'ORDER_PAID', createdAt: '2026-12-18T10:00:00Z' }],
+        },
+        error: null,
+      },
+    },
+  });
+  assert.match(drawerWithTx, /data-testid="drawer"/);
+  assert.match(drawerWithTx, /hold-tx-1/);
+  assert.match(drawerWithTx, /ORDER_PAID/);
+  assert.doesNotMatch(drawerWithTx, /data-state="empty"/);
+
+  const drawerEmptyTx = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: `escrowId=${sampleEscrowId}`,
+    stateOverrides: {
+      1: sampleEscrowId,
+      2: {
+        id: sampleEscrowId,
+        detail: {
+          escrow: { escrowAccountId: sampleEscrowId, orderId: sampleOrderId, heldAmount: 0, status: 'PENDING', fundingSource: 'WALLET', currency: 'VND' },
+          transactions: [],
+        },
+        error: null,
+      },
+    },
+  });
+  assert.match(drawerEmptyTx, /data-testid="drawer"/);
+  assert.match(drawerEmptyTx, /data-state="empty"/);
+  assert.doesNotMatch(drawerEmptyTx, /data-tone="error"/);
+
+  const drawerError = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    searchParams: `escrowId=${sampleEscrowId}`,
+    stateOverrides: {
+      1: sampleEscrowId,
+      2: { id: sampleEscrowId, detail: null, error: 'Escrow lookup failed' },
+    },
+  });
+  assert.match(drawerError, /data-tone="error">Escrow lookup failed/);
+  assert.doesNotMatch(drawerError, /data-state="empty"/);
+
+  // (b) Payments, Top-ups, Refunds & Financial Restrictions tabs render non-empty rows
+  const paymentsHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    stateOverrides: { 0: 'payments', 3: 'PAYMENTS' },
+    listOverride: (key) => String(key).startsWith('payments:')
+      ? {
+          items: [{ paymentId: 'pay-1', paymentCode: 'PAY-9001', orderId: sampleOrderId, payerId: sampleUserId, providerId: sampleProviderId, amount: 400000, platformFeeAmount: 40000, currency: 'VND', gateway: 'VNPAY', paymentMethod: 'QR', status: 'SUCCEEDED', orderSyncStatus: 'SYNCED', createdAt: '2026-12-18T11:00:00Z' }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
+  assert.match(paymentsHtml, /PAY-9001/);
+  assert.match(paymentsHtml, /VNPAY/);
+  assert.match(paymentsHtml, /SYNCED/);
+
+  const topUpsHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    stateOverrides: { 0: 'payments', 3: 'TOPUPS' },
+    listOverride: (key) => String(key).startsWith('topups:')
+      ? {
+          items: [{ topUpId: 'tu-1', topUpCode: 'TOP-8001', userId: sampleUserId, amount: 200000, currency: 'VND', gateway: 'MOMO', paymentMethod: 'WALLET', status: 'UNKNOWN', gatewayTxnId: 'momo-tx-77', simulated: true, createdAt: '2026-12-18T12:00:00Z' }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
+  assert.match(topUpsHtml, /TOP-8001/);
+  assert.match(topUpsHtml, /momo-tx-77/);
+  assert.match(topUpsHtml, /Simulated/);
+
+  const refundsHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    stateOverrides: { 0: 'refunds' },
+    listOverride: (key) => String(key).startsWith('refunds:')
+      ? {
+          items: [{ refundId: 'ref-7001-aaaa', orderId: sampleOrderId, amount: 150000, reasonCode: 'DISPUTE_REFUND', initiatedBy: 'ADMIN', status: 'COMPLETED', gatewayRef: 'gw-ref-99', createdAt: '2026-12-18T13:00:00Z' }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
+  assert.match(refundsHtml, /DISPUTE_REFUND/);
+  assert.match(refundsHtml, /gw-ref-99/);
+  assert.match(refundsHtml, /data-status="COMPLETED"/);
+
+  const restrictionsHtml = await renderTask12Component('../src/components/admin/AdminEscrow.tsx', 'default', {
+    roles: ['ADMIN'],
+    stateOverrides: { 0: 'restrictions' },
+    listOverride: (key) => String(key).startsWith('restrictions:')
+      ? {
+          items: [{ userId: sampleProviderId, providerId: uuid(605), restricted: true, reason: 'NEGATIVE_WALLET_AND_OUTSTANDING_FEE', walletAvailableBalance: -120000, outstandingFeeAmount: 50000, version: 3, identitySyncedVersion: 3, catalogSyncedVersion: 2, jobSyncedVersion: 3, lastError: 'Catalog sync timeout', updatedAt: '2026-12-18T14:00:00Z' }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
+  assert.match(restrictionsHtml, new RegExp(`data-actor="${sampleProviderId}"`));
+  assert.match(restrictionsHtml, /Negative wallet balance &amp; outstanding fees/);
+  assert.match(restrictionsHtml, /-120000 VND/);
+  assert.match(restrictionsHtml, /Catalog sync timeout/);
+
+  // AdminPayouts enforces read-only oversight for SUPER_ADMIN, shows ActorBadge + summary KPIs for ADMIN, and shows "—" during loading/error
   const superPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['SUPER_ADMIN'] });
   assert.match(superPayoutsHtml, /data-testid="readonly-banner"/);
   assert.match(superPayoutsHtml, new RegExp(`data-actor="${uuid(55)}"`));
   assert.doesNotMatch(superPayoutsHtml, /Mark as sent to bank|Confirm failed/);
-  assert.match(superPayoutsHtml, /data-testid="kpi"/);
+  assert.match(superPayoutsHtml, /Payout Count:1/);
+  assert.match(superPayoutsHtml, /Total Amount:300000 VND/);
 
   const adminPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', { roles: ['ADMIN'] });
   assert.doesNotMatch(adminPayoutsHtml, /data-testid="readonly-banner"/);
   assert.match(adminPayoutsHtml, />Mark as sent to bank</);
   assert.match(adminPayoutsHtml, />Confirm failed</);
+
+  const loadingPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', {
+    roles: ['ADMIN'],
+    arrayOverride: (key) => String(key).startsWith('payouts:')
+      ? { items: [{ payoutId: 'stale', payoutCode: 'STALE', amount: 999999, currency: 'VND', bankCode: 'VCB', accountNumber: '1', accountName: 'Old', status: 'REQUESTED', createdAt: '2026-12-01T00:00:00Z' }], loading: true, error: null, reload: () => {} }
+      : null,
+  });
+  assert.match(loadingPayoutsHtml, /Payout Count:—/);
+  assert.match(loadingPayoutsHtml, /Total Amount:—/);
+  assert.doesNotMatch(loadingPayoutsHtml, /999999/);
+
+  const errorPayoutsHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminPayouts', {
+    roles: ['ADMIN'],
+    arrayOverride: (key) => String(key).startsWith('payouts:')
+      ? { items: [{ payoutId: 'stale', payoutCode: 'STALE', amount: 999999, currency: 'VND', bankCode: 'VCB', accountNumber: '1', accountName: 'Old', status: 'REQUESTED', createdAt: '2026-12-01T00:00:00Z' }], loading: false, error: 'Network down', reload: () => {} }
+      : null,
+  });
+  assert.match(errorPayoutsHtml, /Payout Count:—/);
+  assert.match(errorPayoutsHtml, /Total Amount:—/);
+
+  // (d) AdminReconciliation read-only (SUPER_ADMIN) vs mutate (ADMIN) SSR
+  const reconData = (key) => key === 'reconciliation'
+    ? {
+        items: [
+          { caseType: 'TOP_UP_UNKNOWN', referenceId: 'rc-1', code: 'TOP-U1', amount: 100000, status: 'UNKNOWN', committedSteps: ['INITIATED'], pendingStep: 'CONFIRM', since: '2026-12-18T00:00:00Z' },
+          { caseType: 'ORDER_SYNC_FAILED', referenceId: 'rc-2', orderId: sampleOrderId, amount: 250000, status: 'FAILED', committedSteps: ['PAID'], pendingStep: 'SYNC_ORDER', since: '2026-12-18T01:00:00Z' },
+        ],
+        loading: false, error: null, reload: () => {},
+      }
+    : null;
+  const superReconHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminReconciliation', { roles: ['SUPER_ADMIN'], arrayOverride: reconData });
+  assert.match(superReconHtml, /data-testid="readonly-banner"/);
+  assert.doesNotMatch(superReconHtml, /Resolve top-up|Retry order confirmation/);
+  const adminReconHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'AdminReconciliation', { roles: ['ADMIN'], arrayOverride: reconData });
+  assert.doesNotMatch(adminReconHtml, /data-testid="readonly-banner"/);
+  assert.match(adminReconHtml, /Resolve top-up/);
+  assert.match(adminReconHtml, /Retry order confirmation/);
 
   // FeePolicies shows active fee policy highlight BEFORE the creation form
   const feeHtml = await renderTask12Component('../src/components/admin/AdminFinance.tsx', 'FeePolicies', { roles: ['SUPER_ADMIN'] });
@@ -1810,18 +1994,148 @@ test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee
   assert.ok(formIdx > activeIdx, 'Active Fee Policy card appears before create form');
   assert.match(feeHtml, /Winter promo/);
 
-  // AdminAudit includes "order" source and Cross-Service Trace mode tab
+  // (c) AdminAudit includes "order" source, Trace tab, status chips, sorted rows, and truncation warning using executed mode (NOT live dropdown)
   const auditHtml = await renderTask12Component('../src/components/admin/AdminMonitoring.tsx', 'AdminAudit', { roles: ['SUPER_ADMIN'] });
   assert.match(auditHtml, /value="order"/);
   assert.match(auditHtml, /Cross-Service Trace/);
 
-  // AdminSupportCenter renders both tabs for SUPER_ADMIN and forbids ADMIN-only
-  const superSupportHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', { roles: ['SUPER_ADMIN'] });
+  const traceHtml = await renderTask12Component('../src/components/admin/AdminMonitoring.tsx', 'AdminAudit', {
+    roles: ['SUPER_ADMIN'],
+    stateOverrides: {
+      0: 'trace',
+      5: 'targetId', // live dropdown changed to targetId (window 50)
+      6: 'corr-abc',
+      10: {
+        mode: 'correlationId', // executed mode was correlationId (window 300)
+        result: {
+          error: null,
+          truncated: true,
+          statuses: [
+            { source: 'identity', status: 'ok', matchedCount: 1, scannedCount: 300, truncated: true },
+            { source: 'trust', status: 'skipped', matchedCount: 0, scannedCount: 0, truncated: false, reason: 'invalidUuid' },
+            { source: 'payment', status: 'error', matchedCount: 0, scannedCount: 0, truncated: false, error: 'Payment 503' },
+          ],
+          events: [
+            { adminActionLogId: 'e1', source: 'identity', actorId: sampleUserId, actorRole: 'SUPER_ADMIN', action: 'USER_UNLOCKED', targetType: 'USER', targetId: sampleUserId, correlationId: 'corr-abc', createdAt: '2026-12-18T10:00:00Z' },
+            { adminActionLogId: 'e2', source: 'order', actorId: sampleProviderId, actorRole: 'ADMIN', action: 'ORDER_HOLD', targetType: 'ORDER', targetId: sampleOrderId, correlationId: 'corr-abc', createdAt: '2026-12-18T10:05:00Z' },
+          ],
+        },
+      },
+    },
+  });
+  assert.match(traceHtml, /1 matched \/ 300 scanned/);
+  assert.match(traceHtml, /Skipped \(requires UUID\)/);
+  assert.match(traceHtml, /Payment 503/);
+  assert.match(traceHtml, /USER_UNLOCKED/);
+  assert.match(traceHtml, /ORDER_HOLD/);
+  assert.ok(traceHtml.indexOf('USER_UNLOCKED') < traceHtml.indexOf('ORDER_HOLD'), 'Trace rows rendered in ascending order');
+  assert.match(traceHtml, /\(300 per service\)/, 'Truncation warning must use executedTraceMode (300), not live dropdown (50)');
+
+  // (e) AdminSupportCenter SecuritySupportTab renders non-empty open & resolved tickets and forbids ADMIN-only
+  const superSupportHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', {
+    roles: ['SUPER_ADMIN'],
+    arrayOverride: (key) => String(key).startsWith('security-support:')
+      ? {
+          items: [
+            { id: 'sec-1111-aaaa', contact: 'locked@example.com', description: 'Cannot sign in', status: 'OPEN', createdAt: '2026-12-18T09:00:00Z' },
+            { id: 'sec-2222-bbbb', contact: 'done@example.com', description: 'Reset requested', status: 'RESOLVED', createdAt: '2026-12-17T09:00:00Z', resolvedAt: '2026-12-17T10:00:00Z', resolvedBy: sampleUserId, resolutionNote: 'Verified ID' },
+          ],
+          loading: false, error: null, reload: () => {},
+        }
+      : null,
+  });
   assert.match(superSupportHtml, /Security Support/);
   assert.match(superSupportHtml, /Broadcast Notification/);
+  assert.match(superSupportHtml, /locked@example\.com/);
+  assert.match(superSupportHtml, /Verified ID/);
+  assert.match(superSupportHtml, new RegExp(`data-actor="${sampleUserId}"`));
+  assert.match(superSupportHtml, /Resolve/);
+  assert.match(superSupportHtml, /Reject/);
+
   const adminSupportHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', { roles: ['ADMIN'] });
   assert.match(adminSupportHtml, /data-tone="error"/);
   assert.doesNotMatch(adminSupportHtml, /Broadcast Notification/);
+
+  // (f) BroadcastTab renders user picker rows, parsed summary (dedup + invalid UUIDs), and exact server receipt
+  const broadcastHtml = await renderTask12Component('../src/components/admin/AdminSupportCenter.tsx', 'default', {
+    roles: ['SUPER_ADMIN'],
+    stateOverrides: {
+      0: 'broadcast',
+      4: [sampleUserId],
+      5: `${sampleUserId.toUpperCase()}, bad-id-token`,
+      13: { broadcastId: 'bc-9999', totalRecipients: 2, createdCount: 1, replayedCount: 1 },
+    },
+    listOverride: (key) => String(key).startsWith('bc-users:')
+      ? {
+          items: [{ userId: sampleUserId, firstName: 'Minh', lastName: 'Tran', email: 'minh@example.com', status: 'ACTIVE', roles: [{ roleName: 'PROVIDER' }] }],
+          loading: false, error: null, page: 0, totalPages: 1, totalElements: 1, setPage: () => {}, reload: () => {},
+        }
+      : null,
+  });
+  assert.match(broadcastHtml, /Minh Tran/);
+  assert.match(broadcastHtml, /1 \/ 100 unique recipients \(1 duplicates skipped\)/);
+  assert.match(broadcastHtml, /Invalid UUIDs: bad-id-token/);
+  assert.match(broadcastHtml, /bc-9999/);
+  assert.match(broadcastHtml, /Total Recipients[\s\S]*?2/);
+  assert.match(broadcastHtml, /Created[\s\S]*?1/);
+  assert.match(broadcastHtml, /Replayed[\s\S]*?1/);
+
+  // Behavioral check: ActorBadge copy button calls e.stopPropagation() so clickable rows do not open drawers
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const uiSrc = readFileSync(new URL('../src/components/admin/ui.tsx', import.meta.url), 'utf8');
+  const uiCompiled = ts.transpileModule(uiSrc, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+  const uiMod = { exports: {} };
+  const dictEn = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
+  const copiedValues = [];
+  const origUseState = React.useState;
+  vm.runInNewContext(uiCompiled, {
+    exports: uiMod.exports,
+    module: uiMod,
+    window: { setTimeout: () => 0 },
+    navigator: { clipboard: { writeText: (v) => { copiedValues.push(v); return Promise.resolve(); } } },
+    require: (name) => {
+      if (name === 'react') return { ...React, useState: (init) => [init, () => {}] };
+      if (name === 'react/jsx-runtime') return require('react/jsx-runtime');
+      if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dictEn, ns) };
+      if (name === 'next/link') return { __esModule: true, default: (p) => React.createElement('a', p, p.children) };
+      if (name === 'lucide-react') return new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) });
+      if (name === '@/components/shell/backend') return { ApiError };
+      if (name === './useActorDirectory') return { useActorDirectory: () => ({}), formatActorLabel: (_a, id) => id ?? '' };
+      if (name.endsWith('.css')) return { default: new Proxy({}, { get: (_, p) => String(p) }) };
+      return require(name);
+    },
+  });
+  assert.equal(React.useState, origUseState);
+  const badgeTree = uiMod.exports.ActorBadge({ id: sampleUserId });
+  const findCopyBtn = (node) => {
+    if (!node || typeof node !== 'object') return null;
+    if (node.type === 'button' && node.props?.onClick) return node;
+    const kids = node.props?.children;
+    for (const c of Array.isArray(kids) ? kids : [kids]) {
+      const hit = findCopyBtn(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const copyBtn = findCopyBtn(badgeTree);
+  assert.ok(copyBtn, 'ActorBadge renders copy button');
+  let stopped = false;
+  copyBtn.props.onClick({ stopPropagation: () => { stopped = true; } });
+  assert.equal(stopped, true, 'ActorBadge copy button must call e.stopPropagation()');
+  assert.deepEqual(copiedValues, [sampleUserId]);
+
+  // Review regression source assertions
+  const supportSrc = readFileSync(new URL('../src/components/admin/AdminSupportCenter.tsx', import.meta.url), 'utf8');
+  assert.match(supportSrc, /err instanceof ApiError && \(err\.code === 1028 \|\| err\.status === 409\)/);
+  assert.doesNotMatch(supportSrc, /msg\.includes\("INVALID_STATE_TRANSITION"\)/);
+
+  const monitoringSrc = readFileSync(new URL('../src/components/admin/AdminMonitoring.tsx', import.meta.url), 'utf8');
+  assert.match(monitoringSrc, /traceReqRef\.current !== reqId/);
+  assert.match(monitoringSrc, /setTraceFrom\(""\);\s*setTraceTo\(""\);/);
+  assert.match(monitoringSrc, /executedTraceMode === "correlationId"/);
 
   // Static checks: support/page.tsx exports only default, zero hardcoded Vietnamese, zero new uiCopy hashes
   const files = [

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GitMerge, Loader2 } from "lucide-react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -154,7 +154,17 @@ export function AdminAudit() {
   const [traceFrom, setTraceFrom] = useState("");
   const [traceTo, setTraceTo] = useState("");
   const [traceBusy, setTraceBusy] = useState(false);
-  const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
+  const [traceState, setTraceState] = useState<{ mode: TraceQueryMode; result: TraceResult } | null>(null);
+  const traceReqRef = useRef(0);
+  const traceResult = traceState?.result ?? null;
+  const executedTraceMode = traceState?.mode ?? traceMode;
+
+  useEffect(() => {
+    const ref = traceReqRef;
+    return () => {
+      ref.current += 1;
+    };
+  }, []);
 
   const list = useAdminList<AuditLogEntry>(
     (page) => adminApi.listAuditLogs(source, { ...filters, page }),
@@ -190,6 +200,8 @@ export function AdminAudit() {
   };
 
   const executeTrace = async (mode: TraceQueryMode, query: string, fromVal = traceFrom, toVal = traceTo) => {
+    const reqId = traceReqRef.current + 1;
+    traceReqRef.current = reqId;
     setTraceBusy(true);
     try {
       const res = await runCrossServiceTrace({
@@ -199,9 +211,10 @@ export function AdminAudit() {
         to: toVal,
         fetchAuditLogs: (svc, params) => adminApi.listAuditLogs(svc, params),
       });
-      setTraceResult(res);
+      if (traceReqRef.current !== reqId) return;
+      setTraceState({ mode, result: res });
     } finally {
-      setTraceBusy(false);
+      if (traceReqRef.current === reqId) setTraceBusy(false);
     }
   };
 
@@ -214,6 +227,8 @@ export function AdminAudit() {
     setAuditMode("trace");
     setTraceMode(mode);
     setTraceQuery(value);
+    setTraceFrom("");
+    setTraceTo("");
     void executeTrace(mode, value, "", "");
   };
 
@@ -419,7 +434,7 @@ export function AdminAudit() {
                 <Notice tone="error">
                   {t("traceTruncatedWarning", {
                     p0:
-                      traceMode === "correlationId"
+                      executedTraceMode === "correlationId"
                         ? DEFAULT_TRACE_CORRELATION_SIZE * DEFAULT_MAX_CORRELATION_PAGES
                         : DEFAULT_TRACE_TARGET_SIZE,
                   })}

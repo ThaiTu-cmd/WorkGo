@@ -264,6 +264,7 @@ export function AdminPayouts() {
   const [saved, setSaved] = useState(false);
 
   const summary = summarizePayouts(list.items);
+  const showSummary = !list.loading && !list.error;
 
   const applyFilters = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -294,14 +295,14 @@ export function AdminPayouts() {
       <div className={styles.ccKpiGrid}>
         <KpiCard
           label={t("payoutSummaryCount")}
-          value={summary.count}
+          value={showSummary ? summary.count : "—"}
           hint={applied.status}
           icon={Hash}
           tone="info"
         />
         <KpiCard
           label={t("payoutSummaryAmount")}
-          value={formatMoney(locale, summary.totalAmount, summary.currency)}
+          value={showSummary ? formatMoney(locale, summary.totalAmount, summary.currency) : "—"}
           hint={applied.status}
           icon={Banknote}
           tone="success"

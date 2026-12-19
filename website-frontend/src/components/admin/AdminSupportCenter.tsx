@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { CheckCircle2, RefreshCw, Search, Send, ShieldAlert, XCircle } from "lucide-react";
-import { adminApi, useAuthToken } from "@/components/shell/backend";
+import { ApiError, adminApi, useAuthToken } from "@/components/shell/backend";
 import { canAccessAdminPath, canMutateAdminSection } from "./adminPolicy";
 import { adminHref } from "./adminNav";
 import {
@@ -198,7 +198,7 @@ function SecuritySupportTab({ canMutate }: { canMutate: boolean }) {
       list.reload();
     } catch (err) {
       const msg = errorMessage(err, t);
-      if (msg.includes("INVALID_STATE_TRANSITION")) {
+      if (err instanceof ApiError && (err.code === 1028 || err.status === 409)) {
         list.reload();
       }
       setDialogError(msg);

@@ -5719,7 +5719,9 @@
       "yours": "Your review",
       "fromSeller": "The seller's review of you",
       "fromBuyer": "The buyer's review of you",
-      "noComment": "No written comment."
+      "noComment": "No written comment.",
+      "sellerFallback": "Seller",
+      "buyerFallback": "Buyer"
     },
     "dispute": {
       "title": "Report a problem with this order",

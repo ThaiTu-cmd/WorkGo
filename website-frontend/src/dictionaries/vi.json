@@ -5719,7 +5719,9 @@
       "yours": "Đánh giá của bạn",
       "fromSeller": "Người bán đánh giá bạn",
       "fromBuyer": "Khách đánh giá bạn",
-      "noComment": "Không có nhận xét."
+      "noComment": "Không có nhận xét.",
+      "sellerFallback": "Người bán",
+      "buyerFallback": "Khách hàng"
     },
     "dispute": {
       "title": "Báo sự cố với đơn này",

@@ -103,7 +103,7 @@ function OrderStrip({ detail, role }: { detail: OrderDetail; role: OrderRole }) 
     <Card padding="md" className={styles.strip}>
       <div className={styles.stripText}>
         <span className={styles.eyebrow}>{t(role === "CLIENT" ? "aboutSeller" : "aboutBuyer")}</span>
-        <strong className={styles.who}>{who || t(role === "CLIENT" ? "theSeller" : "theBuyer")}</strong>
+        <strong className={styles.who}>{who || t(role === "CLIENT" ? "sellerFallback" : "buyerFallback")}</strong>
         <span className={styles.muted}>{detail.order.title}</span>
       </div>
       {detail.order.completedAt && <span className={styles.muted}>{t("completedOn", { p0: formatDateTime(detail.order.completedAt, locale) })}</span>}

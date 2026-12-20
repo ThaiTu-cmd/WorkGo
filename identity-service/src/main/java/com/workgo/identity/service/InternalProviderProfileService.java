@@ -72,4 +72,15 @@ public class InternalProviderProfileService {
         var state = repository.lockFinancialRestriction(userId).orElseThrow();
         return new RestrictionAck(profile.providerProfileId(),userId,"FINANCIAL",state.version(),profile.financiallyRestricted());
     }
+
+    @Transactional
+    public InternalProviderProfileResponse updateCompletedOrderCount(UUID providerId, Integer completedOrderCount) {
+        if (completedOrderCount == null || completedOrderCount < 0) {
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        }
+        if (repository.updateCompletedOrderCount(providerId, completedOrderCount) == 0) {
+            throw new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED);
+        }
+        return getProviderProfile(providerId);
+    }
 }

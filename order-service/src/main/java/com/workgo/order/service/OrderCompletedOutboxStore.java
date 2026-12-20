@@ -48,4 +48,9 @@ public class OrderCompletedOutboxStore {
         repository.finish(claim.payload().eventId(), claim.token(), status, Instant.now().plusSeconds(backoff),
                 error == null ? null : error.substring(0, Math.min(500, error.length())));
     }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean markReconciledSent(String id) {
+        return repository.markReconciledSent(id, Instant.now()) == 1;
+    }
 }

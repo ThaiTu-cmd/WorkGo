@@ -5,6 +5,7 @@ import com.workgo.identity.enumeration.VerificationType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
 @Table(name = "provider_verification")
+@SQLRestriction("is_deleted = 0")
 public class ProviderVerification {
 
     @Id

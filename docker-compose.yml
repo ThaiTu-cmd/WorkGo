@@ -356,6 +356,8 @@ services:
     environment:
       <<: *app-env
       PAYMENT_PORT: '8084'
+      # Local only: enables MockGatewayClient + /dev/payments test callbacks
+      SPRING_PROFILES_ACTIVE: ${PAYMENT_SPRING_PROFILES:-dev}
       PAYOUT_MERCHANT: ${PAYOUT_MERCHANT:-}
       PAYOUT_VERIFICATION_SECRET: ${PAYOUT_VERIFICATION_SECRET:-}
       PAYOUT_BENEFICIARY_VERIFY_URL: ${PAYOUT_BENEFICIARY_VERIFY_URL:-}

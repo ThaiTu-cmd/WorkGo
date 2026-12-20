@@ -161,10 +161,10 @@ public class ProviderProfileService {
                 providerProfile.getVerificationStatus().transitionTo(status));
 
         if(status == VerificationStatus.VERIFIED){
-            if(providerVerificationRepository.existsByVerificationStatusAndProviderProfile_ProviderProfileId
-                    (VerificationStatus.REJECTED, providerId)
-                    || providerVerificationRepository.existsByVerificationStatusAndProviderProfile_ProviderProfileId
-                    (VerificationStatus.SUSPENDED, providerId)){
+            if(providerVerificationRepository.existsByVerificationStatusAndProviderProfile_ProviderProfileIdAndIsDeleted
+                    (VerificationStatus.REJECTED, providerId, 0)
+                    || providerVerificationRepository.existsByVerificationStatusAndProviderProfile_ProviderProfileIdAndIsDeleted
+                    (VerificationStatus.SUSPENDED, providerId, 0)){
 
             }
 

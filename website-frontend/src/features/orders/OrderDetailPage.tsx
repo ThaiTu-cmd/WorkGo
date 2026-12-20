@@ -73,7 +73,10 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
   const locale = useLocale();
   const now = useNow();
   const { order } = original;
-  const incident = useOnsiteIncident(order);
+  const onsite = order.executionType === "ONSITE";
+  const dispute = useOrderDispute(order.orderId);
+  const incidentEnabled = onsite && (["CONFIRMED", "IN_PROGRESS", "DELIVERED"].includes(order.orderStatus) || Boolean(dispute.data));
+  const incident = useOnsiteIncident(order, incidentEnabled);
   const appointment = incident.data;
   const execution = appointment?.effectiveScheduledStart ? {
     ...original.execution,
@@ -87,7 +90,6 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
   const role = roleInOrder(order);
   const history = useOrderHistory(order.orderId);
   const digital = order.executionType === "DIGITAL";
-  const onsite = order.executionType === "ONSITE";
   const cash = order.paymentMethod === "CASH";
   const working = ["IN_PROGRESS", "DELIVERED"].includes(order.orderStatus);
   const cashOpen = cash && (working || (order.orderStatus === "COMPLETED" && order.paymentStatus === "CASH_ON_SITE"));
@@ -95,7 +97,6 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
   const statusEvents = useStatusEvents(order, history.data, work.hasDeliveries);
   const inputs = useInputs(order.orderId);
   const cancellation = useCancellation(order.orderId);
-  const dispute = useOrderDispute(order.orderId);
   // Buoc dau vao chua xong thi dua the len dau tab Hoat dong de khong ai bo sot.
   const inputsPending = ["PENDING_PAYMENT", "CONFIRMED"].includes(order.orderStatus) && !inputs.data?.acceptedAt;
   const [tab, setTab] = useState("activity");
@@ -158,7 +159,7 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
                   {digital && working && <DeliveryCard order={order} role={role} />}
                   {onsite && role === "CLIENT" && order.orderStatus === "CONFIRMED" && inputs.data?.acceptedAt && <CheckinCodeCard order={order} />}
                   {onsite && cashOpen && <CashCard order={order} role={role} onsite={execution?.onsite} />}
-                  {onsite && <IncidentCard order={order} role={role} address={execution?.onsite?.addressSnapshot || detail.snapshot?.executionSnapshot?.address} />}
+                  {incidentEnabled && <IncidentCard order={order} role={role} address={execution?.onsite?.addressSnapshot || detail.snapshot?.executionSnapshot?.address} />}
                   {onsite && working && <EvidenceCard order={order} role={role} onsite={execution?.onsite} />}
                   <AgreementCard order={order} role={role} />
                   <Card padding="lg" as="section" className={styles.section} aria-label={t("tabActivity")}>

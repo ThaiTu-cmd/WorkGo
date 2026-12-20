@@ -27,7 +27,7 @@ type Incident = {
   notices: { noticeType: string; actorRole: OrderRole; summary: string }[];
 };
 
-export function useOnsiteIncident(order: Order) {
+export function useOnsiteIncident(order: Order, enabled = true) {
   const t = useTranslations("onsiteIncident");
   return useQuery({
     queryKey: orderKeys.sub(order.orderId, "incident"),
@@ -39,7 +39,7 @@ export function useOnsiteIncident(order: Order) {
       const reset = notices.findLastIndex((n) => n.noticeType === "RESCHEDULE_CONFIRMED");
       return { ...incident, notices: notices.slice(reset + 1) };
     },
-    enabled: order.executionType === "ONSITE",
+    enabled: enabled && order.executionType === "ONSITE",
     meta: { silent: true },
   });
 }

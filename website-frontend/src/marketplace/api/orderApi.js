@@ -30,8 +30,8 @@ export const orderApi = {
   getAmendmentRewardQuote: (id,amendmentId) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/amendments/${encodeURIComponent(amendmentId)}/reward-quote`),
   getOrderRewardQuote: (id) => axiosClient.get(`/order/orders/${encodeURIComponent(id)}/reward-quote`),
   // roleName: 'CLIENT' | 'PROVIDER' — which side of the order the caller is on.
-  getMyOrders: (roleName, page = 0, size = 10) =>
-    axiosClient.get('/order/orders', { params: { roleName, page, size } }),
+  getMyOrders: (roleName, page = 0, size = 10, status) =>
+    axiosClient.get('/order/orders', { params: { roleName, page, size, ...(status ? { status } : {}) } }),
 
   // OrderDetailResponse { order, items: OrderItemResponse[], snapshot, execution }.
   // snapshot.requirementValues holds what the client sent for a DIGITAL order.

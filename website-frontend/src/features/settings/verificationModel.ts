@@ -1,6 +1,9 @@
 import { verificationApi } from "@/marketplace/api/verificationApi";
 import { getSessionGeneration } from "@/marketplace/api/axiosClient";
 import { result } from "./api";
+import { type FailedUpload, mimeTypes, uploadFilesWith, validFiles } from "./rules";
+
+export { type FailedUpload, mimeTypes, validFiles };
 
 export const documentTypes = {
   CCCD: "IDENTITY_CARD",
@@ -19,25 +22,10 @@ export type Verification = {
 export type Document = { verificationDocumentId: string; originalName: string };
 export const verificationKey = ["identity", "verifications"] as const;
 export const documentsKey = (id: string) => ["identity", "documents", id] as const;
-export const mimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
-export function validFiles(files: File[], uploaded = 0) {
-  return files.length > 0 && uploaded + files.length <= 5 &&
-    files.every(file => file.size > 0 && file.size <= 10 * 1024 * 1024 && mimeTypes.includes(file.type));
-}
-
-// A failed upload must never re-submit the application or re-upload the successful files.
-export async function uploadFiles(id: string, files: File[], generation: string) {
-  const failed: File[] = [];
-  for (const file of files) {
-    if (getSessionGeneration() !== generation) throw new Error("Session changed");
-    try {
-      result<Document>(await verificationApi.uploadDocument(id, file));
-    } catch {
-      failed.push(file);
-    }
-  }
-  return failed;
+export function uploadFiles(id: string, files: File[], generation: string): Promise<FailedUpload[]> {
+  return uploadFilesWith(files, generation, getSessionGeneration,
+    async file => result<Document>(await verificationApi.uploadDocument(id, file)));
 }
 
 export async function downloadFile(id: string, document: Document) {

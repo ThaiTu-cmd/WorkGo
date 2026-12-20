@@ -54,15 +54,25 @@ export function DeadlineCard({ order, role, deadlineAt }: Props & { deadlineAt?:
   });
   const now = useSyncExternalStore(tick, readSeconds, () => 0);
   const timer = query.data;
-  const review = order.orderStatus === "DELIVERED" || timer?.requiresNewDelivery || timer?.paused;
-  const seconds = remainingTimerSeconds(review ? timer : deadlineAt ? { resumeAt: deadlineAt } : null, now);
-  if (timer && !review && !deadlineAt) return null;
+  const review = order.orderStatus === "DELIVERED" || Boolean(timer?.requiresNewDelivery);
+  const useTimerSource = review || Boolean(timer?.paused);
+  const seconds = remainingTimerSeconds(useTimerSource ? timer : deadlineAt ? { resumeAt: deadlineAt } : null, now);
+  if (timer && !useTimerSource && !deadlineAt) return null;
 
   return (
     <Card padding="md" className={styles.workspace}>
       <h2 className={styles.cardTitle}>{copy(review ? "reviewDeadline" : "deliveryDeadline")}</h2>
-      {query.isError ? <ApiErrorState size="inline" error={query.error} retrying={query.isFetching} onRetry={() => query.refetch()} />
-        : !timer || !now ? <SkeletonText lines={2} /> : <>
+      {query.isError ? <>
+        {!review && deadlineAt && now > 0 && seconds != null && (
+          <strong className={styles.clock} role="timer" aria-label={t("remaining")}>{clock(seconds)}</strong>
+        )}
+        <ApiErrorState size="inline" error={query.error} retrying={query.isFetching} onRetry={() => query.refetch()} />
+      </> : !timer || !now ? <>
+        {!review && deadlineAt && now > 0 && seconds != null && (
+          <strong className={styles.clock} role="timer" aria-label={t("remaining")}>{clock(seconds)}</strong>
+        )}
+        <SkeletonText lines={2} />
+      </> : <>
           {(timer.paused || timer.requiresNewDelivery) && <p className={styles.muted}>{t(timer.requiresNewDelivery ? "newDelivery" : "paused")}</p>}
           <strong className={styles.clock} role="timer" aria-label={t("remaining")}>{seconds == null ? "—" : clock(seconds)}</strong>
           {timer.extensionUsed && <p className={styles.reply}>{t("extended")}{timer.extensionReason && " · " + timer.extensionReason}</p>}

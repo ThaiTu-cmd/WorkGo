@@ -6,6 +6,7 @@ import com.workgo.order.dto.request.OrderCreationRequest;
 import com.workgo.order.dto.response.OrderDetailResponse;
 import com.workgo.order.dto.response.OrderResponse;
 import com.workgo.order.dto.response.OrderStatusHistoryResponse;
+import com.workgo.order.enumeration.OrderStatus;
 import com.workgo.order.enumeration.RoleName;
 import com.workgo.order.exception.ErrorCode;
 import com.workgo.order.service.OrderService;
@@ -47,12 +48,13 @@ public class OrderController {
     ApiResponse<PageResponse<OrderResponse>> getMyOrders(
             @RequestParam(value = "roleName") RoleName roleName,
             @RequestParam(value = "page", defaultValue = "0") int page,
-            @RequestParam(value = "size", defaultValue = "10") int size
+            @RequestParam(value = "size", defaultValue = "10") int size,
+            @RequestParam(value = "status", required = false) OrderStatus status
             ){
         return ApiResponse.<PageResponse<OrderResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(orderService.getMyOrders(roleName, page, size))
+                .result(orderService.getMyOrders(roleName, page, size, status))
                 .build();
     }
 

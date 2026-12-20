@@ -5,18 +5,13 @@ import { orderApi } from "@/marketplace/api/orderApi";
 import { paymentApi } from "@/marketplace/api/paymentApi";
 import { profileOverview } from "@/marketplace/api/profileOverview";
 import { trustApi } from "@/marketplace/api/trustApi";
+import { addressPage, type Page } from "./rules";
 
-export type Page<T> = { data: T[]; totalPages: number; totalElements: number };
+export { addressPage, type Page };
 export function result<T>(response: unknown): T {
   const data = (response as { result?: T })?.result;
   if (data == null) throw new Error("Missing API result");
   return data;
-}
-
-export function addressPage(response: unknown): Page<unknown> {
-  const page = ((response as { result?: unknown })?.result ?? response) as Page<unknown>;
-  if (!Array.isArray(page?.data)) throw new Error("Invalid address page");
-  return page;
 }
 
 export type PublicUser = {
@@ -56,12 +51,18 @@ export function useOverview(userId: string) {
   });
 }
 
-export async function updateProfile(data: FormData, photo: File | null) {
-  let avatarUrl;
-  if (photo) {
+export async function updateProfile(
+  data: FormData,
+  photo: File | null,
+  uploadedAvatarUrl?: string,
+  onUploaded?: (url: string) => void,
+) {
+  let avatarUrl = uploadedAvatarUrl;
+  if (photo && !avatarUrl) {
     const upload = result<{ url: string }>(await authApi.uploadProfileMedia(photo));
     avatarUrl = identityMediaUrl(upload.url);
     if (!avatarUrl) throw new Error("Invalid profile media");
+    onUploaded?.(avatarUrl);
   }
   const field = (name: string) => String(data.get(name) ?? "").trim();
   return result<MyInfo>(await authApi.updateMyInfo({

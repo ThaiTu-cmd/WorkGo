@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heldAmount, payoutError, paymentLink } from "../src/features/finance/model.ts";
-import { amendmentActions } from "../src/features/orders/workspace.ts";
+import {
+  heldAmount, payoutError, paymentLink, shouldClearPayoutAttempt, shouldClearTopUpAttempt,
+} from "../src/features/finance/model.ts";
+import { amendmentActions, amendmentBody, appointmentTime, googleLink, orderReceipt } from "../src/features/orders/workspace.ts";
+import { addressPage, uploadFilesWith, validFiles } from "../src/features/settings/rules.ts";
+import { toPackageBody } from "../src/marketplace/pages/ServiceForm/serviceFormSync.js";
 import { orderPaymentDeadline } from "../src/marketplace/api/paymentApi.js";
 import { legacyRedirectPath, matchPath, routeAccess } from "../src/lib/routes.ts";
 
@@ -53,4 +57,87 @@ test("only the client can pay a positive amendment delta and stale proposals can
   assert.equal(amendmentActions(order, "CLIENT", current, proposal).settle, true);
   assert.equal(amendmentActions(order, "PROVIDER", current, proposal).settle, false);
   assert.equal(amendmentActions(order, "CLIENT", { ...current, versionNo: 3 }, proposal).settle, false);
+});
+
+test("top-up idempotency key clears only on pre-reservation errors", () => {
+  assert.equal(shouldClearTopUpAttempt({ status: 400, code: 3012 }), true);
+  assert.equal(shouldClearTopUpAttempt({ status: 400, code: 3505 }), true);
+  assert.equal(shouldClearTopUpAttempt({ status: 400 }), true);
+  assert.equal(shouldClearTopUpAttempt({ status: 409, code: 3503 }), false);
+  assert.equal(shouldClearTopUpAttempt({ status: 409, code: 3999 }), false);
+  assert.equal(shouldClearTopUpAttempt({ status: 503, code: 3301 }), false);
+  assert.equal(shouldClearTopUpAttempt({ status: 0 }), false);
+});
+
+test("payout idempotency key clears on pre-save rejections and key reuse", () => {
+  assert.equal(shouldClearPayoutAttempt({ status: 409, code: 3708 }), true);
+  assert.equal(shouldClearPayoutAttempt({ status: 409, code: 3706 }), true);
+  assert.equal(shouldClearPayoutAttempt({ status: 409, code: 3402 }), true);
+  assert.equal(shouldClearPayoutAttempt({ status: 400, code: 3702 }), true);
+  assert.equal(shouldClearPayoutAttempt({ status: 422 }), true);
+  assert.equal(shouldClearPayoutAttempt({ status: 500 }), false);
+  assert.equal(shouldClearPayoutAttempt({ status: 0 }), false);
+});
+
+test("googleLink enforces exact HTTPS host with no embedded credentials", () => {
+  assert.equal(googleLink("https://meet.google.com/abc-defg-hij", "meet.google.com"), "https://meet.google.com/abc-defg-hij");
+  assert.equal(googleLink("https://accounts.google.com/o/oauth2/v2/auth?x=1", "accounts.google.com"), "https://accounts.google.com/o/oauth2/v2/auth?x=1");
+  assert.equal(googleLink("http://meet.google.com/abc-defg-hij", "meet.google.com"), null);
+  assert.equal(googleLink("https://meet.google.com.evil.test/abc", "meet.google.com"), null);
+  assert.equal(googleLink("https://user:pass@meet.google.com/abc", "meet.google.com"), null);
+  assert.equal(googleLink("not-a-url", "meet.google.com"), null);
+});
+
+test("amendmentBody, appointmentTime, and orderReceipt enforce order workspace contracts", () => {
+  const current = { versionNo: 1, scope: "Logo v1", price: 100_000, durationDays: 3 };
+  assert.equal(amendmentBody(current, { scope: "Logo v1", price: "100000", days: "3", reason: "No change" }), null);
+  assert.equal(amendmentBody(current, { scope: "Logo v2", price: "", days: "", reason: "   " }), null);
+  assert.equal(amendmentBody(current, { scope: "", price: "0", days: "", reason: "Invalid price" }), null);
+  assert.equal(amendmentBody(current, { scope: "", price: "", days: "2.5", reason: "Invalid days" }), null);
+  assert.deepEqual(
+    amendmentBody(current, { scope: " Logo v2 ", price: "120000", days: "5", reason: " Extra work " }),
+    { baseVersionNo: 1, newScope: "Logo v2", newPrice: 120_000, newDurationDays: 5, reason: "Extra work" },
+  );
+  assert.equal(appointmentTime("2026-12-21T10:00"), Date.parse("2026-12-21T03:00:00Z"));
+  assert.deepEqual(orderReceipt({ result: { orderId: "o1", ok: true } }, "o1", "mismatch"), { orderId: "o1", ok: true });
+  assert.throws(() => orderReceipt({ result: { orderId: "o2" } }, "o1", "mismatch"), /mismatch/);
+});
+
+test("validFiles, uploadFilesWith, and addressPage validate settings inputs and preserve errors", async () => {
+  const ok = (name, size = 1024, type = "image/png") => ({ name, size, type });
+  assert.equal(validFiles([ok("a.png"), ok("b.pdf", 1024, "application/pdf")], 3), true);
+  assert.equal(validFiles([ok("a.png")], 5), false);
+  assert.equal(validFiles([ok("empty.png", 0)]), false);
+  assert.equal(validFiles([ok("huge.png", 10 * 1024 * 1024 + 1)]), false);
+  assert.equal(validFiles([ok("bad.txt", 10, "text/plain")]), false);
+
+  const err = Object.assign(new Error("Bad signature"), { code: 1044, status: 400 });
+  const a = ok("a.png");
+  const b = ok("b.png");
+  const calls = [];
+  const failed = await uploadFilesWith([a, b], "g1", () => "g1", async (file) => {
+    calls.push(file.name);
+    if (file === b) throw err;
+    return { ok: true };
+  });
+  assert.deepEqual(calls, ["a.png", "b.png"]);
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0].file, b);
+  assert.equal(failed[0].error, err);
+  await assert.rejects(() => uploadFilesWith([a], "g1", () => "g2", async () => ({})), /Session changed/);
+
+  assert.deepEqual(addressPage({ result: { data: [{ id: "1" }], totalPages: 1, totalElements: 1 } }).data, [{ id: "1" }]);
+  assert.deepEqual(addressPage({ data: [], totalPages: 0, totalElements: 0 }).data, []);
+  assert.throws(() => addressPage({ result: { items: [] } }), /Invalid address page/);
+});
+
+test("toPackageBody explicitly sends null when clearing duration or revision terms", () => {
+  assert.deepEqual(
+    toPackageBody({ title: "Basic", desc: "Desc", price: 100_000, days: "", minutes: "60", rev: "Unlimited" }, "DIGITAL"),
+    { name: "Basic", description: "Desc", price: 100_000, currency: "VND", deliveryDay: null, durationMinute: null, revisionLimit: null },
+  );
+  assert.deepEqual(
+    toPackageBody({ title: "Visit", desc: "Desc", price: 100_000, days: "3", minutes: "", rev: "" }, "ONSITE"),
+    { name: "Visit", description: "Desc", price: 100_000, currency: "VND", deliveryDay: null, durationMinute: null, revisionLimit: null },
+  );
 });

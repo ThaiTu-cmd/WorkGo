@@ -652,6 +652,10 @@ public class OrderService {
 
 
     public PageResponse<OrderResponse> getMyOrders(RoleName roleName, int page, int size){
+        return getMyOrders(roleName, page, size, null);
+    }
+
+    public PageResponse<OrderResponse> getMyOrders(RoleName roleName, int page, int size, OrderStatus status){
 
         Sort sort = Sort.by("createdAt").descending();
 
@@ -663,11 +667,15 @@ public class OrderService {
         switch (roleName){
             case PROVIDER -> {
                 userId = tokenUtils.getCurrentProviderId();
-                pageData = orderRepository.findAllByProviderId(userId, pageable);
+                pageData = status == null
+                        ? orderRepository.findAllByProviderId(userId, pageable)
+                        : orderRepository.findAllByProviderIdAndOrderStatus(userId, status, pageable);
             }
             case CLIENT -> {
                 userId = tokenUtils.getCurrentUserId();
-                pageData = orderRepository.findAllByClientId(userId, pageable);
+                pageData = status == null
+                        ? orderRepository.findAllByClientId(userId, pageable)
+                        : orderRepository.findAllByClientIdAndOrderStatus(userId, status, pageable);
             }
             default -> throw new AppException(ErrorCode.UNAUTHENTICATED);
         }

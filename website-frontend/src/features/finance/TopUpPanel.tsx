@@ -15,7 +15,8 @@ import {
 } from "@/marketplace/api/paymentApi";
 import { refreshFunds, result, useFinanceId, useWallet } from "./api";
 import {
-  clearAttempt, paymentLink, readDeposit, saveAttempt, simulated, type DepositAttempt, type TopUp,
+  clearAttempt, paymentLink, readDeposit, saveAttempt, shouldClearTopUpAttempt, simulated,
+  type DepositAttempt, type TopUp,
 } from "./model";
 import { AmountField, Summary } from "./TransferFields";
 import styles from "./Finance.module.css";
@@ -62,7 +63,7 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
     const url = new URL(window.location.href);
     if (next) url.searchParams.set("topUpId", next);
     else url.searchParams.delete("topUpId");
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
   }
 
   const create = useMutation({
@@ -102,7 +103,7 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
       if (href) window.location.assign(href);
     } catch (err) {
       const { code, status } = err as { code?: number; status?: number };
-      if (status && status >= 400 && status < 500 && code !== 3503) {
+      if (shouldClearTopUpAttempt({ code, status })) {
         clearAttempt(storageKey, request.key);
         attempt.current = null;
         setUncertain(false);

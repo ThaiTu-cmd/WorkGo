@@ -13,7 +13,8 @@ import java.util.UUID;
 @Repository
 public interface ProviderVerificationRepository extends JpaRepository<ProviderVerification, UUID> {
 
-    Page<ProviderVerification> findAllByProviderProfile_ProviderProfileId(UUID providerProfileId, Pageable pageable);
+    Page<ProviderVerification> findAllByProviderProfile_ProviderProfileIdAndIsDeleted(
+            UUID providerProfileId, int isDeleted, Pageable pageable);
 
     Page<ProviderVerification> findAllByVerificationStatus(VerificationStatus status, Pageable pageable);
 
@@ -27,10 +28,11 @@ public interface ProviderVerificationRepository extends JpaRepository<ProviderVe
                     + "and (cast(:status as string) is null or v.verificationStatus = :status)")
     Page<ProviderVerification> findAdminVerifications(UUID providerId, VerificationStatus status, Pageable pageable);
 
-    boolean existsByProviderProfile_ProviderProfileIdAndVerificationStatus(
-            UUID providerProfileId, VerificationStatus status);
+    boolean existsByProviderProfile_ProviderProfileIdAndVerificationStatusAndIsDeleted(
+            UUID providerProfileId, VerificationStatus status, int isDeleted);
 
-    boolean existsByVerificationStatusAndProviderProfile_ProviderProfileId(VerificationStatus status, UUID id);
+    boolean existsByVerificationStatusAndProviderProfile_ProviderProfileIdAndIsDeleted(
+            VerificationStatus status, UUID id, int isDeleted);
 
     long countByVerificationStatusAndIsDeleted(VerificationStatus status, int isDeleted);
 }

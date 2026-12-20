@@ -91,26 +91,45 @@ function WaitingReviews() {
 function ReviewableOrders({ role }: { role: OrderRole }) {
   const t = useTranslations("myReviewsPage");
   const [page, setPage] = useState(0);
-  const query = useMyOrders(role, page);
-  const orders = query.data?.orders.filter(order => order.orderStatus === "COMPLETED") ?? [];
+  const query = useMyOrders(role, page, "COMPLETED");
+  const orders = query.data?.orders ?? [];
   const status = useQuery({
     queryKey: ["reviews", "waiting", role, page, orders.map(order => order.orderId)],
     enabled: Boolean(query.data && !query.isPlaceholderData),
     staleTime: 0,
     queryFn: async () => {
-      const checks = await Promise.all(orders.map(async order => ({
+      const settled = await Promise.allSettled(orders.map(async order => ({
         order,
         status: result<{ myReviewSubmitted: boolean; reviewWindowExpiresAt?: string }>(await trustApi.getOrderReviewStatus(order.orderId)),
       })));
-      return checks.filter(({ status }) => !status.myReviewSubmitted &&
-        (!status.reviewWindowExpiresAt || Date.parse(status.reviewWindowExpiresAt) > Date.now())).map(({ order }) => order);
+      const waiting: Order[] = [];
+      let failedCount = 0;
+      for (const entry of settled) {
+        if (entry.status === "rejected") {
+          failedCount++;
+          continue;
+        }
+        const { order, status: reviewStatus } = entry.value;
+        if (!reviewStatus.myReviewSubmitted && (!reviewStatus.reviewWindowExpiresAt || Date.parse(reviewStatus.reviewWindowExpiresAt) > Date.now())) {
+          waiting.push(order);
+        }
+      }
+      return { waiting, failedCount };
     },
   });
   if (query.isError) return <ApiErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />;
   if (status.isError) return <ApiErrorState error={status.error} onRetry={() => status.refetch()} retrying={status.isFetching} />;
   if (!query.data || query.isPlaceholderData || !status.data) return <Skeleton height={150} />;
+  const { waiting, failedCount } = status.data;
   return <>
-    {status.data.length ? <div>{status.data.map(order => <OrderRow key={order.orderId} order={order} />)}</div> : <EmptyState title={t("noneWaiting")} />}
+    {failedCount > 0 && (
+      <div className={styles.row} role="alert">
+        <p className={styles.error}>{t("partialError", { count: failedCount })}</p>
+        <Button variant="secondary" size="sm" loading={status.isFetching} onClick={() => status.refetch()}>{t("retry")}</Button>
+      </div>
+    )}
+    {waiting.length ? <div>{waiting.map(order => <OrderRow key={order.orderId} order={order} />)}</div>
+      : failedCount === 0 && <EmptyState title={t("noneWaiting")} />}
     <Pagination page={page} total={query.data.totalPages} onChange={setPage} />
   </>;
 }

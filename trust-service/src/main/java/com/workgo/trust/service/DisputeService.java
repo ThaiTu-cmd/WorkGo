@@ -324,7 +324,11 @@ public class DisputeService {
         var order = requireOnsiteOrder(orderId);
         orders.isClient(order, user, provider, ErrorCode.INVALID_REQUEST);
         OnsiteIncident incident = onsiteIncidents.findByOrderId(orderId)
-                .orElseGet(() -> loadOrInitIncident(order));
+                .orElseGet(() -> {
+                    OnsiteIncident draft = buildIncident(order);
+                    draft.setVersion(0L);
+                    return draft;
+                });
         return toIncidentDto(incident);
     }
 
@@ -368,24 +372,26 @@ public class DisputeService {
 
     private OnsiteIncident loadOrInitIncident(InternalOrderTrustSnapshot order) {
         return onsiteIncidents.findByOrderId(order.orderId())
-                .orElseGet(() -> {
-                    Instant schedStart = order.scheduledStart() != null ? order.scheduledStart() : order.placedAt();
-                    Instant schedEnd = order.scheduledEnd() != null ? order.scheduledEnd()
-                            : (schedStart == null ? null : schedStart.plus(Duration.ofHours(2)));
-                    return onsiteIncidents.saveAndFlush(OnsiteIncident.builder()
-                            .orderId(order.orderId())
-                            .clientId(order.clientId())
-                            .providerId(order.providerId())
-                            .status("MONITORING")
-                            .originalScheduledStart(schedStart)
-                            .originalScheduledEnd(schedEnd)
-                            .effectiveScheduledStart(schedStart)
-                            .effectiveScheduledEnd(schedEnd)
-                            .rescheduleStatus("NONE")
-                            .conclusionStatus("NO_CONCLUSION")
-                            .financialStatus("UNCHANGED")
-                            .build());
-                });
+                .orElseGet(() -> onsiteIncidents.saveAndFlush(buildIncident(order)));
+    }
+
+    private OnsiteIncident buildIncident(InternalOrderTrustSnapshot order) {
+        Instant schedStart = order.scheduledStart() != null ? order.scheduledStart() : order.placedAt();
+        Instant schedEnd = order.scheduledEnd() != null ? order.scheduledEnd()
+                : (schedStart == null ? null : schedStart.plus(Duration.ofHours(2)));
+        return OnsiteIncident.builder()
+                .orderId(order.orderId())
+                .clientId(order.clientId())
+                .providerId(order.providerId())
+                .status("MONITORING")
+                .originalScheduledStart(schedStart)
+                .originalScheduledEnd(schedEnd)
+                .effectiveScheduledStart(schedStart)
+                .effectiveScheduledEnd(schedEnd)
+                .rescheduleStatus("NONE")
+                .conclusionStatus("NO_CONCLUSION")
+                .financialStatus("UNCHANGED")
+                .build();
     }
 
     private Instant requireScheduledStart(OnsiteIncident incident, InternalOrderTrustSnapshot order) {

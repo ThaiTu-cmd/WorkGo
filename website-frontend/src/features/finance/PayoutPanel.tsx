@@ -9,11 +9,12 @@ import { Modal } from "@/components/ui/Modal";
 import { LoadingState } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
+import { classifyApiError } from "@/lib/api/errors";
 import { formatVnd } from "@/lib/format";
 import { newIdempotencyKey, paymentApi, paymentErrorMessage } from "@/marketplace/api/paymentApi";
 import { checkedPayout, receipt, refreshFunds, result, useFinanceId } from "./api";
 import {
-  clearAttempt, maskedBank, payoutError, readPayout, saveAttempt,
+  clearAttempt, maskedBank, payoutError, readPayout, saveAttempt, shouldClearPayoutAttempt,
   type Bank, type Payout, type PayoutAttempt, type Wallet,
 } from "./model";
 import History from "./History";
@@ -54,7 +55,10 @@ export default function PayoutPanel({ wallet }: { wallet: Wallet }) {
   return (
     <>
       {restored && <p role="status">{p("requested", { p0: restored.payoutCode ?? restored.payoutId })}</p>}
-      <WithdrawForm wallet={wallet} banks={banks} history={payouts} saved={pending} storageKey={storageKey} missing={!!missing} />
+      <WithdrawForm
+        key={`${pending?.key ?? "new"}:${missing ? "missing" : "ok"}:${restored?.payoutId ?? ""}`}
+        wallet={wallet} banks={banks} history={payouts} saved={pending} storageKey={storageKey} missing={!!missing}
+      />
       <History payouts={payouts} />
     </>
   );
@@ -73,6 +77,7 @@ function WithdrawForm({ wallet, banks, history, saved, storageKey, missing }: Fo
   const t = useTranslations("finance");
   const p = useTranslations("payout");
   const bankText = useTranslations("bankVerification");
+  const apiErrors = useTranslations("apiErrors");
   const locale = useLocale();
   const toast = useToast();
   const client = useQueryClient();
@@ -112,13 +117,15 @@ function WithdrawForm({ wallet, banks, history, saved, storageKey, missing }: Fo
     },
     onError: async (err, request) => {
       const { code, status } = err as { code?: number; status?: number };
-      if (status === 400 || status === 422 || code === 3402 || code === 3702 || code === 3703) {
+      if (shouldClearPayoutAttempt({ code, status })) {
         clearAttempt(storageKey, request.key);
         setPending(null);
       }
       setReview(false);
       setError(code === 3702 ? p("dailyLimit") : code === 3703 ? p("hasDebt") : code === 3402 ? p("insufficient")
-        : code ? paymentErrorMessage(err) : p("invalidResponse"));
+        : code ? paymentErrorMessage(err)
+        : classifyApiError(err).kind === "network" ? apiErrors("network")
+        : p("invalidResponse"));
       await refreshFunds(client, id);
     },
     onSettled: () => { submitting.current = false; },

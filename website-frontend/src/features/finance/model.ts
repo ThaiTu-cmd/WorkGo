@@ -95,3 +95,17 @@ export function clearAttempt(key: string, expectedKey: string) {
     if (JSON.parse(sessionStorage.getItem(key) ?? "null")?.key === expectedKey) sessionStorage.removeItem(key);
   } catch { /* A retained request is safe to look up again. */ }
 }
+
+// Only errors known to occur before TopUpService reserves the UNKNOWN row may discard the replay key.
+const PRE_RESERVE_TOPUP_CODES = new Set([1004, 1005, 1007, 1008, 3004, 3007, 3011, 3012, 3014, 3502, 3505]);
+export function shouldClearTopUpAttempt(err: { code?: number; status?: number }) {
+  if (err.code != null) return PRE_RESERVE_TOPUP_CODES.has(err.code);
+  return err.status === 400 || err.status === 422;
+}
+
+// Pre-save payout rejections (including 3708 PAYOUT_RESTRICTED) never insert a WalletPayout row.
+// 3706 means the key was already bound to another payload and cannot succeed on retry.
+const CLEARABLE_PAYOUT_CODES = new Set([3402, 3701, 3702, 3703, 3706, 3708]);
+export function shouldClearPayoutAttempt(err: { code?: number; status?: number }) {
+  return err.status === 400 || err.status === 422 || (err.code != null && CLEARABLE_PAYOUT_CODES.has(err.code));
+}

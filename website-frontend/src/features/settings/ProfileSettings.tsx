@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -48,18 +48,27 @@ function ProfileForm({ user }: { user: MyInfo }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  const uploadedAvatar = useRef<{ file: File; url: string } | null>(null);
+  const [email, setEmail] = useState(user.email ?? "");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
   const save = useMutation({
-    mutationFn: (data: FormData) => updateProfile(data, photo?.file ?? null),
+    mutationFn: (data: FormData) => updateProfile(
+      data,
+      photo?.file ?? null,
+      photo && uploadedAvatar.current?.file === photo.file ? uploadedAvatar.current.url : undefined,
+      (url) => { if (photo) uploadedAvatar.current = { file: photo.file, url }; },
+    ),
     meta: { silent: true },
     onSuccess: (updated) => {
       qc.setQueryData(profileKey, updated);
       void qc.invalidateQueries({ queryKey: publicKey(updated.userId) });
       void qc.invalidateQueries({ queryKey: ["identity", "user-name", updated.userId] });
       window.dispatchEvent(new CustomEvent("workgo-profile-changed", { detail: { name: joinFullName(updated) } }));
+      uploadedAvatar.current = null;
       setPhoto(null);
+      setEmail(updated.email ?? "");
       toast.show({ tone: "success", message: t("saved") });
     },
   });
@@ -101,6 +110,7 @@ function ProfileForm({ user }: { user: MyInfo }) {
                 toast.show({ tone: "danger", message: t("invalidPhoto") });
                 return;
               }
+              uploadedAvatar.current = null;
               setPhoto({ file, url: URL.createObjectURL(file) });
             }} />
           </label>
@@ -108,7 +118,9 @@ function ProfileForm({ user }: { user: MyInfo }) {
         <div className={styles.fields}>
           <Input name="name" autoComplete="name" required label={t("name")} defaultValue={name} maxLength={201} error={errors.name} />
           <Input name="phone" autoComplete="tel" type="tel" required label={t("phone")} defaultValue={user.phone ?? ""} error={errors.phone} />
-          <Input name="email" autoComplete="email" type="email" required label={t("email")} defaultValue={user.email ?? ""} maxLength={254} error={errors.email} />
+          <Input name="email" autoComplete="email" type="email" required label={t("email")} value={email}
+            onChange={event => setEmail(event.target.value)} maxLength={254} error={errors.email}
+            hint={email.trim().toLowerCase() !== (user.email ?? "").trim().toLowerCase() ? t("emailChangeHint") : undefined} />
           <Input name="dateOfBirth" type="date" autoComplete="bday" label={t("birthDate")} required={!!user.dateOfBirth} defaultValue={user.dateOfBirth ?? ""} />
           <Select name="gender" label={t("gender")} placeholder={t("unspecified")} options={gender} defaultValue={user.gender ?? ""} />
           <Input name="city" autoComplete="address-level1" label={t("city")} defaultValue={user.city ?? ""} maxLength={120} />

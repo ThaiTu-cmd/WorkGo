@@ -8,7 +8,7 @@ import { Download } from "lucide-react";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { Badge, Button, EmptyState, Input, Modal, Select, Skeleton, useToast } from "@/components/ui";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
-import { classifyApiError } from "@/lib/api/errors";
+import { apiErrorMessage, classifyApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
 import { getSessionGeneration } from "@/marketplace/api/axiosClient";
@@ -16,7 +16,7 @@ import { verificationApi } from "@/marketplace/api/verificationApi";
 import { type Page, result } from "./api";
 import { Pagination, SubmitError } from "./shared";
 import {
-  type Verification, type Document, documentTypes, documentsKey, downloadFile, mimeTypes,
+  type FailedUpload, type Verification, type Document, documentTypes, documentsKey, downloadFile, mimeTypes,
   uploadFiles, validFiles, verificationKey,
 } from "./verificationModel";
 import styles from "./Settings.module.css";
@@ -29,7 +29,7 @@ function Applications() {
   const t = useTranslations("accountSettings");
   const locale = useLocale();
   const [page, setPage] = useState(0);
-  const [failed, setFailed] = useState<{ id: string; files: File[] } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; files: FailedUpload[] } | null>(null);
   const query = useQuery({
     queryKey: [...verificationKey, page],
     queryFn: async () => result<Page<Verification>>(await verificationApi.getMy(page, 5)),
@@ -45,14 +45,15 @@ function Applications() {
   }
 
   const pending = query.data.data.find(v => v.verificationStatus === "PENDING");
-  const history = query.data.data.filter(v => v !== pending);
+  const activeStatus = pending?.verificationStatus ?? query.data.data[0]?.verificationStatus ?? "unverified";
+  const history = page === 0 ? query.data.data.filter(v => v !== pending) : query.data.data;
   return (
     <div className={styles.stack}>
       {page === 0 && (
         <>
           <div className={styles.row}>
             <h2>{t("verify")}</h2>
-            <Badge tone={pending ? "warning" : "neutral"}>{t(query.data.data[0]?.verificationStatus ?? "unverified")}</Badge>
+            <Badge tone={pending ? "warning" : "neutral"}>{t(activeStatus)}</Badge>
           </div>
           {pending ? (
             <Application key={pending.providerVerificationId} item={pending}
@@ -62,7 +63,9 @@ function Applications() {
         </>
       )}
       {!!history.length && <h2>{t("history")}</h2>}
-      {history.map(v => <Application item={v} key={v.providerVerificationId} />)}
+      {history.map(v => <Application item={v} key={v.providerVerificationId}
+        failed={failed?.id === v.providerVerificationId ? failed.files : []}
+        setFailed={files => setFailed({ id: v.providerVerificationId, files })} />)}
       <Pagination page={page} total={query.data.totalPages} onChange={setPage} />
     </div>
   );
@@ -76,7 +79,7 @@ function useRefreshVerifications() {
   };
 }
 
-function NewApplication({ onSubmitted }: { onSubmitted: (id: string, failed: File[]) => void }) {
+function NewApplication({ onSubmitted }: { onSubmitted: (id: string, failed: FailedUpload[]) => void }) {
   const t = useTranslations("accountSettings");
   const toast = useToast();
   const refresh = useRefreshVerifications();
@@ -134,10 +137,11 @@ function NewApplication({ onSubmitted }: { onSubmitted: (id: string, failed: Fil
   );
 }
 
-type ApplicationProps = { item: Verification; failed?: File[]; setFailed?: (files: File[]) => void };
+type ApplicationProps = { item: Verification; failed?: FailedUpload[]; setFailed?: (files: FailedUpload[]) => void };
 
 function Application({ item, failed = [], setFailed }: ApplicationProps) {
   const t = useTranslations("accountSettings");
+  const apiErrors = useTranslations("apiErrors");
   const locale = useLocale();
   const toast = useToast();
   const refresh = useRefreshVerifications();
@@ -154,7 +158,7 @@ function Application({ item, failed = [], setFailed }: ApplicationProps) {
   const upload = useMutation({
     mutationFn: (files: File[]) => uploadFiles(id, files, getSessionGeneration()),
     onSuccess: async (retry, attempted) => {
-      setFailed?.([...failed.filter(file => !attempted.includes(file)), ...retry]);
+      setFailed?.([...failed.filter(entry => !attempted.includes(entry.file)), ...retry]);
       if (!retry.length) toast.show({ tone: "success", message: t("uploaded") });
       await documents.refetch();
     },
@@ -195,11 +199,13 @@ function Application({ item, failed = [], setFailed }: ApplicationProps) {
             </div>
           ))}
           {!documents.data.length && !failed.length && <p className={styles.muted}>{t("noFiles")}</p>}
-          {failed.map((file, index) => (
-            <div key={index} className={styles.file}>
-              <span className={styles.error}>{file.name} · {t("uploadFailed")}</span>
-              <Button variant="secondary" size="sm" disabled={busy} onClick={() => send([file])}>{t("retry")}</Button>
-              <button className={styles.link} disabled={busy} onClick={() => setFailed?.(failed.filter(f => f !== file))}>{t("remove")}</button>
+          {failed.map((entry, index) => (
+            <div key={`${entry.file.name}-${entry.file.size}-${index}`} className={styles.file}>
+              <span className={styles.error}>
+                {entry.file.name} · {entry.error ? apiErrorMessage(entry.error, key => apiErrors(key)) : t("uploadFailed")}
+              </span>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => send([entry.file])}>{t("retry")}</Button>
+              <button className={styles.link} disabled={busy} onClick={() => setFailed?.(failed.filter((_, i) => i !== index))}>{t("remove")}</button>
             </div>
           ))}
           {pending && documents.data.length < 5 && (

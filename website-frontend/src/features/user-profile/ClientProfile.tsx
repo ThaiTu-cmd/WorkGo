@@ -11,6 +11,7 @@ import { trustApi } from "@/marketplace/api/trustApi";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDate, formatRating } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { decodeToken } from "@/marketplace/utils/jwt";
 import { publicKey, result, type PublicUser } from "@/features/settings/api";
 import { Avatar, Pagination, SubmitError } from "@/features/settings/shared";
 import styles from "@/features/settings/Settings.module.css";
@@ -25,7 +26,9 @@ type Reviews = {
 export default function ClientProfile({ userId }: { userId: string }) {
   const t = useTranslations("customerPage");
   const locale = useLocale();
-  const { ready, signedIn } = useSession();
+  const { ready, signedIn, token } = useSession();
+  const viewerId = (decodeToken(token) as { userId?: string } | null)?.userId;
+  const self = Boolean(viewerId && viewerId === userId);
   const { openAuth } = useSiteNav();
   const [reporting, setReporting] = useState(false);
   const [page, setPage] = useState(0);
@@ -60,7 +63,7 @@ export default function ClientProfile({ userId }: { userId: string }) {
           {user.createdAt && <p>{t("joined", { date: formatDate(user.createdAt, locale) })}</p>}
           {user.bio && <p>{user.bio}</p>}
         </div>
-        <Button variant="secondary" disabled={!ready} onClick={() => signedIn ? setReporting(true) : openAuth("login")}>{t("report")}</Button>
+        {!self && <Button variant="secondary" disabled={!ready} onClick={() => signedIn ? setReporting(true) : openAuth("login")}>{t("report")}</Button>}
       </Card>
       <section className={styles.stack}>
         <div className={styles.row}>
@@ -83,7 +86,7 @@ export default function ClientProfile({ userId }: { userId: string }) {
         </>}
       </section>
     </div>}
-    {reporting && signedIn && <ReportDialog userId={userId} close={() => setReporting(false)} />}
+    {reporting && signedIn && !self && <ReportDialog userId={userId} close={() => setReporting(false)} />}
   </div>;
 }
 
@@ -97,14 +100,15 @@ function ReportDialog({ userId, close }: { userId: string; close: () => void }) 
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!report.isPending && reason.trim().length >= 20) report.mutate(reason.trim());
+    const trimmed = reason.trim();
+    if (!report.isPending && trimmed.length >= 20 && trimmed.length <= 150) report.mutate(trimmed);
   }
   return <Modal open title={t("report")} onOpenChange={close} dismissible={!report.isPending}>
     <form className={styles.stack} onSubmit={submit}>
-      <Textarea label={t("reason")} value={reason} onChange={event => setReason(event.target.value)} minLength={20} maxLength={1000} required />
+      <Textarea label={t("reason")} value={reason} onChange={event => setReason(event.target.value)} minLength={20} maxLength={150} required />
       <p className={styles.muted}>{t("reasonHint")}</p>
       <SubmitError error={report.error} />
-      <Button variant="dark" type="submit" disabled={reason.trim().length < 20 || report.isPending}>{t("submit")}</Button>
+      <Button variant="dark" type="submit" disabled={reason.trim().length < 20 || reason.trim().length > 150 || report.isPending}>{t("submit")}</Button>
     </form>
   </Modal>;
 }

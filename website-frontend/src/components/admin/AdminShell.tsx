@@ -9,7 +9,6 @@ import { authApi, decodeToken, useAuthToken } from "@/components/shell/backend";
 import { canAccessAdminPath } from "./adminPolicy";
 import { ADMIN_NAV, adminHref } from "./adminNav";
 import { cx, errorMessage } from "./ui";
-import ThemeToggle from "@/components/common/ThemeToggle";
 import PasswordInput from "@/components/pages/auth/PasswordInput";
 import styles from "./admin.module.css";
 
@@ -87,9 +86,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               {uiCopy('c5c0f042e22')}{" "}<strong>{userName}</strong>
             </p>
           )}
-          <div className={styles.sidebarThemeRow}>
-            <ThemeToggle showLabel className={styles.sidebarThemeBtn} />
-          </div>
           <Link href={`/${locale}`} className={styles.navItem}>
             <Home size={18} aria-hidden="true" /> {" "}{uiCopy('cdd77edf71a')}</Link>
           <button type="button" className={cx(styles.navItem, styles.navButton)} onClick={() => authApi.logout()}>
@@ -111,7 +107,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
           <span className={styles.topbarTitle}>{uiCopy('ccc66b98f91')}</span>
-          <ThemeToggle className={styles.topbarThemeBtn} />
         </div>
         <main key={token} className={styles.content}>{children}</main>
       </div>

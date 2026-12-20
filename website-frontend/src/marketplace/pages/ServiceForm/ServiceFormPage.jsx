@@ -15,7 +15,6 @@ import Step1Info from './components/Step1Info/Step1Info';
 import Step2Pricing from './components/Step2Pricing/Step2Pricing';
 import Step3Media from './components/Step3Media/Step3Media';
 import { ArrowLeft, Check, FilePlus2, PencilLine, Save } from 'lucide-react';
-import ThemeToggle from '@/components/common/ThemeToggle';
 import styles from './ServiceFormPage.module.css';
 import { validateTitle, validateDescription, validatePackagePrices, validateAddons, isHttpUrl } from './formValidation';
 import { ServiceSetupContent } from './ServiceSetupPage';
@@ -377,7 +376,6 @@ function ServiceFormContent({
               p0: serviceId
             }) : tr("m1129")}
             </div>
-            <ThemeToggle />
           </div>
         </div>
       </div>

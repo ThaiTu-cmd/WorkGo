@@ -7,14 +7,14 @@ import { catalogApi } from '../api/catalogApi';
 export const CATEGORY_META = {
   'thiet-ke-do-hoa': {
     iconName: 'Palette',
-    accentColor: '#158852',
+    accentColor: '#0f5c38',
     executionType: 'DIGITAL',
     executionLabel: 'Online',
     popularTags: ['Logo Branding', 'Figma UI/UX', 'Banner Ads'],
   },
   'lap-trinh-it': {
     iconName: 'Code2',
-    accentColor: '#1dbf73',
+    accentColor: '#17804f',
     executionType: 'DIGITAL',
     executionLabel: 'Online',
     popularTags: ['Web Next.js', 'App Mobile', 'API & Cloud'],
@@ -56,7 +56,7 @@ export const CATEGORY_META = {
   },
   'giao-duc-gia-su': {
     iconName: 'GraduationCap',
-    accentColor: '#147a49',
+    accentColor: '#136b42',
     executionType: 'DIGITAL',
     get executionLabel(){ return clientMessage('c729e485ca5'); },
     get popularTags(){ return [clientMessage('c87a7447e75'), clientMessage('c6bfb86d28d'), clientMessage('c3dcbe8372d')]; },
@@ -84,7 +84,7 @@ export function useCatalogCategories() {
           return {
             ...cat,
             iconName: meta.iconName || 'Default',
-            accentColor: meta.accentColor || '#1dbf73',
+            accentColor: meta.accentColor || '#17804f',
             executionType: meta.executionType || 'DIGITAL',
             executionLabel: meta.executionLabel || null,
             popularTags: meta.popularTags || (cat.children || []).map((c) => c.name),

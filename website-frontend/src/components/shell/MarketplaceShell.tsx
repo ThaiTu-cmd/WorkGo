@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations as useUiCopy } from 'next-intl';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Header from "@/marketplace/components/common/Header/Header";
 import HeroBanner from "@/marketplace/components/home/HeroBanner/HeroBanner";
 import TrustedBy from "@/marketplace/components/home/TrustedBy/TrustedBy";
@@ -377,26 +377,6 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       window.removeEventListener("offline", goOffline);
     };
   }, []);
-  // Keep theme (data-theme + html class) in sync even on soft client navigations
-  // (e.g. language switch via window.location.href), where beforeInteractive
-  // scripts do not re-run.
-  useLayoutEffect(() => {
-    try {
-      const saved = localStorage.getItem("workgo_theme");
-      const t =
-        saved === "light" || saved === "dark"
-          ? saved
-          : document.documentElement.getAttribute("data-theme") === "light"
-            ? "light"
-            : "dark";
-      document.documentElement.setAttribute("data-theme", t);
-      document.documentElement.classList.remove("light", "dark");
-      document.documentElement.classList.add(t);
-    } catch {
-      // storage / DOM blocked
-    }
-  }, []);
-
   const [serviceFormMode, setServiceFormMode] = useState<"create" | "edit">("create");
   const [editServiceId, setEditServiceId] = useState<string | null>(null);
   const [catalogFilters, setCatalogFilters] = useState(() => {

@@ -178,7 +178,7 @@
   align-items: center;
   gap: 6px;
   background-color: var(--wg-primary-light);
-  border: 1px solid rgba(29, 191, 115, 0.3);
+  border: 1px solid rgba(23, 128, 79, 0.3);
   color: var(--wg-primary-text);
   font-size: 0.82rem;
   font-weight: 600;

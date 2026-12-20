@@ -23,7 +23,7 @@ export const initialOf = (name: string) => {
   return (parts[parts.length - 1]?.[0] ?? "?").toUpperCase();
 };
 
-const AVATAR_COLORS = ["#147a49", "#0f766e", "#15803d", "#b45309", "#435048", "#be123c"];
+const AVATAR_COLORS = ["#136b42", "#0f766e", "#15803d", "#b45309", "#4b525a", "#be123c"];
 export const avatarColor = (seed: string) => {
   let h = 0;
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

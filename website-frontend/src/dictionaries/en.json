@@ -565,7 +565,15 @@
     "error": "Unable to load or update notifications.",
     "retry": "Retry",
     "loading": "Loading",
-    "empty": "No new notifications"
+    "empty": "No new notifications",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "loadMore": "Load more",
+    "emptyTitle": "No notifications yet",
+    "emptyText": "Updates about your orders, jobs and payments will show up here.",
+    "emptyUnreadTitle": "You're all caught up",
+    "emptyUnreadText": "No unread notifications.",
+    "showAll": "Show all notifications"
   },
   "orderWorkspace": {
     "agreement": "Order agreement",
@@ -3236,7 +3244,24 @@
     "scope": "Scope",
     "amount": "Amount",
     "openJob": "View job",
-    "back": "Back to notifications"
+    "back": "Back to notifications",
+    "unavailableTitle": "Record unavailable",
+    "createdAt": "Created",
+    "status_PENDING": "Pending",
+    "status_REVIEWING": "Under review",
+    "status_RESOLVED": "Resolved",
+    "status_REJECTED": "Rejected",
+    "status_ACCEPTED": "Accepted",
+    "status_EXPIRED": "Expired",
+    "status_WITHDRAWN": "Withdrawn",
+    "status_REQUESTED": "Requested",
+    "status_PROCESSING": "Processing",
+    "status_UNKNOWN": "Awaiting confirmation",
+    "status_PAID": "Paid",
+    "status_FAILED": "Failed",
+    "status_CANCELLED": "Cancelled",
+    "status_ACTIVE": "Active",
+    "status_REVOKED": "Revoked"
   },
   "catalogExtras": {
     "faqs": "Frequently asked questions",

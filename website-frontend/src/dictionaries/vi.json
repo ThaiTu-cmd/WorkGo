@@ -565,7 +565,15 @@
     "error": "Không tải hoặc cập nhật được thông báo.",
     "retry": "Thử lại",
     "loading": "Đang tải",
-    "empty": "Không có thông báo mới"
+    "empty": "Không có thông báo mới",
+    "today": "Hôm nay",
+    "yesterday": "Hôm qua",
+    "loadMore": "Xem thêm",
+    "emptyTitle": "Chưa có thông báo",
+    "emptyText": "Cập nhật về đơn hàng, việc làm và thanh toán sẽ hiện ở đây.",
+    "emptyUnreadTitle": "Bạn đã đọc hết",
+    "emptyUnreadText": "Không có thông báo chưa đọc.",
+    "showAll": "Xem tất cả thông báo"
   },
   "orderWorkspace": {
     "agreement": "Cam kết của đơn",
@@ -3236,7 +3244,24 @@
     "scope": "Phạm vi",
     "amount": "Số tiền",
     "openJob": "Xem công việc",
-    "back": "Quay lại thông báo"
+    "back": "Quay lại thông báo",
+    "unavailableTitle": "Không xem được bản ghi",
+    "createdAt": "Ngày tạo",
+    "status_PENDING": "Đang chờ",
+    "status_REVIEWING": "Đang xem xét",
+    "status_RESOLVED": "Đã xử lý",
+    "status_REJECTED": "Bị từ chối",
+    "status_ACCEPTED": "Đã chấp nhận",
+    "status_EXPIRED": "Hết hạn",
+    "status_WITHDRAWN": "Đã rút lại",
+    "status_REQUESTED": "Đã yêu cầu",
+    "status_PROCESSING": "Đang xử lý",
+    "status_UNKNOWN": "Chờ xác nhận",
+    "status_PAID": "Đã chi trả",
+    "status_FAILED": "Thất bại",
+    "status_CANCELLED": "Đã huỷ",
+    "status_ACTIVE": "Đang hiệu lực",
+    "status_REVOKED": "Đã thu hồi"
   },
   "catalogExtras": {
     "faqs": "Câu hỏi thường gặp",

@@ -5,6 +5,8 @@ import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthToken, useMessages } from "@/components/shell/backend";
 import { notificationApi, isUnread, notificationTarget } from "@/marketplace/api/notificationApi";
+import { useSiteNav } from "@/components/layout/SiteNav";
+import { CHANGED_EVENT } from "@/features/notifications/api";
 import styles from "./NotificationBell.module.css";
 
 type NotificationItem = { id: string; title: string; content: string; readAt: string | null; createdAt: string; referenceType: string; referenceId: string | null };
@@ -19,6 +21,7 @@ export default function NotificationBell(props: NotificationBellProps) {
 function Inbox({ className = "", onViewAll }: NotificationBellProps) {
   const t = useTranslations("notifications");
   useMessages(); // Share the chat socket, including notification subscription.
+  const { navigate } = useSiteNav();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -47,10 +50,19 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
       if (item?.title && item?.id) setToast(item.title);
       void load();
     };
+    // Doc o trang /notifications: tai lai so chua doc. Tu doc o day thi load() ben duoi lo.
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<{ source?: string }>).detail?.source !== "bell") void load();
+    };
     queueMicrotask(refresh);
     const timer = setInterval(refresh, 30000);
     window.addEventListener("workgo-notification", refresh);
-    return () => { alive.current = false; clearInterval(timer); window.removeEventListener("workgo-notification", refresh); };
+    window.addEventListener(CHANGED_EVENT, changed);
+    return () => {
+      alive.current = false; clearInterval(timer);
+      window.removeEventListener("workgo-notification", refresh);
+      window.removeEventListener(CHANGED_EVENT, changed);
+    };
   }, [load]);
   useEffect(() => {
     if (!toast) return;
@@ -73,10 +85,11 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
       if (!alive.current) return;
       reading.current = false;
       await load();
+      window.dispatchEvent(new CustomEvent(CHANGED_EVENT, { detail: { source: "bell" } }));
       if (!alive.current) return;
       if (item) {
-        const target = notificationTarget(item);
-        if (target) { window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: target })); setOpen(false); }
+        const target = notificationTarget(item) as { page: string; params?: Record<string, string> } | null;
+        if (target) { navigate(target.page, target.params); setOpen(false); }
       }
     } catch { if (alive.current) setError(true); }
     finally { reading.current = false; if (alive.current) setBusy(false); }
@@ -150,7 +163,7 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
               onClick={() => {
                 setOpen(false);
                 onViewAll?.();
-                window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: { page: "notifications" } }));
+                navigate("notifications");
               }}
             >
               {t("viewAll")}

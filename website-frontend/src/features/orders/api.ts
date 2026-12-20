@@ -43,6 +43,7 @@ export type Order = {
   paymentMethod?: string;
   placedAt?: string | null;
   providerAcceptedAt?: string | null;
+  payableUntil?: string | null;
   confirmedAt?: string | null;
   startedAt?: string | null;
   deliveredAt?: string | null;
@@ -223,6 +224,14 @@ export function useNow(): number {
 // ---------- Thoa thuan, danh sach dau vao, ban giao, yeu cau sua ----------
 export type Agreement = {
   versionNo: number;
+  rewardQuoteRef?: string | null;
+  scheduleStart?: string | null;
+  scheduleEnd?: string | null;
+  address?: string | null;
+  clientConfirmedAt?: string | null;
+  providerConfirmedAt?: string | null;
+  paymentMethod?: string | null;
+  policyVersion?: string | null;
   scope?: string | null;
   acceptanceCriteria?: string | null;
   inputRequirements?: string | null;
@@ -265,12 +274,18 @@ export const parseJson = <T,>(raw: string | null | undefined, fallback: T): T =>
   try { return JSON.parse(raw) as T; } catch { return fallback; }
 };
 
+const agreementQuery = (orderId: string) => ({
+  queryKey: orderKeys.sub(orderId, "agreement"),
+  queryFn: async () => unwrap<Agreement[]>(await orderApi.getAgreement(orderId)) ?? [],
+  meta: { silent: true },
+});
+
+export function useAgreementVersions(orderId: string) {
+  return useQuery(agreementQuery(orderId));
+}
+
 export function useAgreement(orderId: string) {
-  return useQuery({
-    queryKey: orderKeys.sub(orderId, "agreement"),
-    queryFn: async () => (unwrap<Agreement[]>(await orderApi.getAgreement(orderId)) ?? []).at(-1) ?? null,
-    meta: { silent: true },
-  });
+  return useQuery({ ...agreementQuery(orderId), select: (versions) => versions.at(-1) ?? null });
 }
 
 /** null = nguoi ban chua dua danh sach (loi 3051). */

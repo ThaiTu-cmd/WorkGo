@@ -101,6 +101,7 @@ export type PageKey =
   | "register"
   | "login"
   | "profile-settings"
+  | "security-settings"
   | "provider-onboarding"
   | "address-book"
   | "provider-profile"
@@ -141,6 +142,7 @@ const SECONDARY_PAGE_KEYS = new Set<string>([
   "register",
   "login",
   "profile-settings",
+  "security-settings",
   "provider-onboarding",
   "address-book",
   "provider-profile",

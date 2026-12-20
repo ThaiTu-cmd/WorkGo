@@ -64,7 +64,7 @@ export interface PackageView {
   currency: string;
   deliveryDays: number | null;
   durationMinute: number | null;
-  revisionLimit: number;
+  revisionLimit: number | null;
 }
 
 export interface AddonView {

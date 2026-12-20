@@ -276,3 +276,37 @@ export function legacyRedirectPath(locale: string, search: URLSearchParams, hash
   });
   return `${target.pathname}${target.search}${hash}`;
 }
+
+// ===== Quyen vao trang =====
+// public: ai cung xem duoc · auth: can dang nhap · provider: can vai tro PROVIDER · guest: chi khi chua dang nhap
+export type RouteAccess = "public" | "auth" | "provider" | "guest";
+
+const AUTH_PAGES = new Set([
+  "checkout", "orders", "order-payment", "review-form", "dispute-center",
+  "messages", "notifications", "notification-detail", "saved-services",
+  "finance", "profile-settings", "address-book", "verification-center",
+  "provider-onboarding", "my-services", "service-setup",
+  "job-post", "submit-proposal", "proposal-review",
+]);
+const PROVIDER_PAGES = new Set(["service-form", "availability", "booking-slots"]);
+const GUEST_PAGES = new Set(["login", "register"]);
+
+export function routeAccess(rawPage: string, rawParams: RouteParams = {}): RouteAccess {
+  const { page, params } = normalizePage(rawPage, rawParams);
+  if (GUEST_PAGES.has(page)) return "guest";
+  if (PROVIDER_PAGES.has(page)) return "provider";
+  if (page === "provider-profile") return params.providerId ? "public" : "auth";
+  return AUTH_PAGES.has(page) ? "auth" : "public";
+}
+
+export type RouteSession = { signedIn: boolean; isProvider: boolean };
+export type RouteVerdict = { allow: true } | { allow: false; reason: "login" | "provider" | "signedIn" };
+
+export function checkRouteAccess(page: string, params: RouteParams, session: RouteSession): RouteVerdict {
+  const access = routeAccess(page, params);
+  if (access === "guest") return session.signedIn ? { allow: false, reason: "signedIn" } : { allow: true };
+  if (access === "public") return { allow: true };
+  if (!session.signedIn) return { allow: false, reason: "login" };
+  if (access === "provider" && !session.isProvider) return { allow: false, reason: "provider" };
+  return { allow: true };
+}

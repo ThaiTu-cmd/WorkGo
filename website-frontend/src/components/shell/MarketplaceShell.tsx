@@ -62,7 +62,7 @@ import { selectOrderId } from "@/marketplace/utils/orderNavigation";
 import { decodeToken, hasRole } from "@/marketplace/utils/jwt";
 import { Info } from "lucide-react";
 import ScrollEnhancements from "../common/ScrollEnhancements";
-import { localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
+import { checkRouteAccess, localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
 import styles from "./MarketplaceShell.module.css";
 
 export type CatalogFilterParams = {
@@ -189,25 +189,6 @@ const CORE_PAGE_KEYS = new Set<string>([
 
 export const KNOWN_PAGE_KEYS = new Set<string>([...CORE_PAGE_KEYS, ...SECONDARY_PAGE_KEYS]);
 
-// Account-only pages: a guest gets the sign-in modal instead of the page.
-const AUTH_REQUIRED_PAGES = new Set<PageKey>([
-  "orders",
-  "notifications",
-  "notification-detail",
-  "saved-services",
-  "profile-settings",
-  "address-book",
-  "wallet",
-  "payout-settings",
-  "my-services",
-  "verification-center",
-  "dispute-center",
-  "review-form",
-  "booking-slots",
-  "job-post",
-  "submit-proposal",
-  "proposal-review",
-]);
 
 export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}): string {
   if (typeof window === "undefined") return "";
@@ -423,6 +404,37 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     showToast(uiCopy('loggedOut'));
   }, [showToast, uiCopy]);
 
+  // Trang can dang nhap ma chua dang nhap thi nho lai, dang nhap xong mo tiep.
+  const pendingRoute = useRef<{ page: PageKey; params: CatalogFilterParams } | null>(null);
+
+  // Guard theo bang quyen trong src/lib/routes.ts. "replace": vao tu URL (mo link, F5, Back); "push": bam trong app.
+  const guardRoute = useCallback((page: PageKey, params: CatalogFilterParams, mode: "push" | "replace"): boolean => {
+    const token = getAccessToken();
+    const verdict = checkRouteAccess(page, params as RouteParams, { signedIn: !!token, isProvider: hasRole(token, "PROVIDER") });
+    if (verdict.allow) return true;
+
+    const moveTo = (target: PageKey) => {
+      setCurrentPage(target);
+      const url = buildTargetUrl(target);
+      if (mode === "push") window.history.pushState(null, "", url);
+      else window.history.replaceState(null, "", url);
+    };
+
+    if (verdict.reason === "login") {
+      const normalized = normalizePage(page).page;
+      showToast(normalized === "messages" ? uiCopy('c95a55948f6') : normalized === "finance" ? uiCopy('ce73fc3737a') : uiCopy('c7033d4ec16'));
+      pendingRoute.current = { page, params };
+      setAuthModal("login");
+      if (mode === "replace") moveTo("home");
+    } else if (verdict.reason === "provider") {
+      showToast(NOT_PROVIDER_MESSAGE());
+      moveTo("provider-onboarding");
+    } else {
+      moveTo("catalog");
+    }
+    return false;
+  }, [showToast, uiCopy]);
+
   // 1. Mount effect: Sync with URL parameters or fallback to signed-in catalog
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -437,17 +449,7 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     }
 
     if (!isRootPath()) {
-      if ((targetPage === "messages" || targetPage === "finance") && !getAccessToken()) {
-        showToast(targetPage === "messages" ? uiCopy('c95a55948f6') : uiCopy('ce73fc3737a'));
-        setAuthModal("login");
-        setCurrentPage("home");
-        return;
-      }
-      if ((targetPage === "service-form" || targetPage === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-        showToast(NOT_PROVIDER_MESSAGE());
-        setCurrentPage("provider-onboarding");
-        return;
-      }
+      if (!guardRoute(targetPage, parsedParams, "replace")) return;
       if (targetPage === "detail" && !parsedParams.serviceId) {
         showToast(uiCopy('cf6df5998f9'));
         setCurrentPage("catalog");
@@ -493,7 +495,7 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
       setCurrentPage("catalog");
       window.history.replaceState(null, "", buildTargetUrl("catalog"));
     }
-  }, [showToast, uiCopy]);
+  }, [guardRoute, showToast, uiCopy]);
 
   // 2. Popstate effect: Listen to browser Back / Forward buttons
   useEffect(() => {
@@ -501,6 +503,7 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
 
     const onPopState = () => {
       const { page: targetPage, params: parsedParams } = parseUrlParams();
+      if (!guardRoute(targetPage, parsedParams, "replace")) return;
       setReference(parsedParams);
       setCurrentPage(targetPage);
       if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
@@ -533,17 +536,7 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
 
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
-  // Deep links or back/forward into an account-only page while signed out: lock it.
-  useEffect(() => {
-    if (!AUTH_REQUIRED_PAGES.has(currentPage) || getAccessToken()) return;
-    showToast(uiCopy('c7033d4ec16'));
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAuthModal("login");
-    setCurrentPage("home");
-    window.history.replaceState(null, "", buildTargetUrl("home"));
-  }, [currentPage, showToast, uiCopy]);
+  }, [guardRoute]);
 
   // Reset scroll to top on every page change and manage landmark focus
   useEffect(() => {
@@ -577,35 +570,7 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     const normalized = normalizePage(page, params as RouteParams);
     page = serviceEntryPage(normalized.page, params.serviceId) as PageKey;
     params = { ...params, ...normalized.params };
-    // Conversations belong to an account: ask for sign-in first.
-    if (page === "messages" && !getAccessToken()) {
-      showToast(uiCopy('c95a55948f6'));
-      setAuthModal("login");
-      return;
-    }
-    // Same for the Finance hub: wallet / top-up / payout are account features.
-    if (page === "finance" && !getAccessToken()) {
-      showToast(uiCopy('ce73fc3737a'));
-      setAuthModal("login");
-      return;
-    }
-    // Account-only pages: ask for sign-in instead of rendering a dead page.
-    if (AUTH_REQUIRED_PAGES.has(page) && !getAccessToken()) {
-      showToast(uiCopy('c7033d4ec16'));
-      setAuthModal("login");
-      return;
-    }
-    // Gating for provider-only management pages
-    if ((page === "service-form" || page === "availability") && (!getAccessToken() || !hasRole(getAccessToken(), "PROVIDER"))) {
-      showToast(NOT_PROVIDER_MESSAGE());
-      if (!getAccessToken()) {
-        setAuthModal("login");
-      } else {
-        setCurrentPage("provider-onboarding");
-        window.history.pushState(null, "", buildTargetUrl("provider-onboarding"));
-      }
-      return;
-    }
+    if (!guardRoute(page, params, "push")) return;
     // Visiting the guest landing is an explicit choice -> one-shot override
     // for the signed-in "default to catalog" redirect.
     if (page === "home" && getAccessToken() && typeof window !== "undefined") {
@@ -1120,11 +1085,17 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
       {authModal && (
         <AuthModal
           initialMode={authModal}
-          onClose={() => setAuthModal(null)}
-          onLoginSuccess={() => {
-            // After a header-modal sign-in the default view is the catalog.
+          onClose={() => {
+            pendingRoute.current = null;
             setAuthModal(null);
-            handleNavigate("catalog");
+          }}
+          onLoginSuccess={() => {
+            // Mo lai trang dang bi chan vi chua dang nhap; khong co thi ve danh sach dich vu.
+            const next = pendingRoute.current;
+            pendingRoute.current = null;
+            setAuthModal(null);
+            if (next) handleNavigate(next.page, next.params);
+            else handleNavigate("catalog");
           }}
         />
       )}

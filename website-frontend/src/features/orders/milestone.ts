@@ -22,10 +22,10 @@ export function milestone(order: Order, role: OrderRole, now: number): Milestone
       if (onsite) return { key: `confirmedOnsite_${me}`, warn: role === "PROVIDER" };
       return { key: `confirmedDigital_${me}`, warn: role === "CLIENT" };
     case "IN_PROGRESS":
-      return { key: `inProgress_${me}`, at: order.startedAt, warn: role === "PROVIDER" };
+      return { key: onsite ? `inProgressOnsite_${me}` : `inProgress_${me}`, at: order.startedAt, warn: role === "PROVIDER" };
     case "DELIVERED": {
       const left = order.autoCompleteAt && now ? Math.max(0, Math.ceil((Date.parse(order.autoCompleteAt) - now) / HOUR)) : undefined;
-      return { key: `delivered_${me}`, hours: left, warn: role === "CLIENT" };
+      return { key: onsite ? `deliveredOnsite_${me}` : `delivered_${me}`, hours: left, warn: role === "CLIENT" };
     }
     case "COMPLETED":
       return { key: "completed", at: order.completedAt, warn: false };

@@ -4,7 +4,10 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useSyncExternalStore } from "react";
 import { getAccessToken } from "@/marketplace/api/axiosClient";
 import { authApi } from "@/marketplace/api/authApi";
+import { evidenceApi } from "@/marketplace/api/evidenceApi";
+import { pageItems } from "@/marketplace/api/adapters";
 import { orderApi } from "@/marketplace/api/orderApi";
+import { paymentApi } from "@/marketplace/api/paymentApi";
 import { providerApi } from "@/marketplace/api/providerApi";
 import { decodeToken } from "@/marketplace/utils/jwt";
 
@@ -316,3 +319,70 @@ export async function downloadOrderFile(orderId: string, storedFileId: string, f
 
 export const formatBytes = (bytes?: number | null) =>
   bytes == null ? "" : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB`;
+
+// ---------- ONSITE: ma check-in, anh bang chung, tien mat ----------
+export type EvidencePhase = "BEFORE" | "DURING" | "AFTER" | "ISSUE";
+export const EVIDENCE_PHASES: EvidencePhase[] = ["BEFORE", "DURING", "AFTER", "ISSUE"];
+export type Evidence = {
+  workEvidenceId: string;
+  phase: EvidencePhase;
+  storedFileId?: string | null;
+  fileUrl?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  capturedAt?: string | null;
+  createdAt?: string | null;
+};
+export type CashReturn = { decisionId: string; feeAmount: number; cashReturnDue: number; status: string };
+
+/** Khach xem ma check-in khi don CONFIRMED (loi 3020 neu tien chua ve order-service). */
+export function useCheckinCode(orderId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "checkin-code"),
+    queryFn: async () => unwrap<{ checkinCode?: string }>(await orderApi.getCheckinCode(orderId))?.checkinCode ?? null,
+    enabled,
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** Anh bang chung moi nhat o tren; ca hai ben deu doc duoc. */
+export function useEvidence(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "evidence"),
+    queryFn: async () => pageItems(await evidenceApi.getEvidence(orderId)) as Evidence[],
+    enabled,
+    meta: { silent: true },
+  });
+}
+
+/** Bien nhan tra lai tien mat (don tien mat bi huy sau khi nguoi ban da nhan tien); 404 = khong co. */
+export function useCashReturn(orderId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "cash-return"),
+    queryFn: async () => {
+      try {
+        return unwrap<CashReturn>(await paymentApi.getCashReturn(orderId));
+      } catch (err) {
+        if ((err as { status?: number })?.status === 404) return null;
+        throw err;
+      }
+    },
+    enabled,
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** Anh cua don chi tai qua API co token: doi thanh object URL de hien trong <img>. */
+export function useOrderImage(orderId: string, storedFileId?: string | null) {
+  return useQuery({
+    queryKey: ["order", "image", orderId, storedFileId],
+    queryFn: async () => URL.createObjectURL((await orderApi.downloadFile(orderId, storedFileId!)) as unknown as Blob),
+    enabled: !!storedFileId,
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    retry: false,
+    meta: { silent: true },
+  });
+}

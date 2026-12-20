@@ -14,12 +14,13 @@ const TONE: Record<OrderStatus, BadgeTone> = {
   CANCELLED: "neutral",
 };
 
-export default function OrderStatusBadge({ status, size = "sm" }: { status: OrderStatus; size?: "sm" | "md" }) {
+/** cash: don tra tien mat tai cho — CONFIRMED chua co nghia la "Da thanh toan". */
+export default function OrderStatusBadge({ status, size = "sm", cash = false }: { status: OrderStatus; size?: "sm" | "md"; cash?: boolean }) {
   const t = useTranslations("orders.status");
   const known = status in TONE;
   return (
     <Badge tone={known ? TONE[status] : "neutral"} size={size} dot>
-      {known ? t(status) : status}
+      {known ? t(cash && status === "CONFIRMED" ? "CONFIRMED_CASH" : status) : status}
     </Badge>
   );
 }

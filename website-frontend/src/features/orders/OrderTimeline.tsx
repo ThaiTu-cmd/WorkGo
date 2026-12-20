@@ -41,6 +41,8 @@ export function useStatusEvents(order: Order, history: HistoryEntry[] | undefine
   const label = (s: OrderStatus, from?: OrderStatus | null) => {
     if (s === "IN_PROGRESS" && from === "DELIVERED") return t("REVISION");
     if (s === "IN_PROGRESS" && onsite) return t("CHECKED_IN");
+    if (s === "DELIVERED" && onsite) return t("DONE_ONSITE");
+    if (s === "CONFIRMED" && order.paymentMethod === "CASH") return t("CONFIRMED_CASH");
     return t(s);
   };
   if (history && history.length > 0) {

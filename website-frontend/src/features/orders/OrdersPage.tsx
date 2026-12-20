@@ -223,7 +223,7 @@ function OrderRow({ order, role, now }: { order: Order; role: OrderRole; now: nu
         {formatVnd(amount, locale)}
       </div>
       <div className={clsx(styles.cell, styles.statusCell)}>
-        <OrderStatusBadge status={order.orderStatus as OrderStatus} />
+        <OrderStatusBadge status={order.orderStatus as OrderStatus} cash={order.paymentMethod === "CASH"} />
         <Arrow size={16} className={styles.chev} aria-hidden="true" />
       </div>
     </li>

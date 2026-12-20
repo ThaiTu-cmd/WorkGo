@@ -21,6 +21,7 @@ import OrderStatusBadge, { ExecutionBadge } from "./OrderStatusBadge";
 import OrderTimeline, { useStatusEvents, useWorkEvents } from "./OrderTimeline";
 import RequirementsCard from "./RequirementsCard";
 import DeliveryCard from "./DeliveryCard";
+import { CashCard, CheckinCodeCard, EvidenceCard } from "./OnsiteCard";
 import { NextStep } from "./OrdersPage";
 import styles from "./OrderDetailPage.module.css";
 
@@ -67,6 +68,10 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
   const role = roleInOrder(order);
   const history = useOrderHistory(order.orderId);
   const digital = order.executionType === "DIGITAL";
+  const onsite = order.executionType === "ONSITE";
+  const cash = order.paymentMethod === "CASH";
+  const working = ["IN_PROGRESS", "DELIVERED"].includes(order.orderStatus);
+  const cashOpen = cash && (working || (order.orderStatus === "COMPLETED" && order.paymentStatus === "CASH_ON_SITE"));
   const work = useWorkEvents(order);
   const statusEvents = useStatusEvents(order, history.data, work.hasDeliveries);
   const inputs = useInputs(order.orderId);
@@ -86,7 +91,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
         <div className={styles.headText}>
           <h1 className={styles.title}>{order.title || t("untitled")}</h1>
           <p className={styles.headMeta}>
-            <OrderStatusBadge status={order.orderStatus} size="md" />
+            <OrderStatusBadge status={order.orderStatus} size="md" cash={order.paymentMethod === "CASH"} />
             <ExecutionBadge type={order.executionType} />
             <span>{t("placedOn", { p0: formatDateTime(order.placedAt || order.createdAt, locale) })}</span>
           </p>
@@ -111,13 +116,17 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
               { value: "activity", label: t("tabActivity") },
               { value: "requirements", label: t("tabRequirements") },
               ...(digital ? [{ value: "delivery", label: t("tabDelivery") }] : []),
+              ...(onsite ? [{ value: "evidence", label: t("tabEvidence") }] : []),
               { value: "details", label: t("tabDetails") },
             ]}
             panels={{
               activity: (
                 <div className={styles.stack}>
                   {inputsPending && order.orderStatus !== "CANCELLED" && <RequirementsCard order={order} role={role} />}
-                  {digital && ["IN_PROGRESS", "DELIVERED"].includes(order.orderStatus) && <DeliveryCard order={order} role={role} />}
+                  {digital && working && <DeliveryCard order={order} role={role} />}
+                  {onsite && role === "CLIENT" && order.orderStatus === "CONFIRMED" && inputs.data?.acceptedAt && <CheckinCodeCard order={order} />}
+                  {onsite && cashOpen && <CashCard order={order} role={role} onsite={execution?.onsite} />}
+                  {onsite && working && <EvidenceCard order={order} role={role} onsite={execution?.onsite} />}
                   <Card padding="lg" as="section" className={styles.section} aria-label={t("tabActivity")}>
                     <OrderTimeline events={[...statusEvents, ...work.events]} loading={history.isPending} />
                   </Card>
@@ -125,6 +134,14 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
               ),
               requirements: <RequirementsCard order={order} role={role} />,
               ...(digital ? { delivery: <DeliveryCard order={order} role={role} /> } : {}),
+              ...(onsite ? {
+                evidence: (
+                  <div className={styles.stack}>
+                    <EvidenceCard order={order} role={role} onsite={execution?.onsite} />
+                    {cash && <CashCard order={order} role={role} onsite={execution?.onsite} />}
+                  </div>
+                ),
+              } : {}),
               details: <DetailsPanel detail={detail} role={role} />,
             }}
           />

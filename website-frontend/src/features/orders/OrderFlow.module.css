@@ -178,3 +178,8 @@ a.fileName { text-decoration: underline; }
   .formActions { justify-content: stretch; }
   .formActions > button { flex: 1 1 auto; }
 }
+
+.hiddenInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.filePick { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-md-ui); color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; overflow-wrap: anywhere; }
+.filePick:hover { border-color: var(--primary); color: var(--text-primary); }
+.filePick:has(.hiddenInput:focus-visible) { box-shadow: var(--focus-ring); }

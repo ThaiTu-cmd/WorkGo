@@ -15,13 +15,14 @@ import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
 import { orderLabel } from "@/marketplace/utils/orderNumber";
-import { type OrderDetail, type OrderRole, roleInOrder, useCancellation, useClientName, useInputs, useNow, useOrderDetail, useOrderHistory, useProviderName } from "./api";
+import { type OrderDetail, type OrderRole, roleInOrder, useCancellation, useClientName, useOrderDispute, useInputs, useNow, useOrderDetail, useOrderHistory, useProviderName } from "./api";
 import OrderActions from "./OrderActions";
 import OrderStatusBadge, { ExecutionBadge } from "./OrderStatusBadge";
 import OrderTimeline, { useStatusEvents, useWorkEvents } from "./OrderTimeline";
 import RequirementsCard from "./RequirementsCard";
 import OrderChat from "./OrderChat";
 import { CancellationCard } from "./Cancellation";
+import { DisputeCard } from "./Dispute";
 import DeliveryCard from "./DeliveryCard";
 import { CashCard, CheckinCodeCard, EvidenceCard } from "./OnsiteCard";
 import { NextStep } from "./OrdersPage";
@@ -78,6 +79,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
   const statusEvents = useStatusEvents(order, history.data, work.hasDeliveries);
   const inputs = useInputs(order.orderId);
   const cancellation = useCancellation(order.orderId);
+  const dispute = useOrderDispute(order.orderId);
   // Buoc dau vao chua xong thi dua the len dau tab Hoat dong de khong ai bo sot.
   const inputsPending = ["PENDING_PAYMENT", "CONFIRMED"].includes(order.orderStatus) && !inputs.data?.acceptedAt;
   const [tab, setTab] = useState("activity");
@@ -130,6 +132,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
             panels={{
               activity: (
                 <div className={styles.stack}>
+                  {dispute.data && <DisputeCard order={order} role={role} dispute={dispute.data} />}
                   {cancellation.data && cancellation.data.status !== "AUTO_APPROVED" && (
                     <CancellationCard order={order} role={role} cancellation={cancellation.data} />
                   )}

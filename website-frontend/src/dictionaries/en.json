@@ -5392,7 +5392,8 @@
       "acceptOnsiteCashText": "The order completes once the seller has also confirmed they received your cash payment. This cannot be undone.",
       "acceptOnsiteCashDone": "Work confirmed",
       "cancelNow": "Cancel order",
-      "cancelRequest": "Request cancellation"
+      "cancelRequest": "Request cancellation",
+      "seeReview": "See your review"
     },
     "tabRequirements": "Requirements",
     "tabDelivery": "Delivery",
@@ -5719,6 +5720,80 @@
       "fromSeller": "The seller's review of you",
       "fromBuyer": "The buyer's review of you",
       "noComment": "No written comment."
+    },
+    "dispute": {
+      "title": "Report a problem with this order",
+      "help": "WorkGo support reviews both sides and decides on the payment. Try the order chat first — most problems are solved there.",
+      "topic": "What's wrong?",
+      "topics": {
+        "NOT_DELIVERED": "Work wasn't delivered",
+        "NOT_AS_DESCRIBED": "Work isn't what was agreed",
+        "POOR_QUALITY": "Quality is too low",
+        "NO_SHOW": "Seller didn't show up",
+        "PAYMENT": "Payment problem",
+        "OTHER": "Something else",
+        "UNRESPONSIVE": "Buyer stopped responding",
+        "SCOPE_CHANGE": "Buyer wants more than agreed",
+        "UNFAIR_REVISION": "Unfair revision or rejection"
+      },
+      "desc": "Describe what happened",
+      "descPlaceholder": "What was agreed, what happened, and what outcome you're asking for.",
+      "descCount": "{p0}/{p1}",
+      "descTooShort": "Write at least {p0} characters.",
+      "file": "Evidence (optional)",
+      "fileHint": "Attach a screenshot, photo or document",
+      "fileTooBig": "File is larger than 10 MB.",
+      "note": "While support reviews the case, payment for this order stays on hold.",
+      "back": "Cancel",
+      "submit": "Send to support",
+      "opened": "Problem reported — support will look into it",
+      "openedNoFile": "Problem reported, but the file didn't upload. Add it from the case card.",
+      "failed": "Couldn't send. Try again.",
+      "errors": {
+        "5012": "This order already has an open case.",
+        "5013": "This order can't be disputed right now.",
+        "5020": "Only the person who opened the case can withdraw it, and only before review starts."
+      },
+      "cardTitle": "Problem report",
+      "byYou": "You reported a problem on {p0}",
+      "bySeller": "The seller reported a problem on {p0}",
+      "byBuyer": "The buyer reported a problem on {p0}",
+      "closedAt": "Closed",
+      "evidenceRequest": "Support asked for more evidence: {p0}",
+      "evidenceDeadline": "Send it by {p0}.",
+      "resolution": "Support's note: {p0}",
+      "status": {
+        "OPEN": "Waiting for support",
+        "UNDER_REVIEW": "Under review",
+        "RESOLVED_CLIENT": "Resolved for buyer",
+        "RESOLVED_PROVIDER": "Resolved for seller",
+        "RESOLVED": "Resolved",
+        "REJECTED": "Rejected",
+        "CANCELLED": "Withdrawn",
+        "CLOSED": "Closed"
+      },
+      "explain": {
+        "OPEN": "Support will pick up the case soon. Add any evidence you have.",
+        "UNDER_REVIEW": "Support is reviewing both sides. They may ask for more evidence.",
+        "RESOLVED_CLIENT": "Support decided in the buyer's favour.",
+        "RESOLVED_PROVIDER": "Support decided in the seller's favour.",
+        "RESOLVED": "Support has resolved the case.",
+        "REJECTED": "Support rejected the case; the order continues as it was.",
+        "CANCELLED": "The case was withdrawn.",
+        "CLOSED": "The case is closed."
+      },
+      "files": "Evidence",
+      "noFiles": "No files yet.",
+      "filesLoading": "Loading files…",
+      "addFile": "Add evidence",
+      "fileAdded": "Evidence added",
+      "downloadShort": "Download",
+      "download": "Download {p0}",
+      "downloadFailed": "Couldn't download the file.",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this case?",
+      "withdrawText": "Support stops reviewing it and the order continues. You can't reopen this case.",
+      "withdrawn": "Case withdrawn"
     }
   }
 }

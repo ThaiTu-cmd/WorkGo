@@ -447,3 +447,45 @@ export function useReviewStatus(orderId: string, enabled = true) {
     meta: { silent: true },
   });
 }
+
+// ---------- Tranh chap (trust-service; moi don chi mot tranh chap dang mo) ----------
+export type DisputeStatus = "OPEN" | "UNDER_REVIEW" | "RESOLVED_CLIENT" | "RESOLVED_PROVIDER" | "RESOLVED" | "REJECTED" | "CANCELLED" | "CLOSED";
+export type Dispute = {
+  disputeId: string;
+  orderId: string;
+  openedBy: string;
+  openedByRole?: string | null;
+  reason: string;
+  description?: string | null;
+  status: DisputeStatus;
+  resolution?: string | null;
+  createdAt?: string | null;
+  resolvedAt?: string | null;
+  evidenceRequest?: string | null;
+  evidenceDeadline?: string | null;
+  decisionSlaDueAt?: string | null;
+};
+export type DisputeEvidence = { id: string; originalName: string; createdAt?: string | null };
+export const ACTIVE_DISPUTE: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
+
+/** Tranh chap moi nhat cua don (null neu chua co). */
+export function useOrderDispute(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "dispute"),
+    queryFn: async () => {
+      const list = unwrap<Dispute[]>(await trustApi.getOrderDisputes(orderId)) ?? [];
+      return [...list].sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""))[0] ?? null;
+    },
+    enabled,
+    meta: { silent: true },
+  });
+}
+
+export function useDisputeEvidence(disputeId: string | undefined) {
+  return useQuery({
+    queryKey: ["order", "dispute-evidence", disputeId ?? ""],
+    queryFn: async () => unwrap<DisputeEvidence[]>(await trustApi.listEvidence(disputeId)) ?? [],
+    enabled: !!disputeId,
+    meta: { silent: true },
+  });
+}

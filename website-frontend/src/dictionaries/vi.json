@@ -5392,7 +5392,8 @@
       "acceptOnsiteCashText": "Đơn hoàn thành khi người bán cũng xác nhận đã nhận đủ tiền mặt. Không thể hoàn tác.",
       "acceptOnsiteCashDone": "Đã xác nhận công việc",
       "cancelNow": "Huỷ đơn",
-      "cancelRequest": "Yêu cầu huỷ"
+      "cancelRequest": "Yêu cầu huỷ",
+      "seeReview": "Xem đánh giá của bạn"
     },
     "tabRequirements": "Yêu cầu",
     "tabDelivery": "Bàn giao",
@@ -5719,6 +5720,80 @@
       "fromSeller": "Người bán đánh giá bạn",
       "fromBuyer": "Khách đánh giá bạn",
       "noComment": "Không có nhận xét."
+    },
+    "dispute": {
+      "title": "Báo sự cố với đơn này",
+      "help": "Hỗ trợ WorkGo xem xét cả hai bên và quyết định về khoản thanh toán. Hãy thử trao đổi trong chat đơn trước — phần lớn vấn đề được giải quyết ở đó.",
+      "topic": "Vấn đề là gì?",
+      "topics": {
+        "NOT_DELIVERED": "Chưa nhận được kết quả",
+        "NOT_AS_DESCRIBED": "Kết quả không như thoả thuận",
+        "POOR_QUALITY": "Chất lượng quá kém",
+        "NO_SHOW": "Người bán không đến",
+        "PAYMENT": "Vấn đề thanh toán",
+        "OTHER": "Vấn đề khác",
+        "UNRESPONSIVE": "Khách không phản hồi",
+        "SCOPE_CHANGE": "Khách yêu cầu vượt thoả thuận",
+        "UNFAIR_REVISION": "Yêu cầu sửa hoặc từ chối không hợp lý"
+      },
+      "desc": "Mô tả chuyện đã xảy ra",
+      "descPlaceholder": "Đã thoả thuận gì, chuyện gì xảy ra, và bạn mong muốn kết quả thế nào.",
+      "descCount": "{p0}/{p1}",
+      "descTooShort": "Viết ít nhất {p0} ký tự.",
+      "file": "Bằng chứng (không bắt buộc)",
+      "fileHint": "Đính kèm ảnh chụp màn hình, ảnh hoặc tài liệu",
+      "fileTooBig": "File lớn hơn 10 MB.",
+      "note": "Trong lúc hỗ trợ xem xét, khoản thanh toán của đơn được tạm giữ.",
+      "back": "Huỷ",
+      "submit": "Gửi cho hỗ trợ",
+      "opened": "Đã báo sự cố — bộ phận hỗ trợ sẽ xem xét",
+      "openedNoFile": "Đã báo sự cố nhưng chưa tải được file. Hãy thêm lại ở thẻ sự cố.",
+      "failed": "Không gửi được. Thử lại.",
+      "errors": {
+        "5012": "Đơn này đang có một sự cố chưa giải quyết.",
+        "5013": "Hiện không thể báo sự cố cho đơn này.",
+        "5020": "Chỉ người báo mới rút được, và chỉ trước khi hỗ trợ bắt đầu xem xét."
+      },
+      "cardTitle": "Báo cáo sự cố",
+      "byYou": "Bạn báo sự cố lúc {p0}",
+      "bySeller": "Người bán báo sự cố lúc {p0}",
+      "byBuyer": "Khách báo sự cố lúc {p0}",
+      "closedAt": "Đóng lúc",
+      "evidenceRequest": "Hỗ trợ cần thêm bằng chứng: {p0}",
+      "evidenceDeadline": "Gửi trước {p0}.",
+      "resolution": "Ghi chú của hỗ trợ: {p0}",
+      "status": {
+        "OPEN": "Chờ hỗ trợ",
+        "UNDER_REVIEW": "Đang xem xét",
+        "RESOLVED_CLIENT": "Có lợi cho khách",
+        "RESOLVED_PROVIDER": "Có lợi cho người bán",
+        "RESOLVED": "Đã giải quyết",
+        "REJECTED": "Bị bác",
+        "CANCELLED": "Đã rút",
+        "CLOSED": "Đã đóng"
+      },
+      "explain": {
+        "OPEN": "Hỗ trợ sẽ sớm nhận xử lý. Hãy thêm bằng chứng nếu có.",
+        "UNDER_REVIEW": "Hỗ trợ đang xem xét cả hai bên và có thể yêu cầu thêm bằng chứng.",
+        "RESOLVED_CLIENT": "Hỗ trợ quyết định có lợi cho khách.",
+        "RESOLVED_PROVIDER": "Hỗ trợ quyết định có lợi cho người bán.",
+        "RESOLVED": "Hỗ trợ đã giải quyết sự cố.",
+        "REJECTED": "Hỗ trợ bác sự cố; đơn giữ nguyên như trước.",
+        "CANCELLED": "Sự cố đã được rút.",
+        "CLOSED": "Sự cố đã đóng."
+      },
+      "files": "Bằng chứng",
+      "noFiles": "Chưa có file nào.",
+      "filesLoading": "Đang tải file…",
+      "addFile": "Thêm bằng chứng",
+      "fileAdded": "Đã thêm bằng chứng",
+      "downloadShort": "Tải về",
+      "download": "Tải {p0}",
+      "downloadFailed": "Không tải được file.",
+      "withdraw": "Rút lại",
+      "withdrawTitle": "Rút sự cố này?",
+      "withdrawText": "Hỗ trợ sẽ dừng xem xét và đơn tiếp tục. Không mở lại được sự cố này.",
+      "withdrawn": "Đã rút sự cố"
     }
   }
 }

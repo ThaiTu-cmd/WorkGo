@@ -219,9 +219,8 @@ function milestone(order, role, tr) {
       return { text: role === 'CLIENT' ? tr('m1781') : tr('m1782'), warn: role === 'PROVIDER' };
     case 'PENDING_PAYMENT':
       {
-        // order-service cancels unpaid orders ORDER_PAYMENT_TIMEOUT_MINUTES after creation.
         const start = order.providerAcceptedAt || order.createdAt || order.placedAt;
-        const deadline = start ? new Date(new Date(start).getTime() + ORDER_PAYMENT_TIMEOUT_MINUTES * 60000).toISOString() : null;
+        const deadline = order.payableUntil || (start ? new Date(new Date(start).getTime() + ORDER_PAYMENT_TIMEOUT_MINUTES * 60000).toISOString() : null);
         return {
           text: role === 'CLIENT' ? tr("m1591") : tr("m1592"),
           sub: deadline ? tr("m1739", {
@@ -575,6 +574,10 @@ export default function OrderDashboardPage({
       afterFlowAction(order, await SERVER_ACTIONS[action.run](order));
     } catch (err) {
       toast(`${orderLabel(order)}: ${orderErrorMessage(err)}`);
+      if (action.run === 'acceptOrder') {
+        window.dispatchEvent(new Event('workgo-orders-changed'));
+        setDetailsVersion(version => version + 1);
+      }
     } finally {
       setBusyId(null);
     }

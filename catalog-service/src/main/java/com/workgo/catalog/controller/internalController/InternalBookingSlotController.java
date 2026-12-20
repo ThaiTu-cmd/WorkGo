@@ -42,6 +42,11 @@ public class InternalBookingSlotController {
 
     }
 
+    @PostMapping("/{slotId}/renew")
+    public BookingSlotResponse renewSlot(@PathVariable UUID slotId, @RequestBody SlotActionRequest request) {
+        return bookingSlotService.renewSlot(slotId, request.getOrderId());
+    }
+
     @PostMapping("/{slotId}/release")
     public BookingSlotResponse releaseSlot(
             @PathVariable UUID slotId,

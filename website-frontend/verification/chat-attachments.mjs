@@ -50,7 +50,7 @@ test('upload accepts only ready receipts for the selected file', async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('download accepts the gateway-relative canonical attachment URL', async () => {
+test('download resolves gateway-relative and absolute attachment references through the gateway', async () => {
   const id = '11111111-1111-4111-8111-111111111111';
   const conversationId = '22222222-2222-4222-8222-222222222222';
   const signed = `/communication/attachments/${id}/content?expires=9999999999&signature=${'a'.repeat(64)}`;
@@ -63,13 +63,16 @@ test('download accepts the gateway-relative canonical attachment URL', async () 
       : new Response(new Uint8Array([9, 8, 7]), { status: 200 });
   };
   try {
-    const blob = await messageApi.downloadAttachment(conversationId, {
-      id, fileUrl: `/api/v1/communication/attachments/${id}/content`, fileName: 'proof.png', mimeType: 'image/png', sizeBytes: 3,
-    });
-    assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [9, 8, 7]);
-    assert.deepEqual(calls, [
-      `/api/v1/communication/conversations/${conversationId}/attachments/${id}/download-url`,
-      `/api/v1${signed}`,
-    ]);
+    for (const base of ['/api/v1/communication', 'https://files.example.com/chat']) {
+      calls.length = 0;
+      const blob = await messageApi.downloadAttachment(conversationId, {
+        id, fileUrl: `${base}/attachments/${id}/content`, fileName: 'proof.png', mimeType: 'image/png', sizeBytes: 3,
+      });
+      assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [9, 8, 7]);
+      assert.deepEqual(calls, [
+        `/api/v1/communication/conversations/${conversationId}/attachments/${id}/download-url`,
+        `/api/v1${signed}`,
+      ]);
+    }
   } finally { globalThis.fetch = originalFetch; }
 });

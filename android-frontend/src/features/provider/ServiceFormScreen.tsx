@@ -35,10 +35,10 @@ type AddonDraft = { name: string; description: string; price: string };
 const EMPTY_PACKAGE: PackageDraft = { name: translate('serviceFormScreen.goi_gia'), description: '', price: '', deliveryDay: '', durationMinute: '', revisionLimit: '' };
 const stepLabels = () => [translate('serviceFormScreen.thong_tin'), translate('serviceFormScreen.goi_gia'), translate('serviceFormScreen.anh')];
 
-const intOrUndefined = (s: string) => (s.trim() ? Number(s.replace(/\D/g, '')) : undefined);
+const intOrUndefined = (s: string) => (s.trim() ? Number(s) : undefined);
 const toPackageInput = (d: PackageDraft): PackageInput => ({
   id: d.id,
-  name: d.name,
+  name: d.name.trim() || translate('serviceFormScreen.goi_gia'),
   description: d.description,
   price: Number(d.price.replace(/\D/g, '') || 0),
   deliveryDay: intOrUndefined(d.deliveryDay),
@@ -104,9 +104,9 @@ export function ServiceFormScreen() {
               price: String(p.price),
               deliveryDay: p.deliveryDays?.toString() ?? '',
               durationMinute: p.durationMinute?.toString() ?? '',
-              revisionLimit: p.revisionLimit ? String(p.revisionLimit) : '',
+              revisionLimit: p.revisionLimit?.toString() ?? '',
             }))
-          : [EMPTY_PACKAGE]
+          : [{ ...EMPTY_PACKAGE, price: d?.basePrice ? String(d.basePrice) : '' }]
       }
       existingImages={d?.mediaList ?? []}
     />

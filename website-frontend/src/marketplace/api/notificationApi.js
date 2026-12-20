@@ -1,6 +1,12 @@
 import axiosClient from './axiosClient.js';
 
 export const isUnread = (item) => !item.readAt;
+
+export function notificationText(item, translate) {
+  return item.type === 'ORDER_PROVIDER_ACCEPTED'
+    ? { title: translate('orderAcceptedTitle'), content: translate('orderAcceptedContent') }
+    : { title: item.title, content: item.content };
+}
 export function notificationTarget(item) {
   if (!item.referenceId) return null;
   switch (item.referenceType) {

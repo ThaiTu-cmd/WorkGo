@@ -2,18 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminApi } from '../src/marketplace/api/adminApi.js';
 import axiosClient from '../src/marketplace/api/axiosClient.js';
-import { canAccessAdminPath } from '../src/components/admin/adminPolicy.js';
+import { canAccessAdminPath, canMutateAdminSection, isReadOnlyOversight } from '../src/components/admin/adminPolicy.js';
 import { disputeDecisionBody, moderationActions, moderationDetailVisible } from '../src/components/admin/moderationPolicy.js';
 import { adminUserDraftValid, adminUserUpdate } from '../src/components/admin/adminUserUpdate.js';
 
 const token = roles => `x.${Buffer.from(JSON.stringify({ scope: roles.map(role => `ROLE_${role}`).join(' ') })).toString('base64url')}.x`;
 
-test('SUPER_ADMIN can inspect Job but cannot open Trust moderation', () => {
+test('SUPER_ADMIN can inspect Job and Trust moderation read-only without mutate rights', () => {
   assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'jobs'), true);
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'disputes'), false);
+  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'disputes'), true);
+  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'disputes'), false);
+  assert.equal(isReadOnlyOversight(token(['SUPER_ADMIN']), 'disputes'), true);
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'jobs'), true);
+  assert.equal(canMutateAdminSection(token(['ADMIN']), 'jobs'), true);
   assert.equal(canAccessAdminPath(token(['ADMIN']), 'reward-reviews'), true);
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'reward-reviews'), false);
+  assert.equal(canMutateAdminSection(token(['ADMIN']), 'reward-reviews'), true);
+  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'reward-reviews'), true);
+  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'reward-reviews'), false);
+  assert.equal(isReadOnlyOversight(token(['SUPER_ADMIN']), 'reward-reviews'), true);
 });
 
 test('moderation actions follow role, case ownership and decision state', () => {

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,6 +27,14 @@ public interface BookingSlotRepository extends JpaRepository<BookingSlot, UUID> 
     void deleteAllByAvailableRuleIdAndStatusAndStartedAtAfter(UUID availableRuleId, BookingStatus status, Instant startedAt);
 
     void deleteAllByService_ServiceIdAndStatusAndStartedAtAfter(UUID serviceId, BookingStatus status, Instant startedAt);
+
+    @Modifying
+    @Query(value = """
+            UPDATE booking_slots
+               SET status = 'AVAILABLE', order_id = NULL, hold_expires_at = NULL, updated_at = :now
+             WHERE status = 'HELD' AND hold_expires_at <= :now
+            """, nativeQuery = true)
+    int releaseExpiredHolds(@Param("now") Instant now);
 
     // Row lock for hold/confirm/release: two orders racing for one slot are serialised,
     // so the second one sees it HELD and is refused.

@@ -1,11 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useLocale, useTranslations , useTranslations as useUiCopy } from "next-intl";
+import { useSearchParams } from "next/navigation";
+import { useLocale, useTranslations, useTranslations as useUiCopy } from "next-intl";
 import { useState, type FormEvent } from "react";
-import { adminApi } from "@/components/shell/backend";
-import { AdminTable, ConfirmDialog, Notice, PageHeader, StatusBadge, cx, errorMessage, formatDate, formatMoney, useAdminArray } from "./ui";
+import { Banknote, CheckCircle2, Hash } from "lucide-react";
+import { adminApi, decodeToken, useAuthToken } from "@/components/shell/backend";
+import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
 import { adminHref } from "./adminNav";
+import {
+  buildPayoutQueryParams,
+  resolveActiveFeePolicy,
+  summarizePayouts,
+} from "./financeAndAuditModel";
+import {
+  ActorBadge,
+  AdminTable,
+  ConfirmDialog,
+  FilterBar,
+  KpiCard,
+  Notice,
+  PageHeader,
+  ReadOnlyBanner,
+  StatusBadge,
+  cx,
+  errorMessage,
+  formatDate,
+  formatMoney,
+  useAdminArray,
+} from "./ui";
 import styles from "./admin.module.css";
 
 type FeeVersion = {
@@ -31,6 +54,7 @@ type FeeAssessment = {
 type Payout = {
   payoutId: string;
   payoutCode: string;
+  userId?: string;
   amount: number;
   currency: string;
   bankCode: string;
@@ -39,6 +63,7 @@ type Payout = {
   status: string;
   verifiedBeneficiaryId?: string;
   externalReference?: string;
+  manualConfirmation?: { id: string; proposedBy: string; reference: string; reason: string };
   failureReason?: string;
   createdAt: string;
 };
@@ -72,16 +97,22 @@ function field(form: FormData, name: string) {
 export function FeePolicies() {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
+  const token = useAuthToken();
+  const canMutate = canMutateAdminSection(token, "fees");
+  const readOnly = isReadOnlyOversight(token, "fees");
   const rate = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
   const versions = useAdminArray<FeeVersion>(adminApi.listFeeVersions, "feeVersions");
   const [assessmentStatus, setAssessmentStatus] = useState("OUTSTANDING");
   const assessments = useAdminArray<FeeAssessment>(() => adminApi.listFeeAssessments(assessmentStatus), assessmentStatus);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const activePolicy = resolveActiveFeePolicy(versions.items, nowMs);
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy) return;
+    if (!canMutate || busy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const effectiveFrom = field(data, "effectiveFrom");
@@ -98,6 +129,7 @@ export function FeePolicies() {
         reason,
       });
       form.reset();
+      setNowMs(Date.now());
       versions.reload();
       setNotice({ tone: "success", message: t("saved") });
     } catch (err) {
@@ -110,30 +142,88 @@ export function FeePolicies() {
   return (
     <section className={styles.stack}>
       <PageHeader title={t("fees")} />
-      <form className={cx(styles.card, styles.cardPad, styles.form)} onSubmit={create}>
-        <h2>{t("newFeeVersion")}</h2>
-        <p>{t("rateHint")}</p>
-        <div className={styles.filters}>
-          <label className={styles.field}>{t("successRate")}<input required name="successFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
-          <label className={styles.field}>{t("cancellationRate")}<input required name="cancellationFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
-          <label className={styles.field}>{t("cancellationCap")}<input required name="cancellationFeeCap" type="number" min="0" step="1" /></label>
-          <label className={styles.field}>{t("effectiveFrom")}<input name="effectiveFrom" type="datetime-local" /></label>
+      {readOnly && <ReadOnlyBanner />}
+
+      <div className={cx(styles.card, styles.cardPad, styles.activePolicyCard)}>
+        <div className={styles.sectionHeading}>
+          <span className={styles.inlineLinks}>
+            <CheckCircle2 size={18} aria-hidden="true" />
+            {t("feeActiveTitle")}
+          </span>
+          {activePolicy && (
+            <span className={cx(styles.badge, styles.badgeSuccess)}>
+              {t("feeActiveBadge")} · v{activePolicy.versionNo}
+            </span>
+          )}
         </div>
-        <label className={styles.field}>{t("reason")}<textarea required name="reason" /></label>
-        {notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
-        <div><button className={cx(styles.btn, styles.btnPrimary)} type="submit" disabled={busy}>{t("createVersion")}</button></div>
-      </form>
-      <AdminTable list={versions} paginate={false} headers={[t("version"), t("successRate"), t("cancellationRate"), t("cancellationCap"), t("effectiveFrom"), t("reason")]}>
-        {versions.items.map((version) => (
-          <tr key={version.feePolicyVersionId}>
-            <td>{version.versionNo}</td>
-            <td>{rate.format(version.successFeeRate)}</td>
-            <td>{rate.format(version.cancellationFeeRate)}</td>
-            <td>{formatMoney(locale, version.cancellationFeeCap)}</td>
-            <td>{formatDate(version.effectiveFrom, locale)}</td>
-            <td>{version.reason || "—"}</td>
-          </tr>
-        ))}
+        {activePolicy ? (
+          <div className={styles.activePolicyGrid}>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>{t("successRate")}</span>
+              <span className={styles.activePolicyValue}>{rate.format(activePolicy.successFeeRate)}</span>
+            </div>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>{t("cancellationRate")}</span>
+              <span className={styles.activePolicyValue}>{rate.format(activePolicy.cancellationFeeRate)}</span>
+            </div>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>{t("cancellationCap")}</span>
+              <span className={styles.activePolicyValue}>{formatMoney(locale, activePolicy.cancellationFeeCap)}</span>
+            </div>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>{t("effectiveFrom")}</span>
+              <span className={styles.detailValue}>{formatDate(activePolicy.effectiveFrom, locale)}</span>
+            </div>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>{t("reason")}</span>
+              <span className={styles.detailValue}>{activePolicy.reason || "—"}</span>
+            </div>
+          </div>
+        ) : (
+          <p className={styles.pageSub}>{t("feeNoActivePolicy")}</p>
+        )}
+      </div>
+
+      {canMutate && (
+        <form className={cx(styles.card, styles.cardPad, styles.form)} onSubmit={create}>
+          <h2>{t("newFeeVersion")}</h2>
+          <p>{t("rateHint")}</p>
+          <div className={styles.filters}>
+            <label className={styles.field}>{t("successRate")}<input required name="successFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
+            <label className={styles.field}>{t("cancellationRate")}<input required name="cancellationFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
+            <label className={styles.field}>{t("cancellationCap")}<input required name="cancellationFeeCap" type="number" min="0" step="1" /></label>
+            <label className={styles.field}>{t("effectiveFrom")}<input name="effectiveFrom" type="datetime-local" /></label>
+          </div>
+          <label className={styles.field}>{t("reason")}<textarea required name="reason" /></label>
+          {notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
+          <div><button className={cx(styles.btn, styles.btnPrimary)} type="submit" disabled={busy}>{t("createVersion")}</button></div>
+        </form>
+      )}
+
+      <AdminTable list={versions} paginate={false} headers={[t("version"), t("status"), t("successRate"), t("cancellationRate"), t("cancellationCap"), t("effectiveFrom"), t("reason")]}>
+        {versions.items.map((version) => {
+          const isCurrent = activePolicy?.feePolicyVersionId === version.feePolicyVersionId;
+          const isFuture = Date.parse(version.effectiveFrom) > nowMs;
+          return (
+            <tr key={version.feePolicyVersionId}>
+              <td>{version.versionNo}</td>
+              <td>
+                {isCurrent ? (
+                  <span className={cx(styles.badge, styles.badgeSuccess)}>{t("feeActiveBadge")}</span>
+                ) : isFuture ? (
+                  <span className={cx(styles.badge, styles.badgeInfo)}>{t("feeScheduledBadge")}</span>
+                ) : (
+                  <span className={styles.badge}>{t("feeHistoricalBadge")}</span>
+                )}
+              </td>
+              <td>{rate.format(version.successFeeRate)}</td>
+              <td>{rate.format(version.cancellationFeeRate)}</td>
+              <td>{formatMoney(locale, version.cancellationFeeCap)}</td>
+              <td>{formatDate(version.effectiveFrom, locale)}</td>
+              <td>{version.reason || "—"}</td>
+            </tr>
+          );
+        })}
       </AdminTable>
       <PageHeader title={t("feeAssessments")} />
       <label className={styles.field}>
@@ -156,56 +246,181 @@ export function FeePolicies() {
 }
 
 export function AdminPayouts() {
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get("status") ?? "";
+  const initialStatus = PAYOUT_STATUSES.includes(rawStatus) ? rawStatus : "REQUESTED";
+  return <AdminPayoutsContent key={initialStatus} initialStatus={initialStatus} />;
+}
+
+function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
-  const [status, setStatus] = useState("REQUESTED");
-  const list = useAdminArray<Payout>(() => adminApi.listPayouts(status), status);
+  const token = useAuthToken();
+  const canMutate = canMutateAdminSection(token, "payouts");
+  const readOnly = isReadOnlyOversight(token, "payouts");
+
+  const [status, setStatus] = useState(initialStatus);
+  const [queryInput, setQueryInput] = useState("");
+  const [userIdInput, setUserIdInput] = useState("");
+  const [applied, setApplied] = useState({ status: initialStatus, query: "", userId: "" });
+  const [filterError, setFilterError] = useState<string | null>(null);
+
+  const listKey = `payouts:${applied.status}:${applied.query}:${applied.userId}`;
+  const list = useAdminArray<Payout>(() => {
+    const built = buildPayoutQueryParams(applied);
+    return adminApi.listPayouts(built.params);
+  }, listKey);
   const [pending, setPending] = useState<{ payout: Payout; action: PayoutAction } | null>(null);
   const [saved, setSaved] = useState(false);
+  const actorId = decodeToken(token)?.userId;
+  const approval = pending?.action === "paid-manually" && pending.payout.manualConfirmation?.proposedBy !== actorId
+    ? pending.payout.manualConfirmation : undefined;
+  const manualActionLabel = (payout: Payout) => t(!payout.manualConfirmation ? "paid-manually"
+    : payout.manualConfirmation.proposedBy === actorId ? "manualPayoutEdit" : "manualPayoutApprove");
+
+  const summary = summarizePayouts(list.items);
+  const showSummary = !list.loading && !list.error;
+
+  const applyFilters = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const check = buildPayoutQueryParams({ status, query: queryInput, userId: userIdInput });
+    if (check.error) {
+      setFilterError(t("errInvalidUserId"));
+      return;
+    }
+    setFilterError(null);
+    setSaved(false);
+    setApplied({ status, query: queryInput.trim(), userId: userIdInput.trim() });
+  };
+
+  const resetFilters = () => {
+    setStatus("REQUESTED");
+    setQueryInput("");
+    setUserIdInput("");
+    setFilterError(null);
+    setSaved(false);
+    setApplied({ status: "REQUESTED", query: "", userId: "" });
+  };
 
   return (
     <section className={styles.stack}>
       <PageHeader title={t("payouts")} sub={t("payoutSub")} />
-      <label className={styles.field}>
-        {t("status")}
-        <select value={status} onChange={(e) => { setSaved(false); setStatus(e.target.value); }}>
-          {PAYOUT_STATUSES.map((state) => <option key={state}>{state}</option>)}
-        </select>
-      </label>
+      {readOnly && <ReadOnlyBanner />}
+
+      <div className={styles.ccKpiGrid}>
+        <KpiCard
+          label={t("payoutSummaryCount")}
+          value={showSummary ? summary.count : "—"}
+          hint={applied.status}
+          icon={Hash}
+          tone="info"
+        />
+        <KpiCard
+          label={t("payoutSummaryAmount")}
+          value={showSummary ? formatMoney(locale, summary.totalAmount, summary.currency) : "—"}
+          hint={applied.status}
+          icon={Banknote}
+          tone="success"
+        />
+      </div>
+
+      <FilterBar onSubmit={applyFilters} onReset={resetFilters}>
+        <label className={styles.field}>
+          {t("status")}
+          <select
+            value={status}
+            onChange={(e) => {
+              const next = e.target.value;
+              setStatus(next);
+              setSaved(false);
+              const check = buildPayoutQueryParams({ status: next, query: queryInput, userId: userIdInput });
+              if (!check.error) {
+                setFilterError(null);
+                setApplied({ status: next, query: queryInput.trim(), userId: userIdInput.trim() });
+              }
+            }}
+          >
+            {PAYOUT_STATUSES.map((state) => <option key={state}>{state}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>
+          {t("search")}
+          <input
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder={t("payoutSearchPlaceholder")}
+          />
+        </label>
+        <label className={styles.field}>
+          {t("actorId")}
+          <input
+            value={userIdInput}
+            onChange={(e) => setUserIdInput(e.target.value)}
+            placeholder={t("uuidPlaceholder")}
+          />
+        </label>
+        <button className={cx(styles.btn, styles.btnPrimary)} type="submit">{t("filter")}</button>
+      </FilterBar>
+      {filterError && <Notice tone="error">{filterError}</Notice>}
       {saved && <Notice tone="success">{t("saved")}</Notice>}
-      <AdminTable list={list} paginate={false} headers={[t("reference"), t("bankAccount"), t("amount"), t("status"), t("createdAt"), t("actions")]}>
+
+      <AdminTable
+        list={list}
+        paginate={false}
+        headers={
+          canMutate
+            ? [t("reference"), t("actor"), t("bankAccount"), t("amount"), t("status"), t("createdAt"), t("actions")]
+            : [t("reference"), t("actor"), t("bankAccount"), t("amount"), t("status"), t("createdAt")]
+        }
+      >
         {list.items.map((payout) => (
           <tr key={payout.payoutId}>
             <td>{payout.payoutCode}<div className={styles.cellSub}>{payout.externalReference}</div></td>
+            <td><ActorBadge id={payout.userId} /></td>
             <td>{payout.bankCode} · {payout.accountNumber}<div className={styles.cellSub}>{payout.accountName}</div></td>
             <td>{formatMoney(locale, payout.amount, payout.currency)}</td>
-            <td><StatusBadge status={payout.status} /><div className={styles.cellSub}>{payout.failureReason}</div></td>
-            <td>{formatDate(payout.createdAt, locale)}</td>
-            <td>
-              <div className={styles.badgeRow}>
-                {PAYOUT_ACTIONS[payout.status as keyof typeof PAYOUT_ACTIONS]
-                  ?.filter(action => action !== "paid-manually" || payout.verifiedBeneficiaryId)
-                  .map((action) => (
-                  <button key={action} className={styles.btn} type="button" onClick={() => { setSaved(false); setPending({ payout, action }); }}>{t(action)}</button>
-                ))}
-              </div>
+            <td><StatusBadge status={payout.status} /><div className={styles.cellSub}>{payout.failureReason}</div>
+              {payout.manualConfirmation && <div className={styles.cellSub}>{t("manualPayoutAwaitingApproval")}</div>}
             </td>
+            <td>{formatDate(payout.createdAt, locale)}</td>
+            {canMutate && (
+              <td>
+                <div className={styles.badgeRow}>
+                  {PAYOUT_ACTIONS[payout.status as keyof typeof PAYOUT_ACTIONS]
+                    ?.filter((action) => action !== "paid-manually" || payout.verifiedBeneficiaryId)
+                    .map((action) => (
+                      <button key={action} className={styles.btn} type="button" onClick={() => { setSaved(false); setPending({ payout, action }); }}>
+                        {action === "paid-manually" ? manualActionLabel(payout) : t(action)}
+                      </button>
+                    ))}
+                </div>
+              </td>
+            )}
           </tr>
         ))}
       </AdminTable>
-      {pending && <PaymentOperation
-        title={t(pending.action)}
+      {canMutate && pending && <PaymentOperation
+        title={pending.action === "paid-manually" ? manualActionLabel(pending.payout) : t(pending.action)}
         description={pending.payout.payoutCode + " · " + formatMoney(locale, pending.payout.amount, pending.payout.currency)}
-        instructions={pending.action === "paid-manually" ? t("manualPayoutInstructions") : undefined}
+        instructions={pending.action === "paid-manually" ? t(approval ? "manualPayoutApprovalInstructions" : "manualPayoutInstructions") : undefined}
+        initialReference={pending.action === "paid-manually" ? pending.payout.manualConfirmation?.reference : undefined}
+        initialReason={pending.action === "paid-manually" && !approval ? pending.payout.manualConfirmation?.reason : undefined}
+        referenceReadOnly={Boolean(approval)}
+        proposalReason={approval?.reason}
         requireReference={pending.action === "paid-manually" || pending.action === "paid" || pending.action === "failed"}
         requireEvidence={pending.action === "paid" || pending.action === "failed"}
-        onSubmit={(input) => adminApi.markPayout(pending.payout.payoutId, pending.action, input)}
+        onSubmit={(input) => adminApi.markPayout(pending.payout.payoutId, pending.action,
+          approval ? { ...input, manualConfirmationId: approval.id } : input)}
         onCancel={() => setPending(null)}
         onDone={() => {
           setPending(null);
           setSaved(true);
-          if (pending.action === "processing") setStatus("PROCESSING");
-          else list.reload();
+          if (pending.action === "processing") {
+            setStatus("PROCESSING");
+            setApplied((prev) => ({ ...prev, status: "PROCESSING" }));
+          } else {
+            list.reload();
+          }
         }}
       />}
     </section>
@@ -215,6 +430,9 @@ export function AdminPayouts() {
 export function AdminReconciliation() {
   const t = useTranslations("adminOperations");
   const locale = useLocale();
+  const token = useAuthToken();
+  const canMutate = canMutateAdminSection(token, "reconciliation");
+  const readOnly = isReadOnlyOversight(token, "reconciliation");
   const list = useAdminArray<ReconciliationCase>(adminApi.listReconciliationCases, "reconciliation");
   const [pending, setPending] = useState<ReconciliationCase | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -227,6 +445,7 @@ export function AdminReconciliation() {
   return (
     <section className={styles.stack}>
       <PageHeader title={t("reconciliation")} />
+      {readOnly && <ReadOnlyBanner />}
       {notice && <Notice tone="success">{notice}</Notice>}
       <AdminTable list={list} paginate={false} headers={[t("reference"), t("status"), t("amount"), t("committedSteps"), t("pendingStep"), t("createdAt"), t("actions")]}>
         {list.items.map((item) => (
@@ -238,19 +457,19 @@ export function AdminReconciliation() {
             <td>{item.pendingStep}</td>
             <td>{formatDate(item.since, locale)}</td>
             <td>
-              {item.caseType === "TOP_UP_UNKNOWN" && <button className={styles.btn} type="button" onClick={() => start(item)}>{t("resolveTopUp")}</button>}
-              {item.caseType === "ORDER_SYNC_FAILED" && item.orderId && <button className={styles.btn} type="button" onClick={() => start(item)}>{t("retryOrderSync")}</button>}
+              {canMutate && item.caseType === "TOP_UP_UNKNOWN" && <button className={styles.btn} type="button" onClick={() => start(item)}>{t("resolveTopUp")}</button>}
+              {canMutate && item.caseType === "ORDER_SYNC_FAILED" && item.orderId && <button className={styles.btn} type="button" onClick={() => start(item)}>{t("retryOrderSync")}</button>}
               {item.caseType.startsWith("PAYOUT_") && <Link className={styles.btn} href={adminHref(locale, "payouts")}>{t("payouts")}</Link>}
             </td>
           </tr>
         ))}
       </AdminTable>
-      {pending && <PaymentOperation
+      {canMutate && pending && <PaymentOperation
         title={t(isTopUp ? "resolveTopUp" : "retryOrderSync")}
         description={pending.code ?? pending.orderId ?? pending.referenceId}
         requireOutcome={isTopUp}
         requireReference={isTopUp}
-          requireEvidence={isTopUp}
+        requireEvidence={isTopUp}
         onSubmit={({ reason, result, externalReference, sourceEvidence }) => {
           if (isTopUp && result && externalReference) return adminApi.resolveTopUp(pending.referenceId, { reason, result, externalReference, sourceEvidence });
           if (!isTopUp && pending.orderId) return adminApi.retryOrderSync(pending.orderId, { reason });
@@ -263,14 +482,19 @@ export function AdminReconciliation() {
   );
 }
 
-type PaymentEvidence = { sourceEvidence?: Record<string,string>; reason: string; externalReference?: string; result?: "SUCCEEDED" | "FAILED" };
+type PaymentEvidence = { sourceEvidence?: Record<string, string>; reason: string; externalReference?: string; result?: "SUCCEEDED" | "FAILED" };
 
 function PaymentOperation({
-  title, description, instructions, requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
+  title, description, instructions, initialReference, initialReason, referenceReadOnly, proposalReason,
+  requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
 }: {
   title: string;
   description: string;
   instructions?: string;
+  initialReference?: string;
+  initialReason?: string;
+  referenceReadOnly?: boolean;
+  proposalReason?: string;
   requireReference?: boolean;
   requireOutcome?: boolean;
   requireEvidence?: boolean;
@@ -278,12 +502,12 @@ function PaymentOperation({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const uiCopy = useUiCopy('ui');
+  const uiCopy = useUiCopy("ui");
 
   const t = useTranslations("adminOperations");
-  const [reason, setReason] = useState("");
-  const [reference, setReference] = useState("");
-  const [sourceEvidence, setSourceEvidence] = useState<Record<string,string> | null>(null);
+  const [reason, setReason] = useState(initialReason ?? "");
+  const [reference, setReference] = useState(initialReference ?? "");
+  const [sourceEvidence, setSourceEvidence] = useState<Record<string, string> | null>(null);
   const [result, setResult] = useState<"" | "SUCCEEDED" | "FAILED">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -298,7 +522,7 @@ function PaymentOperation({
         reason: reason.trim(),
         ...(reference.trim() && { externalReference: reference.trim() }),
         ...(result && { result }),
-        ...(sourceEvidence && {sourceEvidence}),
+        ...(sourceEvidence && { sourceEvidence }),
       });
       onDone();
     } catch (err) {
@@ -319,6 +543,7 @@ function PaymentOperation({
       body={<div className={styles.form}>
         <p>{description}</p>
         {instructions && <p>{instructions}</p>}
+        {proposalReason && <p>{t("manualPayoutProposalReason", { reason: proposalReason })}</p>}
         {requireOutcome && <label className={styles.field}>
           {t("gatewayResult")}
           <select required disabled={busy} value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
@@ -327,17 +552,25 @@ function PaymentOperation({
             <option value="FAILED">{t("gatewayFailed")}</option>
           </select>
         </label>}
-        {requireEvidence && <label className={styles.field}>{uiCopy('c1e2f14a857')}<input type="file" accept="application/json,.json" disabled={busy} onChange={async e=>{setSourceEvidence(null);try{
-            const file=e.target.files?.[0];if(!file||file.size>65536)throw new Error('Invalid evidence file');const value=JSON.parse(await file.text());
-            if(!value||Array.isArray(value)||typeof value!=='object'||Object.values(value).some(v=>typeof v!=='string'))throw new Error('Invalid signed evidence');setSourceEvidence(value);
-          }catch(err){setError(errorMessage(err,t));}}}/></label>}
+        {requireEvidence && <label className={styles.field}>{uiCopy("c1e2f14a857")}<input type="file" accept="application/json,.json" disabled={busy} onChange={async e => {
+          setSourceEvidence(null);
+          try {
+            const file = e.target.files?.[0];
+            if (!file || file.size > 65536) throw new Error("Invalid evidence file");
+            const value = JSON.parse(await file.text());
+            if (!value || Array.isArray(value) || typeof value !== "object" || Object.values(value).some(v => typeof v !== "string")) throw new Error("Invalid signed evidence");
+            setSourceEvidence(value);
+          } catch (err) {
+            setError(errorMessage(err, t));
+          }
+        }} /></label>}
         {requireReference && <label className={styles.field}>
           {t("bankReference")}
-          <input required maxLength={255} value={reference} onChange={(e) => setReference(e.target.value)} disabled={busy} />
+          <input required maxLength={255} value={reference} onChange={(e) => setReference(e.target.value)} readOnly={referenceReadOnly} disabled={busy} />
         </label>}
         <label className={styles.field}>
           {t("reason")}
-          <textarea required value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+          <textarea required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
         </label>
         {error && <Notice tone="error">{error}</Notice>}
       </div>}

@@ -40,13 +40,13 @@ export const PACKAGE_EXAMPLES = {
 // '3 lần' → 3; 'Không giới hạn' / 'Unlimited' → null (unlimited).
 export const parseRevisions = (rev) => {
   const n = parseInt(String(rev ?? ''), 10);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
 // One form package → PackageCreationRequest / PackageUpdateRequest. DIGITAL work
 // has a delivery time in days, ONSITE work a duration in minutes; the other
 // field is sent as null (PUT overwrites every column).
-export function toPackageBody(pkg, executionType, tier) {
+export function toPackageBody(pkg, executionType) {
   const onsite = executionType === 'ONSITE';
   const positiveInt = (v) => {
     const n = Number(v);
@@ -58,7 +58,7 @@ export function toPackageBody(pkg, executionType, tier) {
     price: clampPrice(pkg.price),
     currency: 'VND',
     deliveryDay: onsite ? null : positiveInt(pkg.days),
-    durationMinute: onsite ? positiveInt(pkg.minutes) ?? DEFAULT_MINUTES[tier] ?? null : null,
+    durationMinute: onsite ? positiveInt(pkg.minutes) : null,
     revisionLimit: parseRevisions(pkg.rev),
   };
 }

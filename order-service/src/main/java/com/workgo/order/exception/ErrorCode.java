@@ -135,7 +135,8 @@ public enum ErrorCode {
     PREVIEW_CONFLICT(3063, "Preview or delivery changed; reload before continuing", HttpStatus.CONFLICT),
     PREVIEW_MEET_UNAVAILABLE(3064, "Meet authorization or provider unavailable; retry authorization or reconcile the room", HttpStatus.SERVICE_UNAVAILABLE),
     ORDER_LATENESS_RESPONSE_INVALID(3065, "Official 24h lateness response requires meaningful progress, evidence and a future remedy proposal", HttpStatus.BAD_REQUEST),
-    ORDER_LATENESS_EXPLANATION_INVALID(3066, "Lateness explanation requires open verification and a valid statement within 48h of notification ACK", HttpStatus.BAD_REQUEST);
+    ORDER_LATENESS_EXPLANATION_INVALID(3066, "Lateness explanation requires open verification and a valid statement within 48h of notification ACK", HttpStatus.BAD_REQUEST),
+    ORDER_ACCEPTANCE_EXPIRED(3067, "The order expired before the provider accepted it", HttpStatus.CONFLICT);
 
     private int code;
     private String message;

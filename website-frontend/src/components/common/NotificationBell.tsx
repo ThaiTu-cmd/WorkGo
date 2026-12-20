@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthToken, useMessages } from "@/components/shell/backend";
-import { notificationApi, isUnread, notificationTarget } from "@/marketplace/api/notificationApi";
+import { notificationApi, isUnread, notificationTarget, notificationText } from "@/marketplace/api/notificationApi";
 import { useSiteNav } from "@/components/layout/SiteNav";
 import { CHANGED_EVENT } from "@/features/notifications/api";
 import styles from "./NotificationBell.module.css";
 
-type NotificationItem = { id: string; title: string; content: string; readAt: string | null; createdAt: string; referenceType: string; referenceId: string | null };
+type NotificationItem = { id: string; type?: string; title: string; content: string; readAt: string | null; createdAt: string; referenceType: string; referenceId: string | null };
 
 type NotificationBellProps = { className?: string; onViewAll?: () => void };
 
@@ -47,7 +47,7 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
     alive.current = true;
     const refresh = (event?: Event) => {
       const item = (event as CustomEvent<NotificationItem> | undefined)?.detail;
-      if (item?.title && item?.id) setToast(item.title);
+      if (item?.title && item?.id) setToast(notificationText(item, t).title);
       void load();
     };
     // Doc o trang /notifications: tai lai so chua doc. Tu doc o day thi load() ben duoi lo.
@@ -63,7 +63,7 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
       window.removeEventListener("workgo-notification", refresh);
       window.removeEventListener(CHANGED_EVENT, changed);
     };
-  }, [load]);
+  }, [load, t]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 5000);
@@ -150,8 +150,8 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
                   onClick={() => void read(item)}
                   className={`${styles.itemBtn} ${isUnread(item) ? styles.itemUnread : ""}`}
                 >
-                  <span className={styles.itemTitle}>{item.title}</span>
-                  <p className={styles.itemContent}>{item.content}</p>
+                  <span className={styles.itemTitle}>{notificationText(item, t).title}</span>
+                  <p className={styles.itemContent}>{notificationText(item, t).content}</p>
                 </button>
               ))
             )}

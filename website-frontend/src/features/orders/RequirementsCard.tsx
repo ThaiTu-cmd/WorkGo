@@ -102,7 +102,7 @@ function RequirementsBody({ order, role, row, agreementVersion }: { order: Order
             rows={4}
             value={draft}
             disabled={none || busy}
-            placeholder={t("proposePlaceholder")}
+            placeholder={[1, 2, 3].map((n) => t(`proposeExample${n}`)).join("\n")}
             onChange={(e) => setDraft(e.target.value)}
           />
           <label className={styles.check}>

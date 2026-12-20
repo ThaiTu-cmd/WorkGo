@@ -85,11 +85,11 @@ export function newIdempotencyKey(): string {
   return `${Date.now().toString(36)}-${rand()}-${rand()}`;
 }
 
-export function paymentDeadline(order: Pick<OrderDto, 'placedAt' | 'createdAt'>): Date | null {
-  const start = order.placedAt ?? order.createdAt;
+export function paymentDeadline(order: Pick<OrderDto, 'providerAcceptedAt' | 'payableUntil' | 'placedAt' | 'createdAt'>): Date | null {
+  const start = order.payableUntil ?? order.providerAcceptedAt ?? order.createdAt ?? order.placedAt;
   if (!start) return null;
   const t = new Date(start).getTime();
-  return Number.isNaN(t) ? null : new Date(t + ORDER_PAYMENT_TIMEOUT_MINUTES * 60_000);
+  return Number.isNaN(t) ? null : new Date(order.payableUntil ? t : t + ORDER_PAYMENT_TIMEOUT_MINUTES * 60_000);
 }
 
 export const isPaymentWaiting = (p: PaymentDto | null | undefined): boolean => p?.status === 'INITIATED' || p?.status === 'PENDING';

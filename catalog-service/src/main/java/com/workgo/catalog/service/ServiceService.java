@@ -67,6 +67,9 @@ public class ServiceService {
         }
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
+        if (Boolean.FALSE.equals(category.getIsActive())) {
+            throw new AppException(ErrorCode.CATEGORY_INACTIVE);
+        }
 
 
         UUID providerId = tokenUtils.getCurrentProviderId();
@@ -165,6 +168,10 @@ public class ServiceService {
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
                     .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_EXISTED));
+            UUID currentCategoryId = service.getCategory() == null ? null : service.getCategory().getCategoryId();
+            if (!category.getCategoryId().equals(currentCategoryId) && Boolean.FALSE.equals(category.getIsActive())) {
+                throw new AppException(ErrorCode.CATEGORY_INACTIVE);
+            }
             service.setCategory(category);
         }
 

@@ -100,7 +100,10 @@ public enum ErrorCode {
     PAYOUT_INVALID_STATUS(3705, "Payout cannot move to that status", HttpStatus.CONFLICT),
     PAYOUT_IDEMPOTENCY_KEY_REUSED(3706, "Idempotency-Key was already used for another payout", HttpStatus.CONFLICT),
     PAYOUT_REFERENCE_REQUIRED(3707, "Verified bank evidence and a reason are required", HttpStatus.BAD_REQUEST),
-    PAYOUT_RESTRICTED(3708, "Outgoing payout is restricted pending account review", HttpStatus.CONFLICT);
+    PAYOUT_RESTRICTED(3708, "Outgoing payout is restricted pending account review", HttpStatus.CONFLICT),
+    PAYOUT_REFERENCE_REUSED(3709, "Bank reference was already used for another payout", HttpStatus.CONFLICT),
+    PAYOUT_MANUAL_CONFIRMATION_STALE(3710, "The payout proposal changed. Reload and review the latest bank reference", HttpStatus.CONFLICT),
+    PAYOUT_MANUAL_CONFIRMATION_INDEPENDENT(3711, "A different admin must approve the manual payout", HttpStatus.FORBIDDEN);
 
     private int code;
     private String message;

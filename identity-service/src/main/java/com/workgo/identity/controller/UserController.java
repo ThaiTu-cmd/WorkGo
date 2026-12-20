@@ -10,6 +10,8 @@ import com.workgo.identity.dto.request.UserCreationRequest;
 import com.workgo.identity.dto.request.UserUpdateRequest;
 import com.workgo.identity.dto.response.UserCreationResponse;
 import com.workgo.identity.dto.response.UserResponse;
+import com.workgo.identity.enumeration.RoleName;
+import com.workgo.identity.enumeration.UserStatus;
 import com.workgo.identity.service.UserService;
 import com.workgo.identity.service.admin.AccountAdminService;
 import jakarta.validation.Valid;
@@ -55,12 +57,14 @@ public class UserController {
     ApiResponse<PageResponse<UserResponse>> getUsers(
             @RequestParam(value = "page", required = false, defaultValue = "0") int page,
             @RequestParam(value = "size", required = false, defaultValue = "10") int size,
-            @RequestParam(value = "query", required = false) String query
+            @RequestParam(value = "query", required = false) String query,
+            @RequestParam(value = "status", required = false) UserStatus status,
+            @RequestParam(value = "role", required = false) RoleName role
     ){
         return ApiResponse.<PageResponse<UserResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(userService.getUsers(page, size, query))
+                .result(userService.getUsers(page, size, query, status, role))
                 .build();
     }
 
@@ -126,6 +130,18 @@ public class UserController {
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
                 .result(userService.updateMyInfo(request))
+                .build();
+    }
+
+    @PostMapping("/{userId}/unlock")
+    ApiResponse<UserResponse> unlockUser(
+            @PathVariable UUID userId,
+            @RequestBody AccountLockRequest request
+    ){
+        return ApiResponse.<UserResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(accountAdminService.unlockUser(userId, request))
                 .build();
     }
 

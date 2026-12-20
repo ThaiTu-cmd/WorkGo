@@ -59,7 +59,16 @@ function Inbox({ userId }: { userId: string }) {
     {list.isPending && <SkeletonList />}
     {(list.isError || read.isError) && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => { read.reset(); void list.refetch(); }} />}
     {!list.isPending && !list.isError && !items.length && <Text>{t('notifications.empty')}</Text>}
-    {items.map(item => <Pressable key={item.id} accessibilityRole="button" disabled={read.isPending} onPress={() => read.mutate(item)}><Card><Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{item.title}</Text><Text>{item.content}</Text><Text>{new Date(item.createdAt).toLocaleString()}</Text></Card></Pressable>)}
+    {items.map(item => {
+      const accepted = item.type === 'ORDER_PROVIDER_ACCEPTED';
+      return <Pressable key={item.id} accessibilityRole="button" disabled={read.isPending} onPress={() => read.mutate(item)}>
+        <Card>
+          <Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{accepted ? t('notifications.orderAcceptedTitle') : item.title}</Text>
+          <Text>{accepted ? t('notifications.orderAcceptedContent') : item.content}</Text>
+          <Text>{new Date(item.createdAt).toLocaleString()}</Text>
+        </Card>
+      </Pressable>;
+    })}
     {list.hasNextPage && <Button title={t('chat.older')} loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
   </Screen>;
 }

@@ -155,6 +155,8 @@ export type OrderDto = {
   paymentStatus?: string;
   paymentMethod?: OrderPaymentMethod | null;
   placedAt?: string | null;
+  providerAcceptedAt?: string | null;
+  payableUntil?: string | null;
   confirmedAt?: string | null;
   startedAt?: string | null;
   deliveredAt?: string | null;

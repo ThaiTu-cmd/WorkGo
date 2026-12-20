@@ -961,7 +961,10 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
       )}
 
       {currentPage === "job-list" && (
-        <JobListPage onNavigate={handleNavigate} onShowToast={showToast} initialQuery={jobListQuery} />
+        <JobListPage onNavigate={handleNavigate} query={jobListQuery} onQueryChange={query => {
+          setJobListQuery(query);
+          window.history.replaceState(window.history.state, "", buildTargetUrl("job-list", { query }));
+        }} />
       )}
 
       {currentPage === "job-detail" && (

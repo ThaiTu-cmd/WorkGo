@@ -95,6 +95,12 @@ public class CatalogExtrasService {
             .beforeState(Map.of("hidden",before)).afterState(Map.of("hidden",hidden)).build());
         return mapper.toServiceResponse(service);
     }
+
+    @Transactional(readOnly = true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public ServiceResponse moderationDetails(UUID id) {
+        return services.findById(id).map(mapper::toServiceResponse)
+                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+    }
     @Transactional @PreAuthorize("hasRole('PROVIDER')")
     public BookingSlotResponse blockSlot(UUID id,boolean blocked,String version){
         var slot=slots.findByIdForUpdate(id).orElseThrow(()->new AppException(ErrorCode.SERVICE_NOT_EXISTED));tokens.assertServiceOwner(slot.getService());

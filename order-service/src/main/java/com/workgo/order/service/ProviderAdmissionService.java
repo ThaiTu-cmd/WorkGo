@@ -22,9 +22,18 @@ public class ProviderAdmissionService {
         return score>=80?5:score>=60?3:score>=40?2:1;
     }
     @Transactional(propagation=Propagation.MANDATORY)
-    public void reserve(UUID provider) {
+    public UUID reserve(UUID provider, UUID existingGrant) {
+        return evaluate(provider, existingGrant, true);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void check(UUID provider) {
+        evaluate(provider, null, false);
+    }
+
+    private UUID evaluate(UUID provider, UUID existingGrant, boolean consumeGrant) {
         try{initializer.ensure(provider);}catch(DataIntegrityViolationException race){if(!rows.existsById(provider))throw race;}
-        var reservation=rows.lock(provider).orElseThrow();reservation.setReservationGrantId(null);
+        var reservation=rows.lock(provider).orElseThrow();
         if(restrictions.existsByProviderIdAndBlockedTrueAndSourceNot(provider,"REPUTATION"))throw new AppException(ErrorCode.PROVIDER_ADMISSION_BLOCKED);
         try {
             var profile=identity.getProviderProfile(provider);
@@ -40,12 +49,17 @@ public class ProviderAdmissionService {
             long clients=jdbc.queryForObject("select count(distinct client_id) from orders where provider_id=? and order_status='COMPLETED' and payment_status in ('RELEASED','CASH_SETTLED')",Long.class,provider);
             // Pending payments reserve a slot until the normal expiry workflow releases them.
             long active=jdbc.queryForObject("select count(*) from orders where provider_id=? and order_status not in ('PENDING_PROVIDER','COMPLETED','CANCELLED')",Long.class,provider);
-            if(score.score()>=5&&score.score()<20&&eligibility.recoveryGrantId()!=null&&active==0
-                    &&!eligibility.recoveryGrantId().equals(reservation.getLastConsumedRecoveryGrantId())){
-                reservation.setLastConsumedRecoveryGrantId(eligibility.recoveryGrantId());reservation.setReservationGrantId(eligibility.recoveryGrantId());rows.save(reservation);return;
+            UUID grant = eligibility.recoveryGrantId();
+            if (score.score() >= 5 && score.score() < 20 && grant != null && active == 0
+                    && (!grant.equals(reservation.getLastConsumedRecoveryGrantId()) || grant.equals(existingGrant))) {
+                if (consumeGrant) {
+                    reservation.setLastConsumedRecoveryGrantId(grant);
+                    reservation.setReservationGrantId(grant);
+                }
+                return grant;
             }
             if(active>=cap(score.score(),completed<3||clients<3))throw new AppException(ErrorCode.PROVIDER_ADMISSION_BLOCKED);
+            return existingGrant;
         }catch(AppException e){throw e;}catch(RuntimeException e){throw new AppException(ErrorCode.PROVIDER_ADMISSION_UNAVAILABLE);}
     }
-    public UUID reservationGrant(UUID provider){return rows.findById(provider).map(com.workgo.order.entity.ProviderAdmission::getReservationGrantId).orElse(null);}
 }

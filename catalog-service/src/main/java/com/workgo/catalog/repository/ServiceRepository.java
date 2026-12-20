@@ -1,6 +1,7 @@
 package com.workgo.catalog.repository;
 
 import com.workgo.catalog.entity.Service;
+import com.workgo.catalog.enumeration.ServiceStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,6 +31,15 @@ public interface ServiceRepository extends JpaRepository<Service, UUID>, JpaSpec
 
     boolean existsBySlug(String slug);
 
+    boolean existsByCategory_CategoryId(UUID categoryId);
+
+    @org.springframework.data.jpa.repository.Query(value = "SELECT EXISTS (SELECT 1 FROM services WHERE category_id = :categoryId)", nativeQuery = true)
+    boolean existsAnyServiceByCategoryId(@org.springframework.data.repository.query.Param("categoryId") UUID categoryId);
+
     Page<Service> findAllByProviderId(UUID providerId, Pageable pageable);
+
+    long countByStatusAndModerationHiddenFalse(ServiceStatus status);
+
+    long countByModerationHiddenTrue();
 
 }

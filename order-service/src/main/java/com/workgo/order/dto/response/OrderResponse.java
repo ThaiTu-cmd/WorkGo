@@ -41,6 +41,7 @@ public class OrderResponse {
     OrderPaymentMethod paymentMethod;
     Instant placedAt;
     Instant providerAcceptedAt;
+    Instant payableUntil;
     Instant confirmedAt;
     Instant startedAt;
     Instant deliveredAt;

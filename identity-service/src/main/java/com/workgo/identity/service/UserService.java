@@ -10,12 +10,14 @@ import com.workgo.identity.dto.request.UserCreationRequest;
 import com.workgo.identity.dto.request.UserUpdateRequest;
 import com.workgo.identity.dto.response.UserCreationResponse;
 import com.workgo.identity.dto.response.UserResponse;
+import com.workgo.identity.dto.response.RoleResponse;
 import com.workgo.identity.entity.Role;
 import com.workgo.identity.entity.User;
 import com.workgo.identity.entity.UserRole;
 import com.workgo.identity.enumeration.RoleName;
 import com.workgo.identity.enumeration.UserStatus;
 import com.workgo.identity.repository.RoleRepository;
+import com.workgo.identity.repository.AdminUserRepository;
 import com.workgo.identity.repository.UserRepository;
 import com.workgo.identity.repository.UserRoleRepository;
 import lombok.AccessLevel;
@@ -23,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,6 +33,11 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 
@@ -42,6 +48,7 @@ public class UserService {
 
     UserMapper userMapper;
     UserRepository userRepository;
+    AdminUserRepository adminUsers;
     RoleRepository roleRepository;
     PasswordEncoder passwordEncoder;
     UserRoleRepository userRoleRepository;
@@ -119,33 +126,55 @@ public class UserService {
     }
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public PageResponse<UserResponse> getUsers(int page, int size, String query){
+        return getUsers(page, size, query, null, null);
+    }
 
-        Sort sort = Sort.by("createdAt").descending();
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public PageResponse<UserResponse> getUsers(int page, int size, String query, UserStatus status, RoleName role){
 
-        Pageable pageable = PageRequest.of(page, size, sort);
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        Pageable pageable = PageRequest.of(page, size);
 
-        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-        var pageData = term.isEmpty() ? userRepository.findAll(pageable) : userRepository.searchForAdmin(term, pageable);
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        String statusValue = status == null ? "" : status.name();
+        String roleValue = role == null ? "" : role.name();
+        var pageData = adminUsers.search(term, statusValue, roleValue, pageable);
+        populateAdminRoles(pageData.getContent());
 
         return PageResponse.<UserResponse>builder()
                 .currentPage(page)
                 .pageSize(pageData.getSize())
                 .totalElements(pageData.getTotalElements())
                 .totalPages(pageData.getTotalPages())
-                .data(pageData.stream()
-                        .map(userMapper::toUserResponse)
-                        .toList())
+                .data(pageData.getContent())
                 .build();
     }
 
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public UserResponse getUser(UUID userId){
 
-        User user = userRepository.findById(userId)
+        UserResponse user = adminUsers.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        populateAdminRoles(List.of(user));
+        return user;
+    }
 
-        return userMapper.toUserResponse(user);
+    private void populateAdminRoles(List<UserResponse> users) {
+        if (users.isEmpty()) return;
+        var ids = users.stream().map(UserResponse::getUserId).toList();
+        Map<String, Set<RoleResponse>> roles = new LinkedHashMap<>();
+        for (var row : userRepository.findRoleNames(ids)) {
+            roles.computeIfAbsent(row.getUserId(), ignored -> new LinkedHashSet<>())
+                    .add(new RoleResponse(RoleName.valueOf(row.getRoleName())));
+        }
+        users.forEach(user -> user.setRoles(roles.getOrDefault(user.getUserId().toString(), Set.of())));
     }
 
     public UserResponse updateMyInfo(UserUpdateRequest request) {

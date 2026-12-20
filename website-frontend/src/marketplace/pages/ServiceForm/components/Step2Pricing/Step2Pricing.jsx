@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import styles from './Step2Pricing.module.css';
-import { DEFAULT_MINUTES, DURATION_OPTIONS, defaultPackages } from '../../serviceFormSync';
+import { DURATION_OPTIONS, defaultPackages } from '../../serviceFormSync';
 
 let nextAddonKey = 0;
 
@@ -10,6 +10,8 @@ export default function Step2Pricing({ formData, onChange, errors = {} }) {
   const tr = useTranslations('misc');
   const isDigital = formData.executionType === 'DIGITAL';
   const base = formData.packages?.basic || defaultPackages(tr).basic;
+  const days = [...new Set([1, 2, 3, 5, 7, 10, 14, 21, base.days].filter(value => value > 0))].sort((a, b) => a - b);
+  const durations = [...new Set([...DURATION_OPTIONS, base.minutes].filter(value => value > 0))].sort((a, b) => a - b);
   const updateBase = (field, value) => onChange('packages', {
     basic: { ...base, [field]: value }
   });
@@ -36,17 +38,20 @@ export default function Step2Pricing({ formData, onChange, errors = {} }) {
         </div>
       </label>
       {isDigital ? <label>{tr('m422')}
-        <select className={styles.select} value={base.days || 3} onChange={e => updateBase('days', Number(e.target.value))}>
-          {[1, 2, 3, 5, 7, 10, 14, 21].map(days => <option key={days} value={days}>{days}</option>)}
+        <select className={styles.select} value={base.days || ''} onChange={e => updateBase('days', Number(e.target.value) || null)}>
+          <option value="">{tr('durationUnspecified')}</option>
+          {days.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
       </label> : <label>{tr('m1568')}
-        <select className={styles.select} value={base.minutes || DEFAULT_MINUTES.basic} onChange={e => updateBase('minutes', Number(e.target.value))}>
-          {DURATION_OPTIONS.map(minutes => <option key={minutes} value={minutes}>{tr('m1569', { p0: minutes })}</option>)}
+        <select className={styles.select} value={base.minutes || ''} onChange={e => updateBase('minutes', Number(e.target.value) || null)}>
+          <option value="">{tr('durationUnspecified')}</option>
+          {durations.map(minutes => <option key={minutes} value={minutes}>{tr('m1569', { p0: minutes })}</option>)}
         </select>
       </label>}
       <label>{tr('m1082')}
-        <input type="number" className={styles.priceInput} value={base.rev ?? ''} min={0}
+        <input type="number" className={styles.priceInput} value={base.rev ?? ''} min={0} max={2147483647}
           onChange={e => updateBase('rev', e.target.value)} />
+        {errors.revisions && <span role="alert">{errors.revisions}</span>}
       </label>
     </div>
     {errors.price && <p role="alert" style={{ color: '#ef4444' }}>{errors.price}</p>}

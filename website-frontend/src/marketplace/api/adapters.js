@@ -53,7 +53,7 @@ export const toPackages = (packages = []) =>
       currency: p.currency,
       deliveryDays: p.deliveryDay ?? null,
       durationMinute: p.durationMinute ?? null,
-      revisionLimit: p.revisionLimit ?? 0,
+      revisionLimit: p.revisionLimit ?? null,
       features: [],
     }));
 

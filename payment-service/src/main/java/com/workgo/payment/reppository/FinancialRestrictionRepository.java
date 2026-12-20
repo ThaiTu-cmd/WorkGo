@@ -1,6 +1,8 @@
 package com.workgo.payment.reppository;
 
 import com.workgo.payment.entity.FinancialRestriction;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +19,10 @@ public interface FinancialRestrictionRepository extends JpaRepository<FinancialR
     @Query("select r from FinancialRestriction r where r.identitySyncedVersion < r.version "
             + "or r.catalogSyncedVersion < r.version or r.jobSyncedVersion < r.version order by r.updatedAt asc")
     List<FinancialRestriction> findAllPendingSync();
+
+    long countByRestrictedTrue();
+
+    Page<FinancialRestriction> findAllByRestrictedTrue(Pageable pageable);
 
     //chi danh dau dung version da gui: trong luc gui ma doi tiep thi van con cho gui
     @Transactional

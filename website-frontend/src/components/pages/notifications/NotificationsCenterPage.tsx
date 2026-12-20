@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { isUnread, notificationApi, notificationTarget } from "@/marketplace/api/notificationApi";
+import { isUnread, notificationApi, notificationTarget, notificationText } from "@/marketplace/api/notificationApi";
 import { useAuthToken, useMessages } from "@/components/shell/backend";
 import styles from "./NotificationsCenterPage.module.css";
 
-type Item = { id: string; title: string; content: string; createdAt: string; readAt: string | null; referenceType: string; referenceId: string | null };
+type Item = { id: string; type?: string; title: string; content: string; createdAt: string; readAt: string | null; referenceType: string; referenceId: string | null };
 
 export default function NotificationsCenterPage() {
   const t = useTranslations("notifications");
@@ -42,7 +42,7 @@ export default function NotificationsCenterPage() {
     try {
       if (item) { if (!item.readAt) await notificationApi.markRead(item.id); }
       else await notificationApi.readAll();
-      setReload(value => value + 1);
+      window.dispatchEvent(new Event("workgo-notification"));
       if (item) {
         const target = notificationTarget(item);
         if (target) window.dispatchEvent(new CustomEvent("workgo-navigate", { detail: target }));
@@ -91,7 +91,7 @@ export default function NotificationsCenterPage() {
                   onClick={() => void read(item)}
                 >
                   <span className={styles.itemTitle}>
-                    {item.title}
+                    {notificationText(item, t).title}
                     {isUnread(item) && (
                       <>
                         <span className={styles.unreadDot} aria-hidden="true" />
@@ -99,7 +99,7 @@ export default function NotificationsCenterPage() {
                       </>
                     )}
                   </span>
-                  <span className={styles.itemContent}>{item.content}</span>
+                  <span className={styles.itemContent}>{notificationText(item, t).content}</span>
                   <time className={styles.itemDate} dateTime={item.createdAt}>
                     {new Date(item.createdAt).toLocaleString()}
                   </time>

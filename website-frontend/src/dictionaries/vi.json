@@ -5024,5 +5024,18 @@
     "titleUnauthorized": "Vui lòng đăng nhập lại",
     "titleForbidden": "Không có quyền truy cập",
     "titleNotFound": "Không tìm thấy"
+  },
+  "shop": {
+    "signInTitle": "Đăng nhập để tiếp tục",
+    "signInDescription": "Trang này dành cho thành viên WorkGo. Đăng nhập hoặc tạo tài khoản miễn phí để tiếp tục.",
+    "signIn": "Đăng nhập",
+    "join": "Tham gia WorkGo",
+    "typeOnline": "Online",
+    "typeOnsite": "Tại nhà",
+    "save": "Lưu dịch vụ",
+    "unsave": "Bỏ lưu",
+    "verified": "Người bán đã xác minh",
+    "noReviews": "Chưa có đánh giá",
+    "from": "Từ"
   }
 }

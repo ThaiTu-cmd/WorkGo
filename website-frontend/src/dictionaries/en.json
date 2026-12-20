@@ -5024,5 +5024,18 @@
     "titleUnauthorized": "Please sign in again",
     "titleForbidden": "No access",
     "titleNotFound": "Not found"
+  },
+  "shop": {
+    "signInTitle": "Sign in to continue",
+    "signInDescription": "This page is for WorkGo members. Sign in or create a free account to keep going.",
+    "signIn": "Sign in",
+    "join": "Join WorkGo",
+    "typeOnline": "Online",
+    "typeOnsite": "On-site",
+    "save": "Save to list",
+    "unsave": "Remove from saved",
+    "verified": "Verified seller",
+    "noReviews": "No reviews yet",
+    "from": "From"
   }
 }

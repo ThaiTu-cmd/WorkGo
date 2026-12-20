@@ -62,7 +62,8 @@ import { selectOrderId } from "@/marketplace/utils/orderNavigation";
 import { decodeToken, hasRole } from "@/marketplace/utils/jwt";
 import { Info } from "lucide-react";
 import ScrollEnhancements from "../common/ScrollEnhancements";
-import { checkRouteAccess, localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
+import { checkRouteAccess, isRenovatedPage, localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
+import { SiteNavProvider, type AuthMode } from "../layout/SiteNav";
 import styles from "./MarketplaceShell.module.css";
 
 export type CatalogFilterParams = {
@@ -289,6 +290,7 @@ export default function MarketplaceShell({ initialPath, initialSearch }: Initial
 
 function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
   const uiCopy = useUiCopy('ui');
+  const router = useRouter();
 
   const [currentPage, setCurrentPage] = useState<PageKey>(() => {
     if (typeof window !== "undefined") return parseUrlParams().page;
@@ -406,6 +408,8 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
 
   // Trang can dang nhap ma chua dang nhap thi nho lai, dang nhap xong mo tiep.
   const pendingRoute = useRef<{ page: PageKey; params: CatalogFilterParams } | null>(null);
+  // Trang moi xin dang nhap kem duong dan mo tiep (useSiteNav().openAuth).
+  const pendingUrl = useRef<string | null>(null);
 
   // Guard theo bang quyen trong src/lib/routes.ts. "replace": vao tu URL (mo link, F5, Back); "push": bam trong app.
   const guardRoute = useCallback((page: PageKey, params: CatalogFilterParams, mode: "push" | "replace"): boolean => {
@@ -576,6 +580,11 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     if (page === "home" && getAccessToken() && typeof window !== "undefined") {
       window.sessionStorage.setItem(HOME_INTENT_KEY, "1");
     }
+    // Trang da trung tu co route rieng cua Next: pushState se khong render route do.
+    if (isRenovatedPage(page, params as RouteParams)) {
+      router.push(buildTargetUrl(page, params));
+      return;
+    }
     setCurrentPage(page);
     if (page === "catalog") {
       setCatalogFilters({
@@ -728,7 +737,17 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     handleNavigate("my-services");
   };
 
+  // Trang moi (src/features) dung useSiteNav(): trong shell thi di qua handleNavigate / modal cua shell.
+  const siteNav = {
+    navigate: (page: string, params?: RouteParams) => handleNavigate(page as PageKey, params as CatalogFilterParams),
+    openAuth: (mode: AuthMode, next?: string) => {
+      pendingUrl.current = next ?? null;
+      setAuthModal(mode);
+    },
+  };
+
   return (
+    <SiteNavProvider value={siteNav}>
     <div className={`${styles.appRoot} ${styles.marketplaceScope}`}>
       {/* Global Scroll Enhancements: Progress bar, Back to Top & .reveal animations */}
       <ScrollEnhancements />
@@ -1087,18 +1106,23 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
           initialMode={authModal}
           onClose={() => {
             pendingRoute.current = null;
+            pendingUrl.current = null;
             setAuthModal(null);
           }}
           onLoginSuccess={() => {
             // Mo lai trang dang bi chan vi chua dang nhap; khong co thi ve danh sach dich vu.
             const next = pendingRoute.current;
+            const nextUrl = pendingUrl.current;
             pendingRoute.current = null;
+            pendingUrl.current = null;
             setAuthModal(null);
-            if (next) handleNavigate(next.page, next.params);
+            if (nextUrl) router.push(nextUrl);
+            else if (next) handleNavigate(next.page, next.params);
             else handleNavigate("catalog");
           }}
         />
       )}
     </div>
+    </SiteNavProvider>
   );
 }

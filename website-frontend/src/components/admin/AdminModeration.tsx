@@ -257,6 +257,7 @@ function AdminModerationContent({
   const [workAccepted, setWorkAccepted] = useState(false);
   const [paymentReceived, setPaymentReceived] = useState(false);
   const [actualReceivedAmount, setActualReceivedAmount] = useState("");
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -902,300 +903,497 @@ function AdminModerationContent({
                   {t("target")}: {entry.targetType} / {entry.targetId} · {entry.description || "—"}
                 </p>
               )}
-              {section === "disputes" && (
-                <>
-                  <p>
-                    {t("order")}: {entry.orderId} · {t("assigned")}: <ActorBadge id={entry.assignedAdminId} />
-                  </p>
-                  <p>{entry.description || "—"}</p>
-                  {entry.evidenceRequest && (
-                    <p>
-                      {t("evidenceRequest")}: {entry.evidenceRequest}
-                    </p>
-                  )}
-                  <h3>{t("evidence")}</h3>
-                  {current?.evidence.length ? (
-                    <ul>
-                      {current.evidence.map((file) => (
-                        <li key={file.id}>
-                          {file.mimeType} · {file.sizeBytes} {t("bytes")} · {formatDate(file.createdAt, locale)} ·{" "}
-                          {file.uploaderId}{" "}
+              {section === "disputes" ? (
+                <div className={styles.disputeSplit}>
+                  <div className={styles.stack}>
+                    <p className={styles.cellSub}>{t("disputeWorkspaceHint")}</p>
+                    <section className={styles.sectionCard}>
+                      <div className={styles.detailGrid}>
+                        <div className={styles.detailItem}>
+                          <span className={styles.detailLabel}>{t("order")}</span>
+                          <span className={styles.mono}>{entry.orderId || "—"}</span>
+                        </div>
+                        <div className={styles.detailItem}>
+                          <span className={styles.detailLabel}>{t("assigned")}</span>
+                          <ActorBadge id={entry.assignedAdminId} />
+                        </div>
+                      </div>
+                      <p className={styles.detailValue}>{entry.description || "—"}</p>
+                      {entry.evidenceRequest && (
+                        <p className={styles.cellSub}>
+                          {t("evidenceRequest")}: {entry.evidenceRequest}
+                        </p>
+                      )}
+                    </section>
+                    <section className={styles.sectionCard}>
+                      <h3 className={styles.sectionHeading}>{t("evidence")}</h3>
+                      {current?.evidence.length ? (
+                        <ul className={styles.miniList}>
+                          {current.evidence.map((file) => (
+                            <li key={file.id} className={styles.miniListItem}>
+                              <div className={styles.miniListHeader}>
+                                <div>
+                                  <span className={styles.cellMain}>{file.mimeType}</span>
+                                  <div className={styles.cellSub}>
+                                    {file.sizeBytes} {t("bytes")} · {formatDate(file.createdAt, locale)}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className={styles.btn}
+                                  disabled={downloading !== null}
+                                  onClick={() => void download(file)}
+                                >
+                                  {t("download")}
+                                </button>
+                              </div>
+                              <ActorBadge id={file.uploaderId} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.cellSub}>{t(entry.assignedAdminId === userId ? "noEvidence" : "evidenceAssignedOnly")}</p>
+                      )}
+                    </section>
+                    {current?.decision && (
+                      <section className={styles.sectionCard}>
+                        <h3 className={styles.sectionHeading}>{t("decision")}</h3>
+                        <p className={styles.detailValue}>
+                          {current.decision.operation} · <StatusBadge status={current.decision.executionStatus} />
+                        </p>
+                        <p className={styles.cellSub}>
+                          {t("faultType")}: {current.decision.faultType}
+                          {current.decision.lateCycles ? ` · ${t("lateCycles")}: ${current.decision.lateCycles}` : ""}
+                        </p>
+                        {current.decision.supersedesDecisionId && (
+                          <p className={styles.mono}>
+                            {t("supersedesDecisionId")}: {current.decision.supersedesDecisionId}
+                          </p>
+                        )}
+                        <p className={styles.cellSub}>
+                          {t("paymentStep")}: {current.decision.paymentStatus} · {t("orderStep")}:{" "}
+                          {current.decision.orderStatus}
+                        </p>
+                        {current.decision.lastError && <Notice tone="error">{current.decision.lastError}</Notice>}
+                      </section>
+                    )}
+                    {entry.orderId && <OrderContextCard key={entry.orderId} orderId={entry.orderId} />}
+                    <section className={styles.stack}>
+                      <h3>{t("history")}</h3>
+                      <p className={styles.cellSub}>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
+                      <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
+                        {history.items.map((row) => (
+                          <tr key={row.adminActionLogId || row.id}>
+                            <td>{formatDate(row.createdAt, locale)}</td>
+                            <td>{row.action}</td>
+                            <td><ActorBadge id={row.actorId} /></td>
+                            <td className={styles.mono}>{row.correlationId || "—"}</td>
+                          </tr>
+                        ))}
+                      </AdminTable>
+                    </section>
+                  </div>
+
+                  <aside className={styles.disputeActionPane}>
+                    <h3 className={styles.sectionHeading}>{pending === "resolve" ? t("wizardHeading") : t("actions")}</h3>
+                    {actions.length > 0 && (
+                      <div className={styles.badgeRow}>
+                        {actions.map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            className={cx(styles.btn, pending === action && styles.btnPrimary)}
+                            onClick={() => {
+                              setPending(action);
+                              setWizardStep(1);
+                              setReason("");
+                              setEvidenceSummary("");
+                              setOperation("REJECT");
+                              setBranch("CLIENT");
+                              setFaultType("NONE");
+                              setLateCycles(1);
+                              setSupersedesDecisionId("");
+                              setSeriousEvidenceError(false);
+                              setExtensionParty(extensionOptions[0] ?? "CLIENT");
+                              setExtensionUntil("");
+                              setCashEnabled(entry.caseType === "CASH_PAYMENT");
+                              setWorkAccepted(false);
+                              setPaymentReceived(false);
+                              setActualReceivedAmount("");
+                              setNotice(null);
+                            }}
+                          >
+                            {t(action)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {!actions.length && readOnly && <ReadOnlyBanner />}
+                    {canMutate && pending && pending !== "resolve" && (
+                      <form className={styles.form} onSubmit={(event) => void submit(event)}>
+                        <label className={styles.field}>
+                          {t("reason")}
+                          <textarea
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                            maxLength={1000}
+                            required
+                          />
+                        </label>
+                        {pending === "extendEvidence" && (
+                          <>
+                            <label className={styles.field}>
+                              {t("extensionParty")}
+                              <select
+                                value={extensionParty}
+                                onChange={(event) => {
+                                  setExtensionParty(event.target.value);
+                                  setExtensionUntil("");
+                                }}
+                              >
+                                {extensionOptions.map((party) => (
+                                  <option key={party} value={party}>
+                                    {t(party === "CLIENT" ? "clientParty" : "providerParty")}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <p className={styles.cellSub}>
+                              {t("extensionBase")}: {formatDate(extensionBase, locale)}
+                            </p>
+                            <label className={styles.field}>
+                              {t("extensionUntil")}
+                              <input
+                                type="datetime-local"
+                                value={extensionUntil}
+                                onChange={(event) => setExtensionUntil(event.target.value)}
+                                required
+                              />
+                            </label>
+                            <p className={styles.cellSub}>{t("extensionRule")}</p>
+                          </>
+                        )}
+                        <div className={styles.actions}>
+                          <button
+                            type="submit"
+                            className={cx(styles.btn, styles.btnPrimary)}
+                            disabled={busy || !reason.trim() || (pending === "extendEvidence" && !extensionValid)}
+                          >
+                            {t("confirm")}
+                          </button>
+                          <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>
+                            {t("cancel")}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                    {canMutate && pending === "resolve" && (
+                      <form className={styles.form} onSubmit={(event) => void submit(event)}>
+                        <div className={styles.wizardSteps} role="tablist" aria-label={t("wizardHeading")}>
+                          {([1, 2, 3, 4] as const).map((step) => (
+                            <button
+                              key={step}
+                              type="button"
+                              role="tab"
+                              aria-selected={wizardStep === step}
+                              className={cx(
+                                styles.wizardStepBtn,
+                                wizardStep === step ? styles.wizardStepActive : step < wizardStep && styles.wizardStepDone,
+                              )}
+                              onClick={() => setWizardStep(step)}
+                            >
+                              {t(`wizardStep${step}`)}
+                            </button>
+                          ))}
+                        </div>
+
+                        {wizardStep === 1 && (
+                          <div className={styles.form}>
+                            <label className={styles.field}>
+                              {t("operation")}
+                              <select
+                                value={operation}
+                                onChange={(event) => {
+                                  const next = event.target.value;
+                                  setOperation(next);
+                                  if (next === "REFUND" && branch === "NONE") setBranch("CLIENT");
+                                }}
+                              >
+                                {(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "")
+                                  ? ["REJECT", "SUPPORT"]
+                                  : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]
+                                ).map((op) => (
+                                  <option key={op} value={op}>
+                                    {op === "REJECT"
+                                      ? t("rejectCase")
+                                      : op === "RELEASE"
+                                        ? t("release")
+                                        : op === "REFUND"
+                                          ? t("refund")
+                                          : t("support")}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            {entry.caseType !== "POST_PAYMENT" && (
+                              <label className={styles.checkboxRow}>
+                                <input
+                                  type="checkbox"
+                                  checked={cashEnabled}
+                                  disabled={entry.caseType === "CASH_PAYMENT"}
+                                  onChange={(event) => setCashEnabled(event.target.checked)}
+                                />
+                                {t("onsiteCash")}
+                              </label>
+                            )}
+                            {cashEnabled && (
+                              <>
+                                <label className={styles.checkboxRow}>
+                                  <input
+                                    type="checkbox"
+                                    checked={workAccepted}
+                                    onChange={(event) => setWorkAccepted(event.target.checked)}
+                                  />
+                                  {t("workAccepted")}
+                                </label>
+                                <label className={styles.checkboxRow}>
+                                  <input
+                                    type="checkbox"
+                                    checked={paymentReceived}
+                                    onChange={(event) => setPaymentReceived(event.target.checked)}
+                                  />
+                                  {t("paymentReceived")}
+                                </label>
+                                <label className={styles.field}>
+                                  {t("actualReceivedAmount")}
+                                  <input
+                                    inputMode="numeric"
+                                    value={actualReceivedAmount}
+                                    onChange={(event) => setActualReceivedAmount(event.target.value)}
+                                  />
+                                </label>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {wizardStep === 2 && (
+                          <div className={styles.form}>
+                            {(operation === "REFUND" || operation === "SUPPORT") && (
+                              <label className={styles.field}>
+                                {t("faultParty")}
+                                <select value={branch} onChange={(event) => setBranch(event.target.value)}>
+                                  {operation === "SUPPORT" && (
+                                    <option value="NONE">{tOps("modFaultNoneOption")}</option>
+                                  )}
+                                  <option value="CLIENT">CLIENT</option>
+                                  <option value="PROVIDER">PROVIDER</option>
+                                </select>
+                              </label>
+                            )}
+                            <label className={styles.field}>
+                              {t("faultType")}
+                              <select value={faultType} onChange={(event) => setFaultType(event.target.value)}>
+                                {(["NONE", "LATE", "ABANDONMENT", "CAPABILITY", "CORRECTION"] as const).map((value) => (
+                                  <option key={value} value={value}>
+                                    {t(`fault${value}`)}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <p className={styles.cellSub}>{t("faultRules")}</p>
+                            {faultType === "LATE" && (
+                              <label className={styles.field}>
+                                {t("lateCycles")}
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={6}
+                                  value={lateCycles}
+                                  onChange={(event) => setLateCycles(Number(event.target.value))}
+                                />
+                              </label>
+                            )}
+                            {faultType === "CORRECTION" && (
+                              <>
+                                <label className={styles.field}>
+                                  {t("supersedesDecisionId")}
+                                  <input
+                                    type="text"
+                                    value={supersedesDecisionId}
+                                    onChange={(event) => setSupersedesDecisionId(event.target.value)}
+                                  />
+                                </label>
+                                <label className={styles.checkboxRow}>
+                                  <input
+                                    type="checkbox"
+                                    checked={seriousEvidenceError}
+                                    onChange={(event) => setSeriousEvidenceError(event.target.checked)}
+                                  />
+                                  {t("seriousEvidenceError")}
+                                </label>
+                                <p className={styles.cellSub}>{t("correctionRule")}</p>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {wizardStep === 3 && (
+                          <div className={styles.form}>
+                            <label className={styles.field}>
+                              {t("evidenceSummary")}
+                              <textarea
+                                rows={4}
+                                value={evidenceSummary}
+                                onChange={(event) => setEvidenceSummary(event.target.value)}
+                                maxLength={2000}
+                                required
+                              />
+                            </label>
+                            <label className={styles.field}>
+                              {t("reason")}
+                              <textarea
+                                rows={3}
+                                value={reason}
+                                onChange={(event) => setReason(event.target.value)}
+                                maxLength={1000}
+                                required
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {wizardStep === 4 && (
+                          <div className={styles.sectionCard}>
+                            <div className={styles.detailGrid}>
+                              <div className={styles.detailItem}>
+                                <span className={styles.detailLabel}>{t("operation")}</span>
+                                <span className={styles.detailValue}>{operation}</span>
+                              </div>
+                              <div className={styles.detailItem}>
+                                <span className={styles.detailLabel}>{t("faultParty")}</span>
+                                <span className={styles.detailValue}>{operation === "REJECT" ? "NONE" : branch}</span>
+                              </div>
+                              <div className={styles.detailItem}>
+                                <span className={styles.detailLabel}>{t("faultType")}</span>
+                                <span className={styles.detailValue}>
+                                  {t(`fault${faultType}`)}
+                                  {faultType === "LATE" ? ` (${lateCycles})` : ""}
+                                </span>
+                              </div>
+                              <div className={styles.detailItem}>
+                                <span className={styles.detailLabel}>{t("version")}</span>
+                                <span className={styles.mono}>{entry.version ?? "—"}</span>
+                              </div>
+                            </div>
+                            <div className={styles.detailItem}>
+                              <span className={styles.detailLabel}>{t("evidenceSummary")}</span>
+                              <span className={styles.detailValue}>{evidenceSummary.trim() || "—"}</span>
+                            </div>
+                            <div className={styles.detailItem}>
+                              <span className={styles.detailLabel}>{t("reason")}</span>
+                              <span className={styles.detailValue}>{reason.trim() || "—"}</span>
+                            </div>
+                            {!decisionBody && <Notice tone="error">{t("faultRules")}</Notice>}
+                          </div>
+                        )}
+
+                        <div className={styles.actions} style={{ justifyContent: "space-between" }}>
                           <button
                             type="button"
                             className={styles.btn}
-                            disabled={downloading !== null}
-                            onClick={() => void download(file)}
+                            disabled={wizardStep === 1 || busy}
+                            onClick={() => setWizardStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3 | 4) : 1))}
                           >
-                            {t("download")}
+                            {t("wizardBack")}
                           </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>{t(entry.assignedAdminId === userId ? "noEvidence" : "evidenceAssignedOnly")}</p>
-                  )}
-                  {current?.decision && (
-                    <div className={styles.card}>
-                      <h3>{t("decision")}</h3>
-                      <p>
-                        {current.decision.operation} · {current.decision.executionStatus}
-                      </p>
-                      <p>
-                        {t("faultType")}: {current.decision.faultType}
-                        {current.decision.lateCycles ? ` · ${t("lateCycles")}: ${current.decision.lateCycles}` : ""}
-                      </p>
-                      {current.decision.supersedesDecisionId && (
-                        <p>
-                          {t("supersedesDecisionId")}: {current.decision.supersedesDecisionId}
-                        </p>
-                      )}
-                      <p>
-                        {t("paymentStep")}: {current.decision.paymentStatus} · {t("orderStep")}:{" "}
-                        {current.decision.orderStatus}
-                      </p>
-                      {current.decision.lastError && <p role="alert">{current.decision.lastError}</p>}
-                    </div>
-                  )}
-                </>
-              )}
-              <h3>{t("history")}</h3>
-              <p>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
-              <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
-                {history.items.map((row) => (
-                  <tr key={row.adminActionLogId || row.id}>
-                    <td>{formatDate(row.createdAt, locale)}</td>
-                    <td>{row.action}</td>
-                    <td>{row.actorId}</td>
-                    <td>{row.correlationId || "—"}</td>
-                  </tr>
-                ))}
-              </AdminTable>
-              {section === "disputes" && entry.orderId && <OrderContextCard key={entry.orderId} orderId={entry.orderId} />}
-              {actions.length > 0 && (
-                <div className={styles.badgeRow}>
-                  {actions.map((action) => (
-                    <button
-                      key={action}
-                      type="button"
-                      className={styles.btn}
-                      onClick={() => {
-                        setPending(action);
-                        setReason("");
-                        setEvidenceSummary("");
-                        setOperation("REJECT");
-                        setBranch("CLIENT");
-                        setFaultType("NONE");
-                        setLateCycles(1);
-                        setSupersedesDecisionId("");
-                        setSeriousEvidenceError(false);
-                        setExtensionParty(extensionOptions[0] ?? "CLIENT");
-                        setExtensionUntil("");
-                        setCashEnabled(entry.caseType === "CASH_PAYMENT");
-                        setWorkAccepted(false);
-                        setPaymentReceived(false);
-                        setActualReceivedAmount("");
-                        setNotice(null);
-                      }}
-                    >
-                      {t(action)}
-                    </button>
-                  ))}
+                          <div className={styles.actions}>
+                            <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>
+                              {t("cancel")}
+                            </button>
+                            {wizardStep < 4 ? (
+                              <button
+                                type="button"
+                                className={cx(styles.btn, styles.btnPrimary)}
+                                disabled={busy}
+                                onClick={() => setWizardStep((prev) => (prev < 4 ? ((prev + 1) as 1 | 2 | 3 | 4) : 4))}
+                              >
+                                {t("wizardNext")}
+                              </button>
+                            ) : (
+                              <button
+                                type="submit"
+                                className={cx(styles.btn, styles.btnPrimary)}
+                                disabled={busy || !reason.trim() || !decisionBody}
+                              >
+                                {t("confirm")}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </form>
+                    )}
+                  </aside>
                 </div>
-              )}
-              {canMutate && pending && (
-                <form className={styles.form} onSubmit={(event) => void submit(event)}>
-                  <h3>{t(pending)}</h3>
-                  <label className={styles.field}>
-                    {t("reason")}
-                    <textarea
-                      value={reason}
-                      onChange={(event) => setReason(event.target.value)}
-                      maxLength={1000}
-                      required
-                    />
-                  </label>
-                  {pending === "extendEvidence" && (
-                    <>
-                      <label className={styles.field}>
-                        {t("extensionParty")}
-                        <select
-                          value={extensionParty}
-                          onChange={(event) => {
-                            setExtensionParty(event.target.value);
-                            setExtensionUntil("");
+              ) : (
+                <>
+                  <h3>{t("history")}</h3>
+                  <p>{t(roles.includes("SUPER_ADMIN") ? "historyAll" : "historyOwn")}</p>
+                  <AdminTable list={history} headers={[t("createdAt"), t("action"), t("actor"), t("correlationId")]}>
+                    {history.items.map((row) => (
+                      <tr key={row.adminActionLogId || row.id}>
+                        <td>{formatDate(row.createdAt, locale)}</td>
+                        <td>{row.action}</td>
+                        <td><ActorBadge id={row.actorId} /></td>
+                        <td className={styles.mono}>{row.correlationId || "—"}</td>
+                      </tr>
+                    ))}
+                  </AdminTable>
+                  {actions.length > 0 && (
+                    <div className={styles.badgeRow}>
+                      {actions.map((action) => (
+                        <button
+                          key={action}
+                          type="button"
+                          className={styles.btn}
+                          onClick={() => {
+                            setPending(action);
+                            setReason("");
+                            setNotice(null);
                           }}
                         >
-                          {extensionOptions.map((party) => (
-                            <option key={party} value={party}>
-                              {t(party === "CLIENT" ? "clientParty" : "providerParty")}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p>
-                        {t("extensionBase")}: {formatDate(extensionBase, locale)}
-                      </p>
-                      <label className={styles.field}>
-                        {t("extensionUntil")}
-                        <input
-                          type="datetime-local"
-                          value={extensionUntil}
-                          onChange={(event) => setExtensionUntil(event.target.value)}
-                          required
-                        />
-                      </label>
-                      <p>{t("extensionRule")}</p>
-                    </>
+                          {t(action)}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                  {pending === "resolve" && (
-                    <>
+                  {canMutate && pending && (
+                    <form className={styles.form} onSubmit={(event) => void submit(event)}>
+                      <h3>{t(pending)}</h3>
                       <label className={styles.field}>
-                        {t("operation")}
-                        <select value={operation} onChange={(event) => {
-                          const next = event.target.value;
-                          setOperation(next);
-                          if (next === "REFUND" && branch === "NONE") setBranch("CLIENT");
-                        }}>
-                          {(["POST_PAYMENT", "CASH_PAYMENT"].includes(entry.caseType ?? "")
-                            ? ["REJECT", "SUPPORT"]
-                            : ["REJECT", "RELEASE", "REFUND", "SUPPORT"]
-                          ).map((op) => (
-                            <option key={op} value={op}>
-                              {op === "REJECT"
-                                ? t("rejectCase")
-                                : op === "RELEASE"
-                                  ? t("release")
-                                  : op === "REFUND"
-                                    ? t("refund")
-                                    : t("support")}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {(operation === "REFUND" || operation === "SUPPORT") && (
-                        <label className={styles.field}>
-                          {t("faultParty")}
-                          <select value={branch} onChange={(event) => setBranch(event.target.value)}>
-                            {operation === "SUPPORT" && (
-                              <option value="NONE">{tOps("modFaultNoneOption")}</option>
-                            )}
-                            <option value="CLIENT">CLIENT</option>
-                            <option value="PROVIDER">PROVIDER</option>
-                          </select>
-                        </label>
-                      )}
-                      {entry.caseType !== "POST_PAYMENT" && (
-                        <label className={styles.field}>
-                          <input
-                            type="checkbox"
-                            checked={cashEnabled}
-                            disabled={entry.caseType === "CASH_PAYMENT"}
-                            onChange={(event) => setCashEnabled(event.target.checked)}
-                          />{" "}
-                          {t("onsiteCash")}
-                        </label>
-                      )}
-                      {cashEnabled && (
-                        <>
-                          <label className={styles.field}>
-                            <input
-                              type="checkbox"
-                              checked={workAccepted}
-                              onChange={(event) => setWorkAccepted(event.target.checked)}
-                            />{" "}
-                            {t("workAccepted")}
-                          </label>
-                          <label className={styles.field}>
-                            <input
-                              type="checkbox"
-                              checked={paymentReceived}
-                              onChange={(event) => setPaymentReceived(event.target.checked)}
-                            />{" "}
-                            {t("paymentReceived")}
-                          </label>
-                          <label className={styles.field}>
-                            {t("actualReceivedAmount")}
-                            <input
-                              inputMode="numeric"
-                              value={actualReceivedAmount}
-                              onChange={(event) => setActualReceivedAmount(event.target.value)}
-                            />
-                          </label>
-                        </>
-                      )}
-                      <label className={styles.field}>
-                        {t("faultType")}
-                        <select value={faultType} onChange={(event) => setFaultType(event.target.value)}>
-                          {(["NONE", "LATE", "ABANDONMENT", "CAPABILITY", "CORRECTION"] as const).map((value) => (
-                            <option key={value} value={value}>
-                              {t(`fault${value}`)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p>{t("faultRules")}</p>
-                      {faultType === "LATE" && (
-                        <label className={styles.field}>
-                          {t("lateCycles")}
-                          <input
-                            type="number"
-                            min={1}
-                            max={6}
-                            value={lateCycles}
-                            onChange={(event) => setLateCycles(Number(event.target.value))}
-                          />
-                        </label>
-                      )}
-                      {faultType === "CORRECTION" && (
-                        <>
-                          <label className={styles.field}>
-                            {t("supersedesDecisionId")}
-                            <input
-                              type="text"
-                              value={supersedesDecisionId}
-                              onChange={(event) => setSupersedesDecisionId(event.target.value)}
-                            />
-                          </label>
-                          <label className={styles.field}>
-                            <input
-                              type="checkbox"
-                              checked={seriousEvidenceError}
-                              onChange={(event) => setSeriousEvidenceError(event.target.checked)}
-                            />{" "}
-                            {t("seriousEvidenceError")}
-                          </label>
-                          <p>{t("correctionRule")}</p>
-                        </>
-                      )}
-                      <label className={styles.field}>
-                        {t("evidenceSummary")}
+                        {t("reason")}
                         <textarea
-                          value={evidenceSummary}
-                          onChange={(event) => setEvidenceSummary(event.target.value)}
-                          maxLength={2000}
+                          value={reason}
+                          onChange={(event) => setReason(event.target.value)}
+                          maxLength={1000}
                           required
                         />
                       </label>
-                    </>
+                      <div className={styles.badgeRow}>
+                        <button
+                          type="submit"
+                          className={cx(styles.btn, styles.btnPrimary)}
+                          disabled={busy || !reason.trim()}
+                        >
+                          {t("confirm")}
+                        </button>
+                        <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>
+                          {t("cancel")}
+                        </button>
+                      </div>
+                    </form>
                   )}
-                  <div className={styles.badgeRow}>
-                    <button
-                      type="submit"
-                      className={cx(styles.btn, styles.btnPrimary)}
-                      disabled={
-                        busy ||
-                        !reason.trim() ||
-                        (pending === "resolve" && !decisionBody) ||
-                        (pending === "extendEvidence" && !extensionValid)
-                      }
-                    >
-                      {t("confirm")}
-                    </button>
-                    <button type="button" className={styles.btn} disabled={busy} onClick={() => setPending(null)}>
-                      {t("cancel")}
-                    </button>
-                  </div>
-                </form>
+                </>
               )}
             </>
           )}

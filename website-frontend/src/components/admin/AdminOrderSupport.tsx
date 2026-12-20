@@ -8,7 +8,20 @@ import { adminApi, useAuthToken } from "@/components/shell/backend";
 import { canMutateAdminSection, isReadOnlyOversight } from "./adminPolicy";
 import OrderContextCard from "./OrderContextCard";
 import { submitSupportAction, supportActions } from "./orderSupportContract";
-import { AdminTable, ConfirmDialog, Notice, PageHeader, ReadOnlyBanner, cx, errorMessage, formatDate, useAdminList } from "./ui";
+import {
+  AdminTable,
+  ConfirmDialog,
+  Drawer,
+  IdBadge,
+  Notice,
+  PageHeader,
+  ReadOnlyBanner,
+  StatusBadge,
+  cx,
+  errorMessage,
+  formatDate,
+  useAdminList,
+} from "./ui";
 import styles from "./admin.module.css";
 
 const queues = ["input", "revision", "preview", "onsite"] as const;
@@ -89,36 +102,66 @@ function SupportQueue({ queue, canMutate }: { queue: Queue; canMutate: boolean }
     <AdminTable list={{ ...list, setPage: page => { resetSelection(); list.setPage(page); } }}
       headers={[t("orderId"), t("reason"), t("status"), t("createdAt"), t("actions")]}>
       {list.items.map(row => <tr key={row.incidentId ?? row.revisionRequestId ?? row.id ?? row.orderId}>
-        <td>{row.orderId}</td><td>{row.reason || row.lastError || row.roomStatus || [row.incidentType, row.allegationSummary].filter(Boolean).join(" · ")}</td>
-        <td>{row.status ?? row.orderStatus ?? "—"}</td><td>{formatDate(row.confirmedAt ?? row.responseDueAt ?? row.deadlineAgreementDueAt ?? row.scheduledAt ?? row.incidentReportedAt, locale)}</td>
-        <td><button type="button" className={styles.btn} disabled={busy} onClick={() => { setSelected(row); setNotice(null); }}>{t("view")}</button>
+        <td><IdBadge id={row.orderId} /></td><td>{row.reason || row.lastError || row.roomStatus || [row.incidentType, row.allegationSummary].filter(Boolean).join(" · ")}</td>
+        <td><StatusBadge status={row.status ?? row.orderStatus} /></td><td>{formatDate(row.confirmedAt ?? row.responseDueAt ?? row.deadlineAgreementDueAt ?? row.scheduledAt ?? row.incidentReportedAt, locale)}</td>
+        <td><div className={styles.actions}><button type="button" className={styles.btn} disabled={busy} onClick={() => { setSelected(row); setNotice(null); }}>{t("view")}</button>
           {queue === "onsite" && row.disputeId && <Link className={styles.btn} href={`/${locale}/admin/disputes?id=${encodeURIComponent(row.disputeId)}`}>{t("openDispute")}</Link>}
-        </td>
+        </div></td>
       </tr>)}
     </AdminTable>
-    {selected && <>
-      {queue === "onsite" && <section className={cx(styles.card, styles.cardPad)}>
-        <h3>{selected.incidentType || t("supportonsite")}</h3>
-        <p>{selected.allegationSummary}</p>
-        <dl>
-          <dt>{t("onsiteScheduled")}</dt><dd>{formatDate(selected.effectiveScheduledStart ?? selected.originalScheduledStart, locale)}</dd>
-          <dt>{t("onsiteContacts")}</dt><dd>{selected.contactAttempts ?? 0}</dd>
-          <dt>{t("onsiteLastContact")}</dt><dd>{formatDate(selected.lastContactAt, locale)}</dd>
-        </dl>
-        {(!selected.incidentType || selected.incidentType.includes("NO_SHOW")) && <p>{t("onsiteNoShowPolicy")}</p>}
-      </section>}
-      <OrderContextCard key={selected.orderId} orderId={selected.orderId} />
-      <div className={styles.actions}>
-        <button type="button" className={styles.btn} onClick={resetSelection}>{t("close")}</button>
-        {canMutate && actions.map(value => <button key={value} type="button" className={styles.btn}
-          disabled={busy || (value === "CANCEL_PRE_WORK" && selected.orderStatus !== "CONFIRMED")}
-          onClick={() => { setAction(value); setNote(""); }}>{t(`supportAction_${value}`)}</button>)}
-      </div>
-      {canMutate && action && <ConfirmDialog title={t(`supportAction_${action}`)}
-        body={<label className={styles.field}>{selected.orderId} · {t("reason")}<textarea required maxLength={queue === "preview" ? 2000 : 1000}
-          value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>}
-        confirmLabel={t("confirm")} danger={action === "CANCEL_PRE_WORK"} busy={busy} disabled={!note.trim()}
-        onConfirm={() => void submit()} onCancel={() => { if (!busy) setAction(""); }} />}
-    </>}
+    {selected && (
+      <Drawer
+        open
+        size="lg"
+        title={t(`support${queue}`)}
+        sub={<IdBadge id={selected.orderId} />}
+        dismissible={!action && !busy}
+        onClose={() => { if (!action && !busy) resetSelection(); }}
+        footer={
+          <>
+            {canMutate && actions.map(value => (
+              <button
+                key={value}
+                type="button"
+                className={cx(styles.btn, value === "CANCEL_PRE_WORK" ? styles.btnDanger : styles.btnPrimary)}
+                disabled={busy || (value === "CANCEL_PRE_WORK" && selected.orderStatus !== "CONFIRMED")}
+                onClick={() => { setAction(value); setNote(""); }}
+              >
+                {t(`supportAction_${value}`)}
+              </button>
+            ))}
+            <button type="button" className={styles.btn} onClick={resetSelection}>{t("close")}</button>
+          </>
+        }
+      >
+        <div className={styles.stack}>
+          {queue === "onsite" && <section className={styles.sectionCard}>
+            <h3 className={styles.sectionHeading}>{selected.incidentType || t("supportonsite")}</h3>
+            <p className={styles.detailValue}>{selected.allegationSummary}</p>
+            <div className={styles.detailGrid}>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("onsiteScheduled")}</span>
+                <span className={styles.detailValue}>{formatDate(selected.effectiveScheduledStart ?? selected.originalScheduledStart, locale)}</span>
+              </div>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("onsiteContacts")}</span>
+                <span className={styles.detailValue}>{selected.contactAttempts ?? 0}</span>
+              </div>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("onsiteLastContact")}</span>
+                <span className={styles.detailValue}>{formatDate(selected.lastContactAt, locale)}</span>
+              </div>
+            </div>
+            {(!selected.incidentType || selected.incidentType.includes("NO_SHOW")) && <p className={styles.cellSub}>{t("onsiteNoShowPolicy")}</p>}
+          </section>}
+          <OrderContextCard key={selected.orderId} orderId={selected.orderId} />
+        </div>
+      </Drawer>
+    )}
+    {selected && canMutate && action && <ConfirmDialog title={t(`supportAction_${action}`)}
+      body={<label className={styles.field}>{selected.orderId} · {t("reason")}<textarea required maxLength={queue === "preview" ? 2000 : 1000}
+        value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>}
+      confirmLabel={t("confirm")} danger={action === "CANCEL_PRE_WORK"} busy={busy} disabled={!note.trim()}
+      onConfirm={() => void submit()} onCancel={() => { if (!busy) setAction(""); }} />}
   </>;
 }

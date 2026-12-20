@@ -1509,6 +1509,65 @@
   }
 }
 
+.disputeSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.disputeActionPane {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg-ui);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 1100px) {
+  .disputeSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .disputeActionPane {
+    position: static;
+  }
+}
+
+.wizardSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wizardStepBtn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-app);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wizardStepDone {
+  background: var(--primary-subtle);
+  border-color: var(--primary-subtle);
+  color: var(--primary-text);
+}
+
+.wizardStepActive {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
 .detailGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

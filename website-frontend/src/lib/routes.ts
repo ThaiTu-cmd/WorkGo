@@ -314,11 +314,12 @@ export function checkRouteAccess(page: string, params: RouteParams, session: Rou
 // ===== Trang da trung tu (Dot 2+) =====
 // Cac trang nay co route rieng cua Next (app/[locale]/(shop)/...), khong con render trong MarketplaceShell:
 // shell phai dieu huong toi chung bang router cua Next thay vi pushState.
-const RENOVATED_PAGES = new Set<string>(["home", "catalog", "detail", "saved-services", "checkout", "order-payment", "orders"]);
+const RENOVATED_PAGES = new Set<string>(["home", "catalog", "detail", "saved-services", "checkout", "order-payment", "orders", "review-form"]);
 
 export function isRenovatedPage(rawPage: string, rawParams: RouteParams = {}): boolean {
   const { page, params } = normalizePage(rawPage, rawParams);
   if (!RENOVATED_PAGES.has(page)) return false;
   if (page === "order-payment") return has(params.orderId) || has(params.paymentId);
+  if (page === "review-form") return has(params.orderId);
   return true;
 }

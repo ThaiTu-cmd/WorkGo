@@ -9,6 +9,7 @@ import { pageItems } from "@/marketplace/api/adapters";
 import { orderApi } from "@/marketplace/api/orderApi";
 import { paymentApi } from "@/marketplace/api/paymentApi";
 import { providerApi } from "@/marketplace/api/providerApi";
+import { trustApi } from "@/marketplace/api/trustApi";
 import { decodeToken } from "@/marketplace/utils/jwt";
 
 // Query + kieu du lieu dung chung cho cac trang Don hang (danh sach, chi tiet, danh gia, tranh chap).
@@ -425,4 +426,24 @@ export function cancelMode(order: Pick<Order, "orderStatus">, role: OrderRole): 
   if (s === "PENDING_PAYMENT") return role === "CLIENT" ? "immediate" : null;
   if (s === "CONFIRMED" || s === "IN_PROGRESS" || s === "DELIVERED") return "request";
   return null;
+}
+
+// ---------- Danh gia (trust-service, hai chieu, an cho toi khi ca hai gui hoac het han) ----------
+export type Review = { reviewId: string; rating: number; comment?: string | null; isPublished: boolean; createdAt?: string | null; publishedAt?: string | null };
+export type ReviewStatus = {
+  myReviewSubmitted: boolean;
+  otherPartyReviewed: boolean;
+  isPublished: boolean;
+  reviewWindowExpiresAt?: string | null;
+  myReview?: Review | null;
+  otherPartyReview?: Review | null;
+};
+
+export function useReviewStatus(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "review"),
+    queryFn: async () => unwrap<ReviewStatus>(await trustApi.getOrderReviewStatus(orderId)),
+    enabled,
+    meta: { silent: true },
+  });
 }

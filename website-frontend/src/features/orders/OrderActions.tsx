@@ -38,6 +38,7 @@ export function actionsFor(order: Order, role: OrderRole, now: number, hasCancel
   const list: Action[] = [];
   if (role === "PROVIDER") {
     if (s === "PENDING_PROVIDER") list.push({ kind: "run", id: "acceptOrder", call: orderApi.acceptOrder, primary: true });
+    if (s === "COMPLETED") list.push({ kind: "go", id: "review", primary: true });
     if (s === "IN_PROGRESS" && digital) list.push({ kind: "dialog", id: "deliver", primary: true });
     if (s === "CONFIRMED" && onsite) list.push({ kind: "dialog", id: "checkin", primary: true });
     if (s === "IN_PROGRESS" && onsite) list.push({ kind: "run", id: "completeOnsite", call: orderApi.completeOnsite, confirm: true, primary: true });

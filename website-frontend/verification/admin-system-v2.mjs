@@ -2092,6 +2092,20 @@ test('Task 12 SSR & static contracts: 4-tab ledger, payout oversight, active fee
       if (name === 'next/link') return { __esModule: true, default: (p) => React.createElement('a', p, p.children) };
       if (name === 'lucide-react') return new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) });
       if (name === '@/components/shell/backend') return { ApiError };
+      if (name === '@/components/ui') {
+        const pass = ({ children }) => React.createElement(React.Fragment, null, children);
+        return {
+          Badge: ({ children }) => React.createElement('span', null, children),
+          Button: ({ children, onClick, disabled }) => React.createElement('button', { type: 'button', onClick, disabled }, children),
+          DataTable: pass,
+          Drawer: ({ open, children }) => (open ? React.createElement('div', null, children) : null),
+          EmptyState: () => null,
+          ErrorState: () => null,
+          LoadingState: () => null,
+          Modal: ({ open, children }) => (open ? React.createElement('div', null, children) : null),
+          Pagination: () => null,
+        };
+      }
       if (name === './useActorDirectory') return { useActorDirectory: () => ({}), formatActorLabel: (_a, id) => id ?? '' };
       if (name.endsWith('.css')) return { default: new Proxy({}, { get: (_, p) => String(p) }) };
       return require(name);

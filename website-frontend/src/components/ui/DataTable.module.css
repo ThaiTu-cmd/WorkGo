@@ -1,0 +1,91 @@
+.surface {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg-ui);
+  overflow: hidden;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table thead {
+  background: var(--bg-app);
+}
+
+.table th {
+  padding: 13px 18px;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table td:first-child {
+  min-width: 190px;
+  white-space: normal;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover td {
+  background: var(--bg-app);
+}
+
+/* Keep trailing row actions reachable when scrolling wide admin tables horizontally. */
+.table th:last-child,
+.table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--bg-surface);
+}
+
+.table thead th:last-child {
+  background: var(--bg-app);
+}
+
+.table tbody tr:hover td:last-child {
+  background: var(--bg-app);
+}
+
+.skeletonWrap {
+  display: grid;
+}
+
+.skeletonHeader {
+  display: grid;
+  gap: var(--space-3);
+  padding: 13px 18px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.skeletonRow {
+  display: grid;
+  gap: var(--space-3);
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.skeletonRow:last-child {
+  border-bottom: 0;
+}

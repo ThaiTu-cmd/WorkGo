@@ -1,0 +1,19 @@
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.item {
+  flex: 1 1 160px;
+  min-width: 150px;
+}
+
+.error {
+  width: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}

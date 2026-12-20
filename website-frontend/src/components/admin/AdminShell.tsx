@@ -13,11 +13,20 @@ import PasswordInput from "./PasswordInput";
 import styles from "./admin.module.css";
 
 const noopSubscribe = () => () => {};
+const SIDEBAR_STORAGE_KEY = "workgo.admin.sidebarTheme";
 
+type SidebarTheme = "light" | "dark";
 type StatsMap = Record<string, number>;
 type StatsPayload = { result?: Record<string, unknown> };
 
 const toNum = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+function getInitials(name?: string) {
+  if (!name) return "A";
+  const parts = name.trim().split(/[\s._@-]+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
 
 function computePendingBadges(
   identity: Record<string, unknown>,
@@ -46,6 +55,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   // for the client before deciding between login / forbidden / admin.
   const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>("dark");
   const [jumpQuery, setJumpQuery] = useState("");
   const [jumpTarget, setJumpTarget] = useState<QuickJumpTarget>("order");
   const [jumpError, setJumpError] = useState(false);
@@ -59,6 +69,33 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const userName = token ? (decodeToken(token)?.sub as string | undefined) : undefined;
   const accountKey = `${userName ?? ""}|${roles.join(",")}`;
   const isSuperAdmin = roles.includes("SUPER_ADMIN");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === "light" || saved === "dark") setSidebarTheme(saved);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  const changeSidebarTheme = (next: SidebarTheme) => {
+    setSidebarTheme(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage access errors.
+    }
+  };
 
   useEffect(() => {
     if (!ready || !token || roles.length === 0) return;
@@ -122,13 +159,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     router.push(destination);
   };
 
-  const renderRoleChips = (compact?: boolean) => (
+  const renderRoleLabels = (compact?: boolean) => (
     <div className={cx(styles.roleChipRow, compact && styles.roleChipRowCompact)}>
       {roles.map((role) => (
         <span
           key={role}
           className={cx(
-            styles.badge,
             styles.roleChip,
             role === "SUPER_ADMIN" ? styles.roleChipSuper : styles.roleChipAdmin,
           )}
@@ -141,13 +177,27 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={styles.root}>
-      <aside className={cx(styles.sidebar, menuOpen && styles.sidebarOpen)} aria-label={uiCopy("c68961f04eb")}>
+      <aside
+        className={cx(
+          styles.sidebar,
+          sidebarTheme === "dark" ? styles.sidebarDark : styles.sidebarLight,
+          menuOpen && styles.sidebarOpen,
+        )}
+        aria-label={uiCopy("c68961f04eb")}
+      >
         <div className={styles.brand}>
-          <span className={styles.brandMark}>{uiCopy("cfcb5f40df9")}</span>
-          <span>
-            WorkGo
-            <span className={styles.brandSub}>Admin</span>
+          <span className={styles.logoWordmark}>
+            Work<b>Go</b><i aria-hidden="true" />
           </span>
+          <span className={styles.brandDivider}>Admin</span>
+          <button
+            type="button"
+            className={styles.sidebarCloseBtn}
+            onClick={() => setMenuOpen(false)}
+            aria-label={uiCopy("c704367c136")}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
 
         <nav className={styles.nav}>
@@ -156,9 +206,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             items: group.items.filter((item) => canAccessAdminPath(token, item.path)),
           }))
             .filter((group) => group.items.length)
-            .map((group) => (
-              <div key={group.title}>
-                <p className={styles.navGroupTitle}>{navTr(`groups.${group.title}`)}</p>
+            .map((group, groupIdx) => (
+              <div key={group.title} className={styles.navGroup}>
+                {groupIdx > 0 && (
+                  <p className={styles.navGroupTitle}>{navTr(`groups.${group.title}`)}</p>
+                )}
                 {group.items.map((item) => {
                   const href = adminHref(locale, item.path);
                   const active = item.path
@@ -173,16 +225,16 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMenuOpen(false)}
                     >
-                      <item.icon size={18} aria-hidden="true" />
+                      <item.icon size={16} strokeWidth={1.9} aria-hidden="true" />
                       <span className={styles.navItemLabel}>{navTr(`items.${item.path || "dashboard"}`)}</span>
                       {item.badge === "soon" && <span className={styles.navBadge}>{uiCopy("cdceadb06b6")}</span>}
                       {item.badge !== "soon" && count > 0 && (
-                        <span
-                          className={styles.navCountBadge}
+                        <em
+                          className={styles.navCount}
                           aria-label={navTr("pendingCount", { count })}
                         >
                           {count > 99 ? "99+" : count}
-                        </span>
+                        </em>
                       )}
                     </Link>
                   );
@@ -192,19 +244,37 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
+          <div className={styles.sidebarThemeControl} role="group" aria-label={navTr("sidebarTheme")}>
+            <button
+              type="button"
+              className={cx(styles.themeSegmentBtn, sidebarTheme === "light" && styles.themeSegmentActive)}
+              aria-pressed={sidebarTheme === "light"}
+              onClick={() => changeSidebarTheme("light")}
+            >
+              {navTr("sidebarLight")}
+            </button>
+            <button
+              type="button"
+              className={cx(styles.themeSegmentBtn, sidebarTheme === "dark" && styles.themeSegmentActive)}
+              aria-pressed={sidebarTheme === "dark"}
+              onClick={() => changeSidebarTheme("dark")}
+            >
+              {navTr("sidebarDark")}
+            </button>
+          </div>
           {userName && (
             <div className={styles.whoBlock}>
               <p className={styles.who}>
                 {uiCopy("c5c0f042e22")}{" "}<strong>{userName}</strong>
               </p>
-              {renderRoleChips()}
+              {renderRoleLabels()}
             </div>
           )}
           <Link href={`/${locale}`} className={styles.navItem}>
-            <Home size={18} aria-hidden="true" />{" "}{uiCopy("cdd77edf71a")}
+            <Home size={16} strokeWidth={1.9} aria-hidden="true" />{" "}{uiCopy("cdd77edf71a")}
           </Link>
           <button type="button" className={cx(styles.navItem, styles.navButton)} onClick={() => authApi.logout()}>
-            <LogOut size={18} aria-hidden="true" />{" "}{uiCopy("cc9e0facd69")}
+            <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />{" "}{uiCopy("cc9e0facd69")}
           </button>
         </div>
       </aside>
@@ -222,7 +292,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           >
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <span className={styles.topbarTitle}>{uiCopy("ccc66b98f91")}</span>
 
           <form className={styles.quickJumpForm} onSubmit={handleQuickJump} role="search">
             <select
@@ -241,7 +310,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               ))}
             </select>
             <div className={styles.quickJumpInputWrap}>
-              <Search size={14} aria-hidden="true" className={styles.quickJumpIcon} />
+              <Search size={15} aria-hidden="true" className={styles.quickJumpIcon} />
               <input
                 type="search"
                 className={styles.quickJumpInput}
@@ -260,7 +329,10 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </form>
 
           <div className={styles.topbarMeta}>
-            {renderRoleChips(true)}
+            <span className={styles.topbarRoleText}>{renderRoleLabels(true)}</span>
+            <span className={styles.topbarAvatar} title={userName ?? "Admin"}>
+              {getInitials(userName)}
+            </span>
           </div>
         </header>
         {jumpError && (
@@ -298,8 +370,14 @@ function AdminLogin({ locale }: { locale: string }) {
   return (
     <div className={styles.gate}>
       <div className={cx(styles.card, styles.gateCard)}>
+        <div className={styles.gateBrandRow}>
+          <span className={cx(styles.logoWordmark, styles.logoWordmarkLight)}>
+            Work<b>Go</b><i aria-hidden="true" />
+          </span>
+          <span className={styles.gateBadge}>Admin</span>
+        </div>
         <div className={styles.gateIcon}>
-          <ShieldCheck size={24} />
+          <ShieldCheck size={22} />
         </div>
         <h1 className={styles.pageTitle}>{uiCopy("c5d286720c7")}</h1>
         <p className={styles.pageSub}>{uiCopy("c138a0562e7")}</p>
@@ -338,8 +416,8 @@ function Forbidden({ locale }: { locale: string }) {
   return (
     <div className={styles.gate}>
       <div className={cx(styles.card, styles.gateCard)}>
-        <div className={styles.gateIcon} style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>
-          <ShieldX size={24} />
+        <div className={styles.gateIcon} style={{ background: "var(--danger-bg)", color: "var(--danger-hover)" }}>
+          <ShieldX size={22} />
         </div>
         <h1 className={styles.pageTitle}>{uiCopy("c9c654df0d8")}</h1>
         <p className={styles.pageSub}>{uiCopy("cec76e5b228")}</p>

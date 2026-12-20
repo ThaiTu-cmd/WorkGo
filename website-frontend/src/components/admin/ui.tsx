@@ -3,19 +3,20 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import {
-  AlertCircle,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Eye,
-  Inbox,
-  Loader2,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, Copy, Eye, type LucideIcon } from "lucide-react";
 import { ApiError } from "@/components/shell/backend";
+import {
+  Badge,
+  Button,
+  DataTable,
+  Drawer as KitDrawer,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Modal,
+  Pagination as KitPagination,
+  type BadgeTone,
+} from "@/components/ui";
 import { formatActorLabel, useActorDirectory, type AdminActorSummary } from "./useActorDirectory";
 import styles from "./admin.module.css";
 
@@ -36,18 +37,25 @@ export function AdminTable({
   paginate?: boolean;
 }) {
   return (
-    <div className={styles.card}>
-      <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
-      {!list.loading && !list.error && list.items.length > 0 && <>
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead><tr>{headers.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead>
-            <tbody>{children}</tbody>
-          </table>
-        </div>
-        {paginate && <Pagination page={list.page} totalPages={list.totalPages} totalElements={list.totalElements} onChange={list.setPage} />}
-      </>}
-    </div>
+    <DataTable
+      headers={headers}
+      loading={list.loading}
+      error={list.error}
+      empty={!list.items.length}
+      onRetry={list.reload}
+      pagination={
+        paginate ? (
+          <Pagination
+            page={list.page}
+            totalPages={list.totalPages}
+            totalElements={list.totalElements}
+            onChange={list.setPage}
+          />
+        ) : undefined
+      }
+    >
+      {children}
+    </DataTable>
   );
 }
 
@@ -84,23 +92,137 @@ export function shortId(id?: string | null): string {
   return id ? `${id.slice(0, 8)}…` : "—";
 }
 
+export function IdBadge({ id, copyable = true }: { id?: string | null; copyable?: boolean }) {
+  const t = useTranslations("adminOperations");
+  const [copied, setCopied] = useState(false);
+
+  if (!id) return <span className={styles.mono}>—</span>;
+  const handleCopy = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(id).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
+
+  return (
+    <span className={styles.actorIdRow} title={id}>
+      <span className={styles.mono}>{shortId(id)}</span>
+      {copyable && (
+        <button
+          type="button"
+          className={styles.actorCopyBtn}
+          onClick={handleCopy}
+          aria-label={copied ? t("copiedId") : t("copyId")}
+          title={copied ? t("copiedId") : t("copyId")}
+        >
+          {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+        </button>
+      )}
+    </span>
+  );
+}
+
 // ---------- Status ----------
 
-export const STATUS_LABEL = Object.fromEntries(["PENDING", "VERIFIED", "REJECTED", "SUSPENDED", "ACTIVE", "DISABLE"].map(status => [status, status]));
+const KNOWN_STATUSES = [
+  "PENDING",
+  "VERIFIED",
+  "REJECTED",
+  "SUSPENDED",
+  "ACTIVE",
+  "DISABLE",
+  "REQUESTED",
+  "APPROVED",
+  "PROCESSING",
+  "PAID",
+  "FAILED",
+  "UNKNOWN",
+  "HOLDING",
+  "FROZEN",
+  "RELEASED",
+  "REFUNDED",
+  "OPEN",
+  "UNDER_REVIEW",
+  "RESOLVED",
+  "CLOSED",
+  "HIDDEN",
+  "PUBLISHED",
+  "DRAFT",
+  "EXPIRED",
+  "REVOKED",
+  "SCHEDULED",
+  "REVIEWING",
+  "DISMISSED",
+  "CANCELLED",
+  "COMPLETED",
+  "IN_PROGRESS",
+  "DELIVERED",
+  "CASH_SETTLED",
+  "NEEDS_RECONCILIATION",
+  "SUCCEEDED",
+  "INITIATED",
+  "PARTIAL",
+  "SUPPORT_CLOSED",
+] as const;
 
-const STATUS_TONE: Record<string, string> = {
-  PENDING: styles.badgeWarning,
-  VERIFIED: styles.badgeSuccess,
-  ACTIVE: styles.badgeSuccess,
-  REJECTED: styles.badgeDanger,
-  DISABLE: styles.badgeDanger,
-  SUSPENDED: styles.badgeInfo,
+export const STATUS_LABEL = Object.fromEntries(
+  ["PENDING", "VERIFIED", "REJECTED", "SUSPENDED", "ACTIVE", "DISABLE"].map((status) => [status, status]),
+);
+
+const STATUS_LABEL_SET = new Set<string>(KNOWN_STATUSES);
+
+const STATUS_TONE: Record<string, BadgeTone> = {
+  PENDING: "warning",
+  REQUESTED: "warning",
+  REVIEWING: "warning",
+  UNDER_REVIEW: "warning",
+  INITIATED: "warning",
+  PARTIAL: "warning",
+  SCHEDULED: "info",
+  PROCESSING: "info",
+  HOLDING: "info",
+  IN_PROGRESS: "info",
+  DELIVERED: "info",
+  SUSPENDED: "info",
+  VERIFIED: "success",
+  ACTIVE: "success",
+  APPROVED: "success",
+  PAID: "success",
+  RELEASED: "success",
+  RESOLVED: "success",
+  PUBLISHED: "success",
+  COMPLETED: "success",
+  CASH_SETTLED: "success",
+  SUCCEEDED: "success",
+  REJECTED: "danger",
+  DISABLE: "danger",
+  FAILED: "danger",
+  FROZEN: "danger",
+  HIDDEN: "danger",
+  CANCELLED: "danger",
+  NEEDS_RECONCILIATION: "danger",
+  OPEN: "warning",
+  UNKNOWN: "neutral",
+  REFUNDED: "neutral",
+  CLOSED: "neutral",
+  DRAFT: "neutral",
+  EXPIRED: "neutral",
+  REVOKED: "neutral",
+  DISMISSED: "neutral",
+  SUPPORT_CLOSED: "neutral",
 };
 
 export function StatusBadge({ status }: { status?: string | null }) {
   const t = useTranslations("adminOperations");
-  if (!status) return <span className={styles.badge}>—</span>;
-  return <span className={cx(styles.badge, STATUS_TONE[status])}>{status in STATUS_LABEL ? t("status" + status) : status}</span>;
+  if (!status) return <Badge tone="neutral">—</Badge>;
+  const label = STATUS_LABEL_SET.has(status) ? t(`status${status}` as Parameters<typeof t>[0]) : status;
+  return (
+    <Badge tone={STATUS_TONE[status] ?? "neutral"} className={styles.statusRectBadge}>
+      {label}
+    </Badge>
+  );
 }
 
 // Mirrors identity-service VerificationStatus.canTransitionTo.
@@ -134,7 +256,7 @@ export function StatusTabs({
           className={cx(styles.tab, s === value && styles.tabActive)}
           onClick={() => onChange(s)}
         >
-          {s in STATUS_LABEL ? t("status" + s) : s}
+          {STATUS_LABEL_SET.has(s) ? t(`status${s}` as Parameters<typeof t>[0]) : s}
         </button>
       ))}
     </div>
@@ -146,11 +268,11 @@ export function StatusTabs({
 export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
     <div className={styles.pageHeader}>
-      <div>
+      <div className={styles.pageHeaderText}>
         <h1 className={styles.pageTitle}>{title}</h1>
         {sub && <p className={styles.pageSub}>{sub}</p>}
       </div>
-      {children}
+      {children && <div className={styles.pageHeaderActions}>{children}</div>}
     </div>
   );
 }
@@ -179,31 +301,13 @@ export function ListState({
 }) {
   const t = useTranslations("adminOperations");
   if (loading) {
-    return (
-      <div className={styles.state}>
-        <Loader2 className={styles.spin} size={22} /> {t("loading")}
-      </div>
-    );
+    return <LoadingState size="inline" label={t("loading")} />;
   }
   if (error) {
-    return (
-      <div className={cx(styles.state, styles.stateError)}>
-        <AlertCircle size={22} />
-        {error}
-        {onRetry && (
-          <button type="button" className={styles.btn} onClick={onRetry}>
-            {t("retry")}
-          </button>
-        )}
-      </div>
-    );
+    return <ErrorState size="inline" description={error} onRetry={onRetry} />;
   }
   if (empty) {
-    return (
-      <div className={styles.state}>
-        <Inbox size={22} /> {t("empty")}
-      </div>
-    );
+    return <EmptyState size="inline" title={t("empty")} />;
   }
   return null;
 }
@@ -221,31 +325,15 @@ export function Pagination({
 }) {
   const t = useTranslations("adminOperations");
   return (
-    <div className={styles.pagination}>
-      <span>
-        {t("pagination", { p0: totalElements, p1: totalPages ? page + 1 : 0, p2: totalPages })}
-      </span>
-      <div className={styles.paginationButtons}>
-        <button
-          type="button"
-          className={styles.btn}
-          disabled={page <= 0}
-          onClick={() => onChange(page - 1)}
-          aria-label={t("previousPage")}
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <button
-          type="button"
-          className={styles.btn}
-          disabled={page + 1 >= totalPages}
-          onClick={() => onChange(page + 1)}
-          aria-label={t("nextPage")}
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-    </div>
+    <KitPagination
+      page={page}
+      totalPages={totalPages}
+      totalElements={totalElements}
+      onChange={onChange}
+      summary={t("pagination", { p0: totalElements, p1: totalPages ? page + 1 : 0, p2: totalPages })}
+      previousLabel={t("previousPage")}
+      nextLabel={t("nextPage")}
+    />
   );
 }
 
@@ -269,38 +357,33 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const t = useTranslations("adminOperations");
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
-
   return (
-    <div className={styles.dialogBackdrop} onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title">
-        <h2 id="admin-dialog-title" className={styles.dialogTitle}>
-          {title}
-        </h2>
-        <div className={styles.dialogBody}>{body}</div>
-        <div className={styles.dialogActions}>
-          <button type="button" className={styles.btn} onClick={onCancel} disabled={busy}>
+    <Modal
+      open
+      size="sm"
+      title={title}
+      dismissible={!busy}
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>
             {t("cancel")}
-          </button>
-          <button
-            type="button"
-            className={cx(styles.btn, danger ? styles.btnDangerSolid : styles.btnPrimary)}
+          </Button>
+          <Button
+            variant={danger ? "danger" : "dark"}
             onClick={onConfirm}
-            disabled={busy || disabled}
-            autoFocus
+            loading={busy}
+            disabled={disabled}
           >
-            {busy && <Loader2 size={14} className={styles.spin} />}
             {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.dialogBody}>{body}</div>
+    </Modal>
   );
 }
 
@@ -345,7 +428,7 @@ export function KpiCard({
   const content = (
     <>
       <span className={styles.statLabel}>
-        {Icon && <Icon size={16} aria-hidden="true" />} {label}
+        {Icon && <Icon size={15} aria-hidden="true" />} {label}
       </span>
       <span className={styles.statValue}>{value}</span>
       {hint && <span className={styles.statHint}>{hint}</span>}
@@ -385,9 +468,9 @@ export function FilterBar({
       <form className={cx(styles.card, styles.filterBar)} onSubmit={onSubmit}>
         <div className={styles.filters}>{children}</div>
         {onReset && (
-          <button type="button" className={styles.btn} onClick={onReset}>
+          <Button variant="secondary" size="sm" onClick={onReset}>
             {resetLabel || t("reset")}
-          </button>
+          </Button>
         )}
       </form>
     );
@@ -396,9 +479,9 @@ export function FilterBar({
     <div className={cx(styles.card, styles.filterBar)}>
       <div className={styles.filters}>{children}</div>
       {onReset && (
-        <button type="button" className={styles.btn} onClick={onReset}>
+        <Button variant="secondary" size="sm" onClick={onReset}>
           {resetLabel || t("reset")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -410,6 +493,8 @@ export function Drawer({
   sub,
   onClose,
   footer,
+  size = "md",
+  dismissible = true,
   children,
 }: {
   open: boolean;
@@ -417,44 +502,24 @@ export function Drawer({
   sub?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
+  dismissible?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("adminOperations");
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className={styles.drawerBackdrop}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <KitDrawer
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={sub}
+      footer={footer}
+      size={size}
+      dismissible={dismissible}
+      closeLabel={t("drawerClose")}
     >
-      <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="admin-drawer-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeading}>
-            <h2 id="admin-drawer-title" className={styles.dialogTitle}>{title}</h2>
-            {sub && <div className={styles.pageSub}>{sub}</div>}
-          </div>
-          <button
-            type="button"
-            className={styles.btn}
-            onClick={onClose}
-            aria-label={t("drawerClose")}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-        <div className={styles.drawerBody}>{children}</div>
-        {footer && <div className={styles.drawerFooter}>{footer}</div>}
-      </aside>
-    </div>
+      {children}
+    </KitDrawer>
   );
 }
 
@@ -515,10 +580,10 @@ export function ActorBadge({
       {(showRole && resolved?.roles?.length || resolved?.isFinanciallyRestricted) && (
         <span className={styles.badgeRow}>
           {showRole && resolved?.roles?.map((role) => (
-            <span key={role} className={cx(styles.badge, styles.actorRoleChip)}>{role}</span>
+            <Badge key={role} tone="neutral" size="sm" className={styles.statusRectBadge}>{role}</Badge>
           ))}
           {resolved?.isFinanciallyRestricted && (
-            <span className={cx(styles.badge, styles.badgeDanger)}>{t("actorRestricted")}</span>
+            <Badge tone="danger" size="sm" className={styles.statusRectBadge}>{t("actorRestricted")}</Badge>
           )}
         </span>
       )}

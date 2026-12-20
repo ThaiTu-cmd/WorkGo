@@ -1070,6 +1070,9 @@ test('Task 9 Round 1 fixes: dialogError visibility, separate drawer errors, erro
       if (name === 'next-intl') return { useTranslations: (ns) => createTranslator(dict, ns), useLocale: () => 'en' };
       if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
       if (name === '@/components/shell/backend') return { adminApi, trustApi: { getReputation: async () => ({}), getSanctions: async () => ({ result: [] }) }, joinFullName: () => '' };
+      if (name === '@/components/ui') return {
+        DataTable: ({ children }) => React.createElement('table', null, React.createElement('tbody', null, children)),
+      };
       if (name === './identityWorkspaceModel') return model;
       if (name === './ui') return {
         cx: (...xs) => xs.filter(Boolean).join(' '),

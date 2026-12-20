@@ -6,13 +6,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { adminApi, ApiError, joinFullName, trustApi } from "@/components/shell/backend";
+import { DataTable } from "@/components/ui";
 import {
   ActorBadge,
   AdminTable,
   ConfirmDialog,
   Drawer,
   FilterBar,
-  ListState,
   Notice,
   PageHeader,
   Pagination,
@@ -316,102 +316,91 @@ export default function AdminProvidersWorkspace({
             </button>
           </FilterBar>
 
-          <div className={styles.card}>
-            <ListState
-              loading={profileList.loading}
-              error={profileList.error}
-              empty={!profileList.items.length}
-              onRetry={profileList.reload}
-            />
-            {!profileList.loading && !profileList.error && profileList.items.length > 0 && (
-              <>
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>{t("providerColumn")}</th>
-                        <th>{t("providerTypeLabel")}</th>
-                        <th>{t("providerRatingCol")}</th>
-                        <th>{t("createdAt")}</th>
-                        <th>{t("status")}</th>
-                        <th>{t("actions")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {profileList.items.map((p) => {
-                        const restricted = isProviderFinanciallyRestricted(p, null);
-                        const typeKey = TYPE_LABEL_KEY[p.providerType ?? ""];
-                        return (
-                          <tr
-                            key={p.providerProfileId}
-                            className={styles.rowClickable}
-                            onClick={() => setDrawerProvider(p)}
-                          >
-                            <td>
-                              <div className={styles.cellMain}>{p.businessName || t("providerUnnamed")}</div>
-                              {p.bio && (
-                                <div className={styles.cellSub}>
-                                  {p.bio.length > 90 ? `${p.bio.slice(0, 90)}…` : p.bio}
-                                </div>
-                              )}
-                              <div className={styles.cellSub}>
-                                {t("providerOwner")}: <ActorBadge id={p.userId} />
-                              </div>
-                            </td>
-                            <td>{typeKey ? t(typeKey) : p.providerType || "—"}</td>
-                            <td>
-                              {p.ratingCount ? `${(p.ratingAvg ?? 0).toFixed(1)} (${p.ratingCount})` : "—"}
-                              <div className={styles.cellSub}>
-                                {t("providerCompletedOrders", { count: p.completedOrderCount ?? 0 })}
-                              </div>
-                            </td>
-                            <td>{formatDate(p.joinedAt, locale)}</td>
-                            <td>
-                              <div className={styles.badgeRow}>
-                                <StatusBadge status={p.verificationStatus} />
-                                {restricted && (
-                                  <span className={cx(styles.badge, styles.badgeDanger)}>
-                                    {t("actorRestricted")}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td onClick={(e) => e.stopPropagation()}>
-                              <div className={styles.actions}>
-                                <button
-                                  type="button"
-                                  className={styles.btn}
-                                  onClick={() => setDrawerProvider(p)}
-                                >
-                                  <Eye size={14} aria-hidden="true" /> {t("providerView360")}
-                                </button>
-                                {(VERIFICATION_TRANSITIONS[p.verificationStatus] ?? []).map((next) => (
-                                  <button
-                                    key={next}
-                                    type="button"
-                                    className={cx(styles.btn, ACTION_META[next].className)}
-                                    onClick={() => setPendingProfile({ provider: p, next })}
-                                  >
-                                    {t(ACTION_META[next].labelKey)}
-                                  </button>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <Pagination
-                  page={profileList.page}
-                  totalPages={profileList.totalPages}
-                  totalElements={profileList.totalElements}
-                  onChange={profileList.setPage}
-                />
-              </>
-            )}
-          </div>
+          <DataTable
+            headers={[
+              t("providerColumn"),
+              t("providerTypeLabel"),
+              t("providerRatingCol"),
+              t("createdAt"),
+              t("status"),
+              t("actions"),
+            ]}
+            loading={profileList.loading}
+            error={profileList.error}
+            empty={!profileList.items.length}
+            onRetry={profileList.reload}
+            pagination={
+              <Pagination
+                page={profileList.page}
+                totalPages={profileList.totalPages}
+                totalElements={profileList.totalElements}
+                onChange={profileList.setPage}
+              />
+            }
+          >
+            {profileList.items.map((p) => {
+              const restricted = isProviderFinanciallyRestricted(p, null);
+              const typeKey = TYPE_LABEL_KEY[p.providerType ?? ""];
+              return (
+                <tr
+                  key={p.providerProfileId}
+                  className={styles.rowClickable}
+                  onClick={() => setDrawerProvider(p)}
+                >
+                  <td>
+                    <div className={styles.cellMain}>{p.businessName || t("providerUnnamed")}</div>
+                    {p.bio && (
+                      <div className={styles.cellSub}>
+                        {p.bio.length > 90 ? `${p.bio.slice(0, 90)}…` : p.bio}
+                      </div>
+                    )}
+                    <div className={styles.cellSub}>
+                      {t("providerOwner")}: <ActorBadge id={p.userId} />
+                    </div>
+                  </td>
+                  <td>{typeKey ? t(typeKey) : p.providerType || "—"}</td>
+                  <td>
+                    {p.ratingCount ? `${(p.ratingAvg ?? 0).toFixed(1)} (${p.ratingCount})` : "—"}
+                    <div className={styles.cellSub}>
+                      {t("providerCompletedOrders", { count: p.completedOrderCount ?? 0 })}
+                    </div>
+                  </td>
+                  <td>{formatDate(p.joinedAt, locale)}</td>
+                  <td>
+                    <div className={styles.badgeRow}>
+                      <StatusBadge status={p.verificationStatus} />
+                      {restricted && (
+                        <span className={cx(styles.badge, styles.badgeDanger)}>
+                          {t("actorRestricted")}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <div className={styles.actions}>
+                      <button
+                        type="button"
+                        className={styles.btn}
+                        onClick={() => setDrawerProvider(p)}
+                      >
+                        <Eye size={14} aria-hidden="true" /> {t("providerView360")}
+                      </button>
+                      {(VERIFICATION_TRANSITIONS[p.verificationStatus] ?? []).map((next) => (
+                        <button
+                          key={next}
+                          type="button"
+                          className={cx(styles.btn, ACTION_META[next].className)}
+                          onClick={() => setPendingProfile({ provider: p, next })}
+                        >
+                          {t(ACTION_META[next].labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
         </>
       )}
 
@@ -437,105 +426,161 @@ export default function AdminProvidersWorkspace({
             ))}
           </div>
 
-          <div className={styles.card}>
-            <ListState
-              loading={kycList.loading}
-              error={kycList.error}
-              empty={!kycList.items.length}
-              onRetry={kycList.reload}
-            />
-            {!kycList.loading && !kycList.error && kycList.items.length > 0 && (
-              <>
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>{t("kycTypeCol")}</th>
-                        <th>{t("providerColumn")}</th>
-                        <th>{t("kycSubmittedAt")}</th>
-                        <th>{t("kycReviewedAt")}</th>
-                        <th>{t("status")}</th>
-                        <th>{t("actions")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {kycList.items.map((v) => {
-                        const typeKey = KYC_TYPE_KEY[v.verificationType ?? ""];
-                        return (
-                          <tr key={v.providerVerificationId}>
-                            <td>
-                              <div className={styles.cellMain}>
-                                {typeKey ? t(typeKey) : v.verificationType || "—"}
-                              </div>
-                              {v.documentType && <div className={styles.cellSub}>{v.documentType}</div>}
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className={styles.btn}
-                                onClick={() => v.providerProfileId && void openProvider360ById(v.providerProfileId)}
-                                disabled={!v.providerProfileId || drawerLoading}
-                              >
-                                <ActorBadge id={v.providerProfileId} copyable={false} />
-                              </button>
-                            </td>
-                            <td>{formatDate(v.submittedAt, locale)}</td>
-                            <td>
-                              {formatDate(v.verifiedAt, locale)}
-                              {v.verifiedBy && (
-                                <div className={styles.cellSub}>
-                                  {t("kycReviewedBy")}: <ActorBadge id={v.verifiedBy} />
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              <StatusBadge status={v.verificationStatus} />
-                            </td>
-                            <td>
-                              <div className={styles.actions}>
-                                <button
-                                  type="button"
-                                  className={styles.btn}
-                                  onClick={() => setInlineVerificationId(v.providerVerificationId)}
-                                  aria-pressed={inlineVerificationId === v.providerVerificationId}
-                                >
-                                  {t("verificationDocuments")}
-                                </button>
-                                {(VERIFICATION_TRANSITIONS[v.verificationStatus] ?? []).map((next) => (
-                                  <button
-                                    key={next}
-                                    type="button"
-                                    className={cx(styles.btn, ACTION_META[next].className)}
-                                    onClick={() => setPendingKyc({ item: v, next })}
-                                  >
-                                    {t(ACTION_META[next].labelKey)}
-                                  </button>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <Pagination
-                  page={kycList.page}
-                  totalPages={kycList.totalPages}
-                  totalElements={kycList.totalElements}
-                  onChange={kycList.setPage}
-                />
-              </>
-            )}
-          </div>
+          <DataTable
+            headers={[
+              t("kycTypeCol"),
+              t("providerColumn"),
+              t("kycSubmittedAt"),
+              t("kycReviewedAt"),
+              t("status"),
+              t("actions"),
+            ]}
+            loading={kycList.loading}
+            error={kycList.error}
+            empty={!kycList.items.length}
+            onRetry={kycList.reload}
+            pagination={
+              <Pagination
+                page={kycList.page}
+                totalPages={kycList.totalPages}
+                totalElements={kycList.totalElements}
+                onChange={kycList.setPage}
+              />
+            }
+          >
+            {kycList.items.map((v) => {
+              const typeKey = KYC_TYPE_KEY[v.verificationType ?? ""];
+              return (
+                <tr key={v.providerVerificationId}>
+                  <td>
+                    <div className={styles.cellMain}>
+                      {typeKey ? t(typeKey) : v.verificationType || "—"}
+                    </div>
+                    {v.documentType && <div className={styles.cellSub}>{v.documentType}</div>}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.btn}
+                      onClick={() => v.providerProfileId && void openProvider360ById(v.providerProfileId)}
+                      disabled={!v.providerProfileId || drawerLoading}
+                    >
+                      <ActorBadge id={v.providerProfileId} copyable={false} />
+                    </button>
+                  </td>
+                  <td>{formatDate(v.submittedAt, locale)}</td>
+                  <td>
+                    {formatDate(v.verifiedAt, locale)}
+                    {v.verifiedBy && (
+                      <div className={styles.cellSub}>
+                        {t("kycReviewedBy")}: <ActorBadge id={v.verifiedBy} />
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <StatusBadge status={v.verificationStatus} />
+                  </td>
+                  <td>
+                    <div className={styles.actions}>
+                      <button
+                        type="button"
+                        className={styles.btn}
+                        onClick={() => setInlineVerificationId(v.providerVerificationId)}
+                        aria-pressed={inlineVerificationId === v.providerVerificationId}
+                      >
+                        {t("verificationDocuments")}
+                      </button>
+                      {(VERIFICATION_TRANSITIONS[v.verificationStatus] ?? []).map((next) => (
+                        <button
+                          key={next}
+                          type="button"
+                          className={cx(styles.btn, ACTION_META[next].className)}
+                          onClick={() => setPendingKyc({ item: v, next })}
+                        >
+                          {t(ACTION_META[next].labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
 
-          {inlineVerificationId && (
-            <VerificationDocumentsPanel
-              key={inlineVerificationId}
-              verificationId={inlineVerificationId}
-              onClose={() => setInlineVerificationId(null)}
-            />
-          )}
+          {inlineVerificationId && (() => {
+            const activeItem = kycList.items.find((x) => x.providerVerificationId === inlineVerificationId);
+            const activeTypeKey = KYC_TYPE_KEY[activeItem?.verificationType ?? ""];
+            return (
+              <Drawer
+                open
+                size="xl"
+                title={t("verificationDocuments")}
+                sub={
+                  activeItem && (
+                    <div className={styles.badgeRow}>
+                      <span>{activeTypeKey ? t(activeTypeKey) : activeItem.verificationType || "—"}</span>
+                      <StatusBadge status={activeItem.verificationStatus} />
+                    </div>
+                  )
+                }
+                dismissible={!pendingKyc && !busy}
+                onClose={() => {
+                  if (shouldCloseDrawer({ hasDialogOpen: Boolean(pendingProfile || pendingKyc), busy })) {
+                    setInlineVerificationId(null);
+                  }
+                }}
+                footer={
+                  <>
+                    {activeItem && (VERIFICATION_TRANSITIONS[activeItem.verificationStatus] ?? []).map((next) => (
+                      <button
+                        key={next}
+                        type="button"
+                        className={cx(styles.btn, ACTION_META[next].className)}
+                        onClick={() => setPendingKyc({ item: activeItem, next })}
+                      >
+                        {t(ACTION_META[next].labelKey)}
+                      </button>
+                    ))}
+                    <button type="button" className={styles.btn} onClick={() => setInlineVerificationId(null)}>
+                      {t("close")}
+                    </button>
+                  </>
+                }
+              >
+                <div className={styles.kycSplit}>
+                  <section className={styles.sectionCard}>
+                    <h3 className={styles.sectionHeading}>{t("providerColumn")}</h3>
+                    {activeItem?.providerProfileId && <ActorBadge id={activeItem.providerProfileId} />}
+                    <div className={styles.detailGrid}>
+                      <div className={styles.detailItem}>
+                        <span className={styles.detailLabel}>{t("kycTypeCol")}</span>
+                        <span className={styles.detailValue}>
+                          {activeTypeKey ? t(activeTypeKey) : activeItem?.verificationType || "—"}
+                        </span>
+                      </div>
+                      <div className={styles.detailItem}>
+                        <span className={styles.detailLabel}>{t("document")}</span>
+                        <span className={styles.detailValue}>{activeItem?.documentType || "—"}</span>
+                      </div>
+                      <div className={styles.detailItem}>
+                        <span className={styles.detailLabel}>{t("kycSubmittedAt")}</span>
+                        <span className={styles.detailValue}>{formatDate(activeItem?.submittedAt, locale)}</span>
+                      </div>
+                      <div className={styles.detailItem}>
+                        <span className={styles.detailLabel}>{t("kycReviewedAt")}</span>
+                        <span className={styles.detailValue}>{formatDate(activeItem?.verifiedAt, locale)}</span>
+                      </div>
+                    </div>
+                  </section>
+                  <VerificationDocumentsPanel
+                    key={inlineVerificationId}
+                    verificationId={inlineVerificationId}
+                    onClose={() => setInlineVerificationId(null)}
+                  />
+                </div>
+              </Drawer>
+            );
+          })()}
         </div>
       )}
 
@@ -709,6 +754,7 @@ function Provider360Drawer({
   return (
     <Drawer
       open
+      size="xl"
       title={t("provider360Title")}
       sub={
         <div className={styles.badgeRow}>
@@ -735,15 +781,16 @@ function Provider360Drawer({
         </>
       }
     >
-      <div className={styles.stack}>
-        {restricted && (
-          <div className={styles.dangerBanner} role="alert">
-            <AlertTriangle size={16} aria-hidden="true" />
-            <span>{t("providerRestrictedWarning")}</span>
-          </div>
-        )}
+      <div className={styles.kycSplit}>
+        <div className={styles.stack}>
+          {restricted && (
+            <div className={styles.dangerBanner} role="alert">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>{t("providerRestrictedWarning")}</span>
+            </div>
+          )}
 
-        <section className={styles.sectionCard}>
+          <section className={styles.sectionCard}>
           <h3 className={styles.sectionHeading}>{t("provider360Business")}</h3>
           <div className={styles.detailGrid}>
             <div className={styles.detailItem}>
@@ -884,6 +931,8 @@ function Provider360Drawer({
             </ul>
           ) : null}
         </section>
+
+        </div>
 
         <section className={styles.sectionCard}>
           <h3 className={styles.sectionHeading}>{t("provider360KycRequests")}</h3>

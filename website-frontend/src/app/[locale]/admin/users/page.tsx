@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Eye, Lock, RefreshCw, Unlock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { adminApi, decodeToken, joinFullName, useAuthToken } from "@/components/shell/backend";
+import { DataTable } from "@/components/ui";
 import {
   ActorBadge,
   ConfirmDialog,
   Drawer,
   FilterBar,
-  ListState,
   Notice,
   PageHeader,
   Pagination,
@@ -253,118 +253,112 @@ function UsersContent({ initialQuery }: { initialQuery: string }) {
         </button>
       </FilterBar>
 
-      <div className={styles.card}>
-        <ListState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.reload} />
-        {!list.loading && !list.error && list.items.length > 0 && (
-          <>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>{t("users")}</th>
-                    <th>{t("contact")}</th>
-                    <th>{t("roles")}</th>
-                    <th>{t("status")}</th>
-                    <th>{t("createdAt")}</th>
-                    <th>{t("actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.items.map((u) => {
-                    const roles = Array.from(new Set((u.roles ?? []).map((r) => r.roleName)));
-                    const canManage = Boolean(currentUserId && u.userId !== currentUserId && u.version != null);
-                    return (
-                      <tr key={u.userId}>
-                        <td>
-                          <div className={styles.cellMain}>{joinFullName(u)}</div>
-                          <div className={styles.cellSub}>@{u.userName}</div>
-                        </td>
-                        <td>
-                          <div>{u.email || "—"}</div>
-                          {u.phone && <div className={styles.cellSub}>{u.phone}</div>}
-                        </td>
-                        <td>
-                          <div className={styles.badgeRow}>
-                            {roles.length
-                              ? roles.map((r) => (
-                                  <span key={r} className={cx(styles.badge, ROLE_TONE[r])}>
-                                    {r}
-                                  </span>
-                                ))
-                              : "—"}
-                          </div>
-                        </td>
-                        <td>
-                          <StatusBadge status={u.status} />
-                        </td>
-                        <td>{formatDate(u.createdAt, locale)}</td>
-                        <td>
-                          <div className={styles.actions}>
-                            <button type="button" className={styles.btn} onClick={() => setDrawerUser(u)}>
-                              <Eye size={14} aria-hidden="true" /> {t("viewProfile360")}
+      <DataTable
+        headers={[
+          t("users"),
+          t("contact"),
+          t("roles"),
+          t("status"),
+          t("createdAt"),
+          t("actions"),
+        ]}
+        loading={list.loading}
+        error={list.error}
+        empty={!list.items.length}
+        onRetry={list.reload}
+        pagination={
+          <Pagination
+            page={list.page}
+            totalPages={list.totalPages}
+            totalElements={list.totalElements}
+            onChange={list.setPage}
+          />
+        }
+      >
+        {list.items.map((u) => {
+          const roles = Array.from(new Set((u.roles ?? []).map((r) => r.roleName)));
+          const canManage = Boolean(currentUserId && u.userId !== currentUserId && u.version != null);
+          return (
+            <tr key={u.userId}>
+              <td>
+                <div className={styles.cellMain}>{joinFullName(u)}</div>
+                <div className={styles.cellSub}>@{u.userName}</div>
+              </td>
+              <td>
+                <div>{u.email || "—"}</div>
+                {u.phone && <div className={styles.cellSub}>{u.phone}</div>}
+              </td>
+              <td>
+                <div className={styles.badgeRow}>
+                  {roles.length
+                    ? roles.map((r) => (
+                        <span key={r} className={cx(styles.badge, ROLE_TONE[r])}>
+                          {r}
+                        </span>
+                      ))
+                    : "—"}
+                </div>
+              </td>
+              <td>
+                <StatusBadge status={u.status} />
+              </td>
+              <td>{formatDate(u.createdAt, locale)}</td>
+              <td>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.btn} onClick={() => setDrawerUser(u)}>
+                    <Eye size={14} aria-hidden="true" /> {t("viewProfile360")}
+                  </button>
+                  {canManage && (
+                    <details>
+                      <summary className={styles.btn}>{t("manageAccount")}</summary>
+                      <div className={styles.badgeRow} style={{ marginTop: 6 }}>
+                        {u.status === "ACTIVE" && <button
+                          type="button"
+                          className={styles.btn}
+                          onClick={() => choose({ user: u, action: "edit" })}
+                        >
+                          {t("editUser")}
+                        </button>}
+                        {u.status === "ACTIVE" && MANAGED_ROLES.map((role) => {
+                          const action = roles.includes(role) ? "revoke" : "grant";
+                          return (
+                            <button
+                              key={role}
+                              type="button"
+                              className={styles.btn}
+                              onClick={() => choose({ user: u, role, action })}
+                            >
+                              {t(action, { p0: role })}
                             </button>
-                            {canManage && (
-                              <details>
-                                <summary className={styles.btn}>{t("manageAccount")}</summary>
-                                <div className={styles.badgeRow} style={{ marginTop: 6 }}>
-                                  {u.status === "ACTIVE" && <button
-                                    type="button"
-                                    className={styles.btn}
-                                    onClick={() => choose({ user: u, action: "edit" })}
-                                  >
-                                    {t("editUser")}
-                                  </button>}
-                                  {u.status === "ACTIVE" && MANAGED_ROLES.map((role) => {
-                                    const action = roles.includes(role) ? "revoke" : "grant";
-                                    return (
-                                      <button
-                                        key={role}
-                                        type="button"
-                                        className={styles.btn}
-                                        onClick={() => choose({ user: u, role, action })}
-                                      >
-                                        {t(action, { p0: role })}
-                                      </button>
-                                    );
-                                  })}
-                                  {u.status === "ACTIVE" && (
-                                    <button
-                                      type="button"
-                                      className={cx(styles.btn, styles.btnDanger)}
-                                      onClick={() => choose({ user: u, action: "lock" })}
-                                    >
-                                      <Lock size={14} aria-hidden="true" /> {t("lock")}
-                                    </button>
-                                  )}
-                                  {u.status === "DISABLE" && (
-                                    <button
-                                      type="button"
-                                      className={cx(styles.btn, styles.btnSuccess)}
-                                      onClick={() => choose({ user: u, action: "unlock" })}
-                                    >
-                                      <Unlock size={14} aria-hidden="true" /> {t("unlock")}
-                                    </button>
-                                  )}
-                                </div>
-                              </details>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={list.page}
-              totalPages={list.totalPages}
-              totalElements={list.totalElements}
-              onChange={list.setPage}
-            />
-          </>
-        )}
-      </div>
+                          );
+                        })}
+                        {u.status === "ACTIVE" && (
+                          <button
+                            type="button"
+                            className={cx(styles.btn, styles.btnDanger)}
+                            onClick={() => choose({ user: u, action: "lock" })}
+                          >
+                            <Lock size={14} aria-hidden="true" /> {t("lock")}
+                          </button>
+                        )}
+                        {u.status === "DISABLE" && (
+                          <button
+                            type="button"
+                            className={cx(styles.btn, styles.btnSuccess)}
+                            onClick={() => choose({ user: u, action: "unlock" })}
+                          >
+                            <Unlock size={14} aria-hidden="true" /> {t("unlock")}
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </DataTable>
 
       {drawerUser && (
         <User360Drawer

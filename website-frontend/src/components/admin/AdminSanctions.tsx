@@ -7,6 +7,7 @@ import PrivateAttachments from "../common/PrivateAttachments";
 import { adminApi, trustApi, useAuthToken } from "@/components/shell/backend";
 import AdminScoreReviews from "./AdminScoreReviews";
 import ProviderPicker, { type PickedProvider } from "./ProviderPicker";
+import { DataTable } from "@/components/ui";
 import {
   ActorBadge,
   ConfirmDialog,
@@ -271,104 +272,93 @@ function SanctionsListTab() {
         </div>
       </FilterBar>
 
-      <div className={styles.card}>
-        <ListState
-          loading={list.loading}
-          error={list.error}
-          empty={!list.items.length}
-          onRetry={list.reload}
-        />
-        {!list.loading && !list.error && list.items.length > 0 && (
-          <>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>{t("providerColumn")}</th>
-                    <th>{t("sanctionScopeFilter")}</th>
-                    <th>{t("reason")}</th>
-                    <th>{t("sanctionEffective")}</th>
-                    <th>{t("sanctionExpires")}</th>
-                    <th>{t("status")}</th>
-                    <th>{t("actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.items.map((s) => {
-                    const st = getSanctionStatus(s);
-                    const canRevoke = (st === "ACTIVE" || st === "SCHEDULED") && s.version != null;
-                    return (
-                      <tr key={s.id}>
-                        <td>
-                          <ActorBadge id={s.providerId} />
-                        </td>
-                        <td>
-                          <span className={cx(styles.badge, styles.badgeInfo)}>{s.scope}</span>
-                        </td>
-                        <td style={{ whiteSpace: "normal", minWidth: 220 }}>
-                          <div className={styles.cellMain}>{s.reason}</div>
-                          <div className={styles.cellSub}>
-                            {t("reference")}: <span className={styles.mono}>{s.reference}</span>
-                          </div>
-                        </td>
-                        <td>{formatDate(s.effectiveAt, locale)}</td>
-                        <td>{s.expiresAt ? formatDate(s.expiresAt, locale) : t("sanctionIndefinite")}</td>
-                        <td>
-                          <span
-                            className={cx(
-                              styles.badge,
-                              st === "ACTIVE"
-                                ? styles.badgeDanger
-                                : st === "REVOKED"
-                                  ? styles.badgeSuccess
-                                  : styles.badgeWarning,
-                            )}
-                          >
-                            {t(`sanctionStatus${st}`)}
-                          </span>
-                          {s.revokedAt && (
-                            <div className={styles.cellSub}>
-                              {t("sanctionRevokedMeta", { at: formatDate(s.revokedAt, locale) })}
-                              {s.revokedBy && (
-                                <>
-                                  {" · "}
-                                  <ActorBadge id={s.revokedBy} />
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          {canRevoke ? (
-                            <button
-                              type="button"
-                              className={cx(styles.btn, styles.btnDanger)}
-                              onClick={() => {
-                                setRevokeReason("");
-                                setRevokeTarget(s);
-                              }}
-                            >
-                              <ShieldOff size={14} aria-hidden="true" /> {t("sanctionRevoke")}
-                            </button>
-                          ) : (
-                            <span className={styles.mono}>—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={list.page}
-              totalPages={list.totalPages}
-              totalElements={list.totalElements}
-              onChange={list.setPage}
-            />
-          </>
-        )}
-      </div>
+      <DataTable
+        headers={[
+          t("providerColumn"),
+          t("sanctionScopeFilter"),
+          t("reason"),
+          t("sanctionEffective"),
+          t("sanctionExpires"),
+          t("status"),
+          t("actions"),
+        ]}
+        loading={list.loading}
+        error={list.error}
+        empty={!list.items.length}
+        onRetry={list.reload}
+        pagination={
+          <Pagination
+            page={list.page}
+            totalPages={list.totalPages}
+            totalElements={list.totalElements}
+            onChange={list.setPage}
+          />
+        }
+      >
+        {list.items.map((s) => {
+          const st = getSanctionStatus(s);
+          const canRevoke = (st === "ACTIVE" || st === "SCHEDULED") && s.version != null;
+          return (
+            <tr key={s.id}>
+              <td>
+                <ActorBadge id={s.providerId} />
+              </td>
+              <td>
+                <span className={cx(styles.badge, styles.badgeInfo)}>{s.scope}</span>
+              </td>
+              <td style={{ whiteSpace: "normal", minWidth: 220 }}>
+                <div className={styles.cellMain}>{s.reason}</div>
+                <div className={styles.cellSub}>
+                  {t("reference")}: <span className={styles.mono}>{s.reference}</span>
+                </div>
+              </td>
+              <td>{formatDate(s.effectiveAt, locale)}</td>
+              <td>{s.expiresAt ? formatDate(s.expiresAt, locale) : t("sanctionIndefinite")}</td>
+              <td>
+                <span
+                  className={cx(
+                    styles.badge,
+                    st === "ACTIVE"
+                      ? styles.badgeDanger
+                      : st === "REVOKED"
+                        ? styles.badgeSuccess
+                        : styles.badgeWarning,
+                  )}
+                >
+                  {t(`sanctionStatus${st}`)}
+                </span>
+                {s.revokedAt && (
+                  <div className={styles.cellSub}>
+                    {t("sanctionRevokedMeta", { at: formatDate(s.revokedAt, locale) })}
+                    {s.revokedBy && (
+                      <>
+                        {" · "}
+                        <ActorBadge id={s.revokedBy} />
+                      </>
+                    )}
+                  </div>
+                )}
+              </td>
+              <td>
+                {canRevoke ? (
+                  <button
+                    type="button"
+                    className={cx(styles.btn, styles.btnDanger)}
+                    onClick={() => {
+                      setRevokeReason("");
+                      setRevokeTarget(s);
+                    }}
+                  >
+                    <ShieldOff size={14} aria-hidden="true" /> {t("sanctionRevoke")}
+                  </button>
+                ) : (
+                  <span className={styles.mono}>—</span>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </DataTable>
 
       <Drawer
         open={createOpen}

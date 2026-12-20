@@ -19,11 +19,11 @@ export const buildAccountGroups = tr => [
   {
     title: tr("m46"),
     items: [
-      { key: 'profile-settings', icon: UserCog, label: tr("m47") },
-      { key: 'orders', icon: Package, label: tr("m49") },
+      { key: 'profile-settings', icon: UserCog, label: tr("accountMenuProfile") },
+      { key: 'orders', icon: Package, label: tr("accountMenuOrders") },
       { key: 'saved-services', icon: Sparkles, label: tr("savedServices") },
       { key: 'email-verification', icon: ShieldCheck, label: tr("verifyEmail") },
-      { key: 'messages', icon: MessageSquare, label: tr("m50") },
+      { key: 'messages', icon: MessageSquare, label: tr("accountMenuMessages") },
       { key: 'address-book', icon: MapPin, label: tr("m48") },
       { key: 'wallet', icon: Wallet, label: tr("m52") },
     ],
@@ -31,24 +31,24 @@ export const buildAccountGroups = tr => [
   {
     title: tr("accountGroupWork"),
     items: [
-      { key: 'provider-profile', icon: Contact, label: tr("m62") },
-      { key: 'my-services', icon: Sparkles, label: tr("m176") },
-      { key: 'availability', icon: Calendar, label: tr("providerAvailability") },
-      { key: 'booking-slots', icon: Calendar, label: tr("m63") },
-      { key: 'verification-center', icon: ShieldCheck, label: tr("m64") },
+      { key: 'provider-profile', icon: Contact, label: tr("accountMenuProviderProfile") },
+      { key: 'my-services', icon: Sparkles, label: tr("accountMenuMyServices") },
+      { key: 'availability', icon: Calendar, label: tr("accountMenuAvailability") },
+      { key: 'booking-slots', icon: Calendar, label: tr("accountMenuSlots") },
+      { key: 'verification-center', icon: ShieldCheck, label: tr("accountMenuVerification") },
     ],
   },
   {
     title: tr("accountGroupMore"),
     optional: true,
     items: [
-      { key: 'job-list', icon: BriefcaseBusiness, label: tr("m56") },
+      { key: 'job-list', icon: BriefcaseBusiness, label: tr("accountMenuFindWork") },
       { key: 'job-post', icon: FilePlus2, label: tr("m57") },
-      { key: 'proposal-review', icon: ClipboardCheck, label: tr("m58") },
-      { key: 'dispute-center', icon: ShieldAlert, label: tr("m59") },
+      { key: 'proposal-review', icon: ClipboardCheck, label: tr("accountMenuProposals") },
+      { key: 'dispute-center', icon: ShieldAlert, label: tr("accountMenuDisputes") },
       { key: 'provider-onboarding', icon: BadgeCheck, label: tr("m61") },
-      { key: 'payment-gateway', icon: CreditCard, label: tr("m53") },
-      { key: 'payout-settings', icon: Landmark, label: tr("m54") },
+      { key: 'payment-gateway', icon: CreditCard, label: tr("accountMenuTopUp") },
+      { key: 'payout-settings', icon: Landmark, label: tr("accountMenuWithdraw") },
     ],
   },
 ];
@@ -56,11 +56,11 @@ export const buildAccountGroups = tr => [
 // Admin area is its own route (/[locale]/admin), not a shell page key, so it is
 // opened with a full navigation instead of onNavigate.
 export const buildAdminGroup = tr => ({
-  title: tr("m65"),
+  title: tr("accountMenuAdmin"),
   items: [{
     key: 'admin',
     icon: ShieldCheck,
-    label: tr("m65"),
+    label: tr("accountMenuAdmin"),
     href: 'admin'
   }]
 });
@@ -179,7 +179,7 @@ export default function AccountMenu({ onNavigate, activePage, onLogout }) {
                   <item.icon size={16} className={styles.itemIcon} aria-hidden="true" />
                   {item.label}
                   {item.key === 'messages' && unread > 0 && (
-                    <span className={styles.count} aria-label={tr("m69", { p0: unread })}>
+                    <span className={styles.count} aria-label={tr("accountMenuUnread", { p0: unread })}>
                       {unread > 9 ? '9+' : unread}
                     </span>
                   )}

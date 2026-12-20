@@ -3170,7 +3170,22 @@
     "m1783": "Đã xác nhận đơn. Hệ thống sẽ thông báo cho khách hàng",
     "savedServices": "Dịch vụ đã lưu",
     "verifyEmail": "Xác thực email",
-    "storageQuota": "Bộ nhớ trình duyệt bị đầy hoặc bị chặn — thay đổi chỉ được giữ trong phiên này."
+    "storageQuota": "Bộ nhớ trình duyệt bị đầy hoặc bị chặn — thay đổi chỉ được giữ trong phiên này.",
+    "accountMenuProfile": "Hồ sơ",
+    "accountMenuOrders": "Đơn hàng",
+    "accountMenuMessages": "Tin nhắn",
+    "accountMenuProviderProfile": "Hồ sơ Provider",
+    "accountMenuMyServices": "Quản lý dịch vụ",
+    "accountMenuAvailability": "Cài đặt lịch làm việc",
+    "accountMenuSlots": "Lịch rảnh & Slot",
+    "accountMenuVerification": "Xác thực năng lực",
+    "accountMenuFindWork": "Tìm việc",
+    "accountMenuProposals": "Duyệt đề xuất",
+    "accountMenuDisputes": "Tranh chấp",
+    "accountMenuTopUp": "Nạp tiền",
+    "accountMenuWithdraw": "Rút tiền",
+    "accountMenuAdmin": "Quản trị",
+    "accountMenuUnread": "{p0} chưa đọc"
   },
   "orderInputs": {
     "title": "Cam kết và đầu vào",

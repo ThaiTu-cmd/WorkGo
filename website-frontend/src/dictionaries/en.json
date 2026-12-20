@@ -3170,7 +3170,22 @@
     "m1783": "Order accepted. The client will be notified",
     "savedServices": "Saved services",
     "verifyEmail": "Verify email",
-    "storageQuota": "Browser storage is full or blocked. Changes are kept only for this session."
+    "storageQuota": "Browser storage is full or blocked. Changes are kept only for this session.",
+    "accountMenuProfile": "Profile",
+    "accountMenuOrders": "Orders",
+    "accountMenuMessages": "Messages",
+    "accountMenuProviderProfile": "Provider profile",
+    "accountMenuMyServices": "My services",
+    "accountMenuAvailability": "Availability",
+    "accountMenuSlots": "Booking slots",
+    "accountMenuVerification": "Skill verification",
+    "accountMenuFindWork": "Find work",
+    "accountMenuProposals": "Review proposals",
+    "accountMenuDisputes": "Disputes",
+    "accountMenuTopUp": "Top up",
+    "accountMenuWithdraw": "Withdraw",
+    "accountMenuAdmin": "Admin",
+    "accountMenuUnread": "{p0} unread"
   },
   "orderInputs": {
     "title": "Agreement and inputs",

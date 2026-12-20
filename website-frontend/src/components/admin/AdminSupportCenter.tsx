@@ -684,6 +684,21 @@ function BroadcastTab({ canMutate }: { canMutate: boolean }) {
           <span className={styles.charCount}>{reason.length}/{MAX_BROADCAST_REASON}</span>
         </label>
 
+        {(title.trim() || body.trim()) && (
+          <div className={styles.sectionCard} aria-label={t("broadcastPreviewHeading")}>
+            <div className={styles.miniListHeader}>
+              <strong>{t("broadcastPreviewHeading")}</strong>
+              <span className={cx(styles.badge, styles.badgeInfo)}>
+                {t("broadcastRecipientCount", { count: parsedRecipients.ids.length })}
+              </span>
+            </div>
+            <div className={styles.miniListItem}>
+              <div className={styles.cellMain}>{title.trim() || "—"}</div>
+              <p className={styles.cellSub} style={{ whiteSpace: "pre-wrap" }}>{body.trim() || "—"}</p>
+            </div>
+          </div>
+        )}
+
         {formError && <Notice tone="error">{formError}</Notice>}
 
         <div>

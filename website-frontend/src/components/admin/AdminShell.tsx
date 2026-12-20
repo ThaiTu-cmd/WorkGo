@@ -14,6 +14,32 @@ import styles from "./admin.module.css";
 
 const noopSubscribe = () => () => {};
 const SIDEBAR_STORAGE_KEY = "workgo.admin.sidebarTheme";
+const sidebarListeners = new Set<() => void>();
+
+function subscribeSidebarTheme(callback: () => void) {
+  sidebarListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SIDEBAR_STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    sidebarListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getSidebarThemeSnapshot(): SidebarTheme {
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    return saved === "light" || saved === "dark" ? saved : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+function getSidebarThemeServerSnapshot(): SidebarTheme {
+  return "dark";
+}
 
 type SidebarTheme = "light" | "dark";
 type StatsMap = Record<string, number>;
@@ -55,7 +81,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   // for the client before deciding between login / forbidden / admin.
   const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>("dark");
+  const sidebarTheme = useSyncExternalStore(
+    subscribeSidebarTheme,
+    getSidebarThemeSnapshot,
+    getSidebarThemeServerSnapshot,
+  );
   const [jumpQuery, setJumpQuery] = useState("");
   const [jumpTarget, setJumpTarget] = useState<QuickJumpTarget>("order");
   const [jumpError, setJumpError] = useState(false);
@@ -71,15 +101,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const isSuperAdmin = roles.includes("SUPER_ADMIN");
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      if (saved === "light" || saved === "dark") setSidebarTheme(saved);
-    } catch {
-      // Ignore storage access errors.
-    }
-  }, []);
-
-  useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
@@ -89,12 +110,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   const changeSidebarTheme = (next: SidebarTheme) => {
-    setSidebarTheme(next);
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next);
     } catch {
       // Ignore storage access errors.
     }
+    sidebarListeners.forEach((fn) => fn());
   };
 
   useEffect(() => {

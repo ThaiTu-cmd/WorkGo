@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewActions } from '../src/marketplace/pages/OrderDashboard/components/livePreviewPolicy.js';
+import { previewActions } from '../src/features/orders/livePreviewPolicy.js';
 import { orderApi } from '../src/marketplace/api/orderApi.js';
 import axiosClient from '../src/marketplace/api/axiosClient.js';
 

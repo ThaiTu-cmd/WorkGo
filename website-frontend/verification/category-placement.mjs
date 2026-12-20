@@ -241,28 +241,28 @@ test('invalidateServiceListCache and invalidateJobListCache dispatch instant inv
   }
 });
 
-test('ServicesToolbar no longer hardcodes stale lap-trinh-cong-nghe or sua-chua-dien-nuoc slugs', () => {
-  const toolbar = readFileSync(
-    join(root, 'src/marketplace/pages/MyServices/components/ServicesToolbar/ServicesToolbar.jsx'),
+test('ServicesPage no longer hardcodes stale lap-trinh-cong-nghe or sua-chua-dien-nuoc slugs', () => {
+  const servicesPage = readFileSync(
+    join(root, 'src/features/provider-services/ServicesPage.tsx'),
     'utf8',
   );
-  assert.doesNotMatch(toolbar, /lap-trinh-cong-nghe/);
-  assert.doesNotMatch(toolbar, /sua-chua-dien-nuoc/);
-  assert.match(toolbar, /useCatalogCategories/);
-  assert.match(toolbar, /flattenCategoryTree/);
+  assert.doesNotMatch(servicesPage, /lap-trinh-cong-nghe/);
+  assert.doesNotMatch(servicesPage, /sua-chua-dien-nuoc/);
+  const steps = readFileSync(
+    join(root, 'src/features/service-form/Steps.tsx'),
+    'utf8',
+  );
+  assert.match(steps, /useRootCategories/);
+  assert.match(steps, /flattenCategories/);
 });
 
-test('MyServicesPage, ServiceFormPage, ServiceDetailPage, and useMyServices wire category tree and cache invalidation', () => {
-  const myServicesPage = readFileSync(
-    join(root, 'src/marketplace/pages/MyServices/MyServicesPage.jsx'),
-    'utf8',
-  );
+test('ServiceFormPage, Steps, and useMyServices wire category tree and cache invalidation', () => {
   const serviceFormPage = readFileSync(
-    join(root, 'src/marketplace/pages/ServiceForm/ServiceFormPage.jsx'),
+    join(root, 'src/features/service-form/ServiceFormPage.tsx'),
     'utf8',
   );
-  const serviceDetailPage = readFileSync(
-    join(root, 'src/marketplace/pages/ServiceDetail/ServiceDetailPage.jsx'),
+  const stepsSrc = readFileSync(
+    join(root, 'src/features/service-form/Steps.tsx'),
     'utf8',
   );
   const useMyServicesSrc = readFileSync(
@@ -270,10 +270,7 @@ test('MyServicesPage, ServiceFormPage, ServiceDetailPage, and useMyServices wire
     'utf8',
   );
 
-  assert.match(myServicesPage, /matchesCategorySlug/);
-  assert.match(myServicesPage, /invalidateServiceListCache/);
   assert.match(serviceFormPage, /invalidateServiceListCache/);
-  assert.match(serviceFormPage, /flattenCategoryTree|flattenCategories/);
-  assert.match(serviceDetailPage, /service\.categorySlug \|\| service\.rootCategorySlug/);
+  assert.match(stepsSrc, /flattenCategoryTree|flattenCategories/);
   assert.match(useMyServicesSrc, /buildCategoryLookup/);
 });

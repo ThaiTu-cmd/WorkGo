@@ -5,7 +5,7 @@ import {
 } from "../src/features/finance/model.ts";
 import { amendmentActions, amendmentBody, appointmentTime, googleLink, orderReceipt } from "../src/features/orders/workspace.ts";
 import { addressPage, uploadFilesWith, validFiles } from "../src/features/settings/rules.ts";
-import { toPackageBody } from "../src/marketplace/pages/ServiceForm/serviceFormSync.js";
+import { toPackageBody } from "../src/features/service-form/serviceFormSync.js";
 import { orderPaymentDeadline } from "../src/marketplace/api/paymentApi.js";
 import { legacyRedirectPath, matchPath, routeAccess } from "../src/lib/routes.ts";
 

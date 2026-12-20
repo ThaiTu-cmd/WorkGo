@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/Field";
 import { classifyApiError } from "@/lib/api/errors";
 import { localizedPagePath } from "@/lib/routes";
 import { authApi, splitFullName } from "@/marketplace/api/authApi";
-import { registerSchema } from "@/components/pages/auth/authValidation";
+import { registerSchema } from "@/features/auth/authValidation";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 import styles from "./Auth.module.css";

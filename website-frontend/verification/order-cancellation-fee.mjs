@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { getCancelPolicy } = await import('../src/marketplace/pages/OrderCancel/cancelPolicy.js');
+const { getCancelPolicy } = await import('../src/features/orders/cancelPolicy.js');
 
 test('in-progress cancellation estimates the server half-up fee and cap', () => {
   const order = { orderStatus: 'IN_PROGRESS', totalAmount: 101, subtotal: 80, platformFee: 21 };

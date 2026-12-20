@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { classifyApiError } from "@/lib/api/errors";
 import { authApi } from "@/marketplace/api/authApi";
-import { loginSchema } from "@/components/pages/auth/authValidation";
+import { loginSchema } from "@/features/auth/authValidation";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 import styles from "./Auth.module.css";

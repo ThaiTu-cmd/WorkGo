@@ -27,7 +27,7 @@ function loadReauthHelper() {
   const mockedRequire = (name) => {
     if (name === 'next-intl') return { useTranslations: () => (k) => k };
     if (name === '@/components/shell/backend') return { ApiError, authApi: {}, decodeToken: () => null, useAuthToken: () => null };
-    if (name === '@/components/pages/auth/PasswordInput') return { default: () => null };
+    if (name === './PasswordInput' || name === '@/components/admin/PasswordInput') return { default: () => null };
     if (name === './ui') return {
       cx: (...xs) => xs.filter(Boolean).join(' '),
       errorMessage: (e, t) => (e instanceof ApiError && e.status === 403 ? t('forbidden') : e instanceof Error ? e.message : t('failedRequest')),

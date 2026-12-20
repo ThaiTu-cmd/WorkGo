@@ -36,6 +36,7 @@
   --danger: #dc2626;
   --danger-hover: #b91c1c;
   --danger-bg: #fee2e2;
+  --star: #f5a623;
   --info: #0f766e;
   --info-bg: #ccfbf1;
   --radius-control: 10px;
@@ -70,7 +71,7 @@
   --exec-appointment-bg: #f3e8ff;
   --exec-appointment-fg: #6d28d9;
 
-  /* Global WorkGo aliases so shared components outside .marketplaceScope inherit cleanly */
+  /* Global WorkGo aliases retained for Admin components until Đợt 7 */
   --wg-primary: #17804f;
   --wg-primary-hover: #136b42;
   --wg-primary-active: #136b42;
@@ -90,7 +91,7 @@
   --wg-danger: #dc2626;
   --wg-star: #d97706;
 
-  /* ---- Renovation tokens (Đợt 0b): new UI kit + site header/footer use only these ---- */
+  /* ---- Renovation tokens (Đợt 0b) ---- */
   --ink: #1f2328;
   --ink-hover: #3a4048;
   --ink-soft: #5f6670;
@@ -203,7 +204,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Loại bỏ triệt để bất kỳ Next.js Dev Indicator / Issue Widget nào */
+/* Hide Next.js Dev Indicator overlay */
 nextjs-portal,
 [data-nextjs-dev-indicator],
 [data-nextjs-toast],
@@ -213,293 +214,10 @@ nextjs-portal,
   pointer-events: none !important;
 }
 
-/* --- KEYFRAMES --- */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes fadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fadeDown {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes scaleOut {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.95); }
-}
-
-@keyframes slideInFromRight {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-@keyframes slideOutToRight {
-  from { transform: translateX(0); }
-  to { transform: translateX(100%); }
-}
-
-@keyframes slideInFromLeft {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
-
-@keyframes slideOutToLeft {
-  from { transform: translateX(0); }
-  to { transform: translateX(-100%); }
-}
-
-@keyframes slideInFromBottom {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-@keyframes slideOutToBottom {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-@keyframes pulseGlow {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.03); }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes toastCountdown {
-  from { width: 100%; }
-  to { width: 0%; }
-}
-
-/* --- RADIX & TAILWIND ANIMATION SUPPORT CLASSES --- */
-[data-state="open"].animate-in {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-[data-state="closed"].animate-out {
-  animation: fadeOut 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-[data-state="open"] > .data-\[state\=open\]\:animate-in,
-.dialog-content[data-state="open"],
-[role="dialog"][data-state="open"] {
-  animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Drawer transitions */
-[data-state="open"].slide-in-from-right {
-  animation: slideInFromRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-[data-state="closed"].slide-out-to-right {
-  animation: slideOutToRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-[data-state="open"].slide-in-from-left {
-  animation: slideInFromLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-[data-state="closed"].slide-out-to-left {
-  animation: slideOutToLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-[data-state="open"].slide-in-from-bottom {
-  animation: slideInFromBottom 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-[data-state="closed"].slide-out-to-bottom {
-  animation: slideOutToBottom 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Utility classes */
-.animate-shimmer {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.8s infinite linear;
-}
-
-.animate-fade-up {
-  animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 2s ease-in-out infinite;
-}
-
-/* Stagger utilities for smooth entrance */
-.stagger-1 { animation-delay: 50ms; }
-.stagger-2 { animation-delay: 100ms; }
-.stagger-3 { animation-delay: 150ms; }
-.stagger-4 { animation-delay: 200ms; }
-
-/* Glassmorphism utilities */
-.glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--glass-border);
-}
-
-.glass-dark {
-  background: rgba(12, 18, 38, 0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-}
-
-.glass-card {
-  background: var(--glass-card-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-md);
-}
-
-.glass-panel {
-  background: var(--glass-panel-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-lg);
-}
-
-.glass-dock {
-  background: var(--glass-dock-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-lg);
-}
-
-.glow-blue {
-  box-shadow: 0 0 24px rgba(23, 128, 79, 0.28);
-}
-
-.glow-blue-sm {
-  box-shadow: 0 0 12px rgba(23, 128, 79, 0.20);
-}
-
-.glow-blue-lg {
-  box-shadow: 0 0 36px rgba(23, 128, 79, 0.40);
-}
-
-/* DEPRECATED: Former mint glow utilities mapped to blue for transition */
-.glow-mint {
-  box-shadow: 0 0 24px rgba(23, 128, 79, 0.28);
-}
-
-.glow-mint-sm {
-  box-shadow: 0 0 12px rgba(23, 128, 79, 0.20);
-}
-
-.glow-mint-lg {
-  box-shadow: 0 0 36px rgba(23, 128, 79, 0.40);
-}
-
-.glow-primary {
-  box-shadow: 0 0 24px rgba(23, 128, 79, 0.28);
-}
-
-/* Enhanced animations */
-@keyframes gradientShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes subtleGlow {
-  0%, 100% { box-shadow: 0 0 15px rgba(23, 128, 79, 0.1); }
-  50% { box-shadow: 0 0 25px rgba(23, 128, 79, 0.25); }
-}
-
-@keyframes hoverLift {
-  from { transform: translateY(0); }
-  to { transform: translateY(-4px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    transition-duration: .01ms !important;
-  }
-}
-
-/* =============================================================================
-   Smooth Scrolling & Anchor Navigation
-   ============================================================================= */
 html {
   scroll-behavior: smooth;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-
-/* =============================================================================
-   Interactive Motion & Press Physics
-   ============================================================================= */
-.pressable {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 150ms ease, filter 150ms ease;
-}
-
-.pressable:hover {
-  transform: translateY(-2px);
-}
-
-.pressable:active {
-  transform: translateY(0) scale(0.95);
-  filter: brightness(0.92);
-}
-
-/* =============================================================================
-   Landing Static Background & Light Mode Overrides
-   ============================================================================= */
-.landing-static-cone {
-  background:
-    radial-gradient(55% 38% at 50% 0%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
-    radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, var(--color-brand-700) 16%, transparent), transparent 70%);
-}
-
-.landing-static-vignette {
-  background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--bg-app) 88%, transparent) 100%);
-}
-
-/* Shared green band — the same field in light and dark so the frame never
-   reads as half green, half black. */
-.landing-cta-panel {
-  background: linear-gradient(135deg, #0b4e33 0%, #0e6b45 55%, #136b42 100%);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-/* =============================================================================
-   Form Controls & Native Option Styling
-   ============================================================================= */
 select {
   border-radius: 12px;
 }
@@ -510,241 +228,41 @@ select option {
   border-radius: 8px;
 }
 
-/* =============================================================================
-   Interactive Button Press / Click Micro-interactions (Emil Design Guidelines)
-   ============================================================================= */
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 input[type="button"]:not(:disabled),
-input[type="submit"]:not(:disabled),
-.clickable-btn {
+input[type="submit"]:not(:disabled) {
   transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1),
-              background-color 0.15s ease,
-              border-color 0.15s ease,
-              box-shadow 0.15s ease,
-              color 0.15s ease;
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease;
   user-select: none;
 }
 
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active,
 input[type="button"]:not(:disabled):active,
-input[type="submit"]:not(:disabled):active,
-.clickable-btn:active {
+input[type="submit"]:not(:disabled):active {
   transform: scale(0.965);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  button:not(:disabled):active,
-  [role="button"]:not([aria-disabled="true"]):active,
-  input[type="button"]:not(:disabled):active,
-  input[type="submit"]:not(:disabled):active,
-  .clickable-btn:active {
-    transform: none !important;
-  }
-}
-
-.landing-cta-panel p {
-  color: rgba(255, 255, 255, 0.95);
-}
-
-/* --- STRONG BACKGROUND MOTION (PLAN-BG-MOTION-VIVID) --- */
-@keyframes bgZoomPan {
-  0% { transform: scale(1.05) translate3d(0, 0, 0); }
-  50% { transform: scale(1.12) translate3d(-1.5%, -1%, 0); }
-  100% { transform: scale(1.08) translate3d(1.5%, 1%, 0); }
-}
-@keyframes orbDriftA {
-  0%, 100% { transform: translate3d(-6%, -2%, 0) scale(1); opacity: 0.85; }
-  50% { transform: translate3d(7%, 5%, 0) scale(1.15); opacity: 1; }
-}
-@keyframes orbDriftB {
-  0%, 100% { transform: translate3d(5%, 3%, 0) scale(1.1); opacity: 0.8; }
-  50% { transform: translate3d(-7%, -4%, 0) scale(0.95); opacity: 1; }
-}
-@keyframes conePulse {
-  0%, 100% { opacity: 0.75; transform: scaleY(1); }
-  50% { opacity: 1; transform: scaleY(1.06); }
-}
-@keyframes gradientPanStrong {
-  0% { background-position: 0% 30%; }
-  50% { background-position: 100% 70%; }
-  100% { background-position: 0% 30%; }
-}
-@keyframes particleTwinkle {
-  0%, 100% { opacity: 0.15; transform: scale(0.8); }
-  50% { opacity: 0.95; transform: scale(1.25); }
-}
-@keyframes floatStrong {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-10px) scale(1.02); }
-}
-@keyframes subtleGlowStrong {
-  0%, 100% { box-shadow: 0 0 12px rgba(23, 128, 79, 0.18); }
-  50% { box-shadow: 0 0 22px rgba(23, 128, 79, 0.3); }
-}
-
-.bg-motion-vivid {
-  animation: bgZoomPan 18s ease-in-out infinite alternate;
-  will-change: transform;
-  transform: scale(1.08);
-  filter: saturate(1.25) brightness(1.05);
-}
-.bg-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(60px);
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-.bg-orb-a {
-  width: 44vmax;
-  height: 44vmax;
-  left: -10%;
-  top: -14%;
-  background: radial-gradient(circle, rgba(23, 128, 79, 0.35), transparent 65%);
-  animation: orbDriftA 14s ease-in-out infinite;
-}
-.bg-orb-b {
-  width: 36vmax;
-  height: 36vmax;
-  right: -8%;
-  top: 22%;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.30), transparent 65%);
-  animation: orbDriftB 18s ease-in-out infinite;
-}
-.bg-orb-c {
-  width: 30vmax;
-  height: 30vmax;
-  left: 30%;
-  bottom: -16%;
-  background: radial-gradient(circle, rgba(21, 136, 82, 0.35), transparent 65%);
-  animation: orbDriftA 22s ease-in-out infinite reverse;
-}
-.bg-orb-auth {
-  transform: scale(0.8);
-  opacity: 0.85;
-}
-.bg-twinkle-dot {
-  position: absolute;
-  border-radius: 9999px;
-  background: #6ee7b7;
-  box-shadow: 0 0 6px rgba(110, 231, 183, 0.45);
-  animation: particleTwinkle 3.6s ease-in-out infinite;
-  pointer-events: none;
-}
-.landing-cone-animated {
-  background:
-    radial-gradient(55% 38% at 50% 0%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
-    radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, var(--color-brand-700) 16%, transparent), transparent 70%);
-  background-size: 160% 160%;
-  animation: gradientPanStrong 16s ease-in-out infinite, conePulse 12s ease-in-out infinite;
-}
-.auth-cone-animated {
-  background:
-    radial-gradient(55% 40% at 50% 0%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 70%),
-    radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, var(--color-brand-700) 22%, transparent), transparent 70%);
-  background-size: 150% 150%;
-  animation: gradientPanStrong 14s ease-in-out infinite;
-}
-.animate-pulse-glow-strong {
-  animation: pulseGlow 1.4s ease-in-out infinite;
-}
-.animate-subtle-glow-strong {
-  animation: subtleGlowStrong 2.4s ease-in-out infinite;
-}
-.animate-float-strong {
-  animation: floatStrong 5s ease-in-out infinite;
-}
-
-/* =============================================================================
-   FIVERR-INSPIRED MARKETPLACE LANDING (PLAN-FIVERR-UI)
-   Measured from reference site @1440 / @1024 / @390.
-   Append-only: existing tokens, keyframes and utilities are untouched.
-   NOTE: this block is inserted *before* the pre-existing
-   `@media (prefers-reduced-motion: reduce)` killswitch on purpose — that suite
-   asserts against the LAST such block in the file (EC-01), so the Fiverr
-   reduced-motion rules live here instead of being appended after it.
-   ============================================================================= */
 .fiverr-display {
   font-family: var(--font-fiverr-display), Georgia, "Times New Roman", serif;
 }
 
-.fiverr-card-shadow {
-  box-shadow: 0 0 0.88px rgba(0, 0, 0, 0.027), 0 0 2.29px rgba(0, 0, 0, 0.03),
-              0 0 5.52px rgba(0, 0, 0, 0.055), 0 0 11px rgba(0, 0, 0, 0.09);
-}
-
-.fiverr-no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
-.fiverr-no-scrollbar::-webkit-scrollbar { display: none; }
-
-.fiverr-press {
-  transition: transform 70ms cubic-bezier(0.75, 0, 0.25, 1),
-              background-color 150ms ease-in-out, color 150ms ease-in-out,
-              border-color 150ms ease-in-out;
-}
-.fiverr-press:hover { transform: scale(1.02); }
-.fiverr-press:active { transform: scale(0.98); }
-
-@keyframes fiverrMarquee {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-@keyframes fiverrFadeUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes fiverrPan {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
-}
-@keyframes fiverrRing {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35); }
-  50%      { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
-}
-
-.animate-fiverr-fade-up { animation: fiverrFadeUp 620ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.animate-fiverr-pan { background-size: 200% 200%; animation: fiverrPan 14s ease-in-out infinite alternate; }
-.fiverr-pause-ring { animation: fiverrRing 2.4s ease-in-out infinite; }
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-fiverr-fade-up,
-  .animate-fiverr-pan,
-  .fiverr-pause-ring { animation: none !important; }
-  .fiverr-press:hover,
-  .fiverr-press:active { transform: none; }
-}
-
-@media (max-width: 640px) {
-  .bg-orb-a, .bg-orb-b { transform: scale(0.7); }
-  .bg-orb-c { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bg-motion-vivid, .bg-orb, .bg-twinkle-dot, .landing-cone-animated, .auth-cone-animated,
-  .animate-pulse-glow-strong, .animate-subtle-glow-strong, .animate-float-strong {
-    animation: none !important;
-  }
-}
-
-/* --- UI Motion System & Reveal Primitives (Additive) --- */
+/* Scroll reveal primitives */
 .reveal {
   opacity: 0;
   transform: translateY(var(--reveal-y, 12px));
   transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
+
 .reveal-visible {
   opacity: 1;
   transform: none;
 }
-.reveal-delay-1 { transition-delay: 45ms; }
-.reveal-delay-2 { transition-delay: 90ms; }
-.reveal-delay-3 { transition-delay: 135ms; }
-.reveal-delay-4 { transition-delay: 180ms; }
-.reveal-delay-5 { transition-delay: 225ms; }
-.reveal-delay-6 { transition-delay: 270ms; }
-.reveal-delay-7 { transition-delay: 315ms; }
-.reveal-delay-8 { transition-delay: 360ms; }
 
 /* Scroll progress indicator at top */
 .scroll-progress-bar {
@@ -758,10 +276,11 @@ input[type="submit"]:not(:disabled):active,
   transition: width 80ms ease-out;
 }
 
-/* Floating Back-to-Top Button */
-/* Trang co thanh hanh dong dinh duoi (data-bottom-bar, vd chi tiet dich vu tren dien thoai): nut noi len tren thanh do. */
+/* Floating Back-to-Top button */
 @media (max-width: 899px) {
-  html:has([data-bottom-bar]) .back-to-top-fab { bottom: 96px; }
+  html:has([data-bottom-bar]) .back-to-top-fab {
+    bottom: 96px;
+  }
 }
 
 .back-to-top-fab {
@@ -784,10 +303,10 @@ input[type="submit"]:not(:disabled):active,
   transform: translateY(12px);
   pointer-events: none;
   transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 0.15s ease,
-              border-color 0.15s ease,
-              color 0.15s ease;
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .back-to-top-fab.is-visible {
@@ -807,227 +326,30 @@ input[type="submit"]:not(:disabled):active,
   transform: translateY(0);
 }
 
-.btn-marketplace {
-  background-color: var(--text-primary);
-  color: var(--bg-surface);
-  border-radius: 8px;
-  transition: background-color 150ms ease, opacity 150ms ease;
-}
-.btn-marketplace:hover {
-  opacity: 0.9;
-}
-.btn-marketplace:active {
-  opacity: 0.85;
-}
-
-.text-balance-hero {
-  text-wrap: balance;
-}
-
-@keyframes fiverrRevealUp {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fiverrScaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes fiverrShimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-@keyframes fiverrFloatY {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .bg-motion-vivid, .bg-orb, .bg-twinkle-dot, .landing-cone-animated, .auth-cone-animated,
-  .animate-pulse-glow-strong, .animate-subtle-glow-strong, .animate-float-strong {
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  html {
+    scroll-behavior: auto;
   }
   .reveal {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
   }
-  .btn-marketplace:hover,
-  .btn-marketplace:active {
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  input[type="button"]:not(:disabled):active,
+  input[type="submit"]:not(:disabled):active {
     transform: none !important;
   }
 }
 
-
-
-
-/* --- Landing Vivid Motion Layer (Additive) --- */
-@keyframes fiverrCardShine {
-  0% { transform: translateX(-120%) skewX(-12deg); }
-  100% { transform: translateX(240%) skewX(-12deg); }
-}
-
-@keyframes fiverrHeroGlow {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.9; }
-}
-
-.animate-fiverr-float {
-  animation: fiverrFloatY 5s ease-in-out infinite;
-}
-
-.card-shine {
-  position: relative;
-  overflow: hidden;
-}
-
-.card-shine::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
-  transform: translateX(-120%) skewX(-12deg);
-  pointer-events: none;
-}
-
-.card-shine:hover::after {
-  animation: fiverrCardShine 900ms ease forwards;
-}
-
-.trusted-marquee {
-  display: flex;
-  gap: 2rem;
-  width: max-content;
-  animation: fiverrMarquee 28s linear infinite;
-}
-
-.trusted-marquee:hover {
-  animation-play-state: paused;
-}
-
-.faq-accordion {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.faq-accordion[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-
-/* Search validation shake animation */
-.search-shake {
-  animation: searchShake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
-@keyframes searchShake {
-  10%, 90% { transform: translateX(-2px); }
-  20%, 80% { transform: translateX(3px); }
-  30%, 50%, 70% { transform: translateX(-4px); }
-  40%, 60% { transform: translateX(4px); }
-}
-
-/* Polish tokens for Vietnamese typography */
-.cta-vi-accent {
-  font-family: var(--font-be-vietnam-pro), Inter, system-ui, sans-serif;
-  font-weight: 700;
-}
-
-.text-balance-hero,
-.text-balance {
-  text-wrap: balance;
-}
-
-/* Cycle 2 Image shimmer & focus elevate */
-.img-shimmer {
-  background: linear-gradient(90deg, var(--bg-muted) 25%, var(--border-subtle) 50%, var(--bg-muted) 75%);
-  background-size: 200% 100%;
-  animation: fiverrShimmer 1.6s linear infinite;
-}
-
-.focus-elevate {
-  border-radius: 16px;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.focus-elevate:focus-within {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.pill-scroll {
-  -webkit-overflow-scrolling: touch;
-}
-
-.rail-momentum {
-  -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x proximity;
-  overscroll-behavior-x: contain;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bg-motion-vivid, .bg-orb, .bg-twinkle-dot, .landing-cone-animated, .auth-cone-animated,
-  .animate-pulse-glow-strong, .animate-subtle-glow-strong, .animate-float-strong,
-  .animate-fiverr-float,
-  .card-shine::after,
-  .card-shine:hover::after,
-  .trusted-marquee,
-  .faq-accordion,
-  .search-shake,
-  .img-shimmer {
-    animation: none !important;
-    transition: none !important;
-  }
-  .search-shake {
-    animation: none !important;
-  }
-  .card-shine::after {
-    display: none !important;
-  }
-  .focus-elevate:focus-within {
-    transform: none !important;
-  }
-  .rail-momentum {
-    scroll-snap-type: none !important;
-  }
-  .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-  .btn-marketplace:hover,
-  .btn-marketplace:active {
-    transform: none !important;
-  }
-}
-
-/* VIS-W02: Anchor offset to prevent fixed/sticky header clipping */
+/* Anchor offset to prevent fixed/sticky header clipping */
 [id] {
   scroll-margin-top: 88px;
 }

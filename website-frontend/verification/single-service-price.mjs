@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toPackages, toMyServiceRow } from '../src/marketplace/api/adapters.js';
-import { toServiceBody, toPackageBody, planAddonChanges } from '../src/marketplace/pages/ServiceForm/serviceFormSync.js';
-import { validatePackagePrices } from '../src/marketplace/pages/ServiceForm/formValidation.js';
+import { toServiceBody, toPackageBody, planAddonChanges } from '../src/features/service-form/serviceFormSync.js';
+import { validatePackagePrices } from '../src/features/service-form/formValidation.js';
 
 test('legacy service keeps its original Basic price and hides other tiers', () => {
   const packages = toPackages([

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   heldAmount, payoutError, paymentLink, shouldClearPayoutAttempt, shouldClearTopUpAttempt,
 } from "../src/features/finance/model.ts";
 import { amendmentActions, amendmentBody, appointmentTime, googleLink, orderReceipt } from "../src/features/orders/workspace.ts";
 import { addressPage, uploadFilesWith, validFiles } from "../src/features/settings/rules.ts";
-import { toPackageBody } from "../src/marketplace/pages/ServiceForm/serviceFormSync.js";
+import { toPackageBody } from "../src/features/service-form/serviceFormSync.js";
 import { orderPaymentDeadline } from "../src/marketplace/api/paymentApi.js";
 import { legacyRedirectPath, matchPath, routeAccess } from "../src/lib/routes.ts";
 
@@ -140,4 +141,13 @@ test("toPackageBody explicitly sends null when clearing duration or revision ter
     toPackageBody({ title: "Visit", desc: "Desc", price: 100_000, days: "3", minutes: "", rev: "" }, "ONSITE"),
     { name: "Visit", description: "Desc", price: 100_000, currency: "VND", deliveryDay: null, durationMinute: null, revisionLimit: null },
   );
+});
+
+test("OrderPayPage passes cash flag to every OrderStatusBadge", () => {
+  const source = readFileSync(new URL("../src/features/payment/OrderPayPage.tsx", import.meta.url), "utf8");
+  const badges = source.match(/<OrderStatusBadge\b[^>]*\/>/g) ?? [];
+  assert.equal(badges.length, 2);
+  for (const tag of badges) {
+    assert.match(tag, /cash=\{.*\.paymentMethod === "CASH"\}/);
+  }
 });

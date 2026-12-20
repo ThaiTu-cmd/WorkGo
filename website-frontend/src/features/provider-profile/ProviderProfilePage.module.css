@@ -23,7 +23,7 @@
 .stats { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: var(--text-sm); color: var(--text-secondary); }
 .stats li { display: inline-flex; align-items: center; gap: var(--space-1); }
 .stats strong { color: var(--text-primary); }
-.stats svg:first-child { color: var(--wg-star, #f5a623); }
+.stats svg:first-child { color: var(--star); }
 .accepting { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--primary-text); }
 .notAccepting { color: var(--text-muted); }
 .heroActions { padding-top: var(--space-4); display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); min-width: 180px; }
@@ -49,7 +49,7 @@
 
 .reviews { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .rHead { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
-.stars { color: var(--wg-star, #f5a623); letter-spacing: 1px; }
+.stars { color: var(--star); letter-spacing: 1px; }
 .stars span { color: var(--border-strong); }
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-4); margin-top: var(--space-6); }
 

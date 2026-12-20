@@ -1,6 +1,13 @@
 .root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
   background: var(--bg-surface);
   color: var(--text-primary);
+  color-scheme: light;
 }
 
 /* Header co dinh 2 tang: noi dung bat dau ngay duoi header. */

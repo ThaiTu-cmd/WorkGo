@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Field";
 import { flattenCategories, useRootCategories } from "@/features/catalog/queries";
-import { DESC_MIN, TITLE_MAX } from "@/marketplace/pages/ServiceForm/formValidation";
+import { DESC_MIN, TITLE_MAX } from "@/features/service-form/formValidation";
 import { type Errors, type ServiceForm, DAY_OPTIONS, MAX_FAQS, MINUTE_OPTIONS, newKey } from "./form";
 import styles from "./ServiceForm.module.css";
 

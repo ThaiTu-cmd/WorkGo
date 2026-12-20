@@ -23,10 +23,10 @@ import { localizedPagePath } from "@/lib/routes";
 import { useSession } from "@/lib/session";
 import { ServiceCard, ServiceCardSkeleton, ServiceGrid } from "@/features/catalog/ServiceCard";
 import { useServiceList } from "@/features/catalog/queries";
-import ProviderSkillsEditor from "@/components/pages/provider/ProviderSkillsEditor";
-import ProviderPortfolioSection from "@/components/pages/provider/ProviderPortfolioSection";
-import ProviderCertificationsSection from "@/components/pages/provider/ProviderCertificationsSection";
-import ProviderReputationPanel from "@/components/pages/provider/ProviderReputationPanel";
+import ProviderSkillsEditor from "./ProviderSkillsEditor";
+import ProviderPortfolioSection from "./ProviderPortfolioSection";
+import ProviderCertificationsSection from "./ProviderCertificationsSection";
+import ProviderReputationPanel from "./ProviderReputationPanel";
 import {
   isMissing,
   useProviderPortfolio,

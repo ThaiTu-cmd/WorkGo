@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import clsx from "clsx";
 import SiteHeader from "@/components/layout/SiteHeader";
 import SiteFooter from "@/components/layout/SiteFooter";
 import ScrollEnhancements from "@/components/common/ScrollEnhancements";
@@ -12,11 +11,9 @@ import { useToast } from "@/components/ui/Toast";
 import { authApi } from "@/marketplace/api/authApi";
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from "@/marketplace/api/axiosClient";
 import { hasRole } from "@/marketplace/utils/jwt";
-import type { CatalogFilterParams, PageKey } from "@/components/shell/MarketplaceShell";
+import type { CatalogFilterParams, PageKey } from "@/lib/routes";
 import { checkRouteAccess, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
 import { SiteNavProvider, markHomeIntent, type AuthMode, type SiteNav } from "./SiteNav";
-// Trong luc chuyen doi: modal dang nhap, menu tai khoan... van dung token cu khai bao trong scope cua shell.
-import shellStyles from "@/components/shell/MarketplaceShell.module.css";
 import styles from "./SiteChrome.module.css";
 
 /** Khung chung cho cac trang co route rieng: header, footer, modal dang nhap, dieu huong bang router cua Next. */
@@ -68,7 +65,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <SiteNavProvider value={nav}>
-      <div className={clsx(shellStyles.appRoot, shellStyles.marketplaceScope, styles.root)}>
+      <div className={styles.root}>
         <ScrollEnhancements />
         <SiteHeader activePage={activePage} onNavigate={onHeaderNavigate} onLogout={logout} onOpenAuth={(mode) => openAuth(mode)} />
         <main className={styles.main} id="main-content">{children}</main>

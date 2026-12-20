@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { Button, Input, Select, Skeleton, Textarea, useToast } from "@/components/ui";
-import { emailSchema, nameSchema, phoneSchema } from "@/components/pages/auth/authValidation";
+import { emailSchema, nameSchema, phoneSchema } from "@/features/auth/authValidation";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatVnd } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";

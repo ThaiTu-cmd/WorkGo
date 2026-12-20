@@ -2,8 +2,8 @@
 
 import { catalogApi } from "@/marketplace/api/catalogApi";
 import { pageItems, toPackages } from "@/marketplace/api/adapters";
-import * as sync from "@/marketplace/pages/ServiceForm/serviceFormSync";
-import { isHttpUrl, sanitizeText, validateAddons, validateDescription, validatePrice, validateTitle } from "@/marketplace/pages/ServiceForm/formValidation";
+import * as sync from "@/features/service-form/serviceFormSync";
+import { isHttpUrl, sanitizeText, validateAddons, validateDescription, validatePrice, validateTitle } from "@/features/service-form/formValidation";
 
 // Trang thai form tao/sua dich vu + tai du lieu khi sua + luu tung buoc len catalog-service.
 

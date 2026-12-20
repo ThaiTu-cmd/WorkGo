@@ -20,8 +20,9 @@ import { formatDateTime, formatVnd } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { orderPaymentDeadline, isPaymentWaiting, paymentApi, paymentErrorMessage } from "@/marketplace/api/paymentApi";
-import OrderStatusBadge from "@/marketplace/pages/OrderDashboard/components/OrderStatusBadge";
-import { CheckinCode } from "@/marketplace/pages/OrderDashboard/components/OrderFlowDialogs";
+import OrderStatusBadge from "@/features/orders/OrderStatusBadge";
+import { CheckinCode } from "@/features/orders/CheckinCode";
+import type { OrderStatus } from "@/features/orders/api";
 import { orderLabel } from "@/marketplace/utils/orderNumber";
 import checkoutStyles from "@/features/checkout/CheckoutPage.module.css";
 import styles from "./OrderPayPage.module.css";
@@ -196,7 +197,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
           {charged && <p className={styles.text}>{tr("m1722", { p0: formatVnd(total, locale) })}</p>}
           <div className={styles.orderLine}>
             <span title={o.orderNumber}>{orderLabel(o)}</span>
-            <OrderStatusBadge status={o.orderStatus} />
+            <OrderStatusBadge status={o.orderStatus as OrderStatus} cash={o.paymentMethod === "CASH"} />
           </div>
           {!charged && <p className={styles.text}>{tr("m1719")}</p>}
           {syncing && <p className={styles.note}>{walletT("syncing")}</p>}
@@ -423,7 +424,7 @@ function PaidOrderInfo({ orderId }: { orderId: string }) {
     <>
       <div className={styles.orderLine}>
         <span title={order.data.orderNumber}>{orderLabel(order.data)}</span>
-        <OrderStatusBadge status={order.data.orderStatus} />
+        <OrderStatusBadge status={order.data.orderStatus as OrderStatus} cash={order.data.paymentMethod === "CASH"} />
       </div>
       {order.data.executionType === "ONSITE" && <CheckinBox orderId={orderId} />}
     </>

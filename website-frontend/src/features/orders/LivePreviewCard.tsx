@@ -6,7 +6,7 @@ import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { orderApi } from "@/marketplace/api/orderApi";
-import { previewActions } from "@/marketplace/pages/OrderDashboard/components/livePreviewPolicy";
+import { previewActions } from "@/features/orders/livePreviewPolicy";
 import { decodeToken } from "@/marketplace/utils/jwt";
 import { type Order, orderKeys, unwrap, useNow, useRefreshOrder } from "./api";
 import { appointmentTime, googleLink, orderReceipt } from "./workspace";

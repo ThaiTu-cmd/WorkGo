@@ -5,7 +5,7 @@ import { Badge, Card, Input, Select, SkeletonText, Textarea } from "@/components
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime } from "@/lib/format";
 import { trustApi } from "@/marketplace/api/trustApi";
-import { canConfirmReschedule, canRecordContact, canReportNoShow } from "@/marketplace/pages/OrderDashboard/components/onsiteIncidentPolicy";
+import { canConfirmReschedule, canRecordContact, canReportNoShow } from "@/features/orders/onsiteIncidentPolicy";
 import { type Order, type OrderRole, orderKeys, useNow } from "./api";
 import { appointmentTime, orderReceipt } from "./workspace";
 import { OrderForm } from "./OrderForm";

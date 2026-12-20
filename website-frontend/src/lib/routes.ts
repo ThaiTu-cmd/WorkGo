@@ -11,13 +11,84 @@ export const PUBLIC_PAGE_SLUGS = [
   "faq",
   "verification-standards",
   "package-rules",
-  "community",
   "about",
-  "careers",
   "terms",
   "privacy",
   "contact",
 ] as const;
+
+const REMOVED_PUBLIC_SLUGS = new Set(["careers", "community"]);
+
+export type CatalogFilterParams = {
+  referenceType?: string;
+  referenceId?: string;
+  category?: string;
+  executionType?: string;
+  query?: string;
+  jobId?: string;
+  providerId?: string;
+  userId?: string;
+  orderId?: string;
+  paymentId?: string;
+  serviceId?: string;
+  section?: string;
+  tab?: string;
+  amount?: string | number;
+  topUpId?: string;
+  chat?: {
+    conversationId?: string;
+    contextType?: string;
+    contextId?: string;
+    participantId?: string;
+    providerId?: string;
+    participantName?: string;
+    participantRole?: string;
+  };
+};
+
+export type PageKey =
+  | "home"
+  | "catalog"
+  | "detail"
+  | "my-services"
+  | "service-setup"
+  | "service-form"
+  | "availability"
+  | "checkout"
+  | "orders"
+  | "order-payment"
+  | "booking-slots"
+  | "verification-center"
+  | "admin-console"
+  | "register"
+  | "login"
+  | "profile-settings"
+  | "security-settings"
+  | "provider-onboarding"
+  | "address-book"
+  | "provider-profile"
+  | "client-profile"
+  | "job-list"
+  | "job-detail"
+  | "notifications"
+  | "saved-services"
+  | "password-reset"
+  | "google-callback"
+  | "email-verification"
+  | "notification-detail"
+  | "job-post"
+  | "submit-proposal"
+  | "proposal-review"
+  | "payment-gateway"
+  | "wallet"
+  | "payout-settings"
+  | "finance"
+  | "review-form"
+  | "dispute-center"
+  | "messages"
+  | "community"
+  | "careers"
+  | (typeof PUBLIC_PAGE_SLUGS)[number];
 
 export type RouteParams = {
   category?: string;
@@ -94,6 +165,7 @@ export function stripLocale(pathname: string): string {
 
 // Vi, nap tien, rut tien deu nam trong trang Tai chinh.
 export function normalizePage(page: string, params: RouteParams = {}): RouteMatch {
+  if (REMOVED_PUBLIC_SLUGS.has(page)) return { page: "about", params };
   const tab = FINANCE_ALIASES[page];
   if (tab) return { page: "finance", params: { ...params, tab } };
   return { page, params };
@@ -321,6 +393,7 @@ const RENOVATED_PAGES = new Set<string>([
   "job-list", "job-detail", "job-post", "submit-proposal", "proposal-review", "messages", "notifications", "notification-detail",
   "login", "register", "password-reset", "email-verification", "google-callback",
   "finance", "profile-settings", "security-settings", "address-book", "verification-center", "client-profile",
+  ...PUBLIC_PAGE_SLUGS,
 ]);
 
 export function isRenovatedPage(rawPage: string, rawParams: RouteParams = {}): boolean {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canRecordContact, canReportNoShow, canConfirmReschedule } from '../src/marketplace/pages/OrderDashboard/components/onsiteIncidentPolicy.js';
+import { canRecordContact, canReportNoShow, canConfirmReschedule } from '../src/features/orders/onsiteIncidentPolicy.js';
 import axiosClient from '../src/marketplace/api/axiosClient.js';
 import { trustApi } from '../src/marketplace/api/trustApi.js';
 

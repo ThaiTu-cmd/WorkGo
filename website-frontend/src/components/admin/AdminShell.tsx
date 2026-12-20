@@ -9,7 +9,7 @@ import { adminApi, authApi, decodeToken, useAuthToken } from "@/components/shell
 import { canAccessAdminPath, getAdminRoles } from "./adminPolicy";
 import { ADMIN_NAV, adminHref, resolveQuickJump, type QuickJumpTarget } from "./adminNav";
 import { cx, errorMessage } from "./ui";
-import PasswordInput from "@/components/pages/auth/PasswordInput";
+import PasswordInput from "./PasswordInput";
 import styles from "./admin.module.css";
 
 const noopSubscribe = () => () => {};

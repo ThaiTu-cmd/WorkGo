@@ -5390,7 +5390,9 @@
       "acceptOnsiteCash": "Xác nhận đã làm xong",
       "acceptOnsiteCashTitle": "Xác nhận công việc đã xong?",
       "acceptOnsiteCashText": "Đơn hoàn thành khi người bán cũng xác nhận đã nhận đủ tiền mặt. Không thể hoàn tác.",
-      "acceptOnsiteCashDone": "Đã xác nhận công việc"
+      "acceptOnsiteCashDone": "Đã xác nhận công việc",
+      "cancelNow": "Huỷ đơn",
+      "cancelRequest": "Yêu cầu huỷ"
     },
     "tabRequirements": "Yêu cầu",
     "tabDelivery": "Bàn giao",
@@ -5600,6 +5602,68 @@
       "resend": "Gửi lại",
       "download": "Tải {p0}",
       "emptyEnded": "Đơn này không có tin nhắn nào."
+    },
+    "cancel": {
+      "titleNow": "Huỷ đơn này?",
+      "titleRequest": "Gửi yêu cầu huỷ đơn",
+      "helpNow": "Chưa có khoản nào được thanh toán nên đơn sẽ huỷ ngay.",
+      "helpRequestClient": "Người bán sẽ được hỏi ý kiến. Sau đó hỗ trợ WorkGo xác nhận hoàn tiền và phí (nếu có).",
+      "helpRequestProvider": "Khách sẽ được hỏi ý kiến. Sau đó hỗ trợ WorkGo xác nhận hoàn tiền. Huỷ nhiều có thể ảnh hưởng điểm uy tín của bạn.",
+      "reason": "Lý do",
+      "reasons": {
+        "CHANGED_MIND": "Tôi đổi ý",
+        "LATE": "Người bán trễ hẹn",
+        "QUALITY": "Công việc không như đã thoả thuận",
+        "NO_CONTACT": "Không liên lạc được người bán",
+        "WRONG_ORDER": "Tôi đặt nhầm",
+        "OVERLOADED": "Tôi không nhận thêm việc được lúc này",
+        "OUT_OF_SCOPE": "Yêu cầu nằm ngoài dịch vụ của tôi",
+        "MISSING_INFO": "Khách chưa cung cấp thông tin cần thiết",
+        "OTHER": "Lý do khác"
+      },
+      "noteRequired": "Giải thích chuyện gì đã xảy ra",
+      "noteOptional": "Ghi chú (không bắt buộc)",
+      "notePlaceholder": "Giúp bên kia và bộ phận hỗ trợ hiểu tình huống.",
+      "noteCount": "{p0}/{p1}",
+      "noteTooShort": "Viết ít nhất {p0} ký tự.",
+      "feeNote": "Bên kia cần đồng ý trước; đơn chưa thay đổi gì cho tới lúc đó.",
+      "feeNoteStarted": "Công việc đã bắt đầu nên có thể mất phí huỷ. Bộ phận hỗ trợ quyết định cuối cùng.",
+      "confirm": "Tôi hiểu việc huỷ không thể hoàn tác sau khi được duyệt.",
+      "back": "Giữ đơn",
+      "submitNow": "Huỷ đơn",
+      "submitRequest": "Gửi yêu cầu",
+      "doneCancelled": "Đã huỷ đơn",
+      "doneRequested": "Đã gửi yêu cầu huỷ",
+      "cardTitle": "Yêu cầu huỷ đơn",
+      "byYou": "Bạn yêu cầu huỷ lúc {p0}",
+      "byClient": "Khách yêu cầu huỷ lúc {p0}",
+      "byProvider": "Người bán yêu cầu huỷ lúc {p0}",
+      "projectedFee": "Phí dự kiến",
+      "refund": "Hoàn tiền",
+      "status": {
+        "PENDING": "Chờ trả lời",
+        "AWAITING_ADMIN_DECISION": "Hỗ trợ WorkGo đang xử lý",
+        "ACCEPTED": "Đã duyệt",
+        "AUTO_APPROVED": "Đã huỷ",
+        "DECISION_LINKED": "Đã có quyết định",
+        "REJECTED": "Bị từ chối"
+      },
+      "explain": {
+        "PENDING": "Bên kia có thể đồng ý hoặc từ chối. Trong lúc chờ, đơn vẫn tiếp tục bình thường.",
+        "AWAITING_ADMIN_DECISION": "Hai bên đã trả lời. Hỗ trợ WorkGo sẽ xác nhận hoàn tiền và phí (nếu có).",
+        "ACCEPTED": "Yêu cầu huỷ đã được duyệt.",
+        "AUTO_APPROVED": "Đơn đã bị huỷ.",
+        "DECISION_LINKED": "Bộ phận hỗ trợ đã ra quyết định cho đơn này.",
+        "REJECTED": "Yêu cầu huỷ bị từ chối. Đơn tiếp tục; nếu vẫn không đồng ý, hãy dùng Báo sự cố."
+      },
+      "accept": "Đồng ý huỷ",
+      "decline": "Từ chối",
+      "acceptTitle": "Đồng ý huỷ đơn này?",
+      "acceptText": "Sau đó hỗ trợ WorkGo sẽ xác nhận hoàn tiền và phí. Không rút lại được.",
+      "declineTitle": "Từ chối yêu cầu huỷ?",
+      "declineText": "Đơn tiếp tục bình thường.",
+      "acceptedDone": "Bạn đã đồng ý — chuyển cho hỗ trợ WorkGo",
+      "declinedDone": "Đã từ chối yêu cầu huỷ"
     }
   }
 }

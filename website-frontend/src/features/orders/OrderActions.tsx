@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useSiteNav } from "@/components/layout/SiteNav";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
-import { type Execution, type Order, type OrderRole, useRefreshOrder } from "./api";
+import { type Execution, type Order, type OrderRole, cancelMode, useCancellation, useRefreshOrder } from "./api";
+import { CancelDialog } from "./Cancellation";
 import ConfirmModal from "./ConfirmModal";
 import { DeliverDialog, RevisionDialog } from "./DigitalDialogs";
 import { CheckinDialog } from "./OnsiteDialogs";
@@ -18,17 +19,18 @@ import styles from "./OrderDetailPage.module.css";
 export type ActionId =
   | "acceptOrder" | "pay" | "acceptDigital" | "acceptOnsite" | "acceptOnsiteCash"
   | "deliver" | "revision" | "checkin" | "completeOnsite"
-  | "review" | "dispute";
-export type DialogId = "deliver" | "revision" | "checkin";
+  | "review" | "dispute" | "cancel";
+export type DialogId = "deliver" | "revision" | "checkin" | "cancel";
 
 type RunAction = { kind: "run"; id: ActionId; call: (orderId: string) => Promise<unknown>; confirm?: boolean; primary?: boolean };
 type GoAction = { kind: "go"; id: ActionId; primary?: boolean };
-type DialogAction = { kind: "dialog"; id: DialogId; primary?: boolean };
+type DialogAction = { kind: "dialog"; id: DialogId; primary?: boolean; label?: string };
 type Action = RunAction | GoAction | DialogAction;
 
 const DISPUTE_WINDOW_MS = 14 * 86_400_000;
 
-export function actionsFor(order: Order, role: OrderRole, now: number): Action[] {
+/** hasCancellation: don da co yeu cau huy (moi don chi mot) — khong hien nut huy nua. */
+export function actionsFor(order: Order, role: OrderRole, now: number, hasCancellation = false): Action[] {
   const s = order.orderStatus;
   const digital = order.executionType === "DIGITAL";
   const onsite = order.executionType === "ONSITE";
@@ -48,6 +50,8 @@ export function actionsFor(order: Order, role: OrderRole, now: number): Action[]
   }
   const recent = s !== "COMPLETED" || !order.completedAt || !now || now - Date.parse(order.completedAt) <= DISPUTE_WINDOW_MS;
   if ((s === "IN_PROGRESS" || s === "DELIVERED" || s === "COMPLETED") && recent) list.push({ kind: "go", id: "dispute" });
+  const mode = cancelMode(order, role);
+  if (mode && !hasCancellation) list.push({ kind: "dialog", id: "cancel", label: mode === "immediate" ? "cancelNow" : "cancelRequest" });
   return list;
 }
 
@@ -58,7 +62,9 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
   const refresh = useRefreshOrder(order.orderId);
   const [confirming, setConfirming] = useState<RunAction | null>(null);
   const [dialog, setDialog] = useState<DialogId | null>(null);
-  const actions = actionsFor(order, role, now);
+  const cancellation = useCancellation(order.orderId);
+  // Chua biet co yeu cau huy chua thi tam an nut huy.
+  const actions = actionsFor(order, role, now, cancellation.data !== null);
 
   const run = useMutation({
     meta: { silent: true },
@@ -85,7 +91,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
       {actions.map((a) => (
         <Button
           key={a.id}
-          variant={a.primary ? "primary" : "secondary"}
+          variant={a.primary ? "primary" : a.id === "cancel" ? "ghost" : "secondary"}
           loading={run.isPending && run.variables?.id === a.id}
           disabled={run.isPending}
           onClick={() => {
@@ -95,12 +101,13 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
             else run.mutate(a);
           }}
         >
-          {t(a.id)}
+          {t(a.kind === "dialog" && a.label ? a.label : a.id)}
         </Button>
       ))}
       <DeliverDialog order={order} open={dialog === "deliver"} onOpenChange={(v) => setDialog(v ? "deliver" : null)} />
       <RevisionDialog order={order} open={dialog === "revision"} onOpenChange={(v) => setDialog(v ? "revision" : null)} />
       <CheckinDialog order={order} open={dialog === "checkin"} onOpenChange={(v) => setDialog(v ? "checkin" : null)} />
+      <CancelDialog order={order} role={role} open={dialog === "cancel"} onOpenChange={(v) => setDialog(v ? "cancel" : null)} />
       {confirming && (
         <ConfirmModal
           open

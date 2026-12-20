@@ -386,3 +386,43 @@ export function useOrderImage(orderId: string, storedFileId?: string | null) {
     meta: { silent: true },
   });
 }
+
+// ---------- Huy don ----------
+export type CancellationStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "AUTO_APPROVED" | "AWAITING_ADMIN_DECISION" | "DECISION_LINKED";
+export type Cancellation = {
+  cancellationRequestId: string;
+  requestedByRole: OrderRole;
+  reasonCode: string;
+  note?: string | null;
+  status: CancellationStatus;
+  refundPercent?: number | null;
+  respondedAt?: string | null;
+  counterpartAgreed?: boolean | null;
+  projectedCancellationFee?: number | null;
+  createdAt?: string | null;
+};
+
+/** null = don chua co yeu cau huy (loi 3016). */
+export function useCancellation(orderId: string) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "cancellation"),
+    queryFn: async () => {
+      try {
+        return unwrap<Cancellation>(await orderApi.getCancellation(orderId));
+      } catch (err) {
+        if (Number((err as { code?: unknown })?.code) === 3016) return null;
+        throw err;
+      }
+    },
+    meta: { silent: true },
+  });
+}
+
+/** Huy ngay (chua tra tien / nguoi ban chua nhan) hay phai gui yeu cau cho ben kia. */
+export function cancelMode(order: Pick<Order, "orderStatus">, role: OrderRole): "immediate" | "request" | null {
+  const s = order.orderStatus;
+  if (s === "PENDING_PROVIDER") return "immediate";
+  if (s === "PENDING_PAYMENT") return role === "CLIENT" ? "immediate" : null;
+  if (s === "CONFIRMED" || s === "IN_PROGRESS" || s === "DELIVERED") return "request";
+  return null;
+}

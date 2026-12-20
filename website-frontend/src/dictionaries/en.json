@@ -5390,7 +5390,9 @@
       "acceptOnsiteCash": "Confirm work is done",
       "acceptOnsiteCashTitle": "Confirm the work is done?",
       "acceptOnsiteCashText": "The order completes once the seller has also confirmed they received your cash payment. This cannot be undone.",
-      "acceptOnsiteCashDone": "Work confirmed"
+      "acceptOnsiteCashDone": "Work confirmed",
+      "cancelNow": "Cancel order",
+      "cancelRequest": "Request cancellation"
     },
     "tabRequirements": "Requirements",
     "tabDelivery": "Delivery",
@@ -5600,6 +5602,68 @@
       "resend": "Retry",
       "download": "Download {p0}",
       "emptyEnded": "No messages were sent on this order."
+    },
+    "cancel": {
+      "titleNow": "Cancel this order?",
+      "titleRequest": "Request to cancel this order",
+      "helpNow": "Nothing has been paid yet, so the order is cancelled right away.",
+      "helpRequestClient": "The seller is asked to agree. WorkGo support then confirms the refund and any fee.",
+      "helpRequestProvider": "The buyer is asked to agree. WorkGo support then confirms the refund. Cancelling often can affect your seller rating.",
+      "reason": "Reason",
+      "reasons": {
+        "CHANGED_MIND": "I changed my mind",
+        "LATE": "The seller is late",
+        "QUALITY": "The work isn't what we agreed",
+        "NO_CONTACT": "I can't reach the seller",
+        "WRONG_ORDER": "I ordered by mistake",
+        "OVERLOADED": "I can't take this on right now",
+        "OUT_OF_SCOPE": "The request is outside my service",
+        "MISSING_INFO": "The buyer hasn't given what I need",
+        "OTHER": "Something else"
+      },
+      "noteRequired": "Explain what happened",
+      "noteOptional": "Note (optional)",
+      "notePlaceholder": "Help the other side and support understand the situation.",
+      "noteCount": "{p0}/{p1}",
+      "noteTooShort": "Write at least {p0} characters.",
+      "feeNote": "The other side has to agree first; nothing changes until then.",
+      "feeNoteStarted": "Work has already started, so a cancellation fee may apply. Support makes the final call.",
+      "confirm": "I understand this can't be undone once approved.",
+      "back": "Keep order",
+      "submitNow": "Cancel order",
+      "submitRequest": "Send request",
+      "doneCancelled": "Order cancelled",
+      "doneRequested": "Cancellation request sent",
+      "cardTitle": "Cancellation request",
+      "byYou": "You asked to cancel on {p0}",
+      "byClient": "The buyer asked to cancel on {p0}",
+      "byProvider": "The seller asked to cancel on {p0}",
+      "projectedFee": "Estimated fee",
+      "refund": "Refund",
+      "status": {
+        "PENDING": "Waiting for answer",
+        "AWAITING_ADMIN_DECISION": "With WorkGo support",
+        "ACCEPTED": "Approved",
+        "AUTO_APPROVED": "Cancelled",
+        "DECISION_LINKED": "Decided",
+        "REJECTED": "Declined"
+      },
+      "explain": {
+        "PENDING": "The other side can agree or decline. The order continues as normal meanwhile.",
+        "AWAITING_ADMIN_DECISION": "Both sides have answered. WorkGo support will confirm the refund and any fee.",
+        "ACCEPTED": "The cancellation was approved.",
+        "AUTO_APPROVED": "The order was cancelled.",
+        "DECISION_LINKED": "Support made a decision on this order.",
+        "REJECTED": "The cancellation was declined. The order continues; use Report a problem if you still disagree."
+      },
+      "accept": "Agree to cancel",
+      "decline": "Decline",
+      "acceptTitle": "Agree to cancel this order?",
+      "acceptText": "WorkGo support will then confirm the refund and any fee. You can't take this back.",
+      "declineTitle": "Decline the cancellation?",
+      "declineText": "The order continues as normal.",
+      "acceptedDone": "You agreed — sent to WorkGo support",
+      "declinedDone": "Cancellation declined"
     }
   }
 }

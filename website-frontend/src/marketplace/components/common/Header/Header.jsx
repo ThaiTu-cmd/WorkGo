@@ -20,7 +20,6 @@ import { useAuthToken } from '../../../hooks/useAuthToken';
 import { authApi } from '../../../api/authApi';
 import { hasRole } from '../../../utils/jwt';
 import AccountMenu, { accountGroupsFor, openAccountItem } from './AccountMenu';
-import ThemeToggle from '@/components/common/ThemeToggle';
 import LanguageSwitcher from '@/components/common/LanguageSwitcher';
 import NotificationBell from '@/components/common/NotificationBell';
 
@@ -191,7 +190,6 @@ export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 
         {/* Action Buttons */}
         <div className={styles.actionButtons}>
           <LanguageSwitcher variant="pill" className={styles.headerLangSwitcher} />
-          <ThemeToggle className={styles.headerThemeToggle} />
           {isLoggedIn ? (
             <>
               <NotificationBell />
@@ -237,7 +235,6 @@ export default function Header({ onOpenAuth, onNavigate, onLogout, activePage = 
           <div className={styles.mobileDrawerContent}>
             <div className={styles.mobileDrawerControls}>
               <LanguageSwitcher variant="pill" />
-              <ThemeToggle showLabel />
               {isLoggedIn && <NotificationBell onViewAll={() => setMobileMenuOpen(false)} />}
             </div>
             {[

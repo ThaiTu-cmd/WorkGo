@@ -251,7 +251,7 @@
 }
 
 .catItemActive .catCount {
-  background-color: rgba(29, 191, 115, 0.18);
+  background-color: rgba(23, 128, 79, 0.18);
   color: var(--wg-primary-text);
 }
 

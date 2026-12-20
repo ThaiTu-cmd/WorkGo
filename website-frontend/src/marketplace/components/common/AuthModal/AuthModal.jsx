@@ -4,6 +4,7 @@ import { useLocale } from 'next-intl';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, User, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import styles from './AuthModal.module.css';
+import { localizedPagePath } from '@/lib/routes';
 import AuthSplitShell from '@/components/pages/auth/AuthSplitShell';
 import PasswordInput from '@/components/pages/auth/PasswordInput';
 import { validateRegisterPasswords } from '@/components/pages/auth/authValidation';
@@ -251,7 +252,7 @@ export default function AuthModal({
         {/* Footer info */}
         <div className={styles.modalFooter}>
             {mode === 'login' && <GoogleLoginButton />}
-            {mode === 'login' && <a href={`/${locale}?page=password-reset`}>{authTr('forgotPassword')}</a>}
+            {mode === 'login' && <a href={localizedPagePath(locale, 'password-reset')}>{authTr('forgotPassword')}</a>}
           {mode === 'login' && <a href={`/${locale}/security-support`}>{authTr('securitySupportLink')}</a>}
           <span className={styles.helperText}>
             {mode === 'login' ? tr("m29") : tr("m30")}

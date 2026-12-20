@@ -1,12 +1,12 @@
 :root {
   /* Brand Identity - WorkGo Green */
-  --wg-primary: #1dbf73;
-  --wg-primary-hover: #19a463;
-  --wg-primary-active: #147a49;
-  --wg-primary-fill-active: #158852;
-  --wg-primary-text: #147a49;
-  --wg-primary-light: #eaf9f1;
-  --wg-primary-glow: rgba(29, 191, 115, 0.16);
+  --wg-primary: #17804f;
+  --wg-primary-hover: #136b42;
+  --wg-primary-active: #136b42;
+  --wg-primary-fill-active: #0f5c38;
+  --wg-primary-text: #136b42;
+  --wg-primary-light: #e4f3ea;
+  --wg-primary-glow: rgba(23, 128, 79, 0.16);
 
   --wg-secondary: #0f1712;
   --wg-hero-bg: #07291c;
@@ -14,27 +14,27 @@
     135deg,
     #07291c 0%,
     #0a3625 55%,
-    #147a49 100%
+    #136b42 100%
   );
-  --wg-hero-banner-accent: #147a49;
+  --wg-hero-banner-accent: #136b42;
 
   --wg-accent: #d97706;
   --wg-accent-hover: #b45309;
   --wg-star: #d97706;
 
   /* Neutrals - Light */
-  --wg-bg: #f7f9f8;
-  --wg-background: #f7f9f8;
+  --wg-bg: #f7f8f9;
+  --wg-background: #f7f8f9;
   --wg-surface: #ffffff;
-  --wg-surface-alt: #eff3f0;
-  --wg-text: #141a16;
-  --wg-text-secondary: #435048;
-  --wg-text-muted: #66736b;
-  --wg-border: #d8e0db;
-  --wg-border-light: #e7ece9;
+  --wg-surface-alt: #f1f3f5;
+  --wg-text: #1f2328;
+  --wg-text-secondary: #4b525a;
+  --wg-text-muted: #6a7178;
+  --wg-border: #e3e6e9;
+  --wg-border-light: #eef0f2;
   --wg-danger: #dc2626;
-  --surface-subtle: #eff3f0;
-  --border-color: #d8e0db;
+  --surface-subtle: #f1f3f5;
+  --border-color: #e3e6e9;
 
   /* Badges - Execution Type */
   --badge-digital-bg: #e0f2fe;
@@ -85,63 +85,9 @@
 }
 
 /* Dark mode overrides */
-[data-theme="dark"],
-.dark {
-  --wg-primary: #1dbf73;
-  --wg-primary-hover: #19a463;
-  --wg-primary-active: #34d399; /* text / focus-ring color, see MarketplaceShell.module.css */
-  --wg-primary-fill-active: #158852;
-  --wg-primary-text: #34d399;
-  --wg-primary-light: rgba(29, 191, 115, 0.14);
-  --wg-primary-glow: rgba(29, 191, 115, 0.22);
-
-  --wg-secondary: #2c3831;
-  --wg-hero-bg: #0b4e33;
-  --wg-hero-gradient: linear-gradient(
-    135deg,
-    #0b4e33 0%,
-    #0e6b45 55%,
-    #147a49 100%
-  );
-  --wg-hero-banner-accent: #147a49;
-  --wg-star: #fbbf24;
-
-  --wg-bg: #1b2420;
-  --wg-background: #1b2420;
-  --wg-surface: #232d27;
-  --wg-surface-alt: #2c3831;
-  --wg-text: #edf2ee;
-  --wg-text-secondary: #c3cec6;
-  --wg-text-muted: #9aa99f;
-  --wg-border: rgba(231, 240, 234, 0.16);
-  --wg-border-light: rgba(231, 240, 234, 0.1);
-  --wg-danger: #f87171;
-  --surface-subtle: #2c3831;
-  --border-color: rgba(231, 240, 234, 0.16);
-
-  /* Badges - dark variants */
-  --badge-digital-bg: rgba(3, 105, 161, 0.22);
-  --badge-digital-text: #7dd3fc;
-  --badge-digital-border: rgba(125, 211, 252, 0.35);
-
-  --badge-onsite-bg: rgba(180, 83, 9, 0.22);
-  --badge-onsite-text: #fcd34d;
-  --badge-onsite-border: rgba(252, 211, 77, 0.35);
-
-  --badge-delivery-bg: rgba(21, 128, 61, 0.22);
-  --badge-delivery-text: #86efac;
-  --badge-delivery-border: rgba(134, 239, 172, 0.35);
-
-  --badge-appointment-bg: rgba(124, 58, 237, 0.22);
-  --badge-appointment-text: #c4b5fd;
-  --badge-appointment-border: rgba(196, 181, 253, 0.35);
-}
 
 @media (max-width: 900px) {
   :root {
-    --header-height: 64px;
-  }
-  [data-theme="dark"] {
     --header-height: 64px;
   }
 }

@@ -283,7 +283,7 @@
   border: 1px solid var(--wg-primary);
   border-left: 3px solid var(--wg-primary);
   background-color: var(--wg-primary-light);
-  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(29, 191, 115, 0.35) 1px);
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(23, 128, 79, 0.35) 1px);
   color: var(--wg-primary-text);
   cursor: pointer;
   transition: box-shadow var(--transition-fast);

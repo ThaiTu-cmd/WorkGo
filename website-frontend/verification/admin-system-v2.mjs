@@ -1301,6 +1301,8 @@ async function createServicesRenderer() {
   const dict = JSON.parse(readFileSync(new URL('../src/dictionaries/en.json', import.meta.url), 'utf8'));
   const stylesProxy = new Proxy({}, { get: (_, prop) => String(prop) });
 
+  const routes = await import('../src/lib/routes.ts');
+
   return (roles, { filters, categories, listHook, client = axiosClient } = {}) => {
     const authToken = token(roles);
     const source = readFileSync(new URL('../src/components/admin/AdminServices.tsx', import.meta.url), 'utf8');
@@ -1336,6 +1338,7 @@ async function createServicesRenderer() {
       if (name === 'lucide-react') return new Proxy({}, { get: (_, icon) => (icon === '__esModule' ? true : () => null) });
       if (name === '@/marketplace/api/axiosClient') return { __esModule: true, default: client };
       if (name === '@/components/shell/backend') return { adminApi, useAuthToken: () => authToken };
+      if (name === '@/lib/routes') return routes;
       if (name === './adminPolicy') return policy;
       if (name === './catalogModerationModel') return model;
       if (name === './ui') return {

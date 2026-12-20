@@ -14,7 +14,7 @@ export const initialAvatar = (name) => {
   const letter = (String(name || '?').trim()[0] || '?').toUpperCase();
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">` +
-    `<rect width="96" height="96" fill="#1dbf73"/>` +
+    `<rect width="96" height="96" fill="#17804f"/>` +
     `<text x="50%" y="54%" font-family="sans-serif" font-size="44" fill="#fff" ` +
     `text-anchor="middle" dominant-baseline="middle">${letter}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -27,7 +27,7 @@ export const placeholderCover = (title) => {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">` +
     `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-    `<stop offset="0" stop-color="#0f5132"/><stop offset="1" stop-color="#1dbf73"/></linearGradient></defs>` +
+    `<stop offset="0" stop-color="#0f5132"/><stop offset="1" stop-color="#17804f"/></linearGradient></defs>` +
     `<rect width="1200" height="800" fill="url(#g)"/>` +
     `<text x="50%" y="53%" font-family="sans-serif" font-size="300" font-weight="700" fill="#ffffff" fill-opacity="0.9" ` +
     `text-anchor="middle" dominant-baseline="middle">${letter}</text></svg>`;

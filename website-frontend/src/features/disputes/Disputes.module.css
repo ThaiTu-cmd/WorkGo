@@ -1,0 +1,88 @@
+/* Trung tam giai quyet (/disputes) */
+.page { display: flex; flex-direction: column; gap: var(--space-5); padding-block: var(--space-8) var(--space-16); }
+.title { margin: 0; font-size: var(--text-3xl); font-weight: 700; letter-spacing: -0.02em; }
+.subtitle { margin: var(--space-1) 0 0; color: var(--text-secondary); max-width: 72ch; }
+
+.stack { display: flex; flex-direction: column; gap: var(--space-5); padding-top: var(--space-5); max-width: 960px; }
+.section { display: flex; flex-direction: column; gap: var(--space-4); }
+.sectionHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.sectionTitle { margin: 0 0 var(--space-1); display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-weight: 700; }
+.muted { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.text { margin: 0; color: var(--text-primary); font-size: var(--text-sm); white-space: pre-line; overflow-wrap: anywhere; }
+.note { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm-ui); background: var(--surface-subtle); font-size: var(--text-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.quote { padding: var(--space-3) var(--space-4); border-left: 3px solid var(--border-strong); background: var(--surface-subtle); border-radius: var(--radius-sm-ui); font-size: var(--text-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+.link { color: var(--primary); font-weight: 600; text-decoration: none; font-size: var(--text-sm); }
+.link:hover { text-decoration: underline; }
+.link:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 2px; }
+.pos { color: var(--success); }
+.neg { color: var(--danger); }
+.center { display: flex; justify-content: center; }
+
+/* Bo loc dang mo / da dong */
+.segment { display: inline-flex; padding: 4px; border-radius: var(--radius-pill); background: var(--bg-muted); }
+.segBtn { border: 0; background: transparent; padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); font: inherit; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.segBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.segOn { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+.banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md-ui); background: var(--warning-bg); font-size: var(--text-sm); }
+
+/* Danh sach */
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border-subtle); border-radius: var(--radius-md-ui); overflow: hidden; }
+.item { border-bottom: 1px solid var(--border-subtle); }
+.item:last-child { border-bottom: 0; }
+.rowBtn { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.rowBtn:hover { background: var(--surface-subtle); }
+.rowBtn:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.rowMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rowTitle { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.rowSide { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+.chev { flex: none; color: var(--text-muted); transition: transform 0.15s; }
+.chevOpen { transform: rotate(180deg); }
+.rowPanel { padding: 0 var(--space-4) var(--space-4); }
+.reportItem { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); }
+.reportItem .rowMain { gap: var(--space-1); }
+
+/* Form trong modal */
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
+.fieldset { display: flex; flex-direction: column; gap: var(--space-2); }
+.label { font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+.files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.file { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.fileName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hiddenInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Uy tin */
+.scoreWrap { display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap; }
+.scoreRing { --ring: var(--text-muted); flex: none; width: 120px; height: 120px; border-radius: 50%; border: 8px solid var(--ring); display: grid; place-content: center; text-align: center; }
+.tierA, .tierB { --ring: var(--primary); }
+.tierC { --ring: var(--info); }
+.tierD { --ring: var(--warning); }
+.tierE { --ring: var(--danger); }
+.scoreNum { font-size: var(--text-3xl); font-weight: 700; line-height: 1; }
+.scoreMax { font-size: var(--text-sm); color: var(--text-muted); }
+.scoreText { flex: 1 1 280px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.srScore { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rules { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2); }
+.rule { padding: var(--space-3); border-radius: var(--radius-md-ui); background: var(--surface-subtle); display: flex; flex-direction: column; gap: 2px; }
+.rule dt { font-size: var(--text-xs); color: var(--text-muted); }
+.rule dd { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+
+.tableWrap { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md-ui); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: left; padding: var(--space-3) var(--space-4); background: var(--surface-subtle); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); }
+.table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
+.num { text-align: right; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+
+/* Che tai */
+.standing { display: flex; align-items: flex-start; gap: var(--space-3); }
+.ok { border-left: 4px solid var(--primary); }
+.alert { border-left: 4px solid var(--danger); }
+
+@media (max-width: 600px) {
+  .scoreRing { width: 96px; height: 96px; }
+  .reportItem { flex-direction: column; }
+  .rowSide { align-items: flex-start; flex-direction: row; }
+}

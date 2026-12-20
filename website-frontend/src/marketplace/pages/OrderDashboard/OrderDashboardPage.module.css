@@ -155,10 +155,6 @@
   color: #c2410c;
 }
 
-:global([data-theme="dark"]) .statWarn .statValue {
-  color: #fb923c;
-}
-
 .statAccent {
   border-color: var(--wg-primary);
   background-color: var(--wg-primary-light);

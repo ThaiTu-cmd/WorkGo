@@ -28,6 +28,7 @@ import {
   formatMoney,
   useAdminList,
 } from "./ui";
+import { localizedPagePath } from "@/lib/routes";
 import styles from "./admin.module.css";
 
 const MAX_FILTER_PAGES = 5;
@@ -236,7 +237,7 @@ export default function AdminServices() {
           <tr key={row.serviceId}>
             <td>
               <Link
-                href={`/${locale}?page=detail&serviceId=${row.serviceId}`}
+                href={localizedPagePath(locale, "detail", { serviceId: row.serviceId })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.serviceLink}

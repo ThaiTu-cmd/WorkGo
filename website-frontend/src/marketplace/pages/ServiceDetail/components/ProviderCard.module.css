@@ -97,7 +97,7 @@
   font-weight: 600;
   color: var(--wg-primary-text);
   background-color: var(--wg-primary-light);
-  border: 1px solid rgba(29, 191, 115, 0.28);
+  border: 1px solid rgba(23, 128, 79, 0.28);
   padding: 2px 8px;
   border-radius: 9999px;
 }

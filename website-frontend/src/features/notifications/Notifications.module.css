@@ -1,0 +1,46 @@
+.page { padding-block: var(--space-8) var(--space-12); }
+.column { max-width: 760px; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.title { margin: 0; font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.01em; }
+
+.group { display: flex; flex-direction: column; gap: var(--space-2); }
+.groupLabel { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border-default); border-radius: var(--radius-lg-ui); background: var(--bg-surface); overflow: hidden; }
+.list > li + li { border-top: 1px solid var(--border-default); }
+
+.row, .skeletonRow { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; padding: var(--space-4); }
+.row { border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.row:hover { background: var(--surface-subtle); }
+.row:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.rowUnread { background: var(--primary-subtle); }
+.rowUnread:hover { background: var(--primary-subtle); filter: brightness(0.98); }
+
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-subtle); color: var(--text-secondary); flex-shrink: 0; }
+.rowUnread .icon { background: var(--bg-surface); color: var(--primary-text); }
+.body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.rowTop { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.rowTitle { font-size: var(--text-md); overflow-wrap: anywhere; }
+.time { color: var(--text-muted); font-size: var(--text-xs); flex-shrink: 0; }
+.content { color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--primary); flex-shrink: 0; }
+.chevron { margin-top: 4px; color: var(--text-muted); flex-shrink: 0; }
+
+.more { align-self: center; }
+.moreError { margin: 0; text-align: center; color: var(--danger); font-size: var(--text-sm); }
+
+@media (max-width: 600px) {
+  .page { padding-block: var(--space-4) var(--space-8); }
+  .title { font-size: var(--text-xl); }
+  .row, .skeletonRow { padding: var(--space-3); }
+}
+
+/* ===== Chi tiet ban ghi ===== */
+.back { display: inline-flex; align-items: center; gap: var(--space-1); align-self: flex-start; color: var(--text-secondary); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+.back:hover { color: var(--text-primary); }
+.back:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm-ui); }
+.facts { margin: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.facts dt { color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); }
+.pre { white-space: pre-wrap; }
+.cardAction { margin-top: var(--space-4); }

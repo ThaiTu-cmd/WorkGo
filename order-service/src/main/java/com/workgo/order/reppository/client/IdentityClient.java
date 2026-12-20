@@ -8,6 +8,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.UUID;
@@ -16,11 +17,16 @@ import java.util.UUID;
         configuration = InternalFeignConfiguration.class)
 public interface IdentityClient {
     record Admission(UUID providerId,boolean mayReceiveNewOrders,boolean payoutAllowed,long sourceVersion,UUID recoveryGrantId) {}
+    record CompletedOrderCountRequest(int completedOrderCount) {}
     @GetMapping("/internal/providers/{id}/admission")
     Admission admission(@PathVariable UUID id);
 
     @GetMapping("/internal/providers/{providerId}")
     ProviderProfileResponse getProviderProfile(@PathVariable UUID providerId);
+
+    @PutMapping("/internal/providers/{providerId}/completed-orders")
+    ProviderProfileResponse updateCompletedOrderCount(@PathVariable UUID providerId,
+                                                      @RequestBody CompletedOrderCountRequest request);
 
     @PostMapping("/auth/introspect")
     ApiResponse<IntrospectResponse> introspect(@RequestBody IntrospectRequest request);

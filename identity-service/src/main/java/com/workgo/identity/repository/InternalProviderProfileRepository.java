@@ -85,4 +85,12 @@ public class InternalProviderProfileRepository {
                  WHERE provider_profile_id = ? AND is_deleted = 0 AND financial_restriction_version < ?
                 """, restricted, version, providerId, version);
     }
+
+    public int updateCompletedOrderCount(UUID providerId, int completedOrderCount) {
+        return jdbcTemplate.update("""
+                UPDATE provider_profiles
+                   SET completed_order_count = GREATEST(completed_order_count, ?)
+                 WHERE provider_profile_id = ? AND is_deleted = 0
+                """, completedOrderCount, providerId);
+    }
 }

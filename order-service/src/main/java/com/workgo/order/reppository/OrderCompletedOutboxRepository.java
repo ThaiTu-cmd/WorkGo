@@ -8,7 +8,13 @@ import java.time.Instant;
 import java.util.*;
 
 public interface OrderCompletedOutboxRepository extends JpaRepository<OrderCompletedOutbox, String> {
-    @Query("select e.eventId from OrderCompletedOutbox e where e.status in ('PENDING','SENDING') and e.nextAttemptAt <= :now order by e.nextAttemptAt")
+    @Query("select e.eventId from OrderCompletedOutbox e where e.status in ('PENDING','SENDING') and e.nextAttemptAt <= :now "
+            + "and not exists (select 1 from Order o where o.orderId = e.orderId and o.paymentStatus in ("
+            + "com.workgo.order.enumeration.PaymentStatus.PENDING, "
+            + "com.workgo.order.enumeration.PaymentStatus.SUCCEEDED, "
+            + "com.workgo.order.enumeration.PaymentStatus.CASH_ON_SITE)) "
+            + "and not exists (select 1 from RewardCommitOutbox r where r.orderId = e.orderId and r.acknowledged = false) "
+            + "order by e.nextAttemptAt")
     List<String> due(@Param("now") Instant now, Pageable page);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

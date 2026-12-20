@@ -48,6 +48,15 @@ public class InternalProviderProfileController {
         return providerProfileService.updateRatingStats(providerId, request);
     }
 
+    public record CompletedOrderCountRequest(Integer completedOrderCount) {}
+
+    @PutMapping("/{providerId}/completed-orders")
+    InternalProviderProfileResponse updateCompletedOrderCount(@PathVariable UUID providerId,
+                                                              @RequestBody CompletedOrderCountRequest request) {
+        return providerProfileService.updateCompletedOrderCount(
+                providerId, request == null ? null : request.completedOrderCount());
+    }
+
     @PutMapping("/by-user/{userId}/financial-restriction")
     InternalProviderProfileResponse updateFinancialRestriction(@PathVariable UUID userId,
                                                                @RequestBody FinancialRestrictionRequest request) {

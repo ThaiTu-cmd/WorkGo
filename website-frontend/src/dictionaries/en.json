@@ -5578,6 +5578,28 @@
       "confirmReturn": "I got the cash back",
       "returnMismatch": "The receipt didn't match. Reload and try again.",
       "returnDone": "Return confirmed"
+    },
+    "chat": {
+      "title": "Messages",
+      "with": "with {p0}",
+      "unread": "{p0} new",
+      "retry": "Try again",
+      "older": "Load earlier messages",
+      "emptyClient": "No messages yet. Ask the seller anything about this order.",
+      "emptyProvider": "No messages yet. Say hello or ask the buyer for details.",
+      "closed": "Messaging is closed because this order has ended.",
+      "placeholder": "Write a message…",
+      "attach": "Attach",
+      "enterHint": "Enter to send, Shift+Enter for a new line",
+      "send": "Send",
+      "removeFile": "Remove {p0}",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "seen": "Seen",
+      "failed": "Not sent",
+      "resend": "Retry",
+      "download": "Download {p0}",
+      "emptyEnded": "No messages were sent on this order."
     }
   }
 }

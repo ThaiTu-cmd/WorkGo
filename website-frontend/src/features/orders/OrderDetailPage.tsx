@@ -20,6 +20,7 @@ import OrderActions from "./OrderActions";
 import OrderStatusBadge, { ExecutionBadge } from "./OrderStatusBadge";
 import OrderTimeline, { useStatusEvents, useWorkEvents } from "./OrderTimeline";
 import RequirementsCard from "./RequirementsCard";
+import OrderChat from "./OrderChat";
 import DeliveryCard from "./DeliveryCard";
 import { CashCard, CheckinCodeCard, EvidenceCard } from "./OnsiteCard";
 import { NextStep } from "./OrdersPage";
@@ -78,6 +79,11 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
   // Buoc dau vao chua xong thi dua the len dau tab Hoat dong de khong ai bo sot.
   const inputsPending = ["PENDING_PAYMENT", "CONFIRMED"].includes(order.orderStatus) && !inputs.data?.acceptedAt;
   const [tab, setTab] = useState("activity");
+  // Ten ben kia (cache dung chung voi the Tom tat).
+  const providerFromSnapshot = detail.snapshot?.providerSnapshot?.businessName;
+  const providerName = useProviderName(role === "CLIENT" && !providerFromSnapshot ? order.providerId : undefined);
+  const clientName = useClientName(role === "PROVIDER" ? order.clientId : undefined);
+  const counterpart = role === "CLIENT" ? providerFromSnapshot || providerName.data : clientName.data;
 
   return (
     <div className={clsx("wg-container", styles.page)}>
@@ -130,6 +136,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
                   <Card padding="lg" as="section" className={styles.section} aria-label={t("tabActivity")}>
                     <OrderTimeline events={[...statusEvents, ...work.events]} loading={history.isPending} />
                   </Card>
+                  <OrderChat order={order} role={role} counterpart={counterpart} />
                 </div>
               ),
               requirements: <RequirementsCard order={order} role={role} />,

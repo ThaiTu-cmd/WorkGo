@@ -5578,6 +5578,28 @@
       "confirmReturn": "Tôi đã nhận lại tiền",
       "returnMismatch": "Biên nhận không khớp. Tải lại rồi thử lại.",
       "returnDone": "Đã xác nhận nhận lại tiền"
+    },
+    "chat": {
+      "title": "Tin nhắn",
+      "with": "với {p0}",
+      "unread": "{p0} tin mới",
+      "retry": "Thử lại",
+      "older": "Xem tin cũ hơn",
+      "emptyClient": "Chưa có tin nhắn. Hỏi người bán bất cứ điều gì về đơn này.",
+      "emptyProvider": "Chưa có tin nhắn. Chào khách hoặc hỏi thêm chi tiết.",
+      "closed": "Đơn đã kết thúc nên không nhắn tin thêm được.",
+      "placeholder": "Viết tin nhắn…",
+      "attach": "Đính kèm",
+      "enterHint": "Enter để gửi, Shift+Enter để xuống dòng",
+      "send": "Gửi",
+      "removeFile": "Bỏ {p0}",
+      "sending": "Đang gửi…",
+      "sent": "Đã gửi",
+      "seen": "Đã xem",
+      "failed": "Chưa gửi được",
+      "resend": "Gửi lại",
+      "download": "Tải {p0}",
+      "emptyEnded": "Đơn này không có tin nhắn nào."
     }
   }
 }

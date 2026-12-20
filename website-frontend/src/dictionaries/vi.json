@@ -1486,7 +1486,17 @@
     "keyboardHint": "Mẹo bàn phím: Tab di chuyển • Esc đóng nhanh",
     "copyright": "© 2026 WorkGo Marketplace Inc. Bảo lưu mọi quyền.",
     "catalogServices": "Dịch vụ",
-    "catalogJobs": "Việc làm"
+    "catalogJobs": "Việc làm",
+    "navJobs": "Tìm việc",
+    "navSelling": "Bán dịch vụ",
+    "join": "Tham gia",
+    "openMenu": "Mở menu",
+    "closeMenu": "Đóng menu",
+    "categoriesAria": "Danh mục dịch vụ",
+    "allServices": "Tất cả dịch vụ",
+    "mainNavAria": "Điều hướng chính",
+    "navMessages": "Tin nhắn",
+    "home": "Trang chủ"
   },
   "footer": {
     "colServices": "Danh mục dịch vụ",
@@ -1511,7 +1521,9 @@
     "linkCareers": "Cơ hội nghề nghiệp",
     "linkTerms": "Điều khoản sử dụng",
     "linkPrivacy": "Chính sách bảo mật",
-    "linkContact": "Liên hệ & Trợ giúp 24/7"
+    "linkContact": "Liên hệ & Trợ giúp 24/7",
+    "tagline": "Tìm người làm uy tín cho việc online và tận nơi. Tiền của bạn được giữ an toàn cho đến khi việc hoàn thành.",
+    "bottomNav": "Chân trang"
   },
   "misc": {
     "m1": "Xem danh mục: {p0}",

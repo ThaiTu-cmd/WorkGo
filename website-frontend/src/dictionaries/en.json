@@ -1486,7 +1486,17 @@
     "keyboardHint": "Keyboard tip: Tab to navigate • Esc to close",
     "copyright": "© 2026 WorkGo Marketplace Inc. All rights reserved.",
     "catalogServices": "Services",
-    "catalogJobs": "Jobs"
+    "catalogJobs": "Jobs",
+    "navJobs": "Find jobs",
+    "navSelling": "Selling",
+    "join": "Join",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "categoriesAria": "Browse categories",
+    "allServices": "All services",
+    "mainNavAria": "Main navigation",
+    "navMessages": "Messages",
+    "home": "Home"
   },
   "footer": {
     "colServices": "Service Categories",
@@ -1511,7 +1521,9 @@
     "linkCareers": "Careers",
     "linkTerms": "Terms of Use",
     "linkPrivacy": "Privacy Policy",
-    "linkContact": "Contact & 24/7 Support"
+    "linkContact": "Contact & 24/7 Support",
+    "tagline": "Find trusted people for online and on-site work. Your payment stays in escrow until the job is done.",
+    "bottomNav": "Footer"
   },
   "misc": {
     "m1": "View category: {p0}",

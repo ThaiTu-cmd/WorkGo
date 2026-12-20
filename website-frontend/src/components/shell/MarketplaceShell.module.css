@@ -180,7 +180,8 @@
   --transition-smooth: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 
   --container-max: 1240px;
-  --header-bar-height: 76px;
+  /* Two-row SiteHeader (tokens in globals.css; row 2 is 0 on mobile). */
+  --header-bar-height: calc(var(--site-header-top) + var(--site-header-cats));
   --header-height: var(--header-bar-height);
 
   color-scheme: light;

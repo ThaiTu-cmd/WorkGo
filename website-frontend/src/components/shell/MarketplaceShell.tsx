@@ -2,7 +2,7 @@
 
 import { useTranslations as useUiCopy } from 'next-intl';
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Header from "@/marketplace/components/common/Header/Header";
+import SiteHeader from "@/components/layout/SiteHeader";
 import HeroBanner from "@/marketplace/components/home/HeroBanner/HeroBanner";
 import TrustedBy from "@/marketplace/components/home/TrustedBy/TrustedBy";
 import FeaturedCategories from "@/marketplace/components/home/FeaturedCategories/FeaturedCategories";
@@ -10,7 +10,7 @@ import PopularServices from "@/marketplace/components/home/PopularServices/Popul
 import ValueProposition from "@/marketplace/components/home/ValueProposition/ValueProposition";
 import HowItWorks from "@/marketplace/components/home/HowItWorks/HowItWorks";
 import DualCTA from "@/marketplace/components/home/DualCTA/DualCTA";
-import Footer from "@/marketplace/components/common/Footer/Footer";
+import SiteFooter from "@/components/layout/SiteFooter";
 import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
 import CatalogSearchPage from "@/marketplace/pages/CatalogSearch/CatalogSearchPage";
 import ServiceDetailPage from "@/marketplace/pages/ServiceDetail/ServiceDetailPage";
@@ -797,7 +797,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
       {/* Main Header (hidden on service-form for focused wizard view) */}
       {currentPage !== "service-form" && (
-        <Header
+        <SiteHeader
           activePage={currentPage}
           onNavigate={handleNavigate}
           onLogout={handleLogout}
@@ -1116,7 +1116,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
       {/* Footer (hidden on service-form wizard for clean focus) */}
       {/* Messages is a full-height app view, so it drops the footer too. */}
-      {currentPage !== "service-form" && currentPage !== "messages" && <Footer onNavigate={handleNavigate} />}
+      {currentPage !== "service-form" && currentPage !== "messages" && <SiteFooter onNavigate={handleNavigate} />}
 
       {/* Authentication Modal */}
       {authModal && (

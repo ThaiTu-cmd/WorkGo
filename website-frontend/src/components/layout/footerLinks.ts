@@ -1,7 +1,7 @@
 import type { CatalogFilterParams, PageKey } from "@/components/shell/MarketplaceShell";
 
 // Footer columns. Labels are keys in the `footer` dictionary namespace.
-// Page keys still target the ?page= shell; switch to real routes in Đợt 1.
+// Page keys map to real routes via src/lib/routes.ts.
 export interface FooterLink {
   labelKey: string;
   page: PageKey;

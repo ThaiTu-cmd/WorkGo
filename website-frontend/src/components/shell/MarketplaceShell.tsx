@@ -62,6 +62,7 @@ import { selectOrderId } from "@/marketplace/utils/orderNavigation";
 import { decodeToken, hasRole } from "@/marketplace/utils/jwt";
 import { Info } from "lucide-react";
 import ScrollEnhancements from "../common/ScrollEnhancements";
+import { localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
 import styles from "./MarketplaceShell.module.css";
 
 export type CatalogFilterParams = {
@@ -210,57 +211,44 @@ const AUTH_REQUIRED_PAGES = new Set<PageKey>([
 
 export function buildTargetUrl(page: PageKey, params: CatalogFilterParams = {}): string {
   if (typeof window === "undefined") return "";
-  const q = new URLSearchParams();
-  if (page !== "home") q.set("page", page);
-  if (params.category && params.category !== "ALL") q.set("category", params.category);
-  if (params.executionType && params.executionType !== "ALL") q.set("executionType", params.executionType);
-  if (params.query) q.set("query", params.query);
-  if (params.serviceId) q.set("serviceId", params.serviceId);
-  if (params.jobId) q.set("jobId", params.jobId);
-  if (params.providerId) q.set("providerId", params.providerId);
-  if (params.userId) q.set("userId", params.userId);
-  if (params.orderId) q.set("orderId", params.orderId);
-  if (params.paymentId) q.set("paymentId", params.paymentId);
-  if (params.amount) q.set("amount", String(params.amount));
-  if (params.topUpId) q.set("topUpId", params.topUpId);
-  if (params.referenceType) q.set("referenceType", params.referenceType);
-  if (params.referenceId) q.set("referenceId", params.referenceId);
-  if (params.tab) q.set("tab", params.tab);
-
-  const pathname = window.location.pathname;
-  const localePrefix = pathname.startsWith("/en") ? "/en" : "/vi";
-  const qs = q.toString();
-  const hash = params.section ? `#${params.section}` : "";
-  return qs ? `${localePrefix}?${qs}${hash}` : `${localePrefix}${hash}`;
+  return localizedPagePath(localeFromPath(window.location.pathname), page, params as RouteParams);
 }
 
-export function parseUrlParams(search: string = typeof window !== "undefined" ? window.location.search : ""): {
+// Trang khong khop route nao: shell hien NotFoundPage.
+const NOT_FOUND_PAGE = "not-found" as PageKey;
+
+type UrlLocation = { pathname: string; search: string };
+
+export function parseUrlParams(location?: UrlLocation): {
   page: PageKey;
   params: CatalogFilterParams;
 } {
-  const searchParams = new URLSearchParams(search);
-  const pageParam = searchParams.get("page") as PageKey | null;
-  const targetPage = pageParam && KNOWN_PAGE_KEYS.has(pageParam) ? pageParam : "home";
+  const loc = location ?? (typeof window !== "undefined" ? window.location : { pathname: "/", search: "" });
+  const match = matchPath(stripLocale(loc.pathname), loc.search);
+  const p = match?.params ?? {};
 
   const params: CatalogFilterParams = {
-    category: searchParams.get("category") || "ALL",
-    executionType: searchParams.get("executionType") || "ALL",
-    query: searchParams.get("query") || "",
-    serviceId: searchParams.get("serviceId") || "",
-    jobId: searchParams.get("jobId") || "",
-    providerId: searchParams.get("providerId") || "",
-    userId: searchParams.get("userId") || "",
-    orderId: searchParams.get("orderId") || "",
-    paymentId: searchParams.get("paymentId") || "",
-    amount: searchParams.get("amount") || undefined,
-    topUpId: searchParams.get("topUpId") || undefined,
-    tab: searchParams.get("tab") || "wallet",
-    referenceType: searchParams.get("referenceType") || "",
-    referenceId: searchParams.get("referenceId") || "",
+    category: p.category || "ALL",
+    executionType: p.executionType || "ALL",
+    query: p.query || "",
+    serviceId: p.serviceId || "",
+    jobId: p.jobId || "",
+    providerId: p.providerId || "",
+    userId: p.userId || "",
+    orderId: p.orderId || "",
+    paymentId: p.paymentId || "",
+    amount: p.amount || undefined,
+    topUpId: p.topUpId || undefined,
+    tab: p.tab || "wallet",
+    referenceType: p.referenceType || "",
+    referenceId: p.referenceId || "",
   };
 
-  return { page: serviceEntryPage(targetPage, params.serviceId) as PageKey, params };
+  const page = match ? (match.page as PageKey) : NOT_FOUND_PAGE;
+  return { page: serviceEntryPage(page, params.serviceId) as PageKey, params };
 }
+
+const isRootPath = () => typeof window !== "undefined" && stripLocale(window.location.pathname) === "/";
 
 // Explicit "home" visits while signed in: one-shot override for R7 redirect.
 const HOME_INTENT_KEY = "workgo-home-intent";
@@ -310,23 +298,22 @@ function AdminRedirect() {
   return null;
 }
 
-type InitialRoute = { initialPage?: string; initialServiceId?: string };
+type InitialRoute = { initialPath?: string; initialSearch?: string };
 
-export default function MarketplaceShell({ initialPage, initialServiceId }: InitialRoute = {}) {
+export default function MarketplaceShell({ initialPath, initialSearch }: InitialRoute = {}) {
   const sessionToken = useAuthToken();
   const claims = decodeToken(sessionToken);
-  return <SessionShell key={claims?.userId || claims?.sub || sessionToken || "guest"} initialPage={initialPage} initialServiceId={initialServiceId} />;
+  return <SessionShell key={claims?.userId || claims?.sub || sessionToken || "guest"} initialPath={initialPath} initialSearch={initialSearch} />;
 }
 
-function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
+function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
   const uiCopy = useUiCopy('ui');
 
   const [currentPage, setCurrentPage] = useState<PageKey>(() => {
-    if (typeof window !== "undefined") return parseUrlParams(window.location.search).page;
-    if (initialPage && KNOWN_PAGE_KEYS.has(initialPage)) return serviceEntryPage(initialPage, initialServiceId) as PageKey;
-    return "home";
+    if (typeof window !== "undefined") return parseUrlParams().page;
+    return parseUrlParams({ pathname: initialPath, search: initialSearch }).page;
   }); // 'home' | 'catalog' | 'detail' | 'my-services' | 'service-form' | 'availability' | 'checkout' | 'orders' + secondary feature pages
-  const [previousPage, setPreviousPage] = useState<PageKey>("home");
+  const hasInAppHistory = useRef(false);
   const [financeTab, setFinanceTab] = useState<FinanceTab>("wallet");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
@@ -383,7 +370,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     if (typeof window === "undefined") {
       return { category: "ALL", executionType: "ALL", query: "" };
     }
-    const { page, params } = parseUrlParams(window.location.search);
+    const { page, params } = parseUrlParams();
     if (page === "catalog") {
       return {
         category: params.category || "ALL",
@@ -440,14 +427,18 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
+    const { page: targetPage, params: parsedParams } = parseUrlParams();
     const searchParams = new URLSearchParams(window.location.search);
-    const hasPageParam = searchParams.has("page");
 
-    if (hasPageParam && KNOWN_PAGE_KEYS.has(targetPage)) {
+    if (!KNOWN_PAGE_KEYS.has(targetPage)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCurrentPage(targetPage);
+      return;
+    }
+
+    if (!isRootPath()) {
       if ((targetPage === "messages" || targetPage === "finance") && !getAccessToken()) {
         showToast(targetPage === "messages" ? uiCopy('c95a55948f6') : uiCopy('ce73fc3737a'));
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setAuthModal("login");
         setCurrentPage("home");
         return;
@@ -500,6 +491,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         return;
       }
       setCurrentPage("catalog");
+      window.history.replaceState(null, "", buildTargetUrl("catalog"));
     }
   }, [showToast, uiCopy]);
 
@@ -508,7 +500,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     if (typeof window === "undefined") return;
 
     const onPopState = () => {
-      const { page: targetPage, params: parsedParams } = parseUrlParams(window.location.search);
+      const { page: targetPage, params: parsedParams } = parseUrlParams();
       setReference(parsedParams);
       setCurrentPage(targetPage);
       if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
@@ -582,7 +574,9 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
 
   // Navigate handler from Header or links
   const handleNavigate = (page: PageKey, params: CatalogFilterParams = {}) => {
-    page = serviceEntryPage(page, params.serviceId) as PageKey;
+    const normalized = normalizePage(page, params as RouteParams);
+    page = serviceEntryPage(normalized.page, params.serviceId) as PageKey;
+    params = { ...params, ...normalized.params };
     // Conversations belong to an account: ask for sign-in first.
     if (page === "messages" && !getAccessToken()) {
       showToast(uiCopy('c95a55948f6'));
@@ -607,7 +601,6 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       if (!getAccessToken()) {
         setAuthModal("login");
       } else {
-        setPreviousPage(currentPage);
         setCurrentPage("provider-onboarding");
         window.history.pushState(null, "", buildTargetUrl("provider-onboarding"));
       }
@@ -618,7 +611,6 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     if (page === "home" && getAccessToken() && typeof window !== "undefined") {
       window.sessionStorage.setItem(HOME_INTENT_KEY, "1");
     }
-    setPreviousPage(currentPage);
     setCurrentPage(page);
     if (page === "catalog") {
       setCatalogFilters({
@@ -655,6 +647,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
       const targetUrl = buildTargetUrl(page, params);
       if (targetUrl) {
         window.history.pushState({ page, params }, "", targetUrl);
+        hasInAppHistory.current = true;
       }
     }
 
@@ -671,6 +664,12 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
     } else {
       scrollToTopInstant();
     }
+  };
+
+  // Quay lai trang truoc bang history de URL va trang luon khop nhau.
+  const goBack = (fallback: PageKey, params: CatalogFilterParams = {}) => {
+    if (hasInAppHistory.current) window.history.back();
+    else handleNavigate(fallback, params);
   };
 
   const trackTopUp = (topUpId?: string) => {
@@ -739,7 +738,6 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
   const handleServiceSetupComplete = useCallback(() => {
     setServiceFormMode("create");
     setEditServiceId(null);
-    setPreviousPage("service-setup");
     setCurrentPage("service-form");
     window.history.replaceState(null, "", buildTargetUrl("service-form"));
   }, []);
@@ -849,7 +847,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         <ServiceDetailPage
           key={selectedServiceId}
           serviceId={selectedServiceId}
-          onGoBack={() => setCurrentPage(previousPage || "catalog")}
+          onGoBack={() => goBack("catalog")}
           onSelectCategory={handleSelectCategory}
           onGoHome={() => handleNavigate("home")}
           onShowToast={showToast}
@@ -859,7 +857,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           onCheckout={(order: Record<string, unknown>) => {
             setCheckoutOrder(order);
             try { sessionStorage.setItem(checkoutStorageKey, JSON.stringify(order)); } catch { /* In-memory selection still works. */ }
-            handleNavigate("checkout");
+            handleNavigate("checkout", { serviceId: (order.service as { serviceId?: string } | undefined)?.serviceId });
           }}
         />
       )}
@@ -868,7 +866,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
         /* Checkout: Order Snapshot and payment method */
         <CheckoutPage
           order={checkoutOrder}
-          onGoBack={() => setCurrentPage("detail")}
+          onGoBack={() => goBack("detail", { serviceId: selectedServiceId })}
           onShowToast={showToast}
           onViewOrders={(orderId?: string) => { try { sessionStorage.removeItem(checkoutStorageKey); } catch { /* unavailable */ } setCheckoutOrder(null); handleNavigate("orders", { orderId }); }}
           onOpenAddressBook={() => handleNavigate("address-book")}
@@ -1048,7 +1046,7 @@ function SessionShell({ initialPage, initialServiceId }: InitialRoute) {
           key={typeof window !== "undefined" ? window.location.search : ""}
           onNavigate={handleNavigate}
           onShowToast={showToast}
-          params={typeof window !== "undefined" ? parseUrlParams(window.location.search).params : undefined}
+          params={typeof window !== "undefined" ? parseUrlParams().params : undefined}
           onTrackTopUp={trackTopUp}
         />
       )}

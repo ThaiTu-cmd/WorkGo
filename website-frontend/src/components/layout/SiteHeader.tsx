@@ -15,6 +15,7 @@ import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import NotificationBell from "@/components/common/NotificationBell";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { localizedPagePath } from "@/lib/routes";
 import styles from "./SiteHeader.module.css";
 
 type Navigate = (page: PageKey, params?: CatalogFilterParams) => void;
@@ -139,9 +140,18 @@ export default function SiteHeader({ activePage = "home", onNavigate, onOpenAuth
   );
 
   const navLink = (page: PageKey, label: string, active = activePage === page) => (
-    <button type="button" className={clsx(styles.navLink, active && styles.navLinkActive)} aria-current={active ? "page" : undefined} onClick={() => go(page)}>
+    <a
+      href={localizedPagePath(locale, page)}
+      className={clsx(styles.navLink, active && styles.navLinkActive)}
+      aria-current={active ? "page" : undefined}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        go(page);
+      }}
+    >
       {label}
-    </button>
+    </a>
   );
 
   return (

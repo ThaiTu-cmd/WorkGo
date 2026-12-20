@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { localizedPagePath } from '@/lib/routes';
 import { authApi, splitFullName, joinFullName } from '@/marketplace/api/authApi';
 import { providerApi } from '@/marketplace/api/providerApi';
 import { getAccessToken } from '@/marketplace/api/axiosClient';
@@ -10,6 +11,7 @@ import styles from './PostingRequirements.module.css';
 
 export default function PostingRequirements({ posting, asProvider = false, serviceSetup = false }) {
   const tr = useTranslations('posting');
+  const locale = useLocale();
   const [saving, setSaving] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +88,7 @@ export default function PostingRequirements({ posting, asProvider = false, servi
           <button type="submit" disabled={saving}>{saving ? tr('saving') : tr('save')}</button>
         </form>
       </>}
-      {asProvider && !data.provider && <p>{tr('providerRequired')} <a href="?page=provider-onboarding" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
+      {asProvider && !data.provider && <p>{tr('providerRequired')} <a href={localizedPagePath(locale, "provider-onboarding")} target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
       {asProvider && data.provider && <>
         {(data.provider.reasons ?? []).filter(reason => reason !== 'PROFILE_INCOMPLETE' || data.personal.profileComplete).map(reason =>
           <p key={reason}>{tr.has(reason) ? tr(reason) : tr('restricted')}</p>
@@ -95,7 +97,7 @@ export default function PostingRequirements({ posting, asProvider = false, servi
         {data.personal.profileComplete && data.provider.reasons?.includes('NOT_ACCEPTING_ORDERS') &&
           <button type="button" disabled={saving || retrying} onClick={enableOrders}>{saving ? tr('saving') : tr(serviceSetup ? 'enableToCreate' : 'enableOrders')}</button>}
         {data.personal.profileComplete && !posting.canPublish && retryButton}
-        {!posting.canPublish && <p><a href="?page=provider-profile" target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
+        {!posting.canPublish && <p><a href={localizedPagePath(locale, "provider-profile")} target="_blank" rel="noopener noreferrer">{tr('openProvider')}</a></p>}
       </>}
     </>}
     {error && <p className={styles.error} role="alert">{error}</p>}

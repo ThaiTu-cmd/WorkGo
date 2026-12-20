@@ -18,6 +18,7 @@ import {
   AdminTable,
   ConfirmDialog,
   FilterBar,
+  IdBadge,
   KpiCard,
   Notice,
   PageHeader,
@@ -107,8 +108,20 @@ export function FeePolicies() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [successFeePct, setSuccessFeePct] = useState("10");
+  const [cancelFeePct, setCancelFeePct] = useState("5");
 
   const activePolicy = resolveActiveFeePolicy(versions.items, nowMs);
+
+  const toDecimalRate = (pctRaw: string) => {
+    const parsed = Number(pctRaw);
+    if (!Number.isFinite(parsed)) return NaN;
+    return Number((parsed / 100).toFixed(6));
+  };
+
+  const successRatePayload = toDecimalRate(successFeePct);
+  const cancelRatePayload = toDecimalRate(cancelFeePct);
+  const exampleFee = Number.isFinite(successRatePayload) ? Math.round(1_000_000 * successRatePayload) : 0;
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,8 +135,8 @@ export function FeePolicies() {
     setNotice(null);
     try {
       await adminApi.createFeeVersion({
-        successFeeRate: Number(field(data, "successFeeRate")),
-        cancellationFeeRate: Number(field(data, "cancellationFeeRate")),
+        successFeeRate: toDecimalRate(successFeePct),
+        cancellationFeeRate: toDecimalRate(cancelFeePct),
         cancellationFeeCap: Number(field(data, "cancellationFeeCap")),
         ...(effectiveFrom ? { effectiveFrom: new Date(effectiveFrom).toISOString() } : {}),
         reason,
@@ -189,11 +202,47 @@ export function FeePolicies() {
           <h2>{t("newFeeVersion")}</h2>
           <p>{t("rateHint")}</p>
           <div className={styles.filters}>
-            <label className={styles.field}>{t("successRate")}<input required name="successFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
-            <label className={styles.field}>{t("cancellationRate")}<input required name="cancellationFeeRate" type="number" min="0" max="0.5" step="0.0001" /></label>
+            <label className={styles.field}>
+              {t("feePercentLabel")}
+              <input
+                required
+                name="successFeeRate"
+                type="number"
+                min="0"
+                max="50"
+                step="0.1"
+                value={successFeePct}
+                onChange={(e) => setSuccessFeePct(e.target.value)}
+              />
+              <span className={styles.cellSub}>
+                {t("feeApiPayloadHint", { value: Number.isFinite(successRatePayload) ? successRatePayload : "—" })}
+              </span>
+            </label>
+            <label className={styles.field}>
+              {t("cancelPercentLabel")}
+              <input
+                required
+                name="cancellationFeeRate"
+                type="number"
+                min="0"
+                max="50"
+                step="0.1"
+                value={cancelFeePct}
+                onChange={(e) => setCancelFeePct(e.target.value)}
+              />
+              <span className={styles.cellSub}>
+                {t("feeApiPayloadHint", { value: Number.isFinite(cancelRatePayload) ? cancelRatePayload : "—" })}
+              </span>
+            </label>
             <label className={styles.field}>{t("cancellationCap")}<input required name="cancellationFeeCap" type="number" min="0" step="1" /></label>
             <label className={styles.field}>{t("effectiveFrom")}<input name="effectiveFrom" type="datetime-local" /></label>
           </div>
+          <Notice>
+            {t("feeExampleCalc", {
+              fee: formatMoney(locale, exampleFee),
+              net: formatMoney(locale, 1_000_000 - exampleFee),
+            })}
+          </Notice>
           <label className={styles.field}>{t("reason")}<textarea required name="reason" /></label>
           {notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
           <div><button className={cx(styles.btn, styles.btnPrimary)} type="submit" disabled={busy}>{t("createVersion")}</button></div>
@@ -235,7 +284,7 @@ export function FeePolicies() {
       <AdminTable list={assessments} paginate={false} headers={[t("order"), t("feeType"), t("chargedParty"), t("amount"), t("outstanding"), t("status")]}>
         {assessments.items.map((fee) => (
           <tr key={fee.feeAssessmentId}>
-            <td>{fee.orderId}</td><td>{fee.feeType}</td><td>{fee.chargedParty}</td>
+            <td><IdBadge id={fee.orderId} /></td><td>{fee.feeType}</td><td>{fee.chargedParty}</td>
             <td>{formatMoney(locale, fee.amount)}</td><td>{formatMoney(locale, fee.outstandingAmount)}</td>
             <td><StatusBadge status={fee.status} /></td>
           </tr>
@@ -402,6 +451,11 @@ function AdminPayoutsContent({ initialStatus }: { initialStatus: string }) {
       {canMutate && pending && <PaymentOperation
         title={pending.action === "paid-manually" ? manualActionLabel(pending.payout) : t(pending.action)}
         description={pending.payout.payoutCode + " · " + formatMoney(locale, pending.payout.amount, pending.payout.currency)}
+        payoutSummary={{
+          amount: formatMoney(locale, pending.payout.amount, pending.payout.currency),
+          recipient: pending.payout.accountName,
+          account: `${pending.payout.bankCode} · ${pending.payout.accountNumber}`,
+        }}
         instructions={pending.action === "paid-manually" ? t(approval ? "manualPayoutApprovalInstructions" : "manualPayoutInstructions") : undefined}
         initialReference={pending.action === "paid-manually" ? pending.payout.manualConfirmation?.reference : undefined}
         initialReason={pending.action === "paid-manually" && !approval ? pending.payout.manualConfirmation?.reason : undefined}
@@ -450,7 +504,7 @@ export function AdminReconciliation() {
       <AdminTable list={list} paginate={false} headers={[t("reference"), t("status"), t("amount"), t("committedSteps"), t("pendingStep"), t("createdAt"), t("actions")]}>
         {list.items.map((item) => (
           <tr key={item.referenceId}>
-            <td>{item.code ?? item.orderId ?? item.referenceId}<div className={styles.cellSub}>{item.caseType}</div></td>
+            <td><IdBadge id={item.code ?? item.orderId ?? item.referenceId} /><div className={styles.cellSub}>{item.caseType}</div></td>
             <td><StatusBadge status={item.status} /></td>
             <td>{formatMoney(locale, item.amount)}</td>
             <td>{item.committedSteps.join(", ")}<div className={styles.cellSub}>{item.ledgerTransactionId}</div></td>
@@ -485,11 +539,12 @@ export function AdminReconciliation() {
 type PaymentEvidence = { sourceEvidence?: Record<string, string>; reason: string; externalReference?: string; result?: "SUCCEEDED" | "FAILED" };
 
 function PaymentOperation({
-  title, description, instructions, initialReference, initialReason, referenceReadOnly, proposalReason,
+  title, description, payoutSummary, instructions, initialReference, initialReason, referenceReadOnly, proposalReason,
   requireReference, requireOutcome, requireEvidence, onSubmit, onCancel, onDone,
 }: {
   title: string;
   description: string;
+  payoutSummary?: { amount: string; recipient: string; account: string };
   instructions?: string;
   initialReference?: string;
   initialReason?: string;
@@ -541,7 +596,28 @@ function PaymentOperation({
       onConfirm={confirm}
       onCancel={onCancel}
       body={<div className={styles.form}>
-        <p>{description}</p>
+        {payoutSummary ? (
+          <div className={styles.sectionCard}>
+            <strong>{t("payoutConfirmHeading")}</strong>
+            <div className={styles.detailGrid}>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("payoutConfirmAmount")}</span>
+                <span className={styles.activePolicyValue}>{payoutSummary.amount}</span>
+              </div>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("payoutConfirmRecipient")}</span>
+                <span className={styles.detailValue}>{payoutSummary.recipient}</span>
+              </div>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>{t("payoutConfirmAccount")}</span>
+                <span className={styles.mono}>{payoutSummary.account}</span>
+              </div>
+            </div>
+            <p className={styles.stateError}>{t("payoutConfirmConsequence")}</p>
+          </div>
+        ) : (
+          <p>{description}</p>
+        )}
         {instructions && <p>{instructions}</p>}
         {proposalReason && <p>{t("manualPayoutProposalReason", { reason: proposalReason })}</p>}
         {requireOutcome && <label className={styles.field}>

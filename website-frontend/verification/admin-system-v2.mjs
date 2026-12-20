@@ -1349,6 +1349,7 @@ async function createServicesRenderer() {
         errorMessage: (e) => String(e),
         formatMoney: (_loc, v, c = 'VND') => `${v} ${c}`,
         ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
+        IdBadge: ({ id }) => React.createElement('span', { 'data-id': id }, id ?? '—'),
         AdminTable: ({ children, list }) => (list && (list.loading || list.error))
           ? React.createElement('div', { 'data-state': list.loading ? 'loading' : 'error' }, list.error ?? 'Loading...')
           : React.createElement('table', null, React.createElement('tbody', null, children)),
@@ -1723,6 +1724,7 @@ async function renderTask12Component(
         shortId: (v) => (v ? `${String(v).slice(0, 8)}…` : '—'),
         downloadAdminFile: () => {},
         ActorBadge: ({ id }) => React.createElement('span', { 'data-actor': id }, `actor:${id}`),
+        IdBadge: ({ id }) => React.createElement('span', { 'data-id': id }, id ?? '—'),
         AdminTable: ({ children, list }) => (list && (list.loading || list.error))
           ? React.createElement('div', { 'data-state': list.loading ? 'loading' : 'error' }, list.error ?? 'Loading...')
           : React.createElement('table', null, React.createElement('tbody', null, children)),

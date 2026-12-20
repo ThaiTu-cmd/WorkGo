@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -77,6 +78,17 @@ const QUEUE_ICONS: Record<ActionQueueItem["key"], LucideIcon> = {
   pendingScoreReviews: Award,
   openSecuritySupport: ShieldQuestion,
 };
+
+const TOP_STRIP_PRIORITY: ActionQueueItem["key"][] = [
+  "openDisputes",
+  "needsReconciliationDecisions",
+  "requestedPayoutCount",
+  "pendingProviders",
+  "pendingVerifications",
+  "inputSupportCount",
+  "pendingReports",
+  "openSecuritySupport",
+];
 
 const GUIDE_STEP_KEYS: Record<Exclude<DashboardGuideMode, "none">, { title: string; steps: string[] }> = {
   admin: {
@@ -206,6 +218,19 @@ export default function AdminDashboardPage() {
   const serviceHealth = useMemo(() => buildServiceHealth(stats), [stats]);
   const guideMode = useMemo(() => resolveGuideMode(roles), [roles]);
 
+  // Surface top 4 priority queues for the active role in a clean architectural hairline strip.
+  const priorityStrip = useMemo(() => {
+    const allItems = actionQueueGroups.flatMap((group) => group.items);
+    const byKey = new Map(allItems.map((item) => [item.key, item]));
+    const picked: ActionQueueItem[] = [];
+    for (const key of TOP_STRIP_PRIORITY) {
+      const found = byKey.get(key);
+      if (found) picked.push(found);
+      if (picked.length === 4) break;
+    }
+    return picked.length > 0 ? picked : allItems.slice(0, 4);
+  }, [actionQueueGroups]);
+
   const failedServices = serviceHealth.filter((item) => item.status === "error");
   const healthyCount = serviceHealth.filter((item) => item.status === "ok").length;
 
@@ -231,33 +256,32 @@ export default function AdminDashboardPage() {
         </Notice>
       )}
 
-      <section className={styles.ccSection} aria-labelledby="cc-financial-heading">
-        <div className={styles.ccSectionHeader}>
-          <h2 id="cc-financial-heading" className={styles.ccSectionTitle}>
-            {t("commandCenterFinancialTitle")}
-          </h2>
-        </div>
-        <div className={styles.ccKpiGrid}>
-          {financialKpis.map((kpi) => (
-            <KpiCard
-              key={kpi.key}
-              label={t(`kpi${kpi.key.charAt(0).toUpperCase()}${kpi.key.slice(1)}Label`)}
-              value={formatKpiValue(kpi, locale)}
-              hint={formatKpiHint(kpi, t)}
-              href={buildHref(locale, kpi.path, kpi.query)}
-              icon={KPI_ICONS[kpi.key]}
-              tone={kpi.tone}
-            />
-          ))}
-        </div>
-      </section>
-
+      {/* 1. Action required first: hairline summary strip + grouped queues */}
       <section className={styles.ccSection} aria-labelledby="cc-queues-heading">
         <div className={styles.ccSectionHeader}>
           <h2 id="cc-queues-heading" className={styles.ccSectionTitle}>
             {t("commandCenterQueuesTitle")}
           </h2>
         </div>
+
+        {priorityStrip.length > 0 && (
+          <div className={styles.metricsStrip} style={{ marginBottom: 22 }}>
+            {priorityStrip.map((item) => (
+              <Link
+                key={`strip-${item.key}`}
+                href={buildHref(locale, item.path, item.query)}
+                className={styles.metricCell}
+              >
+                <span className={styles.metricCellLabel}>{t(`queue_${item.key}_label`)}</span>
+                <strong className={styles.metricCellValue}>
+                  {item.status === "loading" ? "…" : item.status === "error" || item.count === null ? "—" : item.count}
+                </strong>
+                <span className={styles.metricCellHint}>{formatQueueHint(item, locale, t)}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+
         <div className={styles.ccQueueGroups}>
           {actionQueueGroups.map((group) => (
             <div key={group.key} className={cx(styles.card, styles.ccQueueGroup)}>
@@ -285,6 +309,29 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
+      {/* 2. Financial snapshot */}
+      <section className={styles.ccSection} aria-labelledby="cc-financial-heading">
+        <div className={styles.ccSectionHeader}>
+          <h2 id="cc-financial-heading" className={styles.ccSectionTitle}>
+            {t("commandCenterFinancialTitle")}
+          </h2>
+        </div>
+        <div className={styles.ccKpiGrid}>
+          {financialKpis.map((kpi) => (
+            <KpiCard
+              key={kpi.key}
+              label={t(`kpi${kpi.key.charAt(0).toUpperCase()}${kpi.key.slice(1)}Label`)}
+              value={formatKpiValue(kpi, locale)}
+              hint={formatKpiHint(kpi, t)}
+              href={buildHref(locale, kpi.path, kpi.query)}
+              icon={KPI_ICONS[kpi.key]}
+              tone={kpi.tone}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Service health */}
       <section className={styles.ccSection} aria-labelledby="cc-health-heading">
         <div className={styles.ccSectionHeader}>
           <h2 id="cc-health-heading" className={styles.ccSectionTitle}>

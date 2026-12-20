@@ -1,0 +1,217 @@
+"use client";
+
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { getAccessToken } from "@/marketplace/api/axiosClient";
+import { authApi } from "@/marketplace/api/authApi";
+import { orderApi } from "@/marketplace/api/orderApi";
+import { providerApi } from "@/marketplace/api/providerApi";
+import { decodeToken } from "@/marketplace/utils/jwt";
+
+// Query + kieu du lieu dung chung cho cac trang Don hang (danh sach, chi tiet, danh gia, tranh chap).
+
+export type OrderRole = "CLIENT" | "PROVIDER";
+export type OrderStatus =
+  | "PENDING_PROVIDER"
+  | "PENDING_PAYMENT"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "DELIVERED"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type Order = {
+  orderId: string;
+  version?: number;
+  orderNumber?: string;
+  clientId?: string;
+  providerId?: string;
+  serviceId?: string;
+  packageId?: string;
+  executionType?: "DIGITAL" | "ONSITE" | string;
+  title?: string;
+  subtotal?: number | string;
+  platformFee?: number | string;
+  totalAmount?: number | string;
+  providerNetAmount?: number | string;
+  orderStatus: OrderStatus;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  placedAt?: string | null;
+  providerAcceptedAt?: string | null;
+  confirmedAt?: string | null;
+  startedAt?: string | null;
+  deliveredAt?: string | null;
+  completedAt?: string | null;
+  cancelledAt?: string | null;
+  autoCompleteAt?: string | null;
+  createdAt?: string | null;
+};
+
+export type OrderItem = { orderItemId: string; name: string; quantity: number; amount: number | string; itemType: string };
+
+export type DigitalExecution = {
+  status?: string;
+  requirementSubmittedAt?: string | null;
+  deadlineAt?: string | null;
+  revisionLimit?: number | null;
+  revisionsUsed?: number | null;
+};
+export type OnsiteExecution = {
+  status?: string;
+  addressSnapshot?: string | null;
+  scheduledStart?: string | null;
+  scheduledEnd?: string | null;
+  arrivedAt?: string | null;
+  serviceCompletedAt?: string | null;
+  clientAcceptedAt?: string | null;
+  cashReceivedAt?: string | null;
+  actualReceivedAmount?: number | string | null;
+  clientCashPaidAt?: string | null;
+  clientCashPaidAmount?: number | string | null;
+};
+export type Execution = {
+  executionType?: string;
+  startedAt?: string | null;
+  deliveredAt?: string | null;
+  completedAt?: string | null;
+  digital?: DigitalExecution | null;
+  onsite?: OnsiteExecution | null;
+};
+
+export type OrderDetail = {
+  order: Order;
+  items: OrderItem[];
+  snapshot?: {
+    serviceSnapshot?: { serviceId?: string; title?: string; description?: string } | null;
+    providerSnapshot?: { providerId?: string; businessName?: string } | null;
+    requirementValues?: Record<string, unknown> | null;
+    executionSnapshot?: { address?: string; scheduleStart?: string; scheduleEnd?: string; autoCompleteHours?: number } | null;
+  } | null;
+  execution?: Execution | null;
+};
+
+export type HistoryEntry = {
+  orderStatusHistoryId: string;
+  fromStatus?: OrderStatus | null;
+  toStatus: OrderStatus;
+  roleName?: string | null;
+  createdAt: string;
+};
+
+export type OrderPage = { orders: Order[]; totalPages: number; totalElements: number; currentPage: number };
+
+export const ACTIVE_STATUSES: OrderStatus[] = ["PENDING_PROVIDER", "PENDING_PAYMENT", "CONFIRMED", "IN_PROGRESS", "DELIVERED"];
+
+export const unwrap = <T,>(res: unknown): T | null => ((res as { result?: T })?.result ?? (res as T) ?? null);
+
+export const orderKeys = {
+  all: ["order"] as const,
+  list: (role: OrderRole, page: number) => ["order", "list", role, page] as const,
+  detail: (orderId: string) => ["order", "detail", orderId] as const,
+  history: (orderId: string) => ["order", "history", orderId] as const,
+  sub: (orderId: string, what: string) => ["order", what, orderId] as const,
+};
+
+export const LIST_PAGE_SIZE = 20;
+
+export function useMyOrders(role: OrderRole, page: number) {
+  return useQuery({
+    queryKey: orderKeys.list(role, page),
+    queryFn: async (): Promise<OrderPage> => {
+      const r = unwrap<{ data?: Order[]; totalPages?: number; totalElements?: number; currentPage?: number }>(
+        await orderApi.getMyOrders(role, page, LIST_PAGE_SIZE),
+      );
+      return {
+        orders: r?.data ?? [],
+        totalPages: Math.max(1, r?.totalPages ?? 1),
+        totalElements: r?.totalElements ?? 0,
+        currentPage: r?.currentPage ?? page,
+      };
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** GET /orders/{id}: OrderDetailResponse { order, items, snapshot, execution }. */
+export function useOrderDetail(orderId: string) {
+  return useQuery({
+    queryKey: orderKeys.detail(orderId),
+    queryFn: async () => {
+      const d = unwrap<OrderDetail>(await orderApi.getOrder(orderId));
+      if (!d?.order || d.order.orderId !== orderId) throw Object.assign(new Error("not found"), { status: 404 });
+      return { ...d, items: d.items ?? [] };
+    },
+    retry: (count, err) => (err as { status?: number })?.status !== 404 && (err as { status?: number })?.status !== 403 && count < 2,
+  });
+}
+
+export function useOrderHistory(orderId: string) {
+  return useQuery({
+    queryKey: orderKeys.history(orderId),
+    queryFn: async () => unwrap<{ data?: HistoryEntry[] }>(await orderApi.getOrderHistory(orderId, 0, 50))?.data ?? [],
+    meta: { silent: true },
+  });
+}
+
+/** Sau mot thao tac: tai lai chi tiet, lich su, danh sach va moi thu thuoc don nay. */
+export function useRefreshOrder(orderId: string) {
+  const qc = useQueryClient();
+  return () => {
+    window.dispatchEvent(new Event("workgo-orders-changed"));
+    return qc.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === "order" && (q.queryKey.includes(orderId) || q.queryKey[1] === "list"),
+    });
+  };
+}
+
+/** Ten hien thi cua provider (businessName) — public. */
+export function useProviderName(providerId?: string) {
+  return useQuery({
+    queryKey: ["identity", "provider-name", providerId],
+    queryFn: async () => unwrap<{ businessName?: string }>(await providerApi.getProvider(providerId))?.businessName ?? null,
+    enabled: !!providerId,
+    staleTime: 10 * 60_000,
+    meta: { silent: true },
+  });
+}
+
+/** Ten khach hang: provider chi xem duoc khach co don voi minh; loi thi tra null. */
+export function useClientName(userId?: string, enabled = true) {
+  return useQuery({
+    queryKey: ["identity", "user-name", userId],
+    queryFn: async () => {
+      const p = unwrap<{ displayName?: string; firstName?: string; lastName?: string; fullName?: string }>(
+        await authApi.getPublicUserProfile(userId),
+      );
+      return p?.displayName || p?.fullName || [p?.lastName, p?.firstName].filter(Boolean).join(" ") || null;
+    },
+    enabled: !!userId && enabled,
+    staleTime: 10 * 60_000,
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** Vai cua nguoi dang dang nhap trong don: providerId trong token trung providerId cua don => PROVIDER. */
+export function roleInOrder(order: Pick<Order, "providerId">): OrderRole {
+  const claims = decodeToken(getAccessToken()) as { providerId?: string } | null;
+  return claims?.providerId && claims.providerId === order.providerId ? "PROVIDER" : "CLIENT";
+}
+
+// ---------- Dong ho phut: tinh "con bao lau" ma khong goi Date.now() trong luc render ----------
+const MINUTE = 60_000;
+let nowSnapshot = 0;
+const readNow = () => {
+  const n = Math.floor(Date.now() / MINUTE) * MINUTE;
+  if (n !== nowSnapshot) nowSnapshot = n;
+  return nowSnapshot;
+};
+const subscribeNow = (onChange: () => void) => {
+  const id = window.setInterval(onChange, MINUTE / 2);
+  return () => window.clearInterval(id);
+};
+/** Thoi diem hien tai lam tron theo phut; 0 khi render tren server. */
+export function useNow(): number {
+  return useSyncExternalStore(subscribeNow, readNow, () => 0);
+}

@@ -1,0 +1,104 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
+import { useSiteNav } from "@/components/layout/SiteNav";
+import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
+import { type Execution, type Order, type OrderRole, useRefreshOrder } from "./api";
+import ConfirmModal from "./ConfirmModal";
+import styles from "./OrderDetailPage.module.css";
+
+// Thao tac theo vai + trang thai. "run" = goi thang API sau khi xac nhan; "go" = sang trang khac;
+// "dialog" = mo hop thoai rieng (giao bai, yeu cau sua, check-in, huy...).
+export type ActionId =
+  | "acceptOrder" | "pay" | "acceptDigital" | "acceptOnsite"
+  | "review" | "dispute";
+
+type RunAction = { kind: "run"; id: ActionId; call: (orderId: string) => Promise<unknown>; confirm?: boolean; primary?: boolean };
+type GoAction = { kind: "go"; id: ActionId; primary?: boolean };
+type Action = RunAction | GoAction;
+
+const DISPUTE_WINDOW_MS = 14 * 86_400_000;
+
+export function actionsFor(order: Order, role: OrderRole, now: number): Action[] {
+  const s = order.orderStatus;
+  const digital = order.executionType === "DIGITAL";
+  const onsite = order.executionType === "ONSITE";
+  const cash = order.paymentMethod === "CASH";
+  const list: Action[] = [];
+  if (role === "PROVIDER") {
+    if (s === "PENDING_PROVIDER") list.push({ kind: "run", id: "acceptOrder", call: orderApi.acceptOrder, primary: true });
+  } else {
+    if (s === "PENDING_PAYMENT" && !cash) list.push({ kind: "go", id: "pay", primary: true });
+    if (s === "DELIVERED" && digital) list.push({ kind: "run", id: "acceptDigital", call: orderApi.acceptDigital, confirm: true, primary: true });
+    if (s === "DELIVERED" && onsite && !cash) list.push({ kind: "run", id: "acceptOnsite", call: orderApi.acceptOnsite, confirm: true, primary: true });
+    if (s === "COMPLETED") list.push({ kind: "go", id: "review", primary: true });
+  }
+  const recent = s !== "COMPLETED" || !order.completedAt || !now || now - Date.parse(order.completedAt) <= DISPUTE_WINDOW_MS;
+  if ((s === "IN_PROGRESS" || s === "DELIVERED" || s === "COMPLETED") && recent) list.push({ kind: "go", id: "dispute" });
+  return list;
+}
+
+export default function OrderActions({ order, role, now }: { order: Order; role: OrderRole; execution?: Execution | null; now: number }) {
+  const t = useTranslations("orders.action");
+  const toast = useToast();
+  const { navigate } = useSiteNav();
+  const refresh = useRefreshOrder(order.orderId);
+  const [confirming, setConfirming] = useState<RunAction | null>(null);
+  const actions = actionsFor(order, role, now);
+
+  const run = useMutation({
+    meta: { silent: true },
+    mutationFn: (a: RunAction) => a.call(order.orderId),
+    onSuccess: async (_res, a) => {
+      setConfirming(null);
+      toast.show({ tone: "success", message: t(`${a.id}Done`) });
+      await refresh();
+    },
+    onError: (err, a) => {
+      if (!a.confirm) toast.show({ tone: "danger", message: orderErrorMessage(err) });
+    },
+  });
+
+  const go = (a: GoAction) => {
+    if (a.id === "pay") navigate("order-payment", { orderId: order.orderId });
+    else if (a.id === "review") navigate("review-form", { orderId: order.orderId });
+    else if (a.id === "dispute") navigate("dispute-center", { orderId: order.orderId });
+  };
+
+  if (actions.length === 0) return null;
+  return (
+    <div className={styles.actions}>
+      {actions.map((a) => (
+        <Button
+          key={a.id}
+          variant={a.primary ? "primary" : "secondary"}
+          loading={run.isPending && run.variables?.id === a.id}
+          disabled={run.isPending}
+          onClick={() => {
+            if (a.kind === "go") go(a);
+            else if (a.confirm) { run.reset(); setConfirming(a); }
+            else run.mutate(a);
+          }}
+        >
+          {t(a.id)}
+        </Button>
+      ))}
+      {confirming && (
+        <ConfirmModal
+          open
+          onOpenChange={(v) => !v && setConfirming(null)}
+          title={t(`${confirming.id}Title`)}
+          description={t(`${confirming.id}Text`)}
+          confirmLabel={t(confirming.id)}
+          busy={run.isPending}
+          error={run.isError ? orderErrorMessage(run.error) : undefined}
+          onConfirm={() => run.mutate(confirming)}
+        />
+      )}
+    </div>
+  );
+}

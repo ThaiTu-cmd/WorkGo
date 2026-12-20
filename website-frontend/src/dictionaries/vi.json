@@ -5240,5 +5240,13 @@
     "browse": "Xem dịch vụ",
     "serviceGoneTitle": "Dịch vụ không còn",
     "serviceGoneText": "Dịch vụ này đã bị gỡ hoặc ngừng cung cấp."
+  },
+  "payOrder": {
+    "notFound": "Không tìm thấy đơn hàng",
+    "summary": "Tóm tắt đơn",
+    "balanceUnknown": "Chưa đọc được số dư ví. Máy chủ vẫn kiểm tra khi bạn thanh toán.",
+    "enough": "Đủ để thanh toán",
+    "topUpNeeded": "Ví còn thiếu {p0}. Nạp thêm bên dưới rồi thanh toán.",
+    "escrowNote": "Tiền được WorkGo giữ và chỉ chuyển cho nhà cung cấp sau khi bạn nghiệm thu."
   }
 }

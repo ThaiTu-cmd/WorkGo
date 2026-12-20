@@ -5240,5 +5240,13 @@
     "browse": "Browse services",
     "serviceGoneTitle": "Service unavailable",
     "serviceGoneText": "This service was removed or is no longer offered."
+  },
+  "payOrder": {
+    "notFound": "Order not found",
+    "summary": "Order summary",
+    "balanceUnknown": "Couldn't read your wallet balance. The server still checks it when you pay.",
+    "enough": "Enough to pay",
+    "topUpNeeded": "Your wallet is {p0} short. Top up below, then pay.",
+    "escrowNote": "WorkGo holds the money and only releases it to the provider after you accept the work."
   }
 }

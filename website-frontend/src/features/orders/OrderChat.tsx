@@ -233,7 +233,7 @@ function Bubble({ message: m, locale, onError }: { message: ChatMessage; locale:
   );
 }
 
-function AttachmentRow({ conversationId, attachment: a, onError }: { conversationId: string; attachment: Attachment; onError: (err: unknown) => void }) {
+export function AttachmentRow({ conversationId, attachment: a, onError }: { conversationId: string; attachment: Attachment; onError: (err: unknown) => void }) {
   const t = useTranslations("orders.chat");
   const dl = useMutation({
     meta: { silent: true },

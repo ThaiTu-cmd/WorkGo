@@ -2106,9 +2106,7 @@
     "linkVerification": "Tiêu chuẩn xác thực",
     "linkPackageRules": "Quy định gói dịch vụ",
     "linkPayout": "Rút tiền & Thanh toán",
-    "linkCommunity": "Cộng đồng Freelancer",
     "linkAbout": "Giới thiệu nền tảng",
-    "linkCareers": "Cơ hội nghề nghiệp",
     "linkTerms": "Điều khoản sử dụng",
     "linkPrivacy": "Chính sách bảo mật",
     "linkContact": "Liên hệ & Trợ giúp 24/7",
@@ -5315,37 +5313,6 @@
         }
       ]
     },
-    "community": {
-      "title": "Cộng đồng Freelancer WorkGo",
-      "subtitle": "Không gian kết nối, chia sẻ kinh nghiệm, hỗ trợ nghề nghiệp và nâng cao tay nghề cho chuyên gia Việt Nam.",
-      "kind": "community",
-      "cards": [
-        {
-          "title": "Diễn đàn Chuyên môn & Chia sẻ",
-          "desc": "Tham khảo nội dung về công nghệ, trao đổi với khách hàng và quản lý dự án freelance.",
-          "page": "catalog",
-          "label": "Khám phá dự án mẫu"
-        },
-        {
-          "title": "Quy tắc ứng xử văn minh",
-          "desc": "Bộ nguyên tắc đạo đức nghề nghiệp tôn trọng lẫn nhau, trung thực trong cam kết chất lượng và chống mọi hành vi cạnh tranh không lành mạnh.",
-          "page": "terms",
-          "label": "Xem quy tắc ứng xử"
-        },
-        {
-          "title": "Học hỏi và chia sẻ",
-          "desc": "Dùng tài liệu đã công bố và các kênh hỗ trợ chính thức để chia sẻ, học hỏi.",
-          "page": "contact",
-          "label": "Liên hệ"
-        },
-        {
-          "title": "Mạng lưới kết nối việc làm",
-          "desc": "Hợp tác thành lập các nhóm chuyên gia đa ngành (Lập trình viên kết hợp Designer và Content Creator) để thực hiện các dự án quy mô lớn.",
-          "page": "job-post",
-          "label": "Đăng việc DIGITAL"
-        }
-      ]
-    },
     "about": {
       "title": "Giới thiệu nền tảng",
       "subtitle": "Nền tảng kết nối khách hàng và Provider cho dịch vụ số và dịch vụ tại chỗ đủ điều kiện.",
@@ -5389,59 +5356,6 @@
           "label": "Liên hệ chúng tôi",
           "page": "contact",
           "variant": "outline"
-        }
-      ]
-    },
-    "careers": {
-      "title": "Cơ hội nghề nghiệp",
-      "subtitle": "Đồng hành cùng WorkGo xây dựng tương lai thị trường lao động số tại Việt Nam. Tìm kiếm các tài năng đam mê công nghệ.",
-      "kind": "careers",
-      "values": [
-        {
-          "title": "Tự do & Chủ động",
-          "desc": "Làm việc linh hoạt theo phong cách hybrid, tập trung vào kết quả thực chất."
-        },
-        {
-          "title": "Văn hóa Minh bạch",
-          "desc": "Mọi thông tin, mục tiêu và quyết định sản phẩm được chia sẻ cởi mở."
-        },
-        {
-          "title": "Học hỏi Không ngừng",
-          "desc": "Phát triển kỹ năng chuyên môn và tìm hiểu công nghệ mới."
-        }
-      ],
-      "roles": [
-        {
-          "id": "role-fe",
-          "title": "Senior Frontend Engineer (React / Next.js)",
-          "location": "TP. Hồ Chí Minh / Remote",
-          "type": "Toàn thời gian",
-          "salary": "35.000.000 - 55.000.000 ₫",
-          "summary": "Phát triển kiến trúc giao diện người dùng hiệu năng cao, tối ưu hóa trải nghiệm tương tác mượt mà và tương thích đa nền tảng."
-        },
-        {
-          "id": "role-be",
-          "title": "Senior Backend Engineer (Java Spring Boot / Microservices)",
-          "location": "TP. Hồ Chí Minh",
-          "type": "Toàn thời gian",
-          "salary": "35.000.000 - 60.000.000 ₫",
-          "summary": "Thiết kế hạ tầng microservices phân tán chịu tải cao, phát triển hệ thống thanh toán Escrow và xử lý giao dịch an toàn."
-        },
-        {
-          "id": "role-uiux",
-          "title": "Lead Product Designer (UI/UX)",
-          "location": "Hà Nội / TP. Hồ Chí Minh",
-          "type": "Toàn thời gian",
-          "salary": "25.000.000 - 40.000.000 ₫",
-          "summary": "Định hình ngôn ngữ thiết kế sản phẩm, nghiên cứu hành vi người dùng thị trường lao động số và thiết kế luồng trải nghiệm tinh gọn."
-        },
-        {
-          "id": "role-trust",
-          "title": "Trust & Safety Operations Lead",
-          "location": "TP. Hồ Chí Minh",
-          "type": "Toàn thời gian",
-          "salary": "20.000.000 - 35.000.000 ₫",
-          "summary": "Giám sát tính liêm chính của hệ thống, xử lý khiếu nại tranh chấp và quản trị quy trình thẩm định danh tính chuyên gia."
         }
       ]
     },

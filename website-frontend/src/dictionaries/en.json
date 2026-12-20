@@ -2106,9 +2106,7 @@
     "linkVerification": "Verification Standards",
     "linkPackageRules": "Package Rules",
     "linkPayout": "Payouts & Payments",
-    "linkCommunity": "Freelancer Community",
     "linkAbout": "About the Platform",
-    "linkCareers": "Careers",
     "linkTerms": "Terms of Use",
     "linkPrivacy": "Privacy Policy",
     "linkContact": "Contact & 24/7 Support",
@@ -5315,37 +5313,6 @@
         }
       ]
     },
-    "community": {
-      "title": "WorkGo freelancer community",
-      "subtitle": "Connect, share experience and develop professional skills with other providers.",
-      "kind": "community",
-      "cards": [
-        {
-          "title": "Professional discussions and resources",
-          "desc": "Resources on technology, client communication and managing freelance projects.",
-          "page": "catalog",
-          "label": "Explore services"
-        },
-        {
-          "title": "Community conduct",
-          "desc": "Respect others, represent your work honestly and avoid unfair competition.",
-          "page": "terms",
-          "label": "Read the conduct guidelines"
-        },
-        {
-          "title": "Learning and sharing",
-          "desc": "Use published resources and official support channels to share knowledge and learn.",
-          "page": "contact",
-          "label": "Contact us"
-        },
-        {
-          "title": "Work opportunities",
-          "desc": "Find complementary skills and discuss suitable collaboration with other professionals.",
-          "page": "job-post",
-          "label": "Post a DIGITAL job"
-        }
-      ]
-    },
     "about": {
       "title": "About the Platform",
       "subtitle": "A platform connecting clients and providers for digital and eligible onsite services.",
@@ -5389,59 +5356,6 @@
           "label": "Contact us",
           "page": "contact",
           "variant": "outline"
-        }
-      ]
-    },
-    "careers": {
-      "title": "Careers",
-      "subtitle": "Help build a digital services platform with WorkGo.",
-      "kind": "careers",
-      "values": [
-        {
-          "title": "Autonomy and initiative",
-          "desc": "A flexible hybrid approach focused on results."
-        },
-        {
-          "title": "Transparency",
-          "desc": "Share information, objectives and product decisions openly."
-        },
-        {
-          "title": "Continuous learning",
-          "desc": "Develop professional skills and explore new technologies."
-        }
-      ],
-      "roles": [
-        {
-          "id": "role-fe",
-          "title": "Senior Frontend Engineer (React / Next.js)",
-          "location": "Ho Chi Minh City / Remote",
-          "type": "Full time",
-          "salary": "35.000.000 - 55.000.000 ₫",
-          "summary": "Build performant interfaces, improve interactions and support multiple platforms."
-        },
-        {
-          "id": "role-be",
-          "title": "Senior Backend Engineer (Java Spring Boot / Microservices)",
-          "location": "Ho Chi Minh City",
-          "type": "Full time",
-          "salary": "35.000.000 - 60.000.000 ₫",
-          "summary": "Develop microservices, escrow payment flows and secure transaction processing."
-        },
-        {
-          "id": "role-uiux",
-          "title": "Lead Product Designer (UI/UX)",
-          "location": "Hanoi / Ho Chi Minh City",
-          "type": "Full time",
-          "salary": "25.000.000 - 40.000.000 ₫",
-          "summary": "Research user needs, shape the product’s visual language and design clear workflows."
-        },
-        {
-          "id": "role-trust",
-          "title": "Trust & Safety Operations Lead",
-          "location": "Ho Chi Minh City",
-          "type": "Full time",
-          "salary": "20.000.000 - 35.000.000 ₫",
-          "summary": "Support platform integrity, dispute handling and provider identity review."
         }
       ]
     },

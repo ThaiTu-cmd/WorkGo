@@ -118,7 +118,10 @@
 }
 
 .navLink {
+  display: inline-flex;
+  align-items: center;
   height: 36px;
+  text-decoration: none;
   padding: 0 var(--space-3);
   border: none;
   border-radius: var(--radius-md-ui);

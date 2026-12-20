@@ -7,6 +7,7 @@ import axiosClient from '@/marketplace/api/axiosClient';
 import { hasRole, useAuthToken } from '@/components/shell/backend';
 import { AdminModal, AdminTable, Notice, PageHeader, cx, useAdminList } from './ui';
 import styles from './admin.module.css';
+import { localizedPagePath } from '@/lib/routes';
 
 type Row = { serviceId: string; title: string; moderationHidden: boolean; moderationReason?: string; moderationVersion: number };
 export default function AdminServices() {
@@ -35,7 +36,7 @@ export default function AdminServices() {
     {!canModerate && <Notice>{t('needAdminRole')}</Notice>}
     <AdminTable headers={[t('service'), t('status'), t('reason'), t('actions')]} list={list}>
       {list.items.map(row => <tr key={row.serviceId}>
-        <td><Link href={`/${locale}?page=detail&serviceId=${row.serviceId}`} target="_blank" rel="noopener noreferrer">{row.title}</Link></td>
+        <td><Link href={localizedPagePath(locale, "detail", { serviceId: row.serviceId })} target="_blank" rel="noopener noreferrer">{row.title}</Link></td>
         <td><span className={cx(styles.badge, row.moderationHidden ? styles.badgeDanger : styles.badgeSuccess)}>{t(row.moderationHidden ? 'hidden' : 'visible')}</span></td>
         <td>{row.moderationReason || '—'}</td>
         <td><button type="button" className={cx(styles.btn, row.moderationHidden ? styles.btnSuccess : styles.btnDanger)} disabled={busy || !canModerate} title={canModerate ? undefined : t('needAdminRole')} onClick={() => { setSelected(row); setReason(''); setModalError(''); }}>{t(row.moderationHidden ? 'restore' : 'hide')}</button></td>

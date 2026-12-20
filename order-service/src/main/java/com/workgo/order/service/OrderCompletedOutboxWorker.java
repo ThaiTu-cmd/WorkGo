@@ -1,6 +1,7 @@
 package com.workgo.order.service;
 
 import com.workgo.order.enumeration.OrderStatus;
+import com.workgo.order.enumeration.PaymentStatus;
 import com.workgo.order.reppository.OrderRepository;
 import com.workgo.order.reppository.client.IdentityClient;
 import com.workgo.order.reppository.client.TrustClient;
@@ -10,9 +11,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.*;
+import java.util.List;
 
 @Component @RequiredArgsConstructor @Slf4j
 public class OrderCompletedOutboxWorker {
+    public static final List<PaymentStatus> SETTLED_PAYMENT_STATUSES =
+            List.of(PaymentStatus.RELEASED, PaymentStatus.CASH_SETTLED);
     private final OrderCompletedOutboxStore store;
     private final TrustClient client;
     private final OrderRepository orders;
@@ -33,8 +37,8 @@ public class OrderCompletedOutboxWorker {
                     continue;
                 }
                 step = "Identity";
-                int completedCount = Math.toIntExact(
-                        orders.countByProviderIdAndOrderStatus(claim.payload().providerId(), OrderStatus.COMPLETED));
+                int completedCount = Math.toIntExact(orders.countByProviderIdAndOrderStatusAndPaymentStatusIn(
+                        claim.payload().providerId(), OrderStatus.COMPLETED, SETTLED_PAYMENT_STATUSES));
                 var profile = identity.updateCompletedOrderCount(
                         claim.payload().providerId(),
                         new IdentityClient.CompletedOrderCountRequest(completedCount));
@@ -55,7 +59,7 @@ public class OrderCompletedOutboxWorker {
         }
     }
 
-    private boolean isConcurrentConflict(FeignException e) {
+    public static boolean isConcurrentConflict(FeignException e) {
         try { return new com.fasterxml.jackson.databind.ObjectMapper().readTree(e.contentUTF8()).path("code").asInt() == 5018; }
         catch (Exception ignored) { return false; }
     }

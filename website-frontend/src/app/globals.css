@@ -759,6 +759,11 @@ input[type="submit"]:not(:disabled):active,
 }
 
 /* Floating Back-to-Top Button */
+/* Trang co thanh hanh dong dinh duoi (data-bottom-bar, vd chi tiet dich vu tren dien thoai): nut noi len tren thanh do. */
+@media (max-width: 899px) {
+  html:has([data-bottom-bar]) .back-to-top-fab { bottom: 96px; }
+}
+
 .back-to-top-fab {
   position: fixed;
   bottom: 24px;

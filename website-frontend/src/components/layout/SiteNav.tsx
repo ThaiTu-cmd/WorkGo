@@ -42,3 +42,21 @@ export function takeHomeIntent(): boolean {
     return false;
   }
 }
+
+// Mo hop thoai chat tu trang co route rieng: luu nguoi can chat, trang Tin nhan (trong shell) doc khi mo.
+const CHAT_HANDOFF_KEY = "workgo-chat-target";
+
+export function handOffChat(target: unknown) {
+  try { window.sessionStorage.setItem(CHAT_HANDOFF_KEY, JSON.stringify(target)); } catch { /* storage bi chan */ }
+}
+
+// Shell co the mount lai ngay sau lan dau (doi key theo token) nen chua xoa ngay ma xoa sau vai giay.
+export function takeChatHandoff<T>(): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(CHAT_HANDOFF_KEY);
+    if (raw) window.setTimeout(() => window.sessionStorage.removeItem(CHAT_HANDOFF_KEY), 3000);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}

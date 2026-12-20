@@ -57,7 +57,7 @@ import { decodeToken, hasRole } from "@/marketplace/utils/jwt";
 import { Info } from "lucide-react";
 import ScrollEnhancements from "../common/ScrollEnhancements";
 import { checkRouteAccess, isRenovatedPage, localeFromPath, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
-import { SiteNavProvider, type AuthMode } from "../layout/SiteNav";
+import { SiteNavProvider, takeChatHandoff, type AuthMode } from "../layout/SiteNav";
 import styles from "./MarketplaceShell.module.css";
 
 export type CatalogFilterParams = {
@@ -455,6 +455,14 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
       }
 
       setCurrentPage(targetPage);
+      // Trang co route rieng (vd chi tiet dich vu) bam "Lien he" -> nguoi can chat duoc gui qua sessionStorage.
+      if (targetPage === "messages") {
+        const handoff = takeChatHandoff<ChatTarget>();
+        if (handoff) {
+          setChatTarget(handoff);
+          setChatNonce(n => n + 1);
+        }
+      }
       if (targetPage === "service-setup") window.history.replaceState(null, "", buildTargetUrl("service-setup"));
       if (targetPage === "service-form" && parsedParams.serviceId) {
         setServiceFormMode("edit");

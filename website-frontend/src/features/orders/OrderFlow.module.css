@@ -183,3 +183,34 @@ a.fileName { text-decoration: underline; }
 .filePick { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-md-ui); color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; overflow-wrap: anywhere; }
 .filePick:hover { border-color: var(--primary); color: var(--text-primary); }
 .filePick:has(.hiddenInput:focus-visible) { box-shadow: var(--focus-ring); }
+
+.workspace, .proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.workspace .reply { white-space: pre-line; }
+.proposal { padding: var(--space-4); border-radius: var(--radius-md-ui); background: var(--surface-subtle); }
+.facts { margin: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.facts > div { display: flex; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.facts dt { color: var(--text-muted); }
+.facts dd { margin: 0; font-weight: 600; text-align: end; }
+.facts:empty { display: none; }
+.disclosure { font-size: var(--text-sm); }
+.disclosure > summary { font-weight: 600; color: var(--text-primary); cursor: pointer; }
+.disclosure[open] > summary { margin-bottom: var(--space-3); }
+.disclosure > div { font-weight: 400; }
+.clock { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+button.action {
+  height: auto;
+  min-height: 40px;
+  max-width: 100%;
+  padding-block: var(--space-2);
+  white-space: normal;
+  line-height: 1.35;
+}
+@media (max-width: 599px) {
+  section.workspace { padding: var(--space-4); }
+  .workspace .versionHead > button { flex: 1 1 auto; }
+}

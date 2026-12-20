@@ -99,6 +99,12 @@ public class PackageService {
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
 
         packageMapper.updatePackage(pkg, request);
+        // Full PUT clears nullable contract terms even though MapStruct ignores nulls for price/currency.
+        if (request != null) {
+            pkg.setDeliveryDay(request.getDeliveryDay());
+            pkg.setDurationMinute(request.getDurationMinute());
+            pkg.setRevisionLimit(request.getRevisionLimit());
+        }
         pkg.setUpdatedAt(Instant.now());
 
         if (request.getPrice() != null || request.getCurrency() != null) {

@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck, BriefcaseBusiness, Calendar, ChevronDown, ClipboardCheck, Contact,
   CreditCard, FilePlus2, Landmark, LogOut, MapPin, MessageSquare, Package,
-  ShieldAlert, ShieldCheck, Sparkles, UserCog, UserRound, Wallet,
+  ShieldAlert, ShieldCheck, Sparkles, Star, UserCog, UserRound, Wallet,
 } from 'lucide-react';
 import { authApi } from '../../../api/authApi';
 import { useAuthToken } from '../../../hooks/useAuthToken';
@@ -21,6 +21,7 @@ export const buildAccountGroups = tr => [
     items: [
       { key: 'profile-settings', icon: UserCog, label: tr("accountMenuProfile") },
       { key: 'orders', icon: Package, label: tr("accountMenuOrders") },
+      { key: 'review-form', icon: Star, label: tr("accountMenuReviews") },
       { key: 'saved-services', icon: Sparkles, label: tr("savedServices") },
       { key: 'email-verification', icon: ShieldCheck, label: tr("verifyEmail") },
       { key: 'messages', icon: MessageSquare, label: tr("accountMenuMessages") },

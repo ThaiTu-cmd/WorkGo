@@ -45,7 +45,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     Page<Order> findAllByClientId(UUID clientId, Pageable pageable);
 
+    Page<Order> findAllByClientIdAndOrderStatus(UUID clientId, OrderStatus status, Pageable pageable);
+
     Page<Order> findAllByProviderId(UUID providerId, Pageable pageable);
+
+    Page<Order> findAllByProviderIdAndOrderStatus(UUID providerId, OrderStatus status, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.orderId = :orderId")

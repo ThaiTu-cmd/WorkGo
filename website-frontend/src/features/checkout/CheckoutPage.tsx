@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { BadgeCheck, Check, Clock, Gift, Lock, RotateCcw, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Check, Gift, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
@@ -21,6 +21,7 @@ import { localizedPagePath } from "@/lib/routes";
 import { isOrderable, orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { newIdempotencyKey, paymentApi } from "@/marketplace/api/paymentApi";
 import { useServiceDetail } from "@/features/catalog/queries";
+import { PackageTerms } from "@/features/catalog/PackageTerms";
 import type { ServiceDetailData } from "@/features/catalog/types";
 import { checkoutHref, parseAddonIds } from "./checkoutLink";
 import { OnsiteBooking, formatOrderAddress, type Booking } from "./OnsiteBooking";
@@ -217,12 +218,7 @@ function CheckoutForm({ service }: { service: ServiceDetailData }) {
                 </p>
               </div>
             </div>
-            {pkg && (
-              <ul className={styles.meta}>
-                <li><Clock size={16} aria-hidden="true" />{pkg.durationMinute ? t("duration", { p0: pkg.durationMinute }) : t("delivery", { count: pkg.deliveryDays ?? 0 })}</li>
-                {!isOnsite && <li><RotateCcw size={16} aria-hidden="true" />{t("revisions", { count: pkg.revisionLimit })}</li>}
-              </ul>
-            )}
+            {pkg && <PackageTerms pkg={pkg} onsite={isOnsite} className={styles.meta} />}
             {pkg?.description && <p className={styles.muted}>{pkg.description}</p>}
           </Card>
 

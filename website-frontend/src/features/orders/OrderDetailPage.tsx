@@ -24,6 +24,11 @@ import OrderChat from "./OrderChat";
 import { CancellationCard } from "./Cancellation";
 import { DisputeCard } from "./Dispute";
 import DeliveryCard from "./DeliveryCard";
+import AgreementCard from "./AgreementCard";
+import { DeadlineCard, LateCard } from "./DeadlineCards";
+import IncidentCard, { useOnsiteIncident } from "./IncidentCard";
+import LivePreviewCard from "./LivePreviewCard";
+import RewardQuote from "./RewardQuote";
 import { CashCard, CheckinCodeCard, EvidenceCard } from "./OnsiteCard";
 import { NextStep } from "./OrdersPage";
 import styles from "./OrderDetailPage.module.css";
@@ -63,15 +68,28 @@ function OrderDetailView({ orderId }: { orderId: string }) {
   return <OrderDetailBody detail={detail.data} />;
 }
 
-function OrderDetailBody({ detail }: { detail: OrderDetail }) {
+function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
   const t = useTranslations("orders");
   const locale = useLocale();
   const now = useNow();
-  const { order, execution } = detail;
+  const { order } = original;
+  const onsite = order.executionType === "ONSITE";
+  const dispute = useOrderDispute(order.orderId);
+  const incidentEnabled = onsite && (["CONFIRMED", "IN_PROGRESS", "DELIVERED"].includes(order.orderStatus) || Boolean(dispute.data));
+  const incident = useOnsiteIncident(order, incidentEnabled);
+  const appointment = incident.data;
+  const execution = appointment?.effectiveScheduledStart ? {
+    ...original.execution,
+    onsite: {
+      ...original.execution?.onsite,
+      scheduledStart: appointment.effectiveScheduledStart,
+      scheduledEnd: appointment.effectiveScheduledEnd,
+    },
+  } : original.execution;
+  const detail = { ...original, execution };
   const role = roleInOrder(order);
   const history = useOrderHistory(order.orderId);
   const digital = order.executionType === "DIGITAL";
-  const onsite = order.executionType === "ONSITE";
   const cash = order.paymentMethod === "CASH";
   const working = ["IN_PROGRESS", "DELIVERED"].includes(order.orderStatus);
   const cashOpen = cash && (working || (order.orderStatus === "COMPLETED" && order.paymentStatus === "CASH_ON_SITE"));
@@ -79,7 +97,6 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
   const statusEvents = useStatusEvents(order, history.data, work.hasDeliveries);
   const inputs = useInputs(order.orderId);
   const cancellation = useCancellation(order.orderId);
-  const dispute = useOrderDispute(order.orderId);
   // Buoc dau vao chua xong thi dua the len dau tab Hoat dong de khong ai bo sot.
   const inputsPending = ["PENDING_PAYMENT", "CONFIRMED"].includes(order.orderStatus) && !inputs.data?.acceptedAt;
   const [tab, setTab] = useState("activity");
@@ -137,10 +154,14 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
                     <CancellationCard order={order} role={role} cancellation={cancellation.data} />
                   )}
                   {inputsPending && order.orderStatus !== "CANCELLED" && <RequirementsCard order={order} role={role} />}
+                  {digital && working && <LateCard order={order} role={role} />}
+                  {digital && order.orderStatus === "DELIVERED" && <LivePreviewCard order={order} />}
                   {digital && working && <DeliveryCard order={order} role={role} />}
                   {onsite && role === "CLIENT" && order.orderStatus === "CONFIRMED" && inputs.data?.acceptedAt && <CheckinCodeCard order={order} />}
                   {onsite && cashOpen && <CashCard order={order} role={role} onsite={execution?.onsite} />}
+                  {incidentEnabled && <IncidentCard order={order} role={role} address={execution?.onsite?.addressSnapshot || detail.snapshot?.executionSnapshot?.address} />}
                   {onsite && working && <EvidenceCard order={order} role={role} onsite={execution?.onsite} />}
+                  <AgreementCard order={order} role={role} />
                   <Card padding="lg" as="section" className={styles.section} aria-label={t("tabActivity")}>
                     <OrderTimeline events={[...statusEvents, ...work.events]} loading={history.isPending} />
                   </Card>
@@ -163,6 +184,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
         </div>
 
         <aside className={styles.side}>
+          {working && <DeadlineCard order={order} role={role} deadlineAt={execution?.digital?.deadlineAt} />}
           <SummaryCard detail={detail} role={role} />
         </aside>
       </div>
@@ -181,6 +203,7 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
 
 function SummaryCard({ detail, role }: { detail: OrderDetail; role: OrderRole }) {
   const t = useTranslations("orders");
+  const copy = useTranslations("orderTools");
   const locale = useLocale();
   const { order, snapshot, execution } = detail;
   const providerFromSnapshot = snapshot?.providerSnapshot?.businessName;
@@ -202,6 +225,8 @@ function SummaryCard({ detail, role }: { detail: OrderDetail; role: OrderRole })
         <Row label={t(role === "CLIENT" ? "colSeller" : "colBuyer")}>
           {role === "CLIENT" && order.providerId ? (
             <Link href={localizedPagePath(locale, "provider-profile", { providerId: order.providerId })}>{counterpart || t("unknownSeller")}</Link>
+          ) : role === "PROVIDER" && order.clientId ? (
+            <Link href={localizedPagePath(locale, "client-profile", { userId: order.clientId })}>{counterpart || t("unknownBuyer")}</Link>
           ) : counterpart || t(role === "CLIENT" ? "unknownSeller" : "unknownBuyer")}
         </Row>
         <Row label={t("orderNumber")}><span title={order.orderNumber}>{orderLabel(order)}</span></Row>
@@ -215,6 +240,7 @@ function SummaryCard({ detail, role }: { detail: OrderDetail; role: OrderRole })
       <dl className={clsx(styles.rows, styles.money)}>
         <Row label={t("subtotal")}>{formatVnd(order.subtotal, locale)}</Row>
         {role === "PROVIDER" && <Row label={t("platformFee")}>−{formatVnd(order.platformFee, locale)}</Row>}
+        <Row label={copy("estimate")}><RewardQuote orderId={order.orderId} /></Row>
         <div className={clsx(styles.row, styles.total)}>
           <dt>{t(role === "CLIENT" ? "colTotal" : "colEarning")}</dt>
           <dd>{formatVnd(role === "CLIENT" ? order.totalAmount : order.providerNetAmount, locale)}</dd>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { authApi } from '../api/authApi';
+import { authApi, joinFullName } from '../api/authApi';
 import { decodeToken } from '../utils/jwt';
 import { useAuthToken } from './useAuthToken';
 
@@ -22,19 +22,24 @@ export function useMyDisplayName() {
       return undefined;
     }
     let cancelled = false;
+    const onProfileChange = (event) => {
+      // Ignore a slower myInfo response started before the profile was saved.
+      cancelled = true;
+      setDisplayName(event.detail?.name || tokenUserName(token));
+    };
+    window.addEventListener('workgo-profile-changed', onProfileChange);
     authApi
       .getMyInfo()
       .then((res) => {
         if (cancelled) return;
-        const user = res?.result;
-        const full = [user?.lastName, user?.firstName].filter(Boolean).join(' ').trim();
-        setDisplayName(full || user?.userName || tokenUserName(token) || null);
+        setDisplayName(joinFullName(res?.result) || tokenUserName(token));
       })
       .catch(() => {
         if (!cancelled) setDisplayName(tokenUserName(token));
       });
     return () => {
       cancelled = true;
+      window.removeEventListener('workgo-profile-changed', onProfileChange);
     };
   }, [token]);
 

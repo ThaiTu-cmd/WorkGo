@@ -1,0 +1,58 @@
+.page { padding-block: var(--space-10) var(--space-16); overflow-wrap: anywhere; }
+.page h1 { margin: 0 0 var(--space-7); font-size: var(--text-3xl); line-height: 1.3; }
+.heading { margin: 0; font-size: var(--text-xl); font-weight: 650; }
+.tabs { display: flex; gap: var(--space-7); margin-bottom: var(--space-8); border-bottom: 1px solid var(--border-default); }
+.tabs a { padding-block: var(--space-3); border-bottom: 2px solid transparent; color: var(--text-secondary); text-decoration: none; white-space: nowrap; }
+.tabs a:hover, .tabs a[aria-current] { color: var(--text-primary); }
+.tabs a[aria-current] { border-color: var(--ink); font-weight: 600; }
+.balances, .columns { display: grid; align-items: start; gap: var(--space-6); }
+.balances { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.columns { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.stat, .stack { display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
+.stat { grid-template-rows: auto auto 1fr; padding: var(--space-6); border: 1px solid var(--border-default); border-radius: var(--radius-md-ui); }
+.stat strong { font-size: var(--text-2xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.statName, .between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.statName { font-size: var(--text-sm); color: var(--text-secondary); }
+.statName button { display: grid; place-items: center; border: 0; background: none; color: inherit; cursor: pointer; min-width: 28px; min-height: 28px; }
+.actions, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.link { color: var(--ink); background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; justify-self: start; }
+.link:disabled { cursor: default; opacity: .6; }
+.note, .warning, .error { margin: 0; font-size: var(--text-sm); line-height: 1.55; }
+.note { color: var(--text-secondary); }
+.warning { background: var(--bg-muted); border-radius: var(--radius-md-ui); padding: var(--space-3); }
+.error { color: var(--danger); }
+.amount { display: grid; gap: var(--space-2); }
+.gateways, fieldset.stack { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+.gateways legend { margin-bottom: var(--space-2); font-weight: 600; }
+.details { display: grid; gap: var(--space-3); margin: 0; }
+.details > div { display: flex; justify-content: space-between; gap: var(--space-4); }
+.details dt { color: var(--text-secondary); }
+.details dd { margin: 0; text-align: right; }
+.total { padding-top: var(--space-3); border-top: 1px solid var(--border-default); font-weight: 650; }
+.total dt { color: var(--text-primary); }
+.result { max-width: 640px; }
+.activity { display: grid; gap: var(--space-4); margin-top: var(--space-9); }
+.between { flex-wrap: wrap; }
+.tx { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(75px, .8fr) minmax(120px, 1.6fr) minmax(85px, 1fr) minmax(90px, 1fr); gap: var(--space-3); align-items: center; width: 100%; padding: var(--space-3); border: 0; border-bottom: 1px solid var(--border-default); text-align: start; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--text-sm); }
+button.tx { cursor: pointer; }
+button.tx:hover { background: var(--bg-muted); }
+.tx > :last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.date, .description, .inactive, .head { color: var(--text-secondary); }
+.date small { display: block; }
+.head { background: var(--bg-muted); }
+.state { justify-self: start; padding: 3px 8px; border-radius: 16px; background: var(--bg-muted); font-size: var(--text-xs); }
+.state[data-group="success"] { color: var(--primary-text); }
+.state[data-group="failed"] { color: var(--danger); }
+
+@media (max-width: 840px) {
+  .balances, .columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+}
+@media (max-width: 600px) {
+  .page { padding-block: var(--space-6) var(--space-10); }
+  .page h1 { font-size: var(--text-2xl); margin-bottom: var(--space-4); }
+  .tabs { gap: var(--space-5); margin-bottom: var(--space-5); overflow-x: auto; }
+  .stat { padding: var(--space-4); }
+  .tx { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+  .tx .description { grid-column: 1 / -1; grid-row: 2; }
+  .head { display: none; }
+}

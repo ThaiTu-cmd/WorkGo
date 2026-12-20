@@ -46,15 +46,20 @@ public class MoMoGatewayClient implements PaymentGatewayClient {
     }
 
     @Override
+    public void validateCharge(long amount, String currency) {
+        if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
+            throw new AppException(ErrorCode.PAYMENT_AMOUNT_OUT_OF_RANGE);
+        }
+    }
+
+    @Override
     public GatewayCreateResult createPayment(GatewayCharge charge, String clientIp) {
 
         assertConfigured();
 
         long amount = charge.getAmount().setScale(0, RoundingMode.DOWN).longValueExact();
 
-        if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
-            throw new AppException(ErrorCode.PAYMENT_AMOUNT_OUT_OF_RANGE);
-        }
+        validateCharge(amount, charge.getCurrency());
 
         String code = charge.getCode();
         String orderInfo = charge.getDescription();

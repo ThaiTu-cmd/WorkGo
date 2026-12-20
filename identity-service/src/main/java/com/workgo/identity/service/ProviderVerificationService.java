@@ -52,8 +52,8 @@ public class ProviderVerificationService {
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
 
         if (providerVerificationRepository
-                .existsByProviderProfile_ProviderProfileIdAndVerificationStatus(
-                        providerProfile.getProviderProfileId(), VerificationStatus.PENDING)) {
+                .existsByProviderProfile_ProviderProfileIdAndVerificationStatusAndIsDeleted(
+                        providerProfile.getProviderProfileId(), VerificationStatus.PENDING, 0)) {
             throw new AppException(ErrorCode.PROVIDER_VERIFICATION_PENDING);
         }
 
@@ -81,8 +81,8 @@ public class ProviderVerificationService {
         Pageable pageable = PageRequest.of(page, size, sort);
 
         var pageData = providerVerificationRepository
-                .findAllByProviderProfile_ProviderProfileId(
-                        providerProfile.getProviderProfileId(), pageable);
+                .findAllByProviderProfile_ProviderProfileIdAndIsDeleted(
+                        providerProfile.getProviderProfileId(), 0, pageable);
 
         return PageResponse.<ProviderVerificationResponse>builder()
                 .currentPage(page)
@@ -99,7 +99,12 @@ public class ProviderVerificationService {
         ProviderVerification verification = providerVerificationRepository.findById(verificationId)
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
-        if (!isSuperAdmin()) assertOwner(verification);
+        if (!isSuperAdmin()) {
+            assertOwner(verification);
+            if (verification.getIsDeleted() != 0) {
+                throw new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED);
+            }
+        }
 
         return providerVerificationMapper.toProviderVerificationResponse(verification);
     }
@@ -134,6 +139,7 @@ public class ProviderVerificationService {
             UUID verificationId, ProviderVerificationReviewRequest request) {
 
         ProviderVerification verification = providerVerificationRepository.findById(verificationId)
+                .filter(found -> found.getIsDeleted() == 0)
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
         User admin = attributeUtil.getCurrentUser();
@@ -170,6 +176,7 @@ public class ProviderVerificationService {
 
     public void deleteVerification(UUID verificationId) {
         ProviderVerification verification = providerVerificationRepository.findById(verificationId)
+                .filter(found -> found.getIsDeleted() == 0)
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
         assertOwner(verification);

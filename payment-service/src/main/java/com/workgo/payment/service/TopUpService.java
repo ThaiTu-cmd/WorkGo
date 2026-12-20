@@ -108,6 +108,8 @@ public class TopUpService {
         if (gatewayClient == null) {
             throw new AppException(ErrorCode.PAYMENT_GATEWAY_NOT_SUPPORTED);
         }
+        String currency = request.getGateway() == PaymentGateway.MOCK ? "TEST_VND" : "VND";
+        gatewayClient.validateCharge(amount, currency);
         boolean[] reserved = {false};
         WalletTopUp topUp = transactions.execute(tx -> {
             walletService.lockedBalanceOf(WalletAccountRef.userAvailable(userId));
@@ -121,7 +123,7 @@ public class TopUpService {
             reserved[0] = true;
             return walletTopUpRepository.saveAndFlush(WalletTopUp.builder()
                     .topUpCode(paymentCodeGenerator.generateTopUp()).userId(userId).amount(amount)
-                    .gateway(request.getGateway()).currency(request.getGateway() == PaymentGateway.MOCK ? "TEST_VND" : "VND")
+                    .gateway(request.getGateway()).currency(currency)
                     .paymentMethod(paymentMethod).idempotencyKey(idempotencyKey)
                     .createdAt(now).expiresAt(now.plus(Duration.ofMinutes(expireMinutes)))
                     .status(TopUpStatus.UNKNOWN).build());

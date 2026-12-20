@@ -61,8 +61,8 @@ function computePendingBadges(
   payment: Record<string, unknown>,
 ): StatsMap {
   return {
-    providers: toNum(identity.pendingProviders) + toNum(identity.pendingVerifications) + toNum(identity.pendingScoreReviews),
-    sanctions: toNum(identity.pendingSanctionAppeals),
+    providers: toNum(identity.pendingProviders) + toNum(identity.pendingVerifications),
+    sanctions: toNum(identity.pendingSanctionAppeals) + toNum(identity.pendingScoreReviews),
     support: toNum(identity.openSecuritySupport),
     "order-support": toNum(order.inputSupportCount) + toNum(order.revisionSupportCount) + toNum(order.previewSupportCount),
     disputes: toNum(trust.openDisputes) + toNum(trust.needsReconciliationDecisions),
@@ -304,61 +304,65 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
       <div className={styles.main}>
         <header className={styles.topbar}>
-          <button
-            type="button"
-            className={cx(styles.btn, styles.mobileMenuBtn)}
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label={menuOpen ? uiCopy("c704367c136") : uiCopy("cfa9e595c62")}
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
-
-          <form className={styles.quickJumpForm} onSubmit={handleQuickJump} role="search">
-            <select
-              className={styles.quickJumpSelect}
-              value={effectiveTarget}
-              onChange={(e) => {
-                setJumpTarget(e.target.value as QuickJumpTarget);
-                setJumpError(false);
-              }}
-              aria-label={navTr("quickJumpTarget")}
+          <div className={styles.topbarInner}>
+            <button
+              type="button"
+              className={cx(styles.btn, styles.mobileMenuBtn)}
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label={menuOpen ? uiCopy("c704367c136") : uiCopy("cfa9e595c62")}
+              aria-expanded={menuOpen}
             >
-              {jumpTargets.map((target) => (
-                <option key={target} value={target}>
-                  {navTr(`quickJumpTargets.${target}`)}
-                </option>
-              ))}
-            </select>
-            <div className={styles.quickJumpInputWrap}>
-              <Search size={15} aria-hidden="true" className={styles.quickJumpIcon} />
-              <input
-                type="search"
-                className={styles.quickJumpInput}
-                value={jumpQuery}
-                onChange={(e) => {
-                  setJumpQuery(e.target.value);
-                  if (jumpError) setJumpError(false);
-                }}
-                placeholder={navTr("quickJumpPlaceholder")}
-                aria-invalid={jumpError}
-              />
-            </div>
-            <button type="submit" className={cx(styles.btn, styles.quickJumpBtn)}>
-              {navTr("quickJumpGo")}
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
-          </form>
 
-          <div className={styles.topbarMeta}>
-            <span className={styles.topbarRoleText}>{renderRoleLabels(true)}</span>
-            <span className={styles.topbarAvatar} title={userName ?? "Admin"}>
-              {getInitials(userName)}
-            </span>
+            <form className={styles.quickJumpForm} onSubmit={handleQuickJump} role="search">
+              <select
+                className={styles.quickJumpSelect}
+                value={effectiveTarget}
+                onChange={(e) => {
+                  setJumpTarget(e.target.value as QuickJumpTarget);
+                  setJumpError(false);
+                }}
+                aria-label={navTr("quickJumpTarget")}
+              >
+                {jumpTargets.map((target) => (
+                  <option key={target} value={target}>
+                    {navTr(`quickJumpTargets.${target}`)}
+                  </option>
+                ))}
+              </select>
+              <div className={styles.quickJumpInputWrap}>
+                <Search size={15} aria-hidden="true" className={styles.quickJumpIcon} />
+                <input
+                  type="search"
+                  className={styles.quickJumpInput}
+                  value={jumpQuery}
+                  onChange={(e) => {
+                    setJumpQuery(e.target.value);
+                    if (jumpError) setJumpError(false);
+                  }}
+                  placeholder={navTr("quickJumpPlaceholder")}
+                  aria-invalid={jumpError}
+                />
+              </div>
+              <button type="submit" className={cx(styles.btn, styles.quickJumpBtn)}>
+                {navTr("quickJumpGo")}
+              </button>
+            </form>
+
+            <div className={styles.topbarMeta}>
+              <span className={styles.topbarRoleText}>{renderRoleLabels(true)}</span>
+              <span className={styles.topbarAvatar} title={userName ?? "Admin"}>
+                {getInitials(userName)}
+              </span>
+            </div>
           </div>
         </header>
         {jumpError && (
           <div role="alert" className={styles.quickJumpError}>
-            {navTr("quickJumpNotFound")}
+            <div className={styles.quickJumpErrorInner}>
+              {navTr("quickJumpNotFound")}
+            </div>
           </div>
         )}
         <main key={accountKey} className={styles.content}>{children}</main>

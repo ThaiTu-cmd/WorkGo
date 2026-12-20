@@ -265,15 +265,53 @@ export function StatusTabs({
 
 // ---------- Layout bits ----------
 
-export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHeader({
+  title,
+  sub,
+  badge,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  badge?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <div className={styles.pageHeader}>
       <div className={styles.pageHeaderText}>
-        <h1 className={styles.pageTitle}>{title}</h1>
+        <div className={styles.pageTitleRow}>
+          <h1 className={styles.pageTitle}>{title}</h1>
+          {badge}
+        </div>
         {sub && <p className={styles.pageSub}>{sub}</p>}
       </div>
       {children && <div className={styles.pageHeaderActions}>{children}</div>}
     </div>
+  );
+}
+
+export function TechDetails({
+  summary,
+  entries,
+}: {
+  summary?: string;
+  entries: Array<{ label: string; value: ReactNode }>;
+}) {
+  const t = useTranslations("adminOperations");
+  const filtered = entries.filter((e) => e.value !== null && e.value !== undefined && e.value !== "");
+  if (!filtered.length) return null;
+  return (
+    <details className={styles.techDetails}>
+      <summary>{summary ?? t("technicalDetails")}</summary>
+      <dl className={styles.techDetailsGrid}>
+        {filtered.map((item) => (
+          <div key={item.label} style={{ display: "contents" }}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -392,13 +430,10 @@ export function ConfirmDialog({
 export function ReadOnlyBanner({ text }: { text?: string }) {
   const t = useTranslations("adminOperations");
   return (
-    <div role="status" className={styles.readOnlyBanner}>
-      <Eye size={16} aria-hidden="true" className={styles.readOnlyBannerIcon} />
-      <div>
-        <strong className={styles.readOnlyBannerTitle}>{text || t("readOnlyBanner")}</strong>
-        <p className={styles.readOnlyBannerHint}>{t("readOnlyBannerHint")}</p>
-      </div>
-    </div>
+    <span role="status" data-testid="readonly-banner" className={styles.readOnlyBanner} title={t("readOnlyBannerHint")}>
+      <Eye size={13} aria-hidden="true" className={styles.readOnlyBannerIcon} />
+      <span className={styles.readOnlyBannerTitle}>{text || t("readOnlyBanner")}</span>
+    </span>
   );
 }
 

@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import RequireAuth from "@/components/layout/RequireAuth";
-import { validateRegisterPasswords } from "@/components/pages/auth/authValidation";
+import { validateRegisterPasswords } from "@/features/auth/authValidation";
 import { Button, LoadingState, useToast } from "@/components/ui";
 import { PasswordField } from "@/features/auth/PasswordField";
 import { apiErrorMessage, classifyApiError } from "@/lib/api/errors";

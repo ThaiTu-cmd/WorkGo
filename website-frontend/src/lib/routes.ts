@@ -19,6 +19,77 @@ export const PUBLIC_PAGE_SLUGS = [
 
 const REMOVED_PUBLIC_SLUGS = new Set(["careers", "community"]);
 
+export type CatalogFilterParams = {
+  referenceType?: string;
+  referenceId?: string;
+  category?: string;
+  executionType?: string;
+  query?: string;
+  jobId?: string;
+  providerId?: string;
+  userId?: string;
+  orderId?: string;
+  paymentId?: string;
+  serviceId?: string;
+  section?: string;
+  tab?: string;
+  amount?: string | number;
+  topUpId?: string;
+  chat?: {
+    conversationId?: string;
+    contextType?: string;
+    contextId?: string;
+    participantId?: string;
+    providerId?: string;
+    participantName?: string;
+    participantRole?: string;
+  };
+};
+
+export type PageKey =
+  | "home"
+  | "catalog"
+  | "detail"
+  | "my-services"
+  | "service-setup"
+  | "service-form"
+  | "availability"
+  | "checkout"
+  | "orders"
+  | "order-payment"
+  | "booking-slots"
+  | "verification-center"
+  | "admin-console"
+  | "register"
+  | "login"
+  | "profile-settings"
+  | "security-settings"
+  | "provider-onboarding"
+  | "address-book"
+  | "provider-profile"
+  | "client-profile"
+  | "job-list"
+  | "job-detail"
+  | "notifications"
+  | "saved-services"
+  | "password-reset"
+  | "google-callback"
+  | "email-verification"
+  | "notification-detail"
+  | "job-post"
+  | "submit-proposal"
+  | "proposal-review"
+  | "payment-gateway"
+  | "wallet"
+  | "payout-settings"
+  | "finance"
+  | "review-form"
+  | "dispute-center"
+  | "messages"
+  | "community"
+  | "careers"
+  | (typeof PUBLIC_PAGE_SLUGS)[number];
+
 export type RouteParams = {
   category?: string;
   executionType?: string;

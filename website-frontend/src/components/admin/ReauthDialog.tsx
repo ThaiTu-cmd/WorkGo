@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { KeyRound, Loader2 } from "lucide-react";
 import { ApiError, authApi, decodeToken, useAuthToken } from "@/components/shell/backend";
-import PasswordInput from "@/components/pages/auth/PasswordInput";
+import PasswordInput from "./PasswordInput";
 import { cx, errorMessage } from "./ui";
 import styles from "./admin.module.css";
 

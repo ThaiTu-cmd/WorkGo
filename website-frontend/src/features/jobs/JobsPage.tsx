@@ -21,7 +21,7 @@ import { useSession } from "@/lib/session";
 import { useRootCategories } from "@/features/catalog/queries";
 import { FilterDropdown, FilterOption } from "@/features/catalog/FilterDropdown";
 import { hasRole } from "@/marketplace/utils/jwt";
-import type { JobSummary } from "@/components/pages/jobs/types";
+import type { JobSummary } from "@/features/jobs/types";
 import { useJobList, useJobsByIds, useMyApplications, useMyJobs, type JobListFilters, type JobSort, type MyApplication } from "./api";
 import { ApplicationStatusBadge, JobStatusBadge, JobTypeBadge } from "./JobBadges";
 import catalog from "@/features/catalog/CatalogPage.module.css";

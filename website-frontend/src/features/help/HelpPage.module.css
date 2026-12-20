@@ -407,7 +407,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--primary-soft);
+  background: var(--primary-subtle);
   color: var(--primary-text);
 }
 
@@ -434,7 +434,7 @@
 .receiptCode {
   display: inline-block;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm-ui);
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

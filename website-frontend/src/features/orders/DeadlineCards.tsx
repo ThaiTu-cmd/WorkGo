@@ -5,7 +5,7 @@ import { Badge, Card, Input, SkeletonText, Textarea } from "@/components/ui";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime } from "@/lib/format";
 import { orderApi } from "@/marketplace/api/orderApi";
-import { canExtendTimer, canSubmitExplanation, canSubmitProgress, remainingTimerSeconds } from "@/marketplace/pages/OrderDashboard/components/orderTimerState";
+import { canExtendTimer, canSubmitExplanation, canSubmitProgress, remainingTimerSeconds } from "@/features/orders/orderTimerState";
 import { type Order, type OrderRole, orderKeys, useNow } from "./api";
 import { appointmentTime, orderReceipt } from "./workspace";
 import { OrderForm } from "./OrderForm";

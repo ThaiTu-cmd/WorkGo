@@ -12,7 +12,7 @@ import { classifyApiError } from "@/lib/api/errors";
 import { localizedPagePath } from "@/lib/routes";
 import { useSession } from "@/lib/session";
 import { authApi } from "@/marketplace/api/authApi";
-import { passwordSchema } from "@/components/pages/auth/authValidation";
+import { passwordSchema } from "@/features/auth/authValidation";
 import { PasswordField } from "./PasswordField";
 import styles from "./Auth.module.css";
 

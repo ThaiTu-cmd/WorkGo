@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
-import ScoreReviewHistory, { type ScoreReviewReceipt } from "../pages/provider/ScoreReviewHistory";
+import ScoreReviewHistory, { type ScoreReviewReceipt } from "./ScoreReviewHistory";
 import { ActorBadge, ListState, Notice, PageHeader, cx, errorMessage, formatDate } from "./ui";
 import styles from "./admin.module.css";
 

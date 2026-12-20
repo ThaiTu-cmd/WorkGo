@@ -1,4 +1,4 @@
-import type { CatalogFilterParams, PageKey } from "@/components/shell/MarketplaceShell";
+import type { CatalogFilterParams, PageKey } from "@/lib/routes";
 
 // Footer columns. Labels are keys in the `footer` dictionary namespace.
 // Page keys map to real routes via src/lib/routes.ts.

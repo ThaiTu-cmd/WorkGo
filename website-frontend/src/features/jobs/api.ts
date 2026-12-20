@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { jobApi } from "@/marketplace/api/jobApi";
-import type { JobDetail, JobSummary, JobType } from "@/components/pages/jobs/types";
+import type { JobDetail, JobSummary, JobType } from "@/features/jobs/types";
 
 // Query / mutation cua viec lam (job-service qua gateway /job/**).
 

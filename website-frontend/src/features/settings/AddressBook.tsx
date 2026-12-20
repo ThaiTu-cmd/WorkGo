@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import RequireAuth from "@/components/layout/RequireAuth";
-import { phoneSchema, sanitizeText } from "@/components/pages/auth/authValidation";
+import { phoneSchema, sanitizeText } from "@/features/auth/authValidation";
 import { Button, EmptyState, Input, Modal, Skeleton, useToast } from "@/components/ui";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { addressApi } from "@/marketplace/api/addressApi";

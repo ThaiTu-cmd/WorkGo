@@ -177,12 +177,12 @@ function EvidenceRow({ ev }: { ev: DisputeEvidence }) {
 }
 
 /** Thong tin tranh chap cua don; gui them bang chung khi dang xu ly, nguoi mo duoc rut khi con OPEN. */
-export function DisputeCard({ order, role, dispute: d }: { order: Order; role: OrderRole; dispute: Dispute }) {
+export function DisputeCard({ orderId, role, dispute: d, title }: { orderId: string; role: OrderRole; dispute: Dispute; title?: React.ReactNode }) {
   const t = useTranslations("orders.dispute");
   const locale = useLocale();
   const toast = useToast();
   const errorText = useTrustError();
-  const refresh = useRefreshOrder(order.orderId);
+  const refresh = useRefreshOrder(orderId);
   const evidence = useDisputeEvidence(d.disputeId);
   const input = useRef<HTMLInputElement>(null);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -211,7 +211,7 @@ export function DisputeCard({ order, role, dispute: d }: { order: Order; role: O
   return (
     <Card padding="lg" as="section" className={styles.card} aria-label={t("cardTitle")}>
       <div className={styles.cardHead}>
-        <h2 className={styles.cardTitle}><ShieldAlert size={18} aria-hidden="true" />{t("cardTitle")}</h2>
+        <h2 className={styles.cardTitle}><ShieldAlert size={18} aria-hidden="true" />{title ?? t("cardTitle")}</h2>
         <Badge tone={TONE[d.status] ?? "neutral"} size="sm">{t(`status.${d.status}`)}</Badge>
       </div>
       <p className={styles.muted}>

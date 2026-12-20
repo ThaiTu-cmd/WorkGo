@@ -5797,5 +5797,182 @@
       "withdrawText": "Support stops reviewing it and the order continues. You can't reopen this case.",
       "withdrawn": "Case withdrawn"
     }
+  },
+  "disputes": {
+    "title": "Resolution center",
+    "subtitle": "Track problems you've reported on orders and reports you've sent to WorkGo.",
+    "subtitleSeller": "Track order problems and reports, your seller reputation, and any account restrictions.",
+    "sections": "Resolution center sections",
+    "tabs": {
+      "cases": "Problems & reports",
+      "reputation": "Reputation",
+      "sanctions": "Restrictions"
+    },
+    "cases": {
+      "title": "Order problems",
+      "help": "Problems you or the other side reported on an order. WorkGo support reviews both sides.",
+      "filter": "Show",
+      "open": "Open ({p0})",
+      "closed": "Closed ({p0})",
+      "noCaseForOrder": "There's no problem report for this order yet. Open the order and choose Report a problem.",
+      "openOrder": "Open order",
+      "emptyOpen": "No open problems",
+      "emptyClosed": "No closed problems",
+      "emptyHelp": "To report a problem, open the order and choose Report a problem.",
+      "goOrders": "Go to orders",
+      "asBuyer": "You're the buyer",
+      "asSeller": "You're the seller",
+      "viewOrder": "View order"
+    },
+    "reports": {
+      "title": "Reports",
+      "help": "Reports about users or content that break WorkGo's rules.",
+      "new": "Report a violation",
+      "empty": "You haven't sent any reports.",
+      "targets": {
+        "USER": "User",
+        "POST": "Post",
+        "JOB": "Job",
+        "SERVICE": "Service",
+        "MESSAGE": "Message",
+        "ORDER": "Order",
+        "REVIEW": "Review"
+      },
+      "resolution": "Support's note: {p0}",
+      "status": {
+        "PENDING": "Waiting",
+        "REVIEWING": "Reviewing",
+        "RESOLVED": "Resolved",
+        "REJECTED": "Rejected"
+      },
+      "dialogTitle": "Report a violation",
+      "dialogHelp": "Tell WorkGo about a user or content that breaks the rules. The person you report isn't told who reported them.",
+      "cancel": "Cancel",
+      "submit": "Send report",
+      "target": "What are you reporting?",
+      "targetId": "ID",
+      "targetIdHint": "The ID of the user or item, shown on its page (for example 6f1c2a9e-…).",
+      "targetIdBad": "Enter a valid ID.",
+      "reason": "Short reason",
+      "reasonPlaceholder": "For example: spam, fake reviews, harassment",
+      "reasonShort": "Write a short reason.",
+      "desc": "What happened",
+      "descCount": "{p0}/{p1}",
+      "descShort": "Write at least {p0} characters.",
+      "errors": {
+        "5009": "You can't report yourself.",
+        "5010": "You already have an open report about this."
+      },
+      "failed": "Couldn't send the report. Try again.",
+      "sent": "Report sent"
+    },
+    "reputation": {
+      "title": "Seller reputation",
+      "scoreLabel": "Reputation score {p0} out of 100",
+      "tiers": {
+        "A": "Tier A — Excellent",
+        "B": "Tier B — Good",
+        "C": "Tier C — Average",
+        "D": "Tier D — Warning",
+        "E": "Supervised recovery",
+        "E0": "Awaiting review (score 0–4)"
+      },
+      "limits": {
+        "A": "Up to 5 orders at once after the new-seller period.",
+        "B": "Up to 3 orders at once.",
+        "C": "Up to 2 orders at once.",
+        "D": "1 order at a time — work eligibility is restricted.",
+        "E": "New work is paused. Recovery needs a decision from WorkGo."
+      },
+      "noData": "No reputation data yet.",
+      "newProvider": "New sellers can take one order at a time until they complete 3 orders for 3 different buyers. Unpaid fees, restrictions and booked slots also limit new work.",
+      "rules": {
+        "complete": "Order completed",
+        "completeValue": "+2 to +5, with limits",
+        "review": "5-star review",
+        "reviewValue": "No direct change",
+        "late": "Late by n days",
+        "lateValue": "−n(n+1)/2",
+        "abandon": "Abandoning work",
+        "abandonValue": "−50",
+        "fault": "At fault in a dispute",
+        "faultValue": "−10"
+      },
+      "reviewsTitle": "Score reviews",
+      "reviewsHelp": "Decisions made when the score dropped to 0–4. A decision doesn't raise the score by itself; restrictions can be appealed in the Restrictions tab.",
+      "outcome": {
+        "KEEP_RESTRICTED": "New work stays restricted",
+        "BAN_PROVIDER": "Selling suspended"
+      },
+      "reviewMeta": "Score {p0} · reference {p1}",
+      "ledgerTitle": "Score history",
+      "ledgerHelp": "Every change to your score, with the order or decision behind it.",
+      "ledgerEmpty": "No score changes yet.",
+      "colDate": "Date",
+      "colEvent": "Event",
+      "colChange": "Change",
+      "colScore": "Score",
+      "kinds": {
+        "INITIAL": "Starting score",
+        "REWARD": "Order completed",
+        "PENALTY": "Penalty",
+        "CORRECTION": "Correction",
+        "RECOVERY": "Recovery approved"
+      },
+      "viewOrder": "View order",
+      "capped": "requested {p0}",
+      "more": "Show more"
+    },
+    "sanctions": {
+      "good": "Your account is in good standing",
+      "goodHelp": "No restrictions apply to your account or your ability to take new work.",
+      "restricted": "Your account has restrictions",
+      "restrictedHelp": "WorkGo applied the restrictions below under its policies. You can appeal within 7 days of a restriction starting.",
+      "listTitle": "Restrictions",
+      "appealsTitle": "Appeals",
+      "appealsHelp": "Appeals you've sent and WorkGo's decisions.",
+      "appealsEmpty": "You haven't sent any appeals.",
+      "scopes": {
+        "PROVIDER": "Selling restricted",
+        "ACCOUNT": "Account restricted",
+        "SECURITY": "Security hold"
+      },
+      "from": "From {p0}",
+      "until": "until {p0}",
+      "revokedOn": "lifted {p0}",
+      "noEnd": "no end date",
+      "reference": "Reference: {p0}",
+      "revokeReason": "Lifted because: {p0}",
+      "appealed": "Appeal: {p0}",
+      "appealStatus": {
+        "PENDING": "Under review",
+        "ACCEPTED": "Accepted",
+        "REJECTED": "Rejected"
+      },
+      "windowClosed": "The 7-day appeal window has closed.",
+      "active": "Active",
+      "ended": "Ended",
+      "appeal": "Appeal",
+      "submittedOn": "Sent {p0}",
+      "decision": "WorkGo's decision: {p0}",
+      "files": "Supporting files (optional)",
+      "filesHint": "Images or PDF, up to 10 MB each, {p0} files at most. Files are added right away.",
+      "download": "Download {p0}",
+      "downloadShort": "Download",
+      "addFiles": "Add files",
+      "fileTooBig": "A file is larger than 10 MB.",
+      "tooMany": "You can attach up to {p0} files.",
+      "fileFailed": "Couldn't upload or download the file.",
+      "appealTitle": "Appeal this restriction",
+      "appealHelp": "Explain why you think the decision is wrong. A WorkGo administrator reviews every appeal.",
+      "cancel": "Cancel",
+      "submitAppeal": "Send appeal",
+      "explain": "Your explanation",
+      "explainPlaceholder": "What happened, and why the restriction should be lifted.",
+      "explainCount": "{p0}/{p1}",
+      "explainShort": "Write at least {p0} characters.",
+      "appealSent": "Appeal sent",
+      "appealFailed": "Couldn't send the appeal. The window may have closed, or an appeal already exists."
+    }
   }
 }

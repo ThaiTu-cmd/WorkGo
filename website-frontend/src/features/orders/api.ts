@@ -455,6 +455,8 @@ export type Dispute = {
   orderId: string;
   openedBy: string;
   openedByRole?: string | null;
+  clientId?: string;
+  providerId?: string;
   reason: string;
   description?: string | null;
   status: DisputeStatus;

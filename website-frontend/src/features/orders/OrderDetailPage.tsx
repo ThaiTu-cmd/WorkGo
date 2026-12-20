@@ -132,7 +132,7 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
             panels={{
               activity: (
                 <div className={styles.stack}>
-                  {dispute.data && <DisputeCard order={order} role={role} dispute={dispute.data} />}
+                  {dispute.data && <DisputeCard orderId={order.orderId} role={role} dispute={dispute.data} />}
                   {cancellation.data && cancellation.data.status !== "AUTO_APPROVED" && (
                     <CancellationCard order={order} role={role} cancellation={cancellation.data} />
                   )}

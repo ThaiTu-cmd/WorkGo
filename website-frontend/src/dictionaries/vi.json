@@ -5797,5 +5797,182 @@
       "withdrawText": "Hỗ trợ sẽ dừng xem xét và đơn tiếp tục. Không mở lại được sự cố này.",
       "withdrawn": "Đã rút sự cố"
     }
+  },
+  "disputes": {
+    "title": "Trung tâm giải quyết",
+    "subtitle": "Theo dõi sự cố bạn đã báo trên đơn và các báo cáo vi phạm bạn đã gửi WorkGo.",
+    "subtitleSeller": "Theo dõi sự cố đơn hàng, báo cáo vi phạm, điểm uy tín người bán và các hạn chế tài khoản.",
+    "sections": "Các mục trung tâm giải quyết",
+    "tabs": {
+      "cases": "Sự cố & báo cáo",
+      "reputation": "Uy tín",
+      "sanctions": "Hạn chế"
+    },
+    "cases": {
+      "title": "Sự cố đơn hàng",
+      "help": "Sự cố do bạn hoặc bên kia báo trên đơn. Hỗ trợ WorkGo xem xét cả hai bên.",
+      "filter": "Hiển thị",
+      "open": "Đang mở ({p0})",
+      "closed": "Đã đóng ({p0})",
+      "noCaseForOrder": "Đơn này chưa có báo cáo sự cố. Mở đơn và chọn Báo sự cố.",
+      "openOrder": "Mở đơn",
+      "emptyOpen": "Không có sự cố đang mở",
+      "emptyClosed": "Không có sự cố đã đóng",
+      "emptyHelp": "Muốn báo sự cố, hãy mở đơn và chọn Báo sự cố.",
+      "goOrders": "Tới đơn hàng",
+      "asBuyer": "Bạn là khách",
+      "asSeller": "Bạn là người bán",
+      "viewOrder": "Xem đơn"
+    },
+    "reports": {
+      "title": "Báo cáo vi phạm",
+      "help": "Báo cáo về người dùng hoặc nội dung vi phạm quy định WorkGo.",
+      "new": "Báo cáo vi phạm",
+      "empty": "Bạn chưa gửi báo cáo nào.",
+      "targets": {
+        "USER": "Người dùng",
+        "POST": "Bài đăng",
+        "JOB": "Việc làm",
+        "SERVICE": "Dịch vụ",
+        "MESSAGE": "Tin nhắn",
+        "ORDER": "Đơn hàng",
+        "REVIEW": "Đánh giá"
+      },
+      "resolution": "Ghi chú của hỗ trợ: {p0}",
+      "status": {
+        "PENDING": "Đang chờ",
+        "REVIEWING": "Đang xem xét",
+        "RESOLVED": "Đã xử lý",
+        "REJECTED": "Bị bác"
+      },
+      "dialogTitle": "Báo cáo vi phạm",
+      "dialogHelp": "Báo cho WorkGo về người dùng hoặc nội dung vi phạm. Người bị báo cáo không biết ai đã báo.",
+      "cancel": "Huỷ",
+      "submit": "Gửi báo cáo",
+      "target": "Bạn báo cáo gì?",
+      "targetId": "Mã (ID)",
+      "targetIdHint": "Mã của người dùng hoặc mục đó, có trên trang của nó (ví dụ 6f1c2a9e-…).",
+      "targetIdBad": "Nhập mã hợp lệ.",
+      "reason": "Lý do ngắn",
+      "reasonPlaceholder": "Ví dụ: spam, đánh giá giả, quấy rối",
+      "reasonShort": "Viết lý do ngắn.",
+      "desc": "Chuyện gì đã xảy ra",
+      "descCount": "{p0}/{p1}",
+      "descShort": "Viết ít nhất {p0} ký tự.",
+      "errors": {
+        "5009": "Không thể tự báo cáo chính mình.",
+        "5010": "Bạn đã có một báo cáo đang chờ xử lý cho đối tượng này."
+      },
+      "failed": "Không gửi được báo cáo. Thử lại.",
+      "sent": "Đã gửi báo cáo"
+    },
+    "reputation": {
+      "title": "Uy tín người bán",
+      "scoreLabel": "Điểm uy tín {p0} trên 100",
+      "tiers": {
+        "A": "Bậc A — Xuất sắc",
+        "B": "Bậc B — Tốt",
+        "C": "Bậc C — Trung bình",
+        "D": "Bậc D — Cảnh báo",
+        "E": "Phục hồi có giám sát",
+        "E0": "Chờ xét (điểm 0–4)"
+      },
+      "limits": {
+        "A": "Tối đa 5 đơn cùng lúc sau giai đoạn người bán mới.",
+        "B": "Tối đa 3 đơn cùng lúc.",
+        "C": "Tối đa 2 đơn cùng lúc.",
+        "D": "Mỗi lần 1 đơn — quyền nhận việc bị hạn chế.",
+        "E": "Tạm dừng nhận việc mới. Muốn phục hồi cần quyết định của WorkGo."
+      },
+      "noData": "Chưa có dữ liệu uy tín.",
+      "newProvider": "Người bán mới chỉ nhận 1 đơn một lúc cho tới khi hoàn thành 3 đơn cho 3 khách khác nhau. Phí chưa trả, hạn chế và lịch đã kín cũng giới hạn việc mới.",
+      "rules": {
+        "complete": "Hoàn thành đơn",
+        "completeValue": "+2 tới +5, có giới hạn",
+        "review": "Đánh giá 5 sao",
+        "reviewValue": "Không cộng trực tiếp",
+        "late": "Trễ n ngày",
+        "lateValue": "−n(n+1)/2",
+        "abandon": "Bỏ dở công việc",
+        "abandonValue": "−50",
+        "fault": "Có lỗi trong tranh chấp",
+        "faultValue": "−10"
+      },
+      "reviewsTitle": "Lịch sử xét điểm",
+      "reviewsHelp": "Các quyết định khi điểm xuống 0–4. Quyết định không tự tăng điểm; có thể kháng nghị hạn chế ở tab Hạn chế.",
+      "outcome": {
+        "KEEP_RESTRICTED": "Tiếp tục hạn chế nhận việc",
+        "BAN_PROVIDER": "Đình chỉ bán hàng"
+      },
+      "reviewMeta": "Điểm {p0} · tham chiếu {p1}",
+      "ledgerTitle": "Lịch sử điểm",
+      "ledgerHelp": "Mọi thay đổi điểm, kèm đơn hoặc quyết định liên quan.",
+      "ledgerEmpty": "Chưa có thay đổi điểm.",
+      "colDate": "Ngày",
+      "colEvent": "Sự kiện",
+      "colChange": "Thay đổi",
+      "colScore": "Điểm",
+      "kinds": {
+        "INITIAL": "Điểm khởi đầu",
+        "REWARD": "Hoàn thành đơn",
+        "PENALTY": "Bị trừ điểm",
+        "CORRECTION": "Điều chỉnh",
+        "RECOVERY": "Được phục hồi"
+      },
+      "viewOrder": "Xem đơn",
+      "capped": "yêu cầu {p0}",
+      "more": "Xem thêm"
+    },
+    "sanctions": {
+      "good": "Tài khoản của bạn đang tốt",
+      "goodHelp": "Không có hạn chế nào với tài khoản hay quyền nhận việc mới của bạn.",
+      "restricted": "Tài khoản của bạn đang bị hạn chế",
+      "restrictedHelp": "WorkGo áp dụng các hạn chế dưới đây theo chính sách. Bạn có thể kháng nghị trong 7 ngày kể từ khi hạn chế bắt đầu.",
+      "listTitle": "Hạn chế",
+      "appealsTitle": "Kháng nghị",
+      "appealsHelp": "Các kháng nghị bạn đã gửi và quyết định của WorkGo.",
+      "appealsEmpty": "Bạn chưa gửi kháng nghị nào.",
+      "scopes": {
+        "PROVIDER": "Hạn chế bán hàng",
+        "ACCOUNT": "Hạn chế tài khoản",
+        "SECURITY": "Tạm giữ vì bảo mật"
+      },
+      "from": "Từ {p0}",
+      "until": "tới {p0}",
+      "revokedOn": "gỡ lúc {p0}",
+      "noEnd": "không thời hạn",
+      "reference": "Tham chiếu: {p0}",
+      "revokeReason": "Lý do gỡ: {p0}",
+      "appealed": "Kháng nghị: {p0}",
+      "appealStatus": {
+        "PENDING": "Đang xem xét",
+        "ACCEPTED": "Chấp nhận",
+        "REJECTED": "Bị bác"
+      },
+      "windowClosed": "Đã hết 7 ngày để kháng nghị.",
+      "active": "Đang áp dụng",
+      "ended": "Đã kết thúc",
+      "appeal": "Kháng nghị",
+      "submittedOn": "Gửi lúc {p0}",
+      "decision": "Quyết định của WorkGo: {p0}",
+      "files": "Tài liệu kèm theo (không bắt buộc)",
+      "filesHint": "Ảnh hoặc PDF, mỗi file tối đa 10 MB, tối đa {p0} file. File được thêm ngay khi chọn.",
+      "download": "Tải {p0}",
+      "downloadShort": "Tải về",
+      "addFiles": "Thêm file",
+      "fileTooBig": "Có file lớn hơn 10 MB.",
+      "tooMany": "Chỉ đính kèm tối đa {p0} file.",
+      "fileFailed": "Không tải lên hoặc tải về được file.",
+      "appealTitle": "Kháng nghị hạn chế này",
+      "appealHelp": "Giải thích vì sao bạn cho rằng quyết định chưa đúng. Quản trị viên WorkGo xem xét mọi kháng nghị.",
+      "cancel": "Huỷ",
+      "submitAppeal": "Gửi kháng nghị",
+      "explain": "Lời giải thích",
+      "explainPlaceholder": "Chuyện gì đã xảy ra và vì sao nên gỡ hạn chế.",
+      "explainCount": "{p0}/{p1}",
+      "explainShort": "Viết ít nhất {p0} ký tự.",
+      "appealSent": "Đã gửi kháng nghị",
+      "appealFailed": "Không gửi được kháng nghị. Có thể đã hết hạn hoặc đã có kháng nghị trước đó."
+    }
   }
 }

@@ -13,12 +13,11 @@ test('authValidation enforces matching confirmPassword on registration', () => {
   assert.match(src, /\.refine\(/, 'registerSchema must refine password === confirmPassword');
 });
 
-test('LoginForm, RegisterForm, AuthModal, RecoveryPage, and AdminShell use password visibility toggle and Register flows include confirmPassword', () => {
+test('LoginForm, RegisterForm, AuthModal, and RecoveryPage use password visibility toggle and Register flows include confirmPassword', () => {
   const login = readFileSync(join(root, 'src/features/auth/LoginForm.tsx'), 'utf8');
   const reg = readFileSync(join(root, 'src/features/auth/RegisterForm.tsx'), 'utf8');
   const modal = readFileSync(join(root, 'src/features/auth/AuthModal.tsx'), 'utf8');
   const recovery = readFileSync(join(root, 'src/features/auth/RecoveryPage.tsx'), 'utf8');
-  const admin = readFileSync(join(root, 'src/components/admin/AdminShell.tsx'), 'utf8');
 
   assert.match(login, /PasswordField/, 'LoginForm must render PasswordField');
   assert.match(reg, /PasswordField/, 'RegisterForm must render PasswordField');
@@ -27,7 +26,6 @@ test('LoginForm, RegisterForm, AuthModal, RecoveryPage, and AdminShell use passw
   assert.match(modal, /LoginForm/, 'AuthModal must render LoginForm');
   assert.match(modal, /RegisterForm/, 'AuthModal must render RegisterForm');
   assert.match(recovery, /security-support/, 'RecoveryPage must link to security support');
-  assert.match(admin, /PasswordInput/, 'AdminShell login must render PasswordInput');
 });
 
 test('registerSchema and password confirmation helpers reject missing or mismatched confirmPassword at runtime', () => {

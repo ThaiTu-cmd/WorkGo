@@ -1,6 +1,6 @@
 import axiosClient, { getSessionGeneration } from './axiosClient.js';
 import { pendingScoreReviews, scoreReviewHistory, scoreReviewReceipt } from './scoreReviewContract.js';
-import { previewSupportPage, previewSupportReceipt } from '../../components/admin/orderSupportContract.js';
+import { previewSupportPage, previewSupportReceipt } from './orderSupportContract.js';
 
 const AUDIT_SOURCES = ['identity', 'catalog', 'payment', 'order', 'communication', 'job', 'trust'];
 const STATS_SOURCES = ['identity', 'catalog', 'payment', 'order', 'job', 'trust'];

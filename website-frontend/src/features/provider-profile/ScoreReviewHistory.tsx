@@ -2,7 +2,7 @@
 
 import { useTranslations as useUiCopy } from 'next-intl';
 import { useEffect, useState } from "react";
-import { adminApi, useAuthToken } from "../shell/backend";
+import { adminApi, useAuthToken } from "@/components/shell/backend";
 
 export type ScoreReviewReceipt = {
   reviewId: string;
@@ -16,7 +16,7 @@ export type ScoreReviewReceipt = {
   sanctionId?: string | null;
 };
 
-export function scoreReviewLabel(outcome: ScoreReviewReceipt["outcome"],t:(key:string)=>string) {
+export function scoreReviewLabel(outcome: ScoreReviewReceipt["outcome"], t: (key: string) => string) {
   return t(outcome === "BAN_PROVIDER" ? "ce2e5d491ed" : "c391476939f");
 }
 
@@ -47,7 +47,7 @@ function History({ providerId }: { providerId: string }) {
       : rows === null ? <p role="status">{uiCopy('ced9a09cf4d')}</p>
       : rows.length === 0 ? <p>{uiCopy('c2d15904799')}</p>
       : <ul>{rows.map(row => <li key={row.reviewId}>
-        <strong>{scoreReviewLabel(row.outcome,uiCopy)}</strong>
+        <strong>{scoreReviewLabel(row.outcome, uiCopy)}</strong>
         <p>{uiCopy('c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('c9a0c5e4e53')}{" "}{row.sourceVersion} · {new Date(row.reviewedAt).toLocaleString("vi-VN")}</p>
         <p>{row.reason}</p><p>{uiCopy('c6f5ac2c739')}{" "}{row.reference}</p>
         {row.sanctionId && <p>{uiCopy('c6650823176')}{" "}{row.sanctionId}</p>}

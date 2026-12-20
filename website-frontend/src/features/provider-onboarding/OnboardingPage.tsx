@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime } from "@/lib/format";
+import { previewUrl } from "@/lib/previewUrl";
 import { localizedPagePath } from "@/lib/routes";
 import { useSession } from "@/lib/session";
 import {
@@ -226,8 +227,7 @@ function KycFields({ value, onChange, idError }: { value: KycDraft; onChange: (v
 
 function ImageSlot({ label, file, onPick }: { label: string; file: File | null; onPick: (f: File | null) => void }) {
   const t = useTranslations("onboarding");
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const url = file ? previewUrl(file) : null;
   return (
     <div className={styles.slot}>
       <span className={styles.slotLabel}>{label}</span>

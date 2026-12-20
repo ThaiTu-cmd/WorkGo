@@ -233,7 +233,7 @@ function Wizard({ initialForm, initialServer, posting }: { initialForm: ServiceF
             {index < STEPS.length - 1 ? (
               <Button variant="dark" disabled={!!saving} onClick={() => select(STEPS[index + 1])}>{t("continue")}</Button>
             ) : isDraft ? (
-              <Button loading={saving === "publish"} disabled={!!saving || !canPublish} onClick={() => save(true)}>{t("publish")}</Button>
+              <Button loading={saving === "publish"} disabled={!!saving || !canPublish} onClick={() => save(true)}>{t("publishNow")}</Button>
             ) : null}
           </div>
         </div>

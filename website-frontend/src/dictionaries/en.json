@@ -6177,7 +6177,8 @@
       "videoHint": "MP4, up to {p0} MB.",
       "removeVideo": "Remove video",
       "tooBig": "\"{p0}\" is larger than {p1} MB."
-    }
+    },
+    "publishNow": "Publish"
   },
   "availability": {
     "title": "Availability",

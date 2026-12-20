@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Film, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { previewUrl } from "@/lib/previewUrl";
 import { catalogMediaUrl } from "@/marketplace/api/catalogApi";
 import { type MediaItem, MAX_GALLERY } from "./form";
 import type { StepProps } from "./Steps";
@@ -17,11 +18,7 @@ const VIDEO_MB = 50;
 /** URL xem truoc: file vua chon (object URL) hoac anh da luu tren catalog. */
 export function usePreview(item: MediaItem | null) {
   const file = item?.file;
-  const objectUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
-  useEffect(() => () => {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-  }, [objectUrl]);
-  return file ? objectUrl : item?.url ? (catalogMediaUrl(item.url) as string) : "";
+  return file ? previewUrl(file) : item?.url ? (catalogMediaUrl(item.url) as string) : "";
 }
 
 function Picker({ accept, multiple, label, icon, onFiles }: { accept: string; multiple?: boolean; label: string; icon: React.ReactNode; onFiles: (files: File[]) => void }) {

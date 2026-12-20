@@ -6177,7 +6177,8 @@
       "videoHint": "MP4, tối đa {p0} MB.",
       "removeVideo": "Xoá video",
       "tooBig": "\"{p0}\" lớn hơn {p1} MB."
-    }
+    },
+    "publishNow": "Đăng dịch vụ"
   },
   "availability": {
     "title": "Lịch rảnh",

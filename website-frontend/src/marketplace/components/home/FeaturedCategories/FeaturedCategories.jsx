@@ -15,7 +15,7 @@ const ICON_MAP = {
   GraduationCap: GraduationCap,
   Default: FolderTree
 };
-const DEFAULT_ACCENT = "#1dbf73";
+const DEFAULT_ACCENT = "#17804f";
 export default function FeaturedCategories({
   onSelectCategory
 }) {

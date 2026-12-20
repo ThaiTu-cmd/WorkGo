@@ -139,7 +139,7 @@
 .badgeDigital {
   background-color: var(--wg-primary-light);
   color: var(--wg-primary-text);
-  border: 1px solid rgba(29, 191, 115, 0.28);
+  border: 1px solid rgba(23, 128, 79, 0.28);
 }
 
 .badgeOnsite {
@@ -313,7 +313,7 @@
   gap: 16px;
   padding: 18px 20px;
   background-color: var(--wg-primary-light);
-  border: 1px solid rgba(29, 191, 115, 0.28);
+  border: 1px solid rgba(23, 128, 79, 0.28);
   border-radius: 10px;
   margin-top: 20px;
 }

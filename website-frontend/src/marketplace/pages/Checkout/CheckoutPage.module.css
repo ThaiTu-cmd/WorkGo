@@ -558,7 +558,7 @@
   padding: 12px;
   border-radius: var(--radius-md);
   background-color: var(--wg-primary-light);
-  border: 1px solid rgba(29, 191, 115, 0.28);
+  border: 1px solid rgba(23, 128, 79, 0.28);
   font-size: 0.82rem;
   line-height: 1.45;
   color: var(--wg-primary-text);

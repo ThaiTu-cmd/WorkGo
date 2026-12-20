@@ -1,0 +1,33 @@
+/* Trang danh gia: mot cot hep o giua */
+.page { display: flex; flex-direction: column; gap: var(--space-5); padding-block: var(--space-6) var(--space-10); }
+.crumbs { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-sm); color: var(--text-muted); }
+.crumbs a { color: var(--text-secondary); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; color: var(--text-primary); }
+.column { width: 100%; max-width: 680px; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+
+.strip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.stripText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eyebrow { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.who { font-size: var(--text-md); color: var(--text-primary); }
+.muted { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+
+.card { display: flex; flex-direction: column; gap: var(--space-5); }
+.title { margin: 0 0 var(--space-1); font-size: var(--text-2xl); font-weight: 700; line-height: 1.25; }
+.fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.label { font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+.actions { display: flex; justify-content: flex-end; gap: var(--space-3); }
+
+.starsPick { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+.starBtn { position: relative; display: inline-grid; padding: 2px; border-radius: var(--radius-sm-ui); cursor: pointer; }
+.starBtn input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.starBtn:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.starOn { color: var(--wg-star); fill: currentColor; }
+.starOff { color: var(--border-strong); }
+.ratingText { margin-inline-start: var(--space-3); font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.starsRead { display: inline-flex; gap: 2px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.review { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md-ui); }
+.reviewHead { display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.comment { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-primary); font-size: var(--text-sm); }

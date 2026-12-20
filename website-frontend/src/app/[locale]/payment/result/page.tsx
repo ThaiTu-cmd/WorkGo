@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { localizedPagePath } from "@/lib/routes";
 
 // payment-service sends the browser back here after VNPay / MoMo
 // (app.frontend-result-url = http://localhost:3000/payment/result?paymentId=…&result=success|failed|invalid;
@@ -15,18 +16,15 @@ export default async function PaymentResultPage({
   const sp = await searchParams;
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || "";
 
-  const q = new URLSearchParams({ page: "order-payment" });
   const paymentId = first(sp.paymentId);
   const topUpId = first(sp.topUpId);
   const result = first(sp.result);
-  if (paymentId) q.set("paymentId", paymentId);
-  if (result) q.set("result", result);
-  if (topUpId) {
-    q.set("page", "payment-gateway");
-    q.set("topUpId", topUpId);
-  } else if (!paymentId) {
-    q.set("page", "orders");
-  }
+  const target = topUpId
+    ? localizedPagePath(locale, "finance", { tab: "deposit", topUpId })
+    : paymentId
+      ? localizedPagePath(locale, "order-payment", { paymentId })
+      : localizedPagePath(locale, "orders");
+  const withResult = result && !topUpId && paymentId ? `${target}${target.includes("?") ? "&" : "?"}result=${encodeURIComponent(result)}` : target;
 
-  redirect(`/${locale === "en" ? "en" : "vi"}?${q.toString()}`);
+  redirect(withResult);
 }

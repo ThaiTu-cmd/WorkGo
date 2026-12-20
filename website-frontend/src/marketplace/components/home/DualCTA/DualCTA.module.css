@@ -34,20 +34,17 @@
 }
 
 .clientCard {
-  background: linear-gradient(135deg, #0b4e33 0%, #0e6b45 55%, #147a49 100%);
+  background: linear-gradient(135deg, #0b4e33 0%, #0e6b45 55%, #136b42 100%);
   color: #ffffff;
 }
 
 .providerCard {
-  background: linear-gradient(135deg, #141a16 0%, #202822 100%);
+  background: linear-gradient(135deg, #1f2328 0%, #202822 100%);
   color: #ffffff;
 }
 
 /* In dark mode the secondary card follows the lifted neutral ramp instead of
    collapsing into the page as another near-black block. */
-:global([data-theme="dark"]) .providerCard {
-  background: linear-gradient(135deg, #232d27 0%, #2c3831 100%);
-}
 
 .cardHeader {
   display: flex;
@@ -71,7 +68,7 @@
 }
 
 .providerCard .iconCircle {
-  background-color: rgba(29, 191, 115, 0.18);
+  background-color: rgba(23, 128, 79, 0.18);
   color: #34d399;
 }
 
@@ -134,11 +131,11 @@
 
 .providerBtn {
   background-color: #ffffff;
-  color: #141a16;
+  color: #1f2328;
 }
 
 .providerBtn:hover {
-  background-color: #eff3f0;
+  background-color: #f1f3f5;
 }
 
 @media (prefers-reduced-motion: reduce) {

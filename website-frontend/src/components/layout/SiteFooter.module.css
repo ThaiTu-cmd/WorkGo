@@ -1,0 +1,96 @@
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-12);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-default);
+  color: var(--text-primary);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
+  padding-bottom: var(--space-10);
+}
+
+.columnTitle {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.link {
+  padding: 0;
+  text-decoration: none;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+.link:hover { color: var(--text-primary); text-decoration: underline; }
+.link:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
+
+.bottom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-6);
+  /* Chua cho nut "len dau trang" (44px, cach mep 24px) de khong de len nut ngon ngu. */
+  padding-inline-end: calc(44px + var(--space-6));
+  border-top: 1px solid var(--border-default);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  flex-shrink: 0;
+}
+
+.logo {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.logoAccent { color: var(--primary); }
+.logo:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
+
+.copyright { font-size: var(--text-sm); color: var(--text-muted); }
+
+.tagline {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.tagline svg { flex-shrink: 0; color: var(--primary); }
+
+@media (max-width: 899px) {
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-6); }
+  .bottom { flex-direction: column; align-items: flex-start; gap: var(--space-4); padding-inline-end: 0; }
+  .brand { flex-direction: column; gap: var(--space-2); }
+}

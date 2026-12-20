@@ -1,11 +1,11 @@
 .heroSection {
-  --hero-text: #073824;
-  --hero-muted: #24553c;
-  --hero-card-bg: rgba(255, 255, 255, 0.62);
-  --hero-card-hover: rgba(255, 255, 255, 0.82);
-  --hero-card-border: rgba(7, 73, 42, 0.16);
-  --hero-icon: #0f8b55;
-  background: linear-gradient(135deg, #e3f8e9, #bcf0c8);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.85);
+  --hero-card-bg: rgba(255, 255, 255, 0.06);
+  --hero-card-hover: rgba(255, 255, 255, 0.12);
+  --hero-card-border: rgba(255, 255, 255, 0.12);
+  --hero-icon: #6cc79a;
+  background: linear-gradient(135deg, #0a2418, #0f3d27);
   color: var(--hero-text);
   min-height: 100vh;
   min-height: 100svh;
@@ -25,7 +25,7 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-  filter: grayscale(1) sepia(1) saturate(2.8) hue-rotate(82deg);
+  filter: grayscale(1) sepia(1) saturate(2.2) hue-rotate(82deg) brightness(0.5);
   transition: filter 0.7s ease;
 }
 
@@ -40,29 +40,8 @@
   z-index: 1;
   background:
     linear-gradient(to top, var(--wg-bg), transparent 50px),
-    linear-gradient(110deg, rgba(240, 255, 245, 0.82), rgba(238, 255, 243, 0.62) 55%, rgba(240, 255, 245, 0.8));
+    linear-gradient(110deg, rgba(4, 20, 13, 0.66), rgba(4, 20, 13, 0.38) 55%, rgba(4, 20, 13, 0.66));
   pointer-events: none;
-}
-
-:global([data-theme="dark"]) .heroSection {
-  --hero-text: #ffffff;
-  --hero-muted: rgba(255, 255, 255, 0.85);
-  --hero-card-bg: rgba(255, 255, 255, 0.06);
-  --hero-card-hover: rgba(255, 255, 255, 0.12);
-  --hero-card-border: rgba(255, 255, 255, 0.12);
-  --hero-icon: #34d399;
-  background: linear-gradient(135deg, #07291c, #0b4e33);
-}
-
-:global([data-theme="dark"]) .heroSection::before {
-  background:
-    linear-gradient(to top, var(--wg-bg), transparent 50px),
-    linear-gradient(110deg, rgba(2, 24, 16, 0.62), rgba(2, 24, 16, 0.35) 55%, rgba(2, 24, 16, 0.62));
-}
-
-:global([data-theme="dark"]) .heroPoster,
-:global([data-theme="dark"]) .heroVideo {
-  filter: grayscale(1) sepia(1) saturate(2.8) hue-rotate(82deg) brightness(0.55);
 }
 
 .heroSection::after {
@@ -72,7 +51,7 @@
   right: -10%;
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(29, 191, 115, 0.18) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(23, 128, 79, 0.18) 0%, transparent 70%);
   z-index: 1;
   pointer-events: none;
 }

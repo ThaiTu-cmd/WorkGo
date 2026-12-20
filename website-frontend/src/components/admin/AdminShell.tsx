@@ -9,7 +9,6 @@ import { adminApi, authApi, decodeToken, useAuthToken } from "@/components/shell
 import { canAccessAdminPath, getAdminRoles } from "./adminPolicy";
 import { ADMIN_NAV, adminHref, resolveQuickJump, type QuickJumpTarget } from "./adminNav";
 import { cx, errorMessage } from "./ui";
-import ThemeToggle from "@/components/common/ThemeToggle";
 import PasswordInput from "@/components/pages/auth/PasswordInput";
 import styles from "./admin.module.css";
 
@@ -201,9 +200,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               {renderRoleChips()}
             </div>
           )}
-          <div className={styles.sidebarThemeRow}>
-            <ThemeToggle showLabel className={styles.sidebarThemeBtn} />
-          </div>
           <Link href={`/${locale}`} className={styles.navItem}>
             <Home size={18} aria-hidden="true" />{" "}{uiCopy("cdd77edf71a")}
           </Link>
@@ -265,7 +261,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
           <div className={styles.topbarMeta}>
             {renderRoleChips(true)}
-            <ThemeToggle className={styles.topbarThemeBtn} />
           </div>
         </header>
         {jumpError && (

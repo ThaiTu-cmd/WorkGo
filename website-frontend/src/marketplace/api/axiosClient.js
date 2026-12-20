@@ -82,6 +82,7 @@ export class ApiError extends Error {
   constructor(status, body, contentType = '') {
     super(buildApiErrorMessage(status, body, contentType));
     this.code = body?.code;
+    this.serverMessage = typeof body?.message === 'string' ? body.message : undefined;
     this.status = status === 401 && FORBIDDEN_CODES.includes(this.code) ? 403 : status;
   }
 }

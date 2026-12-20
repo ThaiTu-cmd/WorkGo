@@ -1,0 +1,17 @@
+.root {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Header co dinh 2 tang: noi dung bat dau ngay duoi header. */
+.main {
+  flex: 1;
+  min-width: 0;
+  padding-top: calc(var(--site-header-top) + var(--site-header-cats));
+  min-height: 70vh;
+}
+
+/* Chuyen trang, Next cuon phan tu dau cua trang moi len dinh: chua cho header co dinh. */
+.main > * {
+  scroll-margin-top: calc(var(--site-header-top) + var(--site-header-cats));
+}

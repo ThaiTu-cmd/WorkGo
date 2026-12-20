@@ -1,0 +1,29 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sm { height: 20px; padding-inline: 8px; font-size: 11px; }
+.md { height: 24px; padding-inline: 10px; font-size: var(--text-xs); }
+
+.badge svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.neutral { background: var(--bg-muted); color: var(--text-secondary); }
+.brand { background: var(--primary-subtle); color: var(--color-brand-800); }
+.success { background: var(--success-bg); color: var(--success); }
+.warning { background: var(--warning-bg); color: var(--warning); }
+.danger { background: var(--danger-bg); color: var(--danger-hover); }
+.info { background: var(--info-bg); color: var(--info); }
+.dark { background: var(--ink); color: var(--on-ink); }

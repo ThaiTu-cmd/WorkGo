@@ -3305,7 +3305,8 @@
     "googleWaiting": "Completing Google sign-in…",
     "googleUnavailable": "Google sign-in is not configured or temporarily unavailable.",
     "googleRejected": "Google sign-in was cancelled, expired or invalid. Please start again.",
-    "accountExists": "A WorkGo account already uses this email. Sign in with that account’s password."
+    "accountExists": "A WorkGo account already uses this email. Sign in with that account’s password.",
+    "verifyNeedsLogin": "Verifying your email needs you to be signed in. Sign in first, then come back here."
   },
   "bankVerification": {
     "title": "Verify bank account",
@@ -6404,5 +6405,42 @@
     "submitReport": "Send report",
     "reported": "Report sent. Thank you.",
     "reportFailed": "Couldn't send the report. Please try again."
+  },
+  "auth": {
+    "loginTitle": "Sign in to WorkGo",
+    "loginSubtitle": "Welcome back. Pick up where you left off.",
+    "registerTitle": "Create your account",
+    "registerSubtitle": "Free to join. Hire experts or sell your own services.",
+    "identifier": "Username or email",
+    "identifierPlaceholder": "For example: nguyenvana or you@email.com",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "forgot": "Forgot password?",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "or": "or",
+    "google": "Continue with Google",
+    "noAccount": "Don't have an account?",
+    "join": "Join now",
+    "haveAccount": "Already a member?",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Nguyen Van A",
+    "username": "Username",
+    "usernameHint": "3–50 characters: letters, digits, dot, underscore or hyphen.",
+    "email": "Email",
+    "phone": "Phone number",
+    "passwordHint": "At least 8 characters.",
+    "confirmPassword": "Confirm password",
+    "createAccount": "Create account",
+    "creating": "Creating account…",
+    "legal": "By joining you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
+    "registered": "Account created. Sign in to continue.",
+    "errWrong": "Wrong username/email or password.",
+    "errNetwork": "Can't reach the server. Check your connection and try again.",
+    "errGeneric": "Something went wrong. Please try again.",
+    "panelTitle": "Hire trusted experts, safely.",
+    "panelEscrow": "Your payment is held in escrow until you approve the work.",
+    "panelVerified": "Verified sellers and real reviews from real orders.",
+    "panelBoth": "Online and on-site services in one place."
   }
 }

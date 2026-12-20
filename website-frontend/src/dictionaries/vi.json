@@ -3305,7 +3305,8 @@
     "googleWaiting": "Đang hoàn tất đăng nhập Google…",
     "googleUnavailable": "Google Login chưa được cấu hình hoặc tạm thời không khả dụng.",
     "googleRejected": "Đăng nhập Google đã bị hủy, hết hạn hoặc không hợp lệ. Vui lòng bắt đầu lại.",
-    "accountExists": "Email này đã có tài khoản WorkGo. Hãy đăng nhập bằng mật khẩu của tài khoản đó."
+    "accountExists": "Email này đã có tài khoản WorkGo. Hãy đăng nhập bằng mật khẩu của tài khoản đó.",
+    "verifyNeedsLogin": "Cần đăng nhập mới xác minh được email. Hãy đăng nhập rồi quay lại đây."
   },
   "bankVerification": {
     "title": "Xác minh tài khoản ngân hàng",
@@ -6404,5 +6405,42 @@
     "submitReport": "Gửi báo cáo",
     "reported": "Đã gửi báo cáo. Cảm ơn bạn.",
     "reportFailed": "Không gửi được báo cáo. Vui lòng thử lại."
+  },
+  "auth": {
+    "loginTitle": "Đăng nhập WorkGo",
+    "loginSubtitle": "Chào mừng bạn quay lại. Tiếp tục từ chỗ đang dở.",
+    "registerTitle": "Tạo tài khoản",
+    "registerSubtitle": "Miễn phí. Thuê chuyên gia hoặc bán dịch vụ của chính bạn.",
+    "identifier": "Tên đăng nhập hoặc email",
+    "identifierPlaceholder": "Ví dụ: nguyenvana hoặc ban@email.com",
+    "password": "Mật khẩu",
+    "passwordPlaceholder": "Nhập mật khẩu",
+    "forgot": "Quên mật khẩu?",
+    "signIn": "Đăng nhập",
+    "signingIn": "Đang đăng nhập…",
+    "or": "hoặc",
+    "google": "Tiếp tục với Google",
+    "noAccount": "Chưa có tài khoản?",
+    "join": "Đăng ký ngay",
+    "haveAccount": "Đã có tài khoản?",
+    "fullName": "Họ và tên",
+    "fullNamePlaceholder": "Nguyễn Văn A",
+    "username": "Tên đăng nhập",
+    "usernameHint": "3–50 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.",
+    "email": "Email",
+    "phone": "Số điện thoại",
+    "passwordHint": "Ít nhất 8 ký tự.",
+    "confirmPassword": "Nhập lại mật khẩu",
+    "createAccount": "Tạo tài khoản",
+    "creating": "Đang tạo tài khoản…",
+    "legal": "Khi đăng ký, bạn đồng ý với <terms>Điều khoản dịch vụ</terms> và <privacy>Chính sách bảo mật</privacy> của chúng tôi.",
+    "registered": "Đã tạo tài khoản. Hãy đăng nhập để tiếp tục.",
+    "errWrong": "Sai tên đăng nhập/email hoặc mật khẩu.",
+    "errNetwork": "Không kết nối được máy chủ. Kiểm tra mạng và thử lại.",
+    "errGeneric": "Có lỗi xảy ra. Vui lòng thử lại.",
+    "panelTitle": "Thuê chuyên gia uy tín, an toàn.",
+    "panelEscrow": "Tiền được giữ an toàn cho tới khi bạn duyệt kết quả.",
+    "panelVerified": "Người bán đã xác minh, đánh giá thật từ đơn thật.",
+    "panelBoth": "Dịch vụ online và tại chỗ trong cùng một nơi."
   }
 }

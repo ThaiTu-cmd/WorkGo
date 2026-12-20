@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import SiteHeader from "@/components/layout/SiteHeader";
 import SiteFooter from "@/components/layout/SiteFooter";
 import HomePage from "@/features/home/HomePage";
-import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
+import AuthModal from "@/features/auth/AuthModal";
 import CatalogSearchPage from "@/marketplace/pages/CatalogSearch/CatalogSearchPage";
 import ServiceDetailPage from "@/marketplace/pages/ServiceDetail/ServiceDetailPage";
 import EmailChallengePage from '../pages/auth/EmailChallengePage';

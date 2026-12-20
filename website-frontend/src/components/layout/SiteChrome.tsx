@@ -7,7 +7,7 @@ import clsx from "clsx";
 import SiteHeader from "@/components/layout/SiteHeader";
 import SiteFooter from "@/components/layout/SiteFooter";
 import ScrollEnhancements from "@/components/common/ScrollEnhancements";
-import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
+import AuthModal from "@/features/auth/AuthModal";
 import { useToast } from "@/components/ui/Toast";
 import { authApi } from "@/marketplace/api/authApi";
 import { getAccessToken, NOT_PROVIDER_MESSAGE } from "@/marketplace/api/axiosClient";

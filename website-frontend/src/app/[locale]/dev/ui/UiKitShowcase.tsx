@@ -22,7 +22,39 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api/client";
+import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import styles from "./showcase.module.css";
+
+const fakeError = (status: number, serverMessage?: string) => Object.assign(new Error("demo"), { status, serverMessage });
+
+function ApiDemo() {
+  const missing = useQuery({ queryKey: ["dev", "missing"], queryFn: () => api.get("/catalog/services/00000000-0000-0000-0000-000000000000"), retry: false });
+  const fail = useMutation({ mutationFn: async (err: Error) => { throw err; } });
+  return (
+    <div className={styles.cardGrid}>
+      <Card padding="none">
+        {missing.isPending ? <LoadingState size="inline" /> : missing.isError ? (
+          <ApiErrorState size="inline" error={missing.error} onRetry={() => missing.refetch()} retrying={missing.isFetching} />
+        ) : <EmptyState size="inline" title="Loaded" />}
+      </Card>
+      {[0, 500, 503, 404].map((status) => (
+        <Card key={status} padding="none">
+          <ApiErrorState size="inline" error={fakeError(status)} onRetry={() => undefined} />
+        </Card>
+      ))}
+      <Card>
+        <div className={styles.row}>
+          <Button size="sm" variant="secondary" onClick={() => fail.mutate(fakeError(0))}>Mutation: offline</Button>
+          <Button size="sm" variant="secondary" onClick={() => fail.mutate(fakeError(500))}>Mutation: 500</Button>
+          <Button size="sm" variant="secondary" onClick={() => fail.mutate(fakeError(409, "Order already accepted"))}>Mutation: 409</Button>
+          <Button size="sm" variant="secondary" onClick={() => fail.mutate(fakeError(401))}>Mutation: 401</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 const SWATCHES = [
   ["--primary", "Primary"],
@@ -239,6 +271,10 @@ export default function UiKitShowcase() {
             <ErrorState size="inline" offline onRetry={() => undefined} />
           </Card>
         </div>
+      </Section>
+
+      <Section title="API errors (react-query)">
+        <ApiDemo />
       </Section>
 
       <Section title="Skeleton · Spinner">

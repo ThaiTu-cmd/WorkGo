@@ -4994,5 +4994,20 @@
     "errorDescription": "Hiện chưa tải được nội dung này. Bạn thử lại sau ít phút nhé.",
     "offlineTitle": "Bạn đang mất mạng",
     "offlineDescription": "Kiểm tra kết nối Internet rồi thử lại."
+  },
+  "apiErrors": {
+    "network": "Không kết nối được tới WorkGo. Kiểm tra mạng rồi thử lại.",
+    "unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+    "notFound": "Không tìm thấy nội dung bạn cần.",
+    "conflict": "Dữ liệu vừa được thay đổi. Tải lại rồi thử lại.",
+    "validation": "Một số thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+    "server": "WorkGo đang gặp sự cố. Vui lòng thử lại sau ít phút.",
+    "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "networkTitle": "Mất kết nối",
+    "sessionExpiredTitle": "Đã đăng xuất",
+    "titleUnauthorized": "Vui lòng đăng nhập lại",
+    "titleForbidden": "Không có quyền truy cập",
+    "titleNotFound": "Không tìm thấy"
   }
 }

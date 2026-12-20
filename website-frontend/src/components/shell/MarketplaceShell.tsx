@@ -3,14 +3,8 @@
 import { useTranslations as useUiCopy } from 'next-intl';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import SiteHeader from "@/components/layout/SiteHeader";
-import HeroBanner from "@/marketplace/components/home/HeroBanner/HeroBanner";
-import TrustedBy from "@/marketplace/components/home/TrustedBy/TrustedBy";
-import FeaturedCategories from "@/marketplace/components/home/FeaturedCategories/FeaturedCategories";
-import PopularServices from "@/marketplace/components/home/PopularServices/PopularServices";
-import ValueProposition from "@/marketplace/components/home/ValueProposition/ValueProposition";
-import HowItWorks from "@/marketplace/components/home/HowItWorks/HowItWorks";
-import DualCTA from "@/marketplace/components/home/DualCTA/DualCTA";
 import SiteFooter from "@/components/layout/SiteFooter";
+import HomePage from "@/features/home/HomePage";
 import AuthModal from "@/marketplace/components/common/AuthModal/AuthModal";
 import CatalogSearchPage from "@/marketplace/pages/CatalogSearch/CatalogSearchPage";
 import ServiceDetailPage from "@/marketplace/pages/ServiceDetail/ServiceDetailPage";
@@ -679,22 +673,6 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
     return () => window.removeEventListener("workgo-navigate", onTestNav);
   });
 
-  // Search from HeroBanner
-  const handleHeroSearch = ({
-    keyword,
-    executionType,
-  }: {
-    keyword?: string;
-    executionType?: string;
-  }) => {
-    handleNavigate("catalog", {
-      category: "ALL",
-      executionType: executionType || "ALL",
-      query: keyword || "",
-    });
-    showToast(uiCopy('c333b9bfe6e', { p0: (keyword || uiCopy('cfc09ca98d4')) }));
-  };
-
   // Select category from Home Category Grid
   const handleSelectCategory = (category: CategorySelection) => {
     handleNavigate("catalog", {
@@ -788,28 +766,10 @@ function SessionShell({ initialPath = "/", initialSearch = "" }: InitialRoute) {
       )}
 
       {/* Main Content Router */}
+      {/* Trang chu co route rieng; shell chi hien no khi vua dang xuat / bi chan o trang can dang nhap. */}
       {currentPage === "home" && (
-        <main className={styles.main}>
-          {/* 1. Hero Banner with Central Search */}
-          <HeroBanner onSearch={handleHeroSearch} />
-
-          {/* 2. Trusted By enterprise logos */}
-          <TrustedBy />
-
-          {/* 3. Featured Categories Grid */}
-          <FeaturedCategories onSelectCategory={handleSelectCategory} />
-
-          {/* 4. Popular Services Carousel (mirror ignores onViewAll; navigation via select) */}
-          <PopularServices onSelectService={handleSelectService} />
-
-          {/* 5. Value Proposition (Escrow & Packages) */}
-          <ValueProposition />
-
-          {/* 6. How It Works (4 steps) */}
-          <HowItWorks />
-
-          {/* 7. Dual Call-to-Action */}
-          <DualCTA onOpenAuth={(mode: "login" | "register") => setAuthModal(mode)} />
+        <main className={`${styles.main} ${styles.secondaryPage}`}>
+          <HomePage />
         </main>
       )}
 

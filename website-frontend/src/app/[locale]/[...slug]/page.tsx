@@ -1,12 +1,13 @@
 import MarketplaceShell from "@/components/shell/MarketplaceShell";
 
 
-// Moi duong dan marketplace (/, /services/[id], /orders/...) vao chung shell; bang route o src/lib/routes.ts.
+// Duong dan marketplace chua trung tu (/orders/..., /inbox, ...) vao chung shell; bang route o src/lib/routes.ts.
+// Trang chu va cac trang da trung tu co route rieng trong app/[locale]/(shop).
 export default async function MarketplacePage({
   params,
   searchParams,
 }: {
-  params: Promise<{ locale: string; slug?: string[] }>;
+  params: Promise<{ locale: string; slug: string[] }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { locale, slug = [] } = await params;

@@ -11,13 +11,13 @@ export const PUBLIC_PAGE_SLUGS = [
   "faq",
   "verification-standards",
   "package-rules",
-  "community",
   "about",
-  "careers",
   "terms",
   "privacy",
   "contact",
 ] as const;
+
+const REMOVED_PUBLIC_SLUGS = new Set(["careers", "community"]);
 
 export type RouteParams = {
   category?: string;
@@ -94,6 +94,7 @@ export function stripLocale(pathname: string): string {
 
 // Vi, nap tien, rut tien deu nam trong trang Tai chinh.
 export function normalizePage(page: string, params: RouteParams = {}): RouteMatch {
+  if (REMOVED_PUBLIC_SLUGS.has(page)) return { page: "about", params };
   const tab = FINANCE_ALIASES[page];
   if (tab) return { page: "finance", params: { ...params, tab } };
   return { page, params };
@@ -321,6 +322,7 @@ const RENOVATED_PAGES = new Set<string>([
   "job-list", "job-detail", "job-post", "submit-proposal", "proposal-review", "messages", "notifications", "notification-detail",
   "login", "register", "password-reset", "email-verification", "google-callback",
   "finance", "profile-settings", "security-settings", "address-book", "verification-center", "client-profile",
+  ...PUBLIC_PAGE_SLUGS,
 ]);
 
 export function isRenovatedPage(rawPage: string, rawParams: RouteParams = {}): boolean {

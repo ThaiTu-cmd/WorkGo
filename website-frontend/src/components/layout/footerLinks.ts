@@ -35,14 +35,12 @@ export const FOOTER_COLUMNS: { titleKey: string; links: FooterLink[] }[] = [
       { labelKey: "linkVerification", page: "verification-standards" },
       { labelKey: "linkPackageRules", page: "package-rules" },
       { labelKey: "linkPayout", page: "payout-settings" },
-      { labelKey: "linkCommunity", page: "community" },
     ],
   },
   {
     titleKey: "colAbout",
     links: [
       { labelKey: "linkAbout", page: "about" },
-      { labelKey: "linkCareers", page: "careers" },
       { labelKey: "linkTerms", page: "terms" },
       { labelKey: "linkPrivacy", page: "privacy" },
       { labelKey: "linkContact", page: "contact" },

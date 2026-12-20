@@ -5386,8 +5386,8 @@
           "variant": "primary"
         },
         {
-          "label": "Cơ hội nghề nghiệp tại WorkGo",
-          "page": "careers",
+          "label": "Liên hệ chúng tôi",
+          "page": "contact",
           "variant": "outline"
         }
       ]
@@ -7593,5 +7593,29 @@
     "NEEDS_RECONCILIATION": "Người tổ chức cần xác minh phòng Meet trước khi bạn có thể tham gia.",
     "connectHint": "Tiếp tục đến Google để cấp quyền tạo phòng Meet cho WorkGo.",
     "meetHelp": "Liên hệ và hỗ trợ"
+  },
+  "help": {
+    "label": "Trung tâm trợ giúp",
+    "breadcrumbNav": "Đường dẫn",
+    "updatedAt": "Cập nhật lần cuối: {date}",
+    "searchPlaceholder": "Tìm câu hỏi hoặc từ khóa...",
+    "searchLabel": "Tìm trong câu hỏi thường gặp",
+    "allGroups": "Tất cả",
+    "resultCount": "Hiển thị {count} câu hỏi",
+    "noFaqMatches": "Không tìm thấy câu hỏi phù hợp",
+    "noFaqMatchesDesc": "Thử từ khóa khác hoặc chọn nhóm \"Tất cả\".",
+    "clearSearch": "Xóa tìm kiếm",
+    "quickLinksTitle": "Liên kết hữu ích",
+    "contactFormTitle": "Gửi thông tin cho WorkGo",
+    "needMoreHelp": "Cần thêm thông tin?",
+    "backHome": "Về trang chủ",
+    "exploreServices": "Khám phá dịch vụ",
+    "notFoundCode": "404",
+    "notFoundTitle": "Không tìm thấy trang",
+    "notFoundDesc": "Trang bạn đang tìm không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
+    "securityBadge": "Hỗ trợ truy cập tài khoản",
+    "backToLogin": "Quay lại đăng nhập",
+    "meetSignInHint": "Vui lòng đăng nhập tài khoản WorkGo để hoàn tất kết nối Google Meet.",
+    "meetGoLogin": "Đăng nhập để kết nối"
   }
 }

@@ -5386,8 +5386,8 @@
           "variant": "primary"
         },
         {
-          "label": "Careers at WorkGo",
-          "page": "careers",
+          "label": "Contact us",
+          "page": "contact",
           "variant": "outline"
         }
       ]
@@ -7593,5 +7593,29 @@
     "NEEDS_RECONCILIATION": "The host needs to verify the Meet room before you can join.",
     "connectHint": "Continue to Google to authorize WorkGo to create a Meet room.",
     "meetHelp": "Contact and support"
+  },
+  "help": {
+    "label": "Help Center",
+    "breadcrumbNav": "Breadcrumb",
+    "updatedAt": "Last updated: {date}",
+    "searchPlaceholder": "Search questions or keywords...",
+    "searchLabel": "Search frequently asked questions",
+    "allGroups": "All",
+    "resultCount": "Showing {count} questions",
+    "noFaqMatches": "No matching questions found",
+    "noFaqMatchesDesc": "Try a different keyword or switch the group filter back to \"All\".",
+    "clearSearch": "Clear search",
+    "quickLinksTitle": "Useful links",
+    "contactFormTitle": "Send us a message",
+    "needMoreHelp": "Need more information?",
+    "backHome": "Back to home",
+    "exploreServices": "Explore services",
+    "notFoundCode": "404",
+    "notFoundTitle": "Page not found",
+    "notFoundDesc": "The page you are looking for does not exist or has been moved.",
+    "securityBadge": "Account access support",
+    "backToLogin": "Back to sign in",
+    "meetSignInHint": "Sign in to your WorkGo account to finish connecting Google Meet.",
+    "meetGoLogin": "Sign in to connect"
   }
 }

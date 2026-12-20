@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
 import { AlertCircle, CheckCircle2, Video } from "lucide-react";
-import { Card, Spinner } from "@/components/ui";
+import { Button, Card, Spinner } from "@/components/ui";
+import { useSiteNav } from "@/components/layout/SiteNav";
 import { orderApi, useAuthToken } from "@/components/shell/backend";
 import styles from "@/features/help/HelpPage.module.css";
 
@@ -14,6 +15,7 @@ function MeetCallbackContent() {
   const t = useTranslations("livePreview");
   const th = useTranslations("help");
   const locale = useLocale();
+  const { openAuth } = useSiteNav();
   const params = useSearchParams();
   const token = useAuthToken();
   const [code] = useState(() => params.get("code") ?? "");
@@ -85,9 +87,9 @@ function MeetCallbackContent() {
 
           <div className={styles.bottomNavActions}>
             {hasParams && !token && (
-              <Link href={`/${locale}/login`} className={clsx(styles.linkButton, styles.linkDark)}>
+              <Button type="button" variant="dark" onClick={() => openAuth("login")}>
                 {th("meetGoLogin")}
-              </Link>
+              </Button>
             )}
             {hasParams && status !== "authorized" && (
               <a href={appUrl} className={clsx(styles.linkButton, styles.linkSecondary)}>

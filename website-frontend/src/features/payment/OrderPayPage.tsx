@@ -197,7 +197,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
           {charged && <p className={styles.text}>{tr("m1722", { p0: formatVnd(total, locale) })}</p>}
           <div className={styles.orderLine}>
             <span title={o.orderNumber}>{orderLabel(o)}</span>
-            <OrderStatusBadge status={o.orderStatus as OrderStatus} />
+            <OrderStatusBadge status={o.orderStatus as OrderStatus} cash={o.paymentMethod === "CASH"} />
           </div>
           {!charged && <p className={styles.text}>{tr("m1719")}</p>}
           {syncing && <p className={styles.note}>{walletT("syncing")}</p>}
@@ -424,7 +424,7 @@ function PaidOrderInfo({ orderId }: { orderId: string }) {
     <>
       <div className={styles.orderLine}>
         <span title={order.data.orderNumber}>{orderLabel(order.data)}</span>
-        <OrderStatusBadge status={order.data.orderStatus as OrderStatus} />
+        <OrderStatusBadge status={order.data.orderStatus as OrderStatus} cash={order.data.paymentMethod === "CASH"} />
       </div>
       {order.data.executionType === "ONSITE" && <CheckinBox orderId={orderId} />}
     </>

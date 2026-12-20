@@ -168,7 +168,7 @@ jobs:
             function visit(node) {
               let value;
               if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) value = node.text;
-              if (value && vietnamese.test(value) && !(/^(Ti\u1EBFng Vi\u1EC7t|Ti\u1EBFng Vi\u1EC7t \(VI\))$/.test(value) && /LanguageSwitcher|SettingsScreen/.test(file))) {
+              if (value && vietnamese.test(value) && !(/^(Ti\u1EBFng Vi\u1EC7t|Ti\u1EBFng Vi\u1EC7t \(VI\))$/.test(value) && /LanguageSwitcher|SettingsScreen|ProfileSettings/.test(file))) {
                 errors.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
               }
               ts.forEachChild(node, visit);
@@ -190,8 +190,7 @@ jobs:
           for (const dir of [
             'website-frontend/src/app',
             'website-frontend/src/components',
-            'website-frontend/src/marketplace/pages',
-            'website-frontend/src/marketplace/components',
+            'website-frontend/src/features',
             'android-frontend/src/features',
             'android-frontend/src/app',
             'website-frontend/src/marketplace/api',

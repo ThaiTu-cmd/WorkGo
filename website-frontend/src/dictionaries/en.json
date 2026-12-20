@@ -6035,5 +6035,148 @@
     "notProviderTitle": "Become a seller to offer services",
     "notProviderText": "Set up your seller profile first, then create your first service.",
     "becomeProvider": "Become a seller"
+  },
+  "serviceForm": {
+    "createTitle": "Create a new service",
+    "editTitle": "Edit service",
+    "backToServices": "Services",
+    "gateIntro": "Before you create a service, finish the items below.",
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Active",
+      "PAUSED": "Paused",
+      "ARCHIVED": "Archived"
+    },
+    "stepsLabel": "Service setup steps",
+    "tipsLabel": "Tips",
+    "steps": {
+      "overview": "Overview",
+      "pricing": "Pricing",
+      "description": "Description & FAQ",
+      "gallery": "Gallery",
+      "publish": "Publish"
+    },
+    "back": "Back",
+    "continue": "Continue",
+    "saveDraft": "Save as draft",
+    "saveChanges": "Save changes",
+    "publish": {
+      "title": "Ready to publish",
+      "text": "Here's how buyers will see your service.",
+      "titleLive": "Summary",
+      "textLive": "Your service is already on WorkGo. Save to apply changes.",
+      "noTitle": "Untitled service",
+      "from": "From {p0}",
+      "ok": "Done",
+      "missing": "Needs attention",
+      "edit": "Edit",
+      "onsiteNote": "On-site services need opening hours. After publishing, set your availability so buyers can pick a time.",
+      "eligibilityTitle": "Before you can publish",
+      "eligibilityText": "You can still save a draft now and publish once these are done.",
+      "eligibilityEdit": "Your account can't publish right now."
+    },
+    "packageName": "Service price",
+    "fixErrors": "Some details are missing. Check the highlighted fields.",
+    "notEligible": "Your account can't publish services right now. See the requirements below.",
+    "feeRestricted": "Pay your outstanding platform fee before publishing services.",
+    "saved": "Changes saved.",
+    "draftSaved": "\"{p0}\" saved as a draft.",
+    "published": "\"{p0}\" is now live.",
+    "publishedOnsite": "\"{p0}\" is live. Set your availability so buyers can book a time.",
+    "saveFailed": "Couldn't save: {p0}",
+    "partialSaved": "Your draft was saved, but not everything went through: {p0}. Try again.",
+    "errors": {
+      "category": "Choose a category.",
+      "faq": "Every question needs an answer (or remove the empty one).",
+      "cover": "Add a cover image.",
+      "coverUrl": "The cover image link isn't valid.",
+      "videoUrl": "The video link isn't valid."
+    },
+    "tips": {
+      "overview": {
+        "title": "Write a clear title",
+        "text": "Start with \"I will…\" and say exactly what the buyer gets, e.g. \"I will design a modern logo for your café\". Pick the most specific category so buyers can find you."
+      },
+      "pricing": {
+        "title": "One price, clear extras",
+        "text": "Set the price for the standard job. Anything extra — faster delivery, more pages, materials — goes into add-ons that buyers can tick at checkout."
+      },
+      "description": {
+        "title": "Answer questions before they're asked",
+        "text": "Explain what's included, what you need from the buyer and how you work. FAQs save you messages and help buyers decide."
+      },
+      "gallery": {
+        "title": "Show your work",
+        "text": "A sharp cover image is the first thing buyers see. Use your own photos or samples; avoid text-heavy images and stock photos."
+      },
+      "publish": {
+        "title": "Almost there",
+        "text": "Check the summary. You can save as a draft and publish later, or pause the service any time from your Services page."
+      }
+    },
+    "overview": {
+      "title": "Service overview",
+      "serviceTitle": "Service title",
+      "titlePlaceholder": "I will…",
+      "titleHint": "{p0}/{p1} characters · at least 15",
+      "category": "Category",
+      "pickCategory": "Choose a category",
+      "loadingCategories": "Loading categories…",
+      "type": "How is the work done?",
+      "digital": "Online",
+      "digitalText": "You deliver files or results online.",
+      "onsite": "On-site",
+      "onsiteText": "You go to the buyer's place at a booked time."
+    },
+    "pricing": {
+      "title": "Price",
+      "text": "Buyers pay this price for the standard job.",
+      "price": "Price",
+      "delivery": "Delivery time",
+      "days": "{p0, plural, one {# day} other {# days}}",
+      "duration": "Time on site",
+      "minutes": "{p0} minutes",
+      "revisions": "Revisions",
+      "revisionsHint": "Leave empty for unlimited.",
+      "addonsTitle": "Add-ons",
+      "addonsText": "Optional extras buyers can add to the order.",
+      "addonName": "Add-on",
+      "addonNamePlaceholder": "e.g. Express delivery",
+      "addonPrice": "Extra price",
+      "addonDesc": "Description (optional)",
+      "removeAddon": "Remove add-on {p0}",
+      "addAddon": "Add an add-on"
+    },
+    "description": {
+      "title": "Description",
+      "label": "Describe your service",
+      "placeholder": "What's included, what you need from the buyer, how you work…",
+      "hint": "{p0} characters · at least {p1}",
+      "faqTitle": "Frequently asked questions",
+      "faqText": "Answer common questions buyers ask before ordering.",
+      "question": "Question {p0}",
+      "questionPlaceholder": "e.g. Do you bring your own tools?",
+      "answer": "Answer",
+      "removeFaq": "Remove",
+      "addFaq": "Add a question"
+    },
+    "gallery": {
+      "title": "Gallery",
+      "text": "Images and a short video help buyers trust your work.",
+      "cover": "Cover image",
+      "coverHint": "JPG, PNG or WebP, up to {p0} MB. Shown on search results.",
+      "noCover": "No cover image yet",
+      "upload": "Upload",
+      "replace": "Replace",
+      "removeCover": "Remove cover image",
+      "images": "More images ({p0}/{p1})",
+      "addImages": "Add images",
+      "imagesHint": "Samples of your work, shown on the service page.",
+      "removeImage": "Remove image {p0}",
+      "video": "Video (optional)",
+      "videoHint": "MP4, up to {p0} MB.",
+      "removeVideo": "Remove video",
+      "tooBig": "\"{p0}\" is larger than {p1} MB."
+    }
   }
 }

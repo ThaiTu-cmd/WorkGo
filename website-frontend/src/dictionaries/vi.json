@@ -6035,5 +6035,148 @@
     "notProviderTitle": "Trở thành người bán để đăng dịch vụ",
     "notProviderText": "Hãy thiết lập hồ sơ người bán trước, rồi tạo dịch vụ đầu tiên.",
     "becomeProvider": "Trở thành người bán"
+  },
+  "serviceForm": {
+    "createTitle": "Tạo dịch vụ mới",
+    "editTitle": "Sửa dịch vụ",
+    "backToServices": "Dịch vụ",
+    "gateIntro": "Trước khi tạo dịch vụ, hãy hoàn tất các mục dưới đây.",
+    "status": {
+      "DRAFT": "Nháp",
+      "PUBLISHED": "Đang bán",
+      "PAUSED": "Tạm dừng",
+      "ARCHIVED": "Đã lưu trữ"
+    },
+    "stepsLabel": "Các bước tạo dịch vụ",
+    "tipsLabel": "Gợi ý",
+    "steps": {
+      "overview": "Tổng quan",
+      "pricing": "Giá",
+      "description": "Mô tả & FAQ",
+      "gallery": "Ảnh & video",
+      "publish": "Đăng"
+    },
+    "back": "Quay lại",
+    "continue": "Tiếp tục",
+    "saveDraft": "Lưu nháp",
+    "saveChanges": "Lưu thay đổi",
+    "publish": {
+      "title": "Sẵn sàng đăng",
+      "text": "Khách sẽ thấy dịch vụ của bạn như thế này.",
+      "titleLive": "Tóm tắt",
+      "textLive": "Dịch vụ đã có trên WorkGo. Bấm lưu để áp dụng thay đổi.",
+      "noTitle": "Dịch vụ chưa có tên",
+      "from": "Từ {p0}",
+      "ok": "Xong",
+      "missing": "Cần bổ sung",
+      "edit": "Sửa",
+      "onsiteNote": "Dịch vụ tại chỗ cần có giờ nhận việc. Sau khi đăng, hãy đặt lịch rảnh để khách chọn giờ.",
+      "eligibilityTitle": "Trước khi đăng",
+      "eligibilityText": "Bạn vẫn có thể lưu nháp bây giờ và đăng khi đã xong các mục này.",
+      "eligibilityEdit": "Tài khoản của bạn hiện chưa thể đăng."
+    },
+    "packageName": "Giá dịch vụ",
+    "fixErrors": "Còn thiếu thông tin. Hãy xem các ô được đánh dấu.",
+    "notEligible": "Tài khoản của bạn hiện chưa thể đăng dịch vụ. Xem các yêu cầu bên dưới.",
+    "feeRestricted": "Hãy trả phí sàn còn nợ trước khi đăng dịch vụ.",
+    "saved": "Đã lưu thay đổi.",
+    "draftSaved": "Đã lưu nháp \"{p0}\".",
+    "published": "\"{p0}\" đã được đăng bán.",
+    "publishedOnsite": "\"{p0}\" đã được đăng. Hãy đặt lịch rảnh để khách chọn được giờ.",
+    "saveFailed": "Không lưu được: {p0}",
+    "partialSaved": "Bản nháp đã được lưu nhưng còn phần chưa xong: {p0}. Hãy thử lại.",
+    "errors": {
+      "category": "Hãy chọn danh mục.",
+      "faq": "Câu hỏi nào cũng cần câu trả lời (hoặc xoá câu còn trống).",
+      "cover": "Hãy thêm ảnh bìa.",
+      "coverUrl": "Liên kết ảnh bìa không hợp lệ.",
+      "videoUrl": "Liên kết video không hợp lệ."
+    },
+    "tips": {
+      "overview": {
+        "title": "Viết tiêu đề rõ ràng",
+        "text": "Bắt đầu bằng \"Tôi sẽ…\" và nói rõ khách nhận được gì, ví dụ \"Tôi sẽ thiết kế logo hiện đại cho quán cà phê của bạn\". Chọn danh mục cụ thể nhất để khách dễ tìm."
+      },
+      "pricing": {
+        "title": "Một giá, phần thêm rõ ràng",
+        "text": "Đặt giá cho phần việc tiêu chuẩn. Những gì thêm — giao nhanh, thêm trang, vật tư — để thành tuỳ chọn mua kèm cho khách tick khi đặt."
+      },
+      "description": {
+        "title": "Trả lời trước câu khách hay hỏi",
+        "text": "Nói rõ gồm những gì, cần khách cung cấp gì và bạn làm việc ra sao. FAQ giúp bớt tin nhắn và khách dễ quyết định."
+      },
+      "gallery": {
+        "title": "Cho khách thấy sản phẩm",
+        "text": "Ảnh bìa sắc nét là thứ khách thấy đầu tiên. Dùng ảnh thật hoặc sản phẩm mẫu của bạn; tránh ảnh nhiều chữ và ảnh mạng."
+      },
+      "publish": {
+        "title": "Sắp xong rồi",
+        "text": "Kiểm tra lại tóm tắt. Bạn có thể lưu nháp rồi đăng sau, hoặc tạm dừng dịch vụ bất cứ lúc nào ở trang Dịch vụ."
+      }
+    },
+    "overview": {
+      "title": "Tổng quan dịch vụ",
+      "serviceTitle": "Tiêu đề dịch vụ",
+      "titlePlaceholder": "Tôi sẽ…",
+      "titleHint": "{p0}/{p1} ký tự · tối thiểu 15",
+      "category": "Danh mục",
+      "pickCategory": "Chọn danh mục",
+      "loadingCategories": "Đang tải danh mục…",
+      "type": "Làm việc theo cách nào?",
+      "digital": "Trực tuyến",
+      "digitalText": "Bạn giao file hoặc kết quả qua mạng.",
+      "onsite": "Tại chỗ",
+      "onsiteText": "Bạn đến chỗ khách vào giờ đã đặt."
+    },
+    "pricing": {
+      "title": "Giá",
+      "text": "Khách trả giá này cho phần việc tiêu chuẩn.",
+      "price": "Giá",
+      "delivery": "Thời gian giao",
+      "days": "{p0} ngày",
+      "duration": "Thời gian làm tại chỗ",
+      "minutes": "{p0} phút",
+      "revisions": "Số lần sửa",
+      "revisionsHint": "Để trống nếu không giới hạn.",
+      "addonsTitle": "Tuỳ chọn mua kèm",
+      "addonsText": "Phần thêm khách có thể chọn khi đặt.",
+      "addonName": "Tuỳ chọn",
+      "addonNamePlaceholder": "VD: Giao gấp",
+      "addonPrice": "Giá thêm",
+      "addonDesc": "Mô tả (không bắt buộc)",
+      "removeAddon": "Xoá tuỳ chọn {p0}",
+      "addAddon": "Thêm tuỳ chọn"
+    },
+    "description": {
+      "title": "Mô tả",
+      "label": "Mô tả dịch vụ",
+      "placeholder": "Gồm những gì, cần khách cung cấp gì, bạn làm việc thế nào…",
+      "hint": "{p0} ký tự · tối thiểu {p1}",
+      "faqTitle": "Câu hỏi thường gặp",
+      "faqText": "Trả lời những câu khách hay hỏi trước khi đặt.",
+      "question": "Câu hỏi {p0}",
+      "questionPlaceholder": "VD: Bạn có mang theo dụng cụ không?",
+      "answer": "Trả lời",
+      "removeFaq": "Xoá",
+      "addFaq": "Thêm câu hỏi"
+    },
+    "gallery": {
+      "title": "Ảnh & video",
+      "text": "Ảnh và một video ngắn giúp khách tin tưởng hơn.",
+      "cover": "Ảnh bìa",
+      "coverHint": "JPG, PNG hoặc WebP, tối đa {p0} MB. Hiện ở kết quả tìm kiếm.",
+      "noCover": "Chưa có ảnh bìa",
+      "upload": "Tải lên",
+      "replace": "Đổi ảnh",
+      "removeCover": "Xoá ảnh bìa",
+      "images": "Ảnh khác ({p0}/{p1})",
+      "addImages": "Thêm ảnh",
+      "imagesHint": "Sản phẩm mẫu, hiện ở trang dịch vụ.",
+      "removeImage": "Xoá ảnh {p0}",
+      "video": "Video (không bắt buộc)",
+      "videoHint": "MP4, tối đa {p0} MB.",
+      "removeVideo": "Xoá video",
+      "tooBig": "\"{p0}\" lớn hơn {p1} MB."
+    }
   }
 }

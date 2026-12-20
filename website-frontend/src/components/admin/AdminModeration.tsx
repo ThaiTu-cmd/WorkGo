@@ -34,6 +34,7 @@ import { disputeDecisionBody, moderationActions, moderationDetailVisible } from 
 import {
   ActorBadge,
   AdminTable,
+  ConfirmDialog,
   FilterBar,
   Notice,
   PageHeader,
@@ -259,6 +260,10 @@ function AdminModerationContent({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [quickJob, setQuickJob] = useState<Entry | null>(null);
+  const [quickReason, setQuickReason] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
   const history = useAdminList<History>(
     (page) =>
       selectedId
@@ -449,6 +454,40 @@ function AdminModerationContent({
     }
   };
 
+  const submitQuickJob = async () => {
+    if (!canMutate || !quickJob || !quickReason.trim() || quickBusy) return;
+    const jobId = entryId("jobs", quickJob);
+    if (!jobId) return;
+    setQuickBusy(true);
+    setQuickError(null);
+    try {
+      let version = quickJob.version;
+      if (version == null) {
+        const res = await adminApi.getModerationJob(jobId);
+        version = (res?.result as Entry | undefined)?.version;
+      }
+      if (version == null) throw new Error(t("failedRequest"));
+      await adminApi.moderateJob(jobId, {
+        hidden: !quickJob.moderationHidden,
+        reason: quickReason.trim(),
+        expectedVersion: version,
+      });
+      setQuickJob(null);
+      setQuickReason("");
+      setNotice({ tone: "success", message: t("saved") });
+      list.reload();
+      if (selectedId === jobId) {
+        setReload((value) => value + 1);
+        history.reload();
+      }
+    } catch (err) {
+      setQuickError(errorMessage(err, t));
+      list.reload();
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   const download = async (file: Evidence) => {
     setDownloading(file.id);
     setNotice(null);
@@ -479,6 +518,7 @@ function AdminModerationContent({
     <section className={styles.stack}>
       <PageHeader title={t(section)} />
       {readOnly && <ReadOnlyBanner />}
+      {!selectedId && notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
 
       {section === "jobs" && (
         <FilterBar onSubmit={applyJobFilters} onReset={resetJobFilters}>
@@ -725,9 +765,25 @@ function AdminModerationContent({
               </td>
               <td>{formatDate(item.createdAt ?? item.job?.createdAt, locale)}</td>
               <td>
-                <button type="button" className={styles.btn} onClick={() => select(id)}>
-                  {t("open")}
-                </button>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.btn} onClick={() => select(id)}>
+                    {t("open")}
+                  </button>
+                  {section === "jobs" && canMutate && (
+                    <button
+                      type="button"
+                      className={cx(styles.btn, item.moderationHidden ? styles.btnSuccess : styles.btnDanger)}
+                      disabled={quickBusy}
+                      onClick={() => {
+                        setQuickJob(item);
+                        setQuickReason("");
+                        setQuickError(null);
+                      }}
+                    >
+                      {t(item.moderationHidden ? "quickRestore" : "quickHide")}
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           );
@@ -1145,6 +1201,40 @@ function AdminModerationContent({
           )}
           {notice && <Notice tone={notice.tone}>{notice.message}</Notice>}
         </div>
+      )}
+
+      {section === "jobs" && canMutate && quickJob && (
+        <ConfirmDialog
+          title={`${t(quickJob.moderationHidden ? "quickRestore" : "quickHide")}: ${quickJob.job?.title ?? entryId("jobs", quickJob) ?? ""}`}
+          body={
+            <div className={styles.form}>
+              {quickError && <Notice tone="error">{quickError}</Notice>}
+              <label className={styles.field}>
+                {t("reason")}
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={quickReason}
+                  disabled={quickBusy}
+                  onChange={(e) => setQuickReason(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+          }
+          confirmLabel={t(quickJob.moderationHidden ? "quickRestore" : "quickHide")}
+          danger={!quickJob.moderationHidden}
+          busy={quickBusy}
+          disabled={!quickReason.trim()}
+          onConfirm={() => void submitQuickJob()}
+          onCancel={() => {
+            if (!quickBusy) {
+              setQuickJob(null);
+              setQuickReason("");
+              setQuickError(null);
+            }
+          }}
+        />
       )}
     </section>
   );

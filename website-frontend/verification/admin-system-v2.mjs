@@ -2256,7 +2256,7 @@ test('final review wave: deep-link query init, sanction revoke guard, broadcast 
         if (name === './moderationPolicy') return { disputeDecisionBody: () => null, moderationActions: () => [], moderationDetailVisible: () => false };
         if (name === './ui') return {
           cx: (...xs) => xs.filter(Boolean).join(' '), errorMessage: String, formatDate: String, formatMoney: String,
-          shortId: String, downloadAdminFile: () => {}, ActorBadge: () => null, AdminTable: () => null,
+          shortId: String, downloadAdminFile: () => {}, ActorBadge: () => null, AdminTable: () => null, ConfirmDialog: () => null,
           FilterBar: ({ children }) => React.createElement('form', null, children), Notice: () => null,
           PageHeader: ({ title }) => React.createElement('h1', null, title), ReadOnlyBanner: () => null,
           StatusBadge: () => null, useAdminList: () => ({ items: [], loading: false, error: null, page: 0, totalPages: 0, totalElements: 0, setPage: () => {}, reload: () => {} }),

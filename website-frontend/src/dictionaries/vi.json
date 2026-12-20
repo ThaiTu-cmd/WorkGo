@@ -334,7 +334,17 @@
     "paymentReceived": "Đã xác minh nhận tiền mặt",
     "actualReceivedAmount": "Số tiền thực nhận (VND)",
     "seriousEvidenceError": "Chứng cứ sai nghiêm trọng",
-    "correctionRule": "Chỉ bật ngoại lệ này khi sửa quyết định quá 7 ngày và có chứng cứ sai nghiêm trọng."
+    "correctionRule": "Chỉ bật ngoại lệ này khi sửa quyết định quá 7 ngày và có chứng cứ sai nghiêm trọng.",
+    "quickHide": "Ẩn nhanh",
+    "quickRestore": "Hiện lại",
+    "wizardStep1": "1. Kết quả",
+    "wizardStep2": "2. Bên lỗi",
+    "wizardStep3": "3. Bằng chứng",
+    "wizardStep4": "4. Xem lại",
+    "wizardBack": "Quay lại",
+    "wizardNext": "Tiếp tục",
+    "wizardHeading": "Phán quyết 4 bước",
+    "disputeWorkspaceHint": "Thông tin đơn hàng và bằng chứng hiển thị cố định bên trái để đối chiếu khi lập phán quyết."
   },
   "adminOperations": {
     "orderSupport": "Hỗ trợ đơn hàng",
@@ -1102,7 +1112,18 @@
     "statusSUCCEEDED": "Thành công",
     "statusINITIATED": "Đã khởi tạo",
     "statusPARTIAL": "Một phần",
-    "statusSUPPORT_CLOSED": "Đã đóng hỗ trợ"
+    "statusSUPPORT_CLOSED": "Đã đóng hỗ trợ",
+    "feePercentLabel": "Phí nền tảng (%)",
+    "cancelPercentLabel": "Phí hủy đơn (%)",
+    "feeApiPayloadHint": "Payload API: {value}",
+    "feeExampleCalc": "Ví dụ đơn 1.000.000 ₫ → Phí sàn: {fee} · Provider nhận: {net}",
+    "payoutConfirmHeading": "Kiểm tra thông tin lệnh rút trước khi xác nhận",
+    "payoutConfirmAmount": "Số tiền",
+    "payoutConfirmRecipient": "Người nhận",
+    "payoutConfirmAccount": "Tài khoản nhận",
+    "payoutConfirmConsequence": "Thao tác này kích hoạt luồng giải ngân ngay và không thể tự hoàn tác sau khi đã chi.",
+    "broadcastPreviewHeading": "Xem trước thông báo",
+    "broadcastRecipientCount": "Đã chọn {count} người nhận"
   },
   "catalogUpload": {
     "cover": "Tải ảnh bìa lên",

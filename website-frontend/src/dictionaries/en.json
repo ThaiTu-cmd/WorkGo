@@ -334,7 +334,17 @@
     "paymentReceived": "Cash receipt verified",
     "actualReceivedAmount": "Amount received (VND)",
     "seriousEvidenceError": "Serious evidence error",
-    "correctionRule": "Use this exception only when correcting a decision after seven days due to a serious evidence error."
+    "correctionRule": "Use this exception only when correcting a decision after seven days due to a serious evidence error.",
+    "quickHide": "Quick hide",
+    "quickRestore": "Restore",
+    "wizardStep1": "1. Outcome",
+    "wizardStep2": "2. Fault",
+    "wizardStep3": "3. Evidence",
+    "wizardStep4": "4. Review",
+    "wizardBack": "Back",
+    "wizardNext": "Next",
+    "wizardHeading": "4-Step Decision",
+    "disputeWorkspaceHint": "Order context and attached evidence stay visible alongside the 4-step decision panel."
   },
   "adminOperations": {
     "orderSupport": "Order support",
@@ -1102,7 +1112,18 @@
     "statusSUCCEEDED": "Succeeded",
     "statusINITIATED": "Initiated",
     "statusPARTIAL": "Partial",
-    "statusSUPPORT_CLOSED": "Support closed"
+    "statusSUPPORT_CLOSED": "Support closed",
+    "feePercentLabel": "Platform fee (%)",
+    "cancelPercentLabel": "Cancellation fee (%)",
+    "feeApiPayloadHint": "API payload: {value}",
+    "feeExampleCalc": "Example 1,000,000 ₫ order → Fee: {fee} · Provider receives: {net}",
+    "payoutConfirmHeading": "Review payout details before confirming",
+    "payoutConfirmAmount": "Amount",
+    "payoutConfirmRecipient": "Recipient",
+    "payoutConfirmAccount": "Bank account",
+    "payoutConfirmConsequence": "This transition notifies the payment workflow immediately and cannot be undone automatically once paid.",
+    "broadcastPreviewHeading": "Message preview",
+    "broadcastRecipientCount": "{count} recipients selected"
   },
   "catalogUpload": {
     "cover": "Upload cover image",

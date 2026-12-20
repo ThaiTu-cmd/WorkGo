@@ -4972,5 +4972,15 @@
   "metadata": {
     "title": "WorkGo — Sàn dịch vụ",
     "description": "Tìm kiếm, đặt dịch vụ và quản lý công việc trên WorkGo."
+  },
+  "uiKit": {
+    "loading": "Đang tải…",
+    "close": "Đóng",
+    "retry": "Thử lại",
+    "emptyTitle": "Chưa có gì ở đây",
+    "errorTitle": "Đã có lỗi xảy ra",
+    "errorDescription": "Hiện chưa tải được nội dung này. Bạn thử lại sau ít phút nhé.",
+    "offlineTitle": "Bạn đang mất mạng",
+    "offlineDescription": "Kiểm tra kết nối Internet rồi thử lại."
   }
 }

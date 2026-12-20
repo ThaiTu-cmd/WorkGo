@@ -1,0 +1,80 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md-ui);
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.loading:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.button svg {
+  flex-shrink: 0;
+}
+
+/* Sizes */
+.sm { height: 32px; padding-inline: var(--space-3); font-size: var(--text-sm); }
+.md { height: 40px; padding-inline: var(--space-4); font-size: var(--text-sm); }
+.lg { height: 48px; padding-inline: var(--space-6); font-size: var(--text-md); }
+
+.fullWidth { width: 100%; }
+
+/* Variants */
+.primary { background: var(--primary); color: var(--primary-ink); }
+.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.primary:active:not(:disabled) { background: var(--primary-active); }
+
+.dark { background: var(--ink); color: var(--on-ink); }
+.dark:hover:not(:disabled) { background: var(--ink-hover); }
+
+.secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.secondary:hover:not(:disabled) { border-color: var(--ink); background: var(--bg-muted); }
+
+.ghost { background: transparent; color: var(--text-primary); }
+.ghost:hover:not(:disabled) { background: var(--bg-muted); }
+
+.danger { background: var(--danger); color: var(--primary-ink); }
+.danger:hover:not(:disabled) { background: var(--danger-hover); }
+.danger:focus-visible { box-shadow: var(--focus-ring-danger); }
+
+.link {
+  height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.link:hover:not(:disabled) { text-decoration: underline; }
+
+.spinner { color: currentColor; }

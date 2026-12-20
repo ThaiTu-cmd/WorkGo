@@ -15,10 +15,12 @@ import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
 import { orderLabel } from "@/marketplace/utils/orderNumber";
-import { type OrderDetail, type OrderRole, roleInOrder, useClientName, useNow, useOrderDetail, useOrderHistory, useProviderName } from "./api";
+import { type OrderDetail, type OrderRole, roleInOrder, useClientName, useInputs, useNow, useOrderDetail, useOrderHistory, useProviderName } from "./api";
 import OrderActions from "./OrderActions";
 import OrderStatusBadge, { ExecutionBadge } from "./OrderStatusBadge";
-import OrderTimeline, { useStatusEvents } from "./OrderTimeline";
+import OrderTimeline, { useStatusEvents, useWorkEvents } from "./OrderTimeline";
+import RequirementsCard from "./RequirementsCard";
+import DeliveryCard from "./DeliveryCard";
 import { NextStep } from "./OrdersPage";
 import styles from "./OrderDetailPage.module.css";
 
@@ -64,7 +66,12 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
   const { order, execution } = detail;
   const role = roleInOrder(order);
   const history = useOrderHistory(order.orderId);
-  const statusEvents = useStatusEvents(order, history.data);
+  const digital = order.executionType === "DIGITAL";
+  const work = useWorkEvents(order);
+  const statusEvents = useStatusEvents(order, history.data, work.hasDeliveries);
+  const inputs = useInputs(order.orderId);
+  // Buoc dau vao chua xong thi dua the len dau tab Hoat dong de khong ai bo sot.
+  const inputsPending = ["PENDING_PAYMENT", "CONFIRMED"].includes(order.orderStatus) && !inputs.data?.acceptedAt;
   const [tab, setTab] = useState("activity");
 
   return (
@@ -102,14 +109,22 @@ function OrderDetailBody({ detail }: { detail: OrderDetail }) {
             onValueChange={setTab}
             items={[
               { value: "activity", label: t("tabActivity") },
+              { value: "requirements", label: t("tabRequirements") },
+              ...(digital ? [{ value: "delivery", label: t("tabDelivery") }] : []),
               { value: "details", label: t("tabDetails") },
             ]}
             panels={{
               activity: (
-                <Card padding="lg" as="section" className={styles.section}>
-                  <OrderTimeline events={statusEvents} loading={history.isPending} />
-                </Card>
+                <div className={styles.stack}>
+                  {inputsPending && order.orderStatus !== "CANCELLED" && <RequirementsCard order={order} role={role} />}
+                  {digital && ["IN_PROGRESS", "DELIVERED"].includes(order.orderStatus) && <DeliveryCard order={order} role={role} />}
+                  <Card padding="lg" as="section" className={styles.section} aria-label={t("tabActivity")}>
+                    <OrderTimeline events={[...statusEvents, ...work.events]} loading={history.isPending} />
+                  </Card>
+                </div>
               ),
+              requirements: <RequirementsCard order={order} role={role} />,
+              ...(digital ? { delivery: <DeliveryCard order={order} role={role} /> } : {}),
               details: <DetailsPanel detail={detail} role={role} />,
             }}
           />

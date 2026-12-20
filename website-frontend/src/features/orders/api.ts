@@ -215,3 +215,104 @@ const subscribeNow = (onChange: () => void) => {
 export function useNow(): number {
   return useSyncExternalStore(subscribeNow, readNow, () => 0);
 }
+
+// ---------- Thoa thuan, danh sach dau vao, ban giao, yeu cau sua ----------
+export type Agreement = {
+  versionNo: number;
+  scope?: string | null;
+  acceptanceCriteria?: string | null;
+  inputRequirements?: string | null;
+  durationDays?: number | null;
+  price?: number | string | null;
+};
+export type InputChecklist = {
+  checklistVersion: number;
+  version: number;
+  requirements: string; // JSON string[]
+  submittedValues?: string | null; // JSON object
+  submittedAt?: string | null;
+  responseDueAt?: string | null;
+  missingReason?: string | null;
+  clientConfirmedAt?: string | null;
+  acceptedAt?: string | null;
+};
+export type DeliveryFile = { deliveryFileId: string; storedFileId?: string | null; fileUrl?: string | null; fileName?: string | null; sizeBytes?: number | null };
+export type DeliveryPackage = { deliveryPackageId: string; versionNo: number; message?: string | null; status: string; deliveredAt?: string | null; files?: DeliveryFile[] };
+export type Revision = {
+  revisionRequestId: string;
+  deliveryPackageId?: string;
+  deliveryVersion?: number | null;
+  reason: string;
+  status: string;
+  criterionRefs?: string[] | null;
+  createdAt?: string | null;
+  requestedAt?: string | null;
+  responseDueAt?: string | null;
+  deadlineAgreementDueAt?: string | null;
+  providerResponse?: string | null;
+  respondedAt?: string | null;
+  proposedRepairDeadline?: string | null;
+  agreedRepairDeadline?: string | null;
+  supportRequired?: boolean;
+};
+
+export const parseJson = <T,>(raw: string | null | undefined, fallback: T): T => {
+  if (!raw) return fallback;
+  try { return JSON.parse(raw) as T; } catch { return fallback; }
+};
+
+export function useAgreement(orderId: string) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "agreement"),
+    queryFn: async () => (unwrap<Agreement[]>(await orderApi.getAgreement(orderId)) ?? []).at(-1) ?? null,
+    meta: { silent: true },
+  });
+}
+
+/** null = nguoi ban chua dua danh sach (loi 3051). */
+export function useInputs(orderId: string) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "inputs"),
+    queryFn: async () => {
+      try {
+        return unwrap<InputChecklist>(await orderApi.getInputs(orderId));
+      } catch (err) {
+        if (Number((err as { code?: unknown })?.code) === 3051) return null;
+        throw err;
+      }
+    },
+    meta: { silent: true },
+  });
+}
+
+export function useDeliveries(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "deliveries"),
+    queryFn: async () => unwrap<DeliveryPackage[]>(await orderApi.getDeliveries(orderId)) ?? [],
+    enabled,
+    meta: { silent: true },
+  });
+}
+
+export function useRevisions(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "revisions"),
+    queryFn: async () => unwrap<Revision[]>(await orderApi.getRevisions(orderId)) ?? [],
+    enabled,
+    meta: { silent: true },
+  });
+}
+
+/** Tai file cua don (ban giao, bang chung) ve may: luon tai xuong, khong mo trong tab. */
+export async function downloadOrderFile(orderId: string, storedFileId: string, fileName: string) {
+  const blob = (await orderApi.downloadFile(orderId, storedFileId)) as unknown as Blob;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const formatBytes = (bytes?: number | null) =>
+  bytes == null ? "" : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB`;

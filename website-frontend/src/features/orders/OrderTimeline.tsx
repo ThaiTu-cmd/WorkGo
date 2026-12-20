@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { Ban, CheckCircle2, CircleDollarSign, ClipboardList, FileCheck2, Hourglass, MapPin, PackageCheck, PlayCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/lib/format";
-import type { HistoryEntry, Order, OrderStatus } from "./api";
+import { type HistoryEntry, type Order, type OrderStatus, useDeliveries, useRevisions } from "./api";
 import styles from "./OrderDetailPage.module.css";
 
 export type TimelineEvent = {
@@ -34,7 +34,7 @@ const TONE: Partial<Record<OrderStatus, TimelineEvent["tone"]>> = {
 };
 
 /** Su kien doi trang thai tu /history; khong co lich su thi dung cac moc thoi gian tren don. */
-export function useStatusEvents(order: Order, history: HistoryEntry[] | undefined): TimelineEvent[] {
+export function useStatusEvents(order: Order, history: HistoryEntry[] | undefined, hasDeliveries = false): TimelineEvent[] {
   const t = useTranslations("orders.event");
   const roleT = useTranslations("orders");
   const onsite = order.executionType === "ONSITE";
@@ -44,7 +44,11 @@ export function useStatusEvents(order: Order, history: HistoryEntry[] | undefine
     return t(s);
   };
   if (history && history.length > 0) {
-    return history.map((h) => ({
+    // Ban giao / yeu cau sua da co su kien rieng (kem noi dung) tu useWorkEvents.
+    const shown = hasDeliveries
+      ? history.filter((h) => h.toStatus !== "DELIVERED" && !(h.fromStatus === "DELIVERED" && h.toStatus === "IN_PROGRESS"))
+      : history;
+    return shown.map((h) => ({
       id: h.orderStatusHistoryId,
       at: h.createdAt,
       icon: h.fromStatus === "DELIVERED" && h.toStatus === "IN_PROGRESS" ? <FileCheck2 size={16} /> : onsite && h.toStatus === "IN_PROGRESS" ? <MapPin size={16} /> : ICON[h.toStatus],
@@ -66,6 +70,39 @@ export function useStatusEvents(order: Order, history: HistoryEntry[] | undefine
   return stamps.filter(([, at]) => !!at).map(([s, at]) => ({
     id: s, at: at!, icon: ICON[s], tone: TONE[s] ?? "neutral", title: label(s),
   }));
+}
+
+/** Su kien cong viec cua don DIGITAL: tung lan giao bai va yeu cau sua, kem loi nhan. */
+export function useWorkEvents(order: Order): { events: TimelineEvent[]; hasDeliveries: boolean } {
+  const t = useTranslations("orders.event");
+  const digital = order.executionType === "DIGITAL";
+  const deliveries = useDeliveries(order.orderId, digital);
+  const revisions = useRevisions(order.orderId, digital);
+  const events: TimelineEvent[] = [];
+  for (const d of deliveries.data ?? []) {
+    if (!d.deliveredAt) continue;
+    events.push({
+      id: `d-${d.deliveryPackageId}`,
+      at: d.deliveredAt,
+      icon: <PackageCheck size={16} />,
+      tone: "brand",
+      title: t("deliveredVersion", { p0: d.versionNo, p1: d.files?.length ?? 0 }),
+      body: d.message ? <span className={styles.eventQuote}>{d.message}</span> : undefined,
+    });
+  }
+  for (const r of revisions.data ?? []) {
+    const at = r.requestedAt || r.createdAt;
+    if (!at) continue;
+    events.push({
+      id: `r-${r.revisionRequestId}`,
+      at,
+      icon: <FileCheck2 size={16} />,
+      tone: "neutral",
+      title: t("revisionFor", { p0: r.deliveryVersion ?? "?" }),
+      body: <span className={styles.eventQuote}>{r.reason}</span>,
+    });
+  }
+  return { events, hasDeliveries: (deliveries.data?.length ?? 0) > 0 };
 }
 
 /** Dong thoi gian kieu Fiverr "Activity": moi nhat o duoi, gan o chat. */

@@ -1,0 +1,176 @@
+/* The cac buoc cua don: yeu cau dau vao, ban giao, sua, check-in, bang chung, huy */
+.card { display: flex; flex-direction: column; gap: var(--space-4); }
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.cardTitle { margin: 0; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-weight: 700; }
+.muted { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+.warn {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md-ui);
+  background: var(--warning-bg);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
+.inset { padding: var(--space-4); border-radius: var(--radius-md-ui); background: var(--surface-subtle); }
+.formActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.formActions > .muted { flex: 1 1 240px; }
+.check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--primary); }
+.fieldGroup { display: flex; flex-direction: column; gap: var(--space-2); }
+.fieldLabel { font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+
+/* Danh sach yeu cau + cau tra loi */
+.reqList { margin: 0; padding-inline-start: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.reqList li { padding-inline-start: var(--space-1); }
+.reqQ { display: block; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.reqA { display: block; margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* File */
+.fileList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md-ui);
+  font-size: var(--text-sm);
+}
+.fileName { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+a.fileName { text-decoration: underline; }
+.iconBtn {
+  border: 0;
+  background: transparent;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm-ui);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+.iconBtn:hover { color: var(--danger); background: var(--danger-bg); }
+.iconBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md-ui);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drop small { font-weight: 400; color: var(--text-muted); font-size: var(--text-xs); }
+.drop:hover { border-color: var(--primary); background: var(--primary-subtle); }
+.drop:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.drop:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Ban giao theo phien ban */
+.versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md-ui);
+}
+.versionHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.quote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--border-default);
+  background: var(--surface-subtle);
+  border-radius: 0 var(--radius-sm-ui) var(--radius-sm-ui) 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.revision { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--border-default); }
+.reply { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.miniRows { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font-size: var(--text-sm); }
+.miniRows div { display: flex; gap: var(--space-2); }
+.miniRows dt { color: var(--text-muted); }
+.miniRows dd { margin: 0; color: var(--text-primary); }
+
+/* Ma check-in */
+.code {
+  display: inline-block;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md-ui);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.codeInput input { font-size: var(--text-xl); letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Anh bang chung */
+.photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
+.photo {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md-ui);
+  overflow: hidden;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+}
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photoBtn { all: unset; position: absolute; inset: 0; cursor: zoom-in; }
+.photoBtn:focus-visible { box-shadow: inset var(--focus-ring); }
+.photoMeta {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--overlay);
+  color: var(--on-ink);
+  font-size: var(--text-xs);
+}
+.phaseTitle { margin: 0; font-size: var(--text-md); font-weight: 600; display: flex; align-items: center; gap: var(--space-2); }
+.lightbox { width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-md-ui); background: var(--bg-muted); }
+.preview { width: 100%; max-height: 240px; object-fit: contain; border-radius: var(--radius-md-ui); background: var(--bg-muted); }
+
+/* Lua chon dang the (ly do huy...) */
+.choices { display: flex; flex-direction: column; gap: var(--space-2); }
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md-ui);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.choice input { margin-top: 2px; accent-color: var(--primary); }
+.choiceOn { border-color: var(--primary); background: var(--primary-subtle); }
+.summaryBox {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md-ui);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.summaryBox div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.summaryBox dt { color: var(--text-muted); }
+.summaryBox dd { margin: 0; font-weight: 600; text-align: end; }
+
+@media (max-width: 599px) {
+  .formActions { justify-content: stretch; }
+  .formActions > button { flex: 1 1 auto; }
+}

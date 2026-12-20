@@ -9,17 +9,21 @@ import { useSiteNav } from "@/components/layout/SiteNav";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { type Execution, type Order, type OrderRole, useRefreshOrder } from "./api";
 import ConfirmModal from "./ConfirmModal";
+import { DeliverDialog, RevisionDialog } from "./DigitalDialogs";
 import styles from "./OrderDetailPage.module.css";
 
 // Thao tac theo vai + trang thai. "run" = goi thang API sau khi xac nhan; "go" = sang trang khac;
 // "dialog" = mo hop thoai rieng (giao bai, yeu cau sua, check-in, huy...).
 export type ActionId =
   | "acceptOrder" | "pay" | "acceptDigital" | "acceptOnsite"
+  | "deliver" | "revision"
   | "review" | "dispute";
+export type DialogId = "deliver" | "revision";
 
 type RunAction = { kind: "run"; id: ActionId; call: (orderId: string) => Promise<unknown>; confirm?: boolean; primary?: boolean };
 type GoAction = { kind: "go"; id: ActionId; primary?: boolean };
-type Action = RunAction | GoAction;
+type DialogAction = { kind: "dialog"; id: DialogId; primary?: boolean };
+type Action = RunAction | GoAction | DialogAction;
 
 const DISPUTE_WINDOW_MS = 14 * 86_400_000;
 
@@ -31,9 +35,11 @@ export function actionsFor(order: Order, role: OrderRole, now: number): Action[]
   const list: Action[] = [];
   if (role === "PROVIDER") {
     if (s === "PENDING_PROVIDER") list.push({ kind: "run", id: "acceptOrder", call: orderApi.acceptOrder, primary: true });
+    if (s === "IN_PROGRESS" && digital) list.push({ kind: "dialog", id: "deliver", primary: true });
   } else {
     if (s === "PENDING_PAYMENT" && !cash) list.push({ kind: "go", id: "pay", primary: true });
     if (s === "DELIVERED" && digital) list.push({ kind: "run", id: "acceptDigital", call: orderApi.acceptDigital, confirm: true, primary: true });
+    if (s === "DELIVERED" && digital) list.push({ kind: "dialog", id: "revision" });
     if (s === "DELIVERED" && onsite && !cash) list.push({ kind: "run", id: "acceptOnsite", call: orderApi.acceptOnsite, confirm: true, primary: true });
     if (s === "COMPLETED") list.push({ kind: "go", id: "review", primary: true });
   }
@@ -48,6 +54,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
   const { navigate } = useSiteNav();
   const refresh = useRefreshOrder(order.orderId);
   const [confirming, setConfirming] = useState<RunAction | null>(null);
+  const [dialog, setDialog] = useState<DialogId | null>(null);
   const actions = actionsFor(order, role, now);
 
   const run = useMutation({
@@ -80,6 +87,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
           disabled={run.isPending}
           onClick={() => {
             if (a.kind === "go") go(a);
+            else if (a.kind === "dialog") setDialog(a.id);
             else if (a.confirm) { run.reset(); setConfirming(a); }
             else run.mutate(a);
           }}
@@ -87,6 +95,8 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
           {t(a.id)}
         </Button>
       ))}
+      <DeliverDialog order={order} open={dialog === "deliver"} onOpenChange={(v) => setDialog(v ? "deliver" : null)} />
+      <RevisionDialog order={order} open={dialog === "revision"} onOpenChange={(v) => setDialog(v ? "revision" : null)} />
       {confirming && (
         <ConfirmModal
           open

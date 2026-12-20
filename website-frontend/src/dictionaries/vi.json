@@ -5974,5 +5974,66 @@
       "appealSent": "Đã gửi kháng nghị",
       "appealFailed": "Không gửi được kháng nghị. Có thể đã hết hạn hoặc đã có kháng nghị trước đó."
     }
+  },
+  "myServices": {
+    "title": "Dịch vụ",
+    "subtitle": "Tạo, sửa và quản lý các dịch vụ bạn bán trên WorkGo.",
+    "availability": "Lịch rảnh",
+    "create": "Tạo dịch vụ mới",
+    "debt": "Bạn đang nợ {p0} phí sàn. Khi chưa trả, bạn không thể đăng dịch vụ hay nhận đơn mới.",
+    "payFee": "Trả ngay",
+    "statusTabs": "Trạng thái dịch vụ",
+    "tab": {
+      "ALL": "Tất cả",
+      "PUBLISHED": "Đang bán",
+      "PAUSED": "Tạm dừng",
+      "DRAFT": "Bản nháp",
+      "HIDDEN": "Bị ẩn"
+    },
+    "searchPlaceholder": "Tìm dịch vụ của bạn",
+    "colService": "Dịch vụ",
+    "colPrice": "Giá",
+    "colOrders": "Đơn",
+    "colRating": "Đánh giá",
+    "colStatus": "Trạng thái",
+    "status": {
+      "PUBLISHED": "Đang bán",
+      "PAUSED": "Tạm dừng",
+      "DRAFT": "Nháp",
+      "ARCHIVED": "Đã lưu trữ",
+      "HIDDEN": "Bị WorkGo ẩn"
+    },
+    "typeDigital": "Trực tuyến",
+    "typeOnsite": "Tại chỗ",
+    "updated": "Cập nhật {p0}",
+    "untitled": "Dịch vụ chưa có tên",
+    "hiddenNote": "Đang ẩn với khách: {p0}",
+    "noReason": "không có lý do",
+    "noReviews": "Chưa có đánh giá",
+    "edit": "Sửa",
+    "moreFor": "Thao tác khác cho {p0}",
+    "view": "Xem như khách",
+    "pause": "Tạm dừng",
+    "resume": "Mở bán lại",
+    "publish": "Đăng bán",
+    "delete": "Xoá",
+    "done": {
+      "PUBLISHED": "\"{p0}\" đã được đăng bán.",
+      "PAUSED": "Đã tạm dừng \"{p0}\".",
+      "DRAFT": "Đã chuyển \"{p0}\" về nháp.",
+      "ARCHIVED": "Đã lưu trữ \"{p0}\"."
+    },
+    "publishRestricted": "Hãy trả phí sàn còn nợ trước khi đăng dịch vụ.",
+    "pauseTitle": "Tạm dừng dịch vụ này?",
+    "pauseText": "\"{p0}\" sẽ bị ẩn khỏi tìm kiếm và khách không đặt được. Đơn đang làm không bị ảnh hưởng.",
+    "deleteTitle": "Xoá dịch vụ này?",
+    "deleteText": "\"{p0}\" sẽ bị xoá hẳn. Các đơn đã đặt vẫn được giữ.",
+    "deleted": "Đã xoá \"{p0}\".",
+    "emptyTitle": "Bạn chưa tạo dịch vụ nào",
+    "emptyText": "Mô tả việc bạn làm, đặt giá và thêm vài ảnh. Có thể lưu nháp rồi đăng sau.",
+    "emptyFiltered": "Không có dịch vụ nào trong mục này",
+    "notProviderTitle": "Trở thành người bán để đăng dịch vụ",
+    "notProviderText": "Hãy thiết lập hồ sơ người bán trước, rồi tạo dịch vụ đầu tiên.",
+    "becomeProvider": "Trở thành người bán"
   }
 }

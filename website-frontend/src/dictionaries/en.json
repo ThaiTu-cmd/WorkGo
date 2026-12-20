@@ -5974,5 +5974,66 @@
       "appealSent": "Appeal sent",
       "appealFailed": "Couldn't send the appeal. The window may have closed, or an appeal already exists."
     }
+  },
+  "myServices": {
+    "title": "Services",
+    "subtitle": "Create, edit and manage the services you sell on WorkGo.",
+    "availability": "Availability",
+    "create": "Create a new service",
+    "debt": "You owe {p0} in platform fees. Until it is paid you can't publish services or take new orders.",
+    "payFee": "Pay now",
+    "statusTabs": "Service status",
+    "tab": {
+      "ALL": "All",
+      "PUBLISHED": "Active",
+      "PAUSED": "Paused",
+      "DRAFT": "Drafts",
+      "HIDDEN": "Hidden"
+    },
+    "searchPlaceholder": "Search your services",
+    "colService": "Service",
+    "colPrice": "Price",
+    "colOrders": "Orders",
+    "colRating": "Rating",
+    "colStatus": "Status",
+    "status": {
+      "PUBLISHED": "Active",
+      "PAUSED": "Paused",
+      "DRAFT": "Draft",
+      "ARCHIVED": "Archived",
+      "HIDDEN": "Hidden by WorkGo"
+    },
+    "typeDigital": "Online",
+    "typeOnsite": "On-site",
+    "updated": "Updated {p0}",
+    "untitled": "Untitled service",
+    "hiddenNote": "Hidden from buyers: {p0}",
+    "noReason": "no reason given",
+    "noReviews": "No reviews",
+    "edit": "Edit",
+    "moreFor": "More actions for {p0}",
+    "view": "View as buyer",
+    "pause": "Pause",
+    "resume": "Activate",
+    "publish": "Publish",
+    "delete": "Delete",
+    "done": {
+      "PUBLISHED": "\"{p0}\" is now live.",
+      "PAUSED": "\"{p0}\" is paused.",
+      "DRAFT": "\"{p0}\" moved to drafts.",
+      "ARCHIVED": "\"{p0}\" archived."
+    },
+    "publishRestricted": "Pay your outstanding platform fee before publishing services.",
+    "pauseTitle": "Pause this service?",
+    "pauseText": "\"{p0}\" will be hidden from search and buyers can't order it. Orders in progress are not affected.",
+    "deleteTitle": "Delete this service?",
+    "deleteText": "\"{p0}\" will be removed for good. Orders already placed are kept.",
+    "deleted": "\"{p0}\" deleted.",
+    "emptyTitle": "You haven't created any services yet",
+    "emptyText": "Describe what you offer, set a price and add a few images. You can save it as a draft and publish later.",
+    "emptyFiltered": "No services match this view",
+    "notProviderTitle": "Become a seller to offer services",
+    "notProviderText": "Set up your seller profile first, then create your first service.",
+    "becomeProvider": "Become a seller"
   }
 }

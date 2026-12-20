@@ -21,6 +21,13 @@ export function formatDateTime(value: string | number | Date | null | undefined,
   }).format(date);
 }
 
+export function formatDate(value: string | number | Date | null | undefined, locale: string): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
+}
+
 export function formatRating(value: number | null | undefined): string {
   return (Number(value) || 0).toFixed(1);
 }

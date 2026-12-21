@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Card, Textarea } from "@/components/ui";
 import { trustApi } from "@/components/shell/backend";
-import ScoreReviewHistory from "@/components/admin/ScoreReviewHistory";
+import ScoreReviewHistory from "./ScoreReviewHistory";
 import { canAppealSanction, reputationCap } from "@/marketplace/api/providerReputation";
 import styles from "./ProviderSections.module.css";
 

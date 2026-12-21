@@ -47,6 +47,42 @@ public class ProfileShowcaseService {
                                      Boolean isActive,
                                      @NotBlank @Size(max = 500) String reason) {}
     public record SkillDeleteResult(UUID skillId, Boolean isActive, boolean deleted) {}
+    public record SkillBulkStatusRequest(List<UUID> ids, Boolean active, String reason) {}
+    public record SkillBulkItemResult(UUID id, boolean ok, Boolean isActive, String error) {}
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<SkillBulkItemResult> bulkSetSkillStatus(SkillBulkStatusRequest req) {
+        if (req == null || req.ids() == null || req.ids().isEmpty() || req.active() == null) {
+            throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        }
+        String effectiveReason = (req.reason() == null || req.reason().isBlank())
+                ? (req.active() ? "SKILL_BULK_ACTIVATED" : "SKILL_BULK_DEACTIVATED")
+                : requireReason(req.reason());
+        skills.lockNames();
+        List<SkillBulkItemResult> results = new ArrayList<>();
+        for (UUID skillId : new LinkedHashSet<>(req.ids())) {
+            var opt = skills.lock(skillId);
+            if (opt.isEmpty()) {
+                results.add(new SkillBulkItemResult(skillId, false, null, "SKILL_NOT_EXISTED"));
+                continue;
+            }
+            Skill skill = opt.get();
+            Boolean prev = skill.getIsActive();
+            skill.setIsActive(req.active());
+            skills.saveAndFlush(skill);
+            audit.record(AdminAction.builder()
+                    .action(AdminActionType.SKILLS_BULK_UPDATED)
+                    .targetType("SKILL")
+                    .targetId(skillId)
+                    .reason(effectiveReason)
+                    .beforeState(Map.of("active", prev))
+                    .afterState(Map.of("active", req.active()))
+                    .build());
+            results.add(new SkillBulkItemResult(skillId, true, req.active(), null));
+        }
+        return results;
+    }
     public record ProviderSkillView(UUID skillId, String name, String slug, String level) {}
     public record PortfolioInput(UUID categoryId, String title, String description, String coverUrl,
                                  List<String> mediaUrls, String projectUrl, LocalDate completedDate, String status) {}

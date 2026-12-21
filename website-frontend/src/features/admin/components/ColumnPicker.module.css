@@ -1,0 +1,90 @@
+.picker {
+  position: relative;
+  max-width: 100%;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 39px;
+  padding-inline: 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.trigger:hover {
+  background: var(--bg-muted);
+}
+
+.trigger[data-active="true"] {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary-text);
+  font-weight: 500;
+}
+
+.compact {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+.chevron {
+  transition: transform 0.15s ease;
+  color: var(--ink-soft);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 170px;
+  width: max-content;
+  max-width: min(250px, calc(100vw - 48px));
+  padding: 6px;
+  margin: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md-ui);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--bg-muted);
+}
+
+.option input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+}

@@ -21,6 +21,29 @@ public class ReputationService {
     private final IdentityClient identity;
     private final ReputationProjectionService projections;
     public boolean superseded(UUID decision){return decision!=null&&decisions.existsBySupersedesDecisionId(decision);}
+    public record ScoreRecoveryResult(UUID providerId,int score,long sourceVersion,String policyVersion,boolean replayed) {}
+    public ScoreRecoveryResult recoverLowScore(UUID provider,long expectedSourceVersion,UUID actor,String reason,int targetScore,int maxAttempts){
+        if(provider==null||actor==null||expectedSourceVersion<0||targetScore<0||targetScore>100||maxAttempts<1||reason==null||reason.isBlank()||reason.length()>1000)throw new AppException(ErrorCode.INVALID_REQUEST);
+        String source="score-recovery:v"+expectedSourceVersion;
+        String payload=hash(provider+"|"+expectedSourceVersion+"|"+targetScore);
+        String trimmed=reason.strip();
+        return transactions.locked(List.of("reputation:"+provider),()->{
+            var a=accounts.findById(provider).orElseThrow(()->new AppException(ErrorCode.TARGET_NOT_FOUND));
+            var old=ledger.findByProviderIdAndSourceKey(provider,source).orElse(null);
+            if(old!=null){
+                if(!payload.equals(old.getPayloadHash()))throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+                return new ScoreRecoveryResult(provider,a.getScore(),projections.currentVersion(provider),"WG-POLICY-1.0",true);
+            }
+            long currentVersion=projections.currentVersion(provider);
+            if(currentVersion!=expectedSourceVersion)throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
+            if(a.getScore()<0||a.getScore()>4)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+            if(ledger.countByProviderIdAndKind(provider,"SCORE_RECOVERY")>=maxAttempts)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+            int delta=targetScore-a.getScore();
+            append(a,null,null,source,"SCORE_RECOVERY",delta,delta,"Score recovery approved by "+actor+": "+trimmed,payload,null);
+            accounts.flush();
+            return new ScoreRecoveryResult(provider,a.getScore(),projections.currentVersion(provider),"WG-POLICY-1.0",false);
+        });
+    }
     public ReputationAccount recover(UUID provider,Set<String> grants,UUID actor,String reason){
         String source="recovery:"+hash(String.join("|",grants));String payload=hash(provider+"|"+actor+"|"+source+"|"+reason);
         return transactions.locked(List.of("reputation:"+provider),()->{

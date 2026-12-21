@@ -23,6 +23,13 @@ public class AuditQueryService {
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public Page<AuditRecord> search(UUID actorId, UUID targetId, String action, String targetType,
                                     Instant from, Instant to, int page, int size, String sort) {
+        return search(actorId, targetId, action, targetType, null, from, to, page, size, sort);
+    }
+
+    @Transactional(readOnly=true)
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public Page<AuditRecord> search(UUID actorId, UUID targetId, String action, String targetType,
+                                    String correlationId, Instant from, Instant to, int page, int size, String sort) {
         if (page<0 || size<1 || size>100 || from!=null && to!=null && !from.isBefore(to))
             throw new AppException(ErrorCode.INVALID_REQUEST);
         if (!java.util.Set.of("createdAt,desc","createdAt,asc","id,desc","id,asc").contains(sort))
@@ -32,18 +39,33 @@ public class AuditQueryService {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         boolean monitor=auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_SUPER_ADMIN"));
         UUID scope=monitor ? actorId : UUID.fromString(((Jwt)auth.getPrincipal()).getClaimAsString("userId"));
-        return audits.search(scope,targetId,action,targetType,from,to,
-            PageRequest.of(page,size,ordering)).map(AuditQueryService::projection);
+        String cleanCorr=(correlationId==null || correlationId.isBlank()) ? null : correlationId.strip();
+        PageRequest pageable=PageRequest.of(page,size,ordering);
+        Page<JobAdminAudit> result=cleanCorr==null
+            ? audits.search(scope,targetId,action,targetType,from,to,pageable)
+            : audits.searchWithCorrelation(scope,targetId,action,targetType,cleanCorr,from,to,pageable);
+        return result.map(AuditQueryService::projection);
     }
     public record ExportPage(String csv, Integer nextCursor) {}
     @Transactional
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ExportPage export(UUID actorId, UUID targetId, String action, String targetType,
                              Instant from, Instant to, int cursor, int limit) {
+        return export(actorId, targetId, action, targetType, null, from, to, cursor, limit);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ExportPage export(UUID actorId, UUID targetId, String action, String targetType,
+                             String correlationId, Instant from, Instant to, int cursor, int limit) {
         if (from==null || to==null || !from.isBefore(to) || java.time.Duration.between(from,to).compareTo(java.time.Duration.ofDays(92))>0
             || cursor<0 || limit<1 || limit>1000 || (long)cursor*limit>1_000_000L)
             throw new AppException(ErrorCode.INVALID_REQUEST);
-        var data=audits.search(actorId,targetId,action,targetType,from,to,PageRequest.of(cursor,limit,Sort.by("createdAt","id").ascending()));
+        String cleanCorr=(correlationId==null || correlationId.isBlank()) ? null : correlationId.strip();
+        PageRequest pageable=PageRequest.of(cursor,limit,Sort.by("createdAt","id").ascending());
+        var data=cleanCorr==null
+            ? audits.search(actorId,targetId,action,targetType,from,to,pageable)
+            : audits.searchWithCorrelation(actorId,targetId,action,targetType,cleanCorr,from,to,pageable);
         var csv=new StringBuilder("id,actorId,actorRole,action,targetType,targetId,correlationId,source,createdAt\n");
         for(var l:data) csv.append(String.join(",",cell(l.getId()),cell(l.getActorId()),cell(l.getActorRole()),cell(l.getAction()),cell(l.getTargetType()),cell(l.getTargetId()),cell(l.getCorrelationId()),cell(l.getSource()),cell(l.getCreatedAt()))).append("\n");
         var auth=SecurityContextHolder.getContext().getAuthentication();

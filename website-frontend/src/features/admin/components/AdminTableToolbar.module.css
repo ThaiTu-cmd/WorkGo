@@ -1,0 +1,159 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1 1 200px;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-soft);
+}
+
+.searchIcon {
+  position: absolute;
+  inset-inline-start: 10px;
+  pointer-events: none;
+}
+
+.searchInput,
+.statusSelect,
+.dateInput {
+  height: 39px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  min-width: 0;
+  line-height: normal;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 0 11px 0 35px;
+}
+
+.statusSelect {
+  padding: 0 11px;
+  cursor: pointer;
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .statusSelect,
+  .statusSelect::picker(select) {
+    appearance: base-select;
+  }
+  .statusSelect {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .statusSelect::picker(select) {
+    margin-block-start: 5px;
+    padding: 6px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md-ui);
+    background: var(--bg-surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-md);
+    max-height: min(310px, 50dvh);
+    overflow: auto;
+  }
+  .statusSelect::picker-icon {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .statusSelect:open::picker-icon {
+    rotate: 180deg;
+  }
+  .statusSelect option {
+    min-height: 32px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--ink);
+    white-space: normal;
+  }
+  .statusSelect option:checked {
+    background: var(--primary-subtle);
+    color: var(--primary-text);
+  }
+  .statusSelect option:hover,
+  .statusSelect option:focus-visible {
+    background: var(--bg-muted);
+  }
+  .statusSelect option::checkmark {
+    display: none;
+  }
+}
+
+.dates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-soft);
+}
+
+.dateInput {
+  width: 144px;
+  padding: 0 11px;
+}
+
+.dateInput[aria-invalid="true"] {
+  border-color: var(--danger-hover);
+}
+
+.reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.reset:hover {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.error {
+  width: 100%;
+  margin: 0;
+  color: var(--danger-hover);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+@media (max-width: 780px) {
+  .filters {
+    padding: 14px;
+    gap: 10px;
+  }
+  .searchWrap {
+    min-width: 100%;
+  }
+  .statusSelect {
+    flex: 1 1 145px;
+  }
+  .dates {
+    flex: 1 1 100%;
+  }
+  .dateInput {
+    flex: 1 1 0;
+    width: auto;
+    padding-inline: 6px;
+  }
+}

@@ -8,6 +8,7 @@ import com.workgo.catalog.dto.request.ServiceUpdateRequest;
 import com.workgo.catalog.dto.response.ServiceCreationResponse;
 import com.workgo.catalog.dto.response.ServiceResponse;
 import com.workgo.catalog.exception.ErrorCode;
+import com.workgo.catalog.service.CatalogExtrasService;
 import com.workgo.catalog.service.ServiceService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,9 @@ import java.util.UUID;
 public class InternalServiceController {
 
     ServiceService serviceService;
+    CatalogExtrasService catalogExtrasService;
+
+    public record InternalModerationRequest(boolean hidden, Long expectedVersion, UUID actorId, String reason) {}
 
     @GetMapping("/{serviceId}")
     ServiceResponse getService(
@@ -38,6 +42,16 @@ public class InternalServiceController {
             @RequestBody ServiceRatingStatsRequest request
     ) {
         return serviceService.updateRatingStats(serviceId, request);
+    }
+
+    @PutMapping("/{serviceId}/moderation")
+    @PreAuthorize("hasAuthority('INTERNAL_SERVICE')")
+    CatalogExtrasService.InternalModerationResult moderateService(
+            @PathVariable UUID serviceId,
+            @RequestBody InternalModerationRequest request
+    ) {
+        return catalogExtrasService.moderateInternal(
+                serviceId, request.hidden(), request.expectedVersion(), request.actorId(), request.reason());
     }
 
 }

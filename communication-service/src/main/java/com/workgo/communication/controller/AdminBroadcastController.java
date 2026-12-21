@@ -6,6 +6,7 @@ import com.workgo.communication.dto.response.ApiResponse;
 import com.workgo.communication.entity.CommunicationAudit;
 import com.workgo.communication.exception.AppException;
 import com.workgo.communication.exception.ErrorCode;
+import com.workgo.communication.service.IdentityActiveUserClient;
 import com.workgo.communication.service.NotificationIngestionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +21,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -46,6 +50,7 @@ public class AdminBroadcastController {
 
     private final NotificationIngestionService ingestionService;
     private final MongoTemplate mongoTemplate;
+    private final IdentityActiveUserClient identityActiveUserClient;
 
     public record BroadcastRequest(
             @NotEmpty @Size(max = 100) List<@NotNull UUID> recipientIds,
@@ -154,6 +159,143 @@ public class AdminBroadcastController {
                 .code(1000)
                 .result(new BroadcastResult(broadcastId, uniqueRecipients.size(), createdCount, replayedCount, notificationIds))
                 .build();
+    }
+
+    public record BroadcastJobRequest(
+            @NotBlank String audience,
+            List<UUID> recipientIds,
+            @NotBlank @Size(max = 160) String title,
+            @NotBlank @Size(max = 1000) String body) {
+    }
+
+    public record BroadcastJobRecord(
+            UUID id,
+            String audience,
+            String title,
+            String body,
+            int totalRecipients,
+            int createdCount,
+            int replayedCount,
+            int failedCount,
+            String status,
+            UUID actorId,
+            Instant createdAt,
+            String payloadHash) {
+    }
+
+    @GetMapping("/broadcast-jobs")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<List<BroadcastJobRecord>> listBroadcastJobs() {
+        Query query = new Query().with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(50);
+        List<BroadcastJobRecord> jobs = mongoTemplate.find(query, BroadcastJobRecord.class, "communication_broadcast_jobs");
+        return ApiResponse.<List<BroadcastJobRecord>>builder().code(1000).result(jobs).build();
+    }
+
+    @PostMapping("/broadcast-jobs")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<BroadcastJobRecord> createBroadcastJob(
+            @Valid @RequestBody BroadcastJobRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)
+                || jwt.getClaimAsString("userId") == null) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        UUID actorId = UUID.fromString(jwt.getClaimAsString("userId"));
+        String actorRoles = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(authority -> authority.startsWith("ROLE_"))
+                .map(authority -> authority.substring(5))
+                .sorted()
+                .collect(Collectors.joining(","));
+
+        String audience = request.audience().strip().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("SELECTED", "ALL").contains(audience)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+        String title = request.title().strip();
+        String body = request.body().strip();
+        if (title.isEmpty() || body.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Set<UUID> recipients;
+        String payloadSignature;
+        if ("ALL".equals(audience)) {
+            payloadSignature = sha256Hex("ALL|" + title + "|" + body);
+        } else {
+            recipients = request.recipientIds() == null
+                    ? new LinkedHashSet<>()
+                    : request.recipientIds().stream().filter(java.util.Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+            if (recipients.isEmpty()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+            String sortedIds = recipients.stream().map(UUID::toString).sorted().collect(Collectors.joining(","));
+            payloadSignature = sha256Hex("SELECTED|" + title + "|" + body + "|" + sortedIds);
+        }
+
+        String keyBasis = buildKeyBasis(actorId, idempotencyKey, audience + ":" + title, body, "SYSTEM_BROADCAST_CONFIRMED", Instant.now());
+        String broadcastDigest = sha256Hex(keyBasis);
+        UUID broadcastId = UUID.nameUUIDFromBytes(broadcastDigest.getBytes(StandardCharsets.UTF_8));
+
+        BroadcastJobRecord existing = mongoTemplate.findById(broadcastId, BroadcastJobRecord.class, "communication_broadcast_jobs");
+        if (existing != null) {
+            if (existing.payloadHash() != null && !existing.payloadHash().equals(payloadSignature)) {
+                throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+            }
+            if ("COMPLETE".equals(existing.status())) {
+                return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(existing).build();
+            }
+        }
+
+        if ("ALL".equals(audience)) {
+            recipients = identityActiveUserClient.fetchAllActiveUserIds();
+            if (recipients == null || recipients.isEmpty()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+        } else {
+            recipients = request.recipientIds().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
+
+        int createdCount = 0;
+        int replayedCount = 0;
+        int failedCount = 0;
+        for (UUID recipientId : recipients) {
+            try {
+                String eventId = "admin-bc:" + sha256Hex(broadcastDigest + ":" + recipientId).substring(0, 64);
+                var result = ingestionService.ingest(new InternalNotificationCreateReq(
+                        eventId, recipientId, "SYSTEM_BROADCAST", title, body, null, null));
+                if (result.created()) createdCount++;
+                else replayedCount++;
+            } catch (AppException ex) {
+                if (ex.getErrorCode() == ErrorCode.IDEMPOTENCY_CONFLICT) {
+                    throw ex;
+                }
+                failedCount++;
+                log.warn("Broadcast recipient failed broadcastId={} code={}", broadcastId, ex.getErrorCode().getCode());
+            } catch (RuntimeException ex) {
+                failedCount++;
+                log.warn("Broadcast recipient failed broadcastId={}", broadcastId, ex);
+            }
+        }
+        String status = failedCount == 0 ? "COMPLETE" : (createdCount + replayedCount > 0 ? "PARTIAL" : "FAILED");
+        BroadcastJobRecord job = new BroadcastJobRecord(
+                broadcastId, audience, title, body, recipients.size(),
+                createdCount, replayedCount, failedCount, status, actorId,
+                existing != null ? existing.createdAt() : Instant.now(),
+                payloadSignature);
+        mongoTemplate.save(job, "communication_broadcast_jobs");
+        if (existing == null || createdCount > 0) {
+            mongoTemplate.insert(new CommunicationAudit(
+                    UUID.randomUUID(), actorId, actorRoles, "ADMIN_BROADCAST_SENT",
+                    "NOTIFICATION_BROADCAST", broadcastId, "SYSTEM_BROADCAST_CONFIRMED",
+                    existing != null ? "{\"status\":\"" + existing.status() + "\",\"failed\":" + existing.failedCount() + "}" : null,
+                    "{\"audience\":\"" + audience + "\",\"total\":" + recipients.size() + ",\"created\":" + createdCount + ",\"replayed\":" + replayedCount + ",\"failed\":" + failedCount + ",\"status\":\"" + status + "\"}",
+                    CorrelationTrace.current(), "COMMUNICATION", Instant.now()), "communication_admin_audit");
+        }
+        return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(job).build();
     }
 
     static String buildKeyBasis(UUID actorId, String idempotencyKey, String title, String body, String reason, Instant now) {

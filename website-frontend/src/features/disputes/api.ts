@@ -76,7 +76,7 @@ export type LedgerEntry = {
 export type ScoreReview = {
   reviewId: string;
   score: number;
-  outcome: "KEEP_RESTRICTED" | "BAN_PROVIDER";
+  outcome: "KEEP_RESTRICTED" | "BAN_PROVIDER" | "RECOVERY_APPROVED" | "RECOVERY_REJECTED";
   reason: string;
   reference: string;
   reviewedAt: string;

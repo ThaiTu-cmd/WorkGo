@@ -10,5 +10,11 @@ public class SecuritySupportRequest {
  @Column(name="resolved_at")private Instant resolvedAt;
  @Column(name="resolved_by")private UUID resolvedBy;
  @Column(name="resolution_note",length=1000)private String resolutionNote;
+ @Column(name="assigned_team",nullable=false,length=24)private String assignedTeam="ADMIN";
+ @Column(name="received_by")private UUID receivedBy;
+ @Column(name="received_at")private Instant receivedAt;
+ @Column(name="escalated_at")private Instant escalatedAt;
+ @Column(name="escalated_by")private UUID escalatedBy;
+ @Column(name="updated_at")private Instant updatedAt;
  @Version private Long version;
 }

@@ -1,5 +1,5 @@
 import { clientMessage } from '../i18n/clientMessages.js';
-const outcomes = new Set(['KEEP_RESTRICTED', 'BAN_PROVIDER']);
+const outcomes = new Set(['KEEP_RESTRICTED', 'BAN_PROVIDER', 'RECOVERY_APPROVED', 'RECOVERY_REJECTED']);
 const version = value => Number.isSafeInteger(value) && value >= 0;
 const score = value => Number.isInteger(value) && value >= 0 && value <= 4;
 

@@ -34,6 +34,11 @@ public class TrustOutbox {
         add(referenceType, referenceId, "notification.send", new Notification(UUID.randomUUID(), user, provider,
                 type, title, null, referenceType, referenceId));
     }
+    public void notifyWithContent(UUID user, UUID provider, String type, String title, String content,
+                                  String referenceType, UUID referenceId) {
+        add(referenceType, referenceId, "notification.send", new Notification(UUID.randomUUID(), user, provider,
+                type, title, content, referenceType, referenceId));
+    }
     public String encode(Object payload) {
         try { return json.writeValueAsString(payload); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("Cannot serialize durable event", e); }

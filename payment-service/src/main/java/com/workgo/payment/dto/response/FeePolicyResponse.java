@@ -27,6 +27,12 @@ public class FeePolicyResponse {
 
     Instant effectiveFrom;
 
+    boolean active;
+
+    Instant endedAt;
+
+    Long version;
+
     String reason;
 
     UUID createdBy;

@@ -1,127 +1,149 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminApi } from '../src/marketplace/api/adminApi.js';
-import axiosClient from '../src/marketplace/api/axiosClient.js';
-import { canAccessAdminPath, canMutateAdminSection, isReadOnlyOversight } from '../src/components/admin/adminPolicy.js';
-import { disputeDecisionBody, moderationActions, moderationDetailVisible } from '../src/components/admin/moderationPolicy.js';
-import { adminUserDraftValid, adminUserUpdate } from '../src/components/admin/adminUserUpdate.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { normalizeJobSnapshot } from '../src/marketplace/api/adminApi.js';
+import { scoreReviewHistory } from '../src/marketplace/api/scoreReviewContract.js';
+import { unwrapOrderDetail } from '../src/features/admin/orders/orderDetailNormalizer.ts';
+import { parseSourceEvidenceJson } from '../src/features/admin/finance/sourceEvidence.ts';
+import { shortCode } from '../src/features/admin/adminFilter.ts';
 
-const token = roles => `x.${Buffer.from(JSON.stringify({ scope: roles.map(role => `ROLE_${role}`).join(' ') })).toString('base64url')}.x`;
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(root, '..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('SUPER_ADMIN can inspect Job and Trust moderation read-only without mutate rights', () => {
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'jobs'), true);
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'disputes'), true);
-  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'disputes'), false);
-  assert.equal(isReadOnlyOversight(token(['SUPER_ADMIN']), 'disputes'), true);
-  assert.equal(canAccessAdminPath(token(['ADMIN']), 'jobs'), true);
-  assert.equal(canMutateAdminSection(token(['ADMIN']), 'jobs'), true);
-  assert.equal(canAccessAdminPath(token(['ADMIN']), 'reward-reviews'), true);
-  assert.equal(canMutateAdminSection(token(['ADMIN']), 'reward-reviews'), true);
-  assert.equal(canAccessAdminPath(token(['SUPER_ADMIN']), 'reward-reviews'), true);
-  assert.equal(canMutateAdminSection(token(['SUPER_ADMIN']), 'reward-reviews'), false);
-  assert.equal(isReadOnlyOversight(token(['SUPER_ADMIN']), 'reward-reviews'), true);
+test('JobSnapshot normalizer unwraps nested job fields while preserving outer version and moderationHidden', () => {
+  const snapshot = {
+    job: {
+      jobId: '11111111-2222-3333-4444-555555555555',
+      title: 'Fix kitchen sink',
+      budgetMin: 200000,
+      budgetMax: 500000,
+      createdAt: '2026-12-20T00:00:00Z',
+    },
+    version: 4,
+    moderationHidden: true,
+  };
+  const normalized = normalizeJobSnapshot(snapshot);
+  assert.equal(normalized.jobId, '11111111-2222-3333-4444-555555555555');
+  assert.equal(normalized.title, 'Fix kitchen sink');
+  assert.equal(normalized.version, 4);
+  assert.equal(normalized.moderationHidden, true);
+  assert.equal(shortCode('JB', normalized.jobId), 'JB-111111');
+  assert.equal(shortCode('JB', undefined), 'JB');
 });
 
-test('moderation actions follow role, case ownership and decision state', () => {
-  assert.deepEqual(moderationActions('jobs', { moderationHidden: false }, ['SUPER_ADMIN'], 'admin-1'), []);
-  assert.deepEqual(moderationActions('jobs', { moderationHidden: false }, ['ADMIN'], 'admin-1'), ['hide']);
-  assert.deepEqual(moderationActions('disputes', { status: 'OPEN' }, ['ADMIN'], 'admin-1'), ['takeOver']);
-  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-2' }, ['ADMIN'], 'admin-1'), []);
-  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1' }, ['ADMIN'], 'admin-1'), ['requestEvidence', 'resolve']);
-  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', evidenceRequest: 'Send proof', clientEvidenceDeadline: '2026-12-13T00:00:00Z' }, ['ADMIN'], 'admin-1'), ['extendEvidence', 'resolve']);
-  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: false } }, ['ADMIN'], 'admin-1'), ['retry']);
-  assert.deepEqual(moderationActions('disputes', { status: 'RESOLVED', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: false } }, ['ADMIN'], 'admin-1'), []);
-  assert.deepEqual(moderationActions('disputes', { status: 'UNDER_REVIEW', assignedAdminId: 'admin-1', decisionId: 'decision-1', decision: { executionStatus: 'NEEDS_RECONCILIATION', terminalConflict: true } }, ['ADMIN'], 'admin-1'), []);
+test('OrderDetailResponse unwrapper extracts nested order and attachments cleanly', () => {
+  const apiResult = {
+    order: {
+      orderId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      orderNumber: 'WG-1001',
+      orderStatus: 'IN_PROGRESS',
+      paymentStatus: 'HOLDING',
+      totalAmount: 450000,
+    },
+    items: [{ id: 'item-1' }],
+    deliveries: [{ id: 'del-1' }],
+    workEvidences: [{ workEvidenceId: 'ev-1' }],
+  };
+  const unwrapped = unwrapOrderDetail(apiResult);
+  assert.equal(unwrapped.order?.orderId, 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+  assert.equal(unwrapped.order?.orderStatus, 'IN_PROGRESS');
+  assert.equal(unwrapped.items.length, 1);
+  assert.equal(unwrapped.workEvidences.length, 1);
+  assert.equal(unwrapOrderDetail(null).order, null);
 });
 
-test('a detail loaded for a previous admin is hidden after account change', () => {
-  assert.equal(moderationDetailVisible({ id: 'case-1', userId: 'admin-a' }, 'case-1', 'admin-b'), false);
-  assert.equal(moderationDetailVisible({ id: 'case-1', userId: 'admin-a' }, 'case-1', 'admin-a'), true);
+test('scoreReviewHistory accepts all four outcomes (legacy and recovery) and rejects unknown outcomes', () => {
+  const providerId = '22222222-3333-4444-5555-666666666666';
+  const baseRow = {
+    providerId,
+    score: 2,
+    sourceVersion: 7,
+    reason: 'Reviewed',
+    reference: 'SR-22222222-V7',
+    reviewedAt: '2026-12-20T10:00:00Z',
+  };
+  const mixed = {
+    code: 1000,
+    result: [
+      { ...baseRow, reviewId: 'r1', outcome: 'KEEP_RESTRICTED', sanctionId: null },
+      { ...baseRow, reviewId: 'r2', outcome: 'BAN_PROVIDER', sanctionId: 'sanc-1' },
+      { ...baseRow, reviewId: 'r3', outcome: 'RECOVERY_APPROVED', sanctionId: null },
+      { ...baseRow, reviewId: 'r4', outcome: 'RECOVERY_REJECTED', sanctionId: null },
+    ],
+  };
+  const verified = scoreReviewHistory(mixed, providerId);
+  assert.equal(verified.result.length, 4);
+
+  assert.throws(() =>
+    scoreReviewHistory({
+      code: 1000,
+      result: [{ ...baseRow, reviewId: 'r5', outcome: 'UNKNOWN_STATUS', sanctionId: null }],
+    }, providerId),
+  );
+
+  assert.throws(() =>
+    scoreReviewHistory({
+      code: 1000,
+      result: [{ ...baseRow, reviewId: 'r6', outcome: 'RECOVERY_APPROVED', sanctionId: 'unexpected' }],
+    }, providerId),
+  );
 });
 
-test('dispute decision payload follows the backend fault and correction rules', () => {
-  const base = { reason: 'checked', evidenceSummary: 'files', expectedVersion: 3, operation: 'REFUND', branch: 'PROVIDER' };
-  assert.deepEqual(disputeDecisionBody({ ...base, faultType: 'ABANDONMENT' }), { ...base, faultType: 'ABANDONMENT', lateCycles: 0 });
-  assert.equal(disputeDecisionBody({ ...base, branch: 'CLIENT', faultType: 'ABANDONMENT' }), null);
-  assert.deepEqual(disputeDecisionBody({ ...base, faultType: 'LATE', lateCycles: 2 }), { ...base, faultType: 'LATE', lateCycles: 2 });
-  assert.equal(disputeDecisionBody({ ...base, faultType: 'LATE', lateCycles: 0 }), null);
-  const previous = '11111111-1111-4111-8111-111111111111';
-  assert.deepEqual(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: previous }), { ...base, operation: 'REJECT', branch: 'NONE', faultType: 'CORRECTION', lateCycles: 0, supersedesDecisionId: previous });
-  assert.equal(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: 'bad' }), null);
-  assert.deepEqual(disputeDecisionBody({ ...base, operation: 'REJECT', faultType: 'CORRECTION', supersedesDecisionId: previous, seriousEvidenceError: true }), { ...base, operation: 'REJECT', branch: 'NONE', faultType: 'CORRECTION', lateCycles: 0, supersedesDecisionId: previous, seriousEvidenceError: true });
-  assert.equal(disputeDecisionBody({ ...base, operation: 'SUPPORT', caseType: 'CASH_PAYMENT' }), null);
-  assert.deepEqual(disputeDecisionBody({ ...base, operation: 'SUPPORT', caseType: 'CASH_PAYMENT', cash: { workAccepted: true, paymentReceived: false, actualReceivedAmount: 0 } }), { ...base, operation: 'SUPPORT', branch: 'PROVIDER', faultType: 'NONE', lateCycles: 0, cash: { workAccepted: true, paymentReceived: false, actualReceivedAmount: 0 } });
+test('sourceEvidence JSON parser accepts signed flat string map and rejects invalid payloads', () => {
+  const valid = parseSourceEvidenceJson('{"merchant":"WORKGO","kind":"PAYOUT","signature":"abc"}');
+  assert.deepEqual(valid, { merchant: 'WORKGO', kind: 'PAYOUT', signature: 'abc' });
+  assert.equal(parseSourceEvidenceJson('{}'), null);
+  assert.equal(parseSourceEvidenceJson('[]'), null);
+  assert.equal(parseSourceEvidenceJson('{"amount":100}'), null);
+  assert.equal(parseSourceEvidenceJson('not json'), null);
 });
 
-test('account edits send only changed profile fields with reason and version', () => {
-  const user = { firstName: 'An', lastName: 'Tran', email: 'old@example.test', phone: '0123456789', version: 6, roles: ['CLIENT'] };
-  const draft = { firstName: 'An', lastName: 'Tran', email: 'new@example.test', phone: '0123456789' };
-  assert.deepEqual(adminUserUpdate(user, draft, ' Corrected email '), { email: 'new@example.test', reason: 'Corrected email', version: 6 });
-  assert.equal(adminUserUpdate(user, { ...draft, email: user.email }, 'No change'), null);
-  assert.equal(adminUserDraftValid(draft), true);
-  assert.equal(adminUserDraftValid({ ...draft, email: 'invalid' }), false);
-  assert.equal(adminUserDraftValid({ ...draft, phone: '123' }), false);
-});
+test('admin finance, moderation, and order views uphold backend contract requirements', () => {
+  const feeView = read('src/features/admin/finance/FeeAssessmentsView.tsx');
+  assert.ok(!feeView.includes('PARTIALLY_COLLECTED'), 'FeeAssessmentsView must not query unsupported PARTIALLY_COLLECTED status');
 
-test('ADMIN queues use the Spring page content and preserve pagination', async (t) => {
-  const calls = [];
-  t.mock.method(axiosClient, 'get', async (path, options) => {
-    calls.push([path, options]);
-    return { result: { content: [{ jobId: 'job-1' }], number: 2, totalElements: 31, totalPages: 4 } };
-  });
+  const reconView = read('src/features/admin/finance/ReconciliationView.tsx');
+  assert.ok(reconView.includes('TOP_UP_UNKNOWN'), 'ReconciliationView must isolate TOP_UP_UNKNOWN flow');
+  assert.ok(reconView.includes('ORDER_SYNC_FAILED'), 'ReconciliationView must isolate ORDER_SYNC_FAILED retry');
+  assert.ok(reconView.includes('PAYOUT_'), 'ReconciliationView must route PAYOUT_* cases to payouts');
+  assert.ok(reconView.includes('sourceEvidence'), 'ReconciliationView must collect sourceEvidence for top-up resolution');
 
-  const jobs = await adminApi.listModerationJobs(2);
-  const disputes = await adminApi.listModerationDisputes(2);
-  const history = await adminApi.getModerationJobHistory('job-1', 2);
-  assert.deepEqual(jobs.result, { data: [{ jobId: 'job-1' }], currentPage: 2, totalElements: 31, totalPages: 4 });
-  assert.deepEqual(disputes.result, jobs.result);
-  assert.deepEqual(history.result, jobs.result);
-  assert.deepEqual(calls, [
-    ['/job/admin/jobs', { params: { page: 2 } }],
-    ['/trust/admin/disputes', { params: { page: 2 } }],
-    ['/job/admin/jobs/job-1/history', { params: { page: 2 } }],
-  ]);
-});
+  const payoutModal = read('src/features/admin/finance/PayoutDetailModal.tsx');
+  assert.ok(payoutModal.includes('sourceEvidence'), 'PayoutDetailModal must collect sourceEvidence for failed/paid verification');
+  assert.ok(payoutModal.includes('proposedBy'), 'PayoutDetailModal must enforce two-person manual confirmation');
 
-test('ADMIN moderation sends version and reason to owning services', async (t) => {
-  const calls = [];
-  t.mock.method(axiosClient, 'put', async (path, body) => { calls.push(['PUT', path, body]); return { result: body }; });
-  t.mock.method(axiosClient, 'post', async (path, body) => { calls.push(['POST', path, body]); return { result: body }; });
-  const reason = 'Verified evidence';
-  await adminApi.moderateJob('job-1', { hidden: true, reason, expectedVersion: 4 });
-  await adminApi.moderateReview('review-1', { status: 'HIDDEN', reason, expectedVersion: 5 });
-  await adminApi.updateReport('report-1', { status: 'RESOLVED', reason, expectedVersion: 6 });
-  await adminApi.takeOverDispute('dispute-1', { reason, expectedVersion: 7 });
-  await adminApi.requestDisputeEvidence('dispute-1', { reason, expectedVersion: 8 });
-  await adminApi.extendDisputeEvidence('dispute-1', { party: 'CLIENT', requestedUntil: '2026-12-14T00:00:00Z', reason, expectedVersion: 8 });
-  await adminApi.resolveDispute('dispute-1', { operation: 'REFUND', branch: 'CLIENT', reason, evidenceSummary: reason, expectedVersion: 9 });
-  await adminApi.retryDecision('decision-1', { reason, expectedVersion: 10 });
-  assert.deepEqual(calls, [
-    ['PUT', '/job/admin/jobs/job-1/moderation', { hidden: true, reason, expectedVersion: 4 }],
-    ['PUT', '/trust/admin/reviews/review-1/moderation', { status: 'HIDDEN', reason, expectedVersion: 5 }],
-    ['PUT', '/trust/admin/reports/report-1/status', { status: 'RESOLVED', reason, expectedVersion: 6 }],
-    ['POST', '/trust/admin/disputes/dispute-1/take-over', { reason, expectedVersion: 7 }],
-    ['POST', '/trust/admin/disputes/dispute-1/evidence-request', { reason, expectedVersion: 8 }],
-    ['POST', '/trust/admin/disputes/dispute-1/evidence-extension', { party: 'CLIENT', requestedUntil: '2026-12-14T00:00:00Z', reason, expectedVersion: 8 }],
-    ['POST', '/trust/admin/disputes/dispute-1/resolve', { operation: 'REFUND', branch: 'CLIENT', reason, evidenceSummary: reason, expectedVersion: 9 }],
-    ['POST', '/trust/admin/decisions/decision-1/retry', { reason, expectedVersion: 10 }],
-  ]);
-});
+  const disputeModal = read('src/features/admin/orders/DisputeDetailModal.tsx');
+  assert.ok(disputeModal.includes('CANCELLATION_BEFORE_24H'), 'DisputeDetailModal must handle ONSITE early cancellation NONE branch');
+  assert.ok(disputeModal.includes('actualReceivedAmount'), 'DisputeDetailModal must send CashEvidence for ONSITE CASH orders');
 
-test('ADMIN evidence download stays on the Trust Gateway route', async (t) => {
-  const calls = [];
-  const link = '/api/v1/trust/evidence/file-1/content?expires=100&signature=signed';
-  t.mock.method(axiosClient, 'get', async (path, options) => {
-    calls.push([path, options]);
-    if (path.endsWith('/download-url')) return { result: { url: link } };
-    if (options?.responseType === 'blob') return new Blob(['proof']);
-    return { result: [{ id: 'file-1', mimeType: 'image/png' }] };
-  });
-  assert.equal((await adminApi.listDisputeEvidence('dispute-1')).result[0].id, 'file-1');
-  assert.equal(await (await adminApi.downloadDisputeEvidence('file-1')).text(), 'proof');
-  assert.deepEqual(calls, [
-    ['/trust/disputes/dispute-1/evidence', undefined],
-    ['/trust/evidence/file-1/download-url', undefined],
-    ['/trust/evidence/file-1/content?expires=100&signature=signed', { responseType: 'blob' }],
-  ]);
+  const reportModal = read('src/features/admin/moderation/ReportResolutionModal.tsx');
+  assert.ok(reportModal.includes('POST'), 'ReportResolutionModal must resolve POST target previews');
+  assert.ok(reportModal.includes('expectedTargetVersion'), 'ReportResolutionModal must forward expectedTargetVersion');
+
+  const categoriesView = read('src/features/admin/moderation/CategoriesSkillsView.tsx');
+  assert.ok(categoriesView.includes('editing.parent'), 'CategoriesSkillsView must preserve category parent on update');
+  assert.ok(categoriesView.includes('selectedItems.map'), 'CategoriesSkillsView bulk mutation must send exact previewed IDs');
+
+  const feeServiceJava = fs.readFileSync(
+    path.join(repoRoot, 'payment-service/src/main/java/com/workgo/payment/service/FeeAssessmentService.java'),
+    'utf8',
+  );
+  assert.match(feeServiceJava, /@PreAuthorize\("hasAnyRole\('ADMIN','SUPER_ADMIN'\)"\)/);
+
+  const overview = read('src/features/admin/overview/AdminOverview.tsx');
+  assert.ok(!overview.includes('unavailable ? "5 / 6" : "6 / 6"'), 'AdminOverview must compute real per-service online count');
+  assert.ok(overview.includes('escalatedSecuritySupport'), 'SUPER_ADMIN KPI must count escalated security support');
+
+  const queue = read('src/features/admin/useAdminQueue.ts');
+  assert.ok(queue.includes('listSupportCases'), 'SUPER_ADMIN queue must read escalated support cases');
+
+  const broadcast = read('src/features/admin/support/BroadcastView.tsx');
+  assert.ok(broadcast.includes('sendIntentKey'), 'BroadcastView must reuse Idempotency-Key across retries of the same intent');
+  assert.ok(broadcast.includes('job.status !== "COMPLETE"'), 'BroadcastView must not claim success on PARTIAL/FAILED job');
+
+  const audit = read('src/features/admin/audit/AuditLogView.tsx');
+  assert.ok(audit.includes('failedSources'), 'AuditLogView trace tab must surface failed sources');
 });

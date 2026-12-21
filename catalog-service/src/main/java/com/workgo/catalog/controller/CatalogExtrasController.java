@@ -46,7 +46,22 @@ public class CatalogExtrasController {
             @RequestParam(defaultValue = "true") boolean includeInactive) {
         return ok(categoryService.getAllCategory(page, size, includeInactive));
     }
-    @GetMapping("/admin/services") public ApiResponse<PageResponse<ServiceResponse>> moderation(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="12") int size){return ok(extras.moderationQueue(page,size));}
+    public record BulkCategoryStatus(@NotNull List<UUID> ids, @NotNull Boolean active) {}
+
+    @PutMapping("/admin/categories/bulk-status")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<List<CategoryService.BulkStatusResult>> bulkCategories(@Valid @RequestBody BulkCategoryStatus body) {
+        return ok(categoryService.bulkSetActive(body.ids(), body.active()));
+    }
+
+    @GetMapping("/admin/services")
+    public ApiResponse<PageResponse<ServiceResponse>> moderation(
+            @RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="12") int size,
+            @RequestParam(required=false) String query,
+            @RequestParam(required=false) Boolean hidden) {
+        return ok(extras.moderationQueue(page, size, query, hidden));
+    }
     @GetMapping("/admin/services/{id}")
     public ApiResponse<ServiceResponse> moderationDetails(@PathVariable UUID id) {
         return ok(extras.moderationDetails(id));

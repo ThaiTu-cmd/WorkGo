@@ -10,8 +10,6 @@ const read = (relative) => readFileSync(join(root, relative), 'utf8');
 const MODAL = 'src/components/ui/Modal.tsx';
 const SAVED = 'src/features/saved/SavedPage.tsx';
 const CARD = 'src/features/catalog/ServiceCard.tsx';
-const SERVICES = 'src/components/admin/AdminServices.tsx';
-const PROVIDERS = 'src/components/admin/AdminProvidersWorkspace.tsx';
 const TABS = 'src/components/common/CatalogKindTabs.tsx';
 const JOBS = 'src/features/jobs/JobsPage.tsx';
 const HEADER = 'src/components/layout/SiteHeader.tsx';
@@ -34,23 +32,6 @@ test('saved services hydrate via useSavedServices and toggle heart pressed state
   const card = read(CARD);
   assert.match(card, /onToggleSave/, 'ServiceCard accepts a save handler');
   assert.match(card, /aria-pressed=\{!!saved\}/, 'heart exposes its pressed state');
-});
-
-test('moderation error is shown inside the modal', () => {
-  const src = read(SERVICES);
-  const dialog = src.slice(src.indexOf('<ConfirmDialog'));
-  assert.match(dialog, /error && <Notice tone="error">/);
-});
-
-test('provider detail keeps the modal mounted, loads in parallel and supports PDF', () => {
-  const src = read(PROVIDERS);
-  assert.doesNotMatch(src, /detail && !pending/, 'opening the confirm dialog must not unmount the detail');
-  assert.match(src, /shouldCloseDrawer\(\{ hasDialogOpen: Boolean\(pendingProfile \|\| pendingKyc\), busy \}\)/, 'Esc does not close the detail behind the confirm dialog');
-  assert.match(src, /Promise\.allSettled/, 'documents download in parallel');
-  assert.match(src, /if \(!mountedRef\.current\) \{\s*URL\.revokeObjectURL\(objectUrl\);/, 'blob URL is revoked after unmount');
-  assert.match(src, /application\/pdf/, 'PDF documents get a preview link');
-  assert.match(src, /downloadAdminFile/, 'every document can be downloaded');
-  assert.doesNotMatch(src, /<dt>(Provider|ID)<\/dt>/, 'labels come from i18n');
 });
 
 test('catalog kind tabs are navigation and keep the search query', () => {

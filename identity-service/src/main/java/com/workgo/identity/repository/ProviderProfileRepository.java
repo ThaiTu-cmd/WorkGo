@@ -38,6 +38,18 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     long countByVerificationStatus(VerificationStatus status);
 
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT COUNT(*) FROM (
+                SELECT p.user_id FROM provider_profiles p
+                 WHERE p.is_deleted = 0 AND p.verification_status = 'PENDING'
+                UNION
+                SELECT p.user_id FROM provider_verification v
+                 JOIN provider_profiles p ON p.provider_profile_id = v.provider_profile_id
+                 WHERE v.is_deleted = 0 AND p.is_deleted = 0 AND v.verification_status = 'PENDING'
+            ) pending_users
+            """, nativeQuery = true)
+    long countDistinctUsersAwaitingReview();
+
     interface ActorProviderProjection {
         String getUserId();
         String getProviderProfileId();

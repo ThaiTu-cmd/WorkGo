@@ -9,7 +9,9 @@ import java.util.UUID;
 public class ReputationProjectionService {
     private final ReputationProjectionRepository rows;
     @Transactional(propagation=Propagation.MANDATORY)
-    public void record(UUID provider,int score){var r=rows.findById(provider).orElseGet(()->new ReputationProjection(provider));r.setScore(score);r.setSourceVersion(Math.addExact(r.getSourceVersion(),1));rows.save(r);}
+    public ReputationProjection record(UUID provider,int score){var r=rows.findById(provider).orElseGet(()->new ReputationProjection(provider));r.setScore(score);r.setSourceVersion(Math.addExact(r.getSourceVersion(),1));return rows.save(r);}
     @Transactional(propagation=Propagation.MANDATORY)
     public void ensure(UUID provider,int score){if(!rows.existsById(provider))record(provider,score);}
+    @Transactional(readOnly=true)
+    public long currentVersion(UUID provider){return rows.findById(provider).map(ReputationProjection::getSourceVersion).orElse(0L);}
 }

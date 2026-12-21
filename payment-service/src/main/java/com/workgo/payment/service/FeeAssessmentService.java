@@ -172,7 +172,7 @@ public class FeeAssessmentService {
                 .toList();
     }
 
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @Transactional(readOnly = true)
     public List<FeeAssessmentResponse> getByStatus(FeeAssessmentStatus status) {
 

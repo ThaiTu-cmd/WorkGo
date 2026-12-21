@@ -79,19 +79,38 @@ public class CatalogExtrasService {
     }
     @Transactional(readOnly=true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public PageResponse<ServiceResponse> moderationQueue(int page,int size){
+        return moderationQueue(page, size, null, null);
+    }
+    @Transactional(readOnly=true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public PageResponse<ServiceResponse> moderationQueue(int page,int size,String query,Boolean hidden){
         if(page<0 || size<1 || size>100)throw new AppException(ErrorCode.INVALID_KEY);
-        var result=services.findAll(PageRequest.of(page,size,Sort.by("createdAt","serviceId").descending()));
+        String term = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        var spec = (org.springframework.data.jpa.domain.Specification<Service>) (root, q, cb) -> {
+            var preds = new ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (hidden != null) preds.add(cb.equal(root.get("moderationHidden"), hidden));
+            if (!term.isEmpty()) {
+                preds.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), "%" + term + "%"),
+                        cb.like(cb.lower(root.get("slug")), "%" + term + "%")
+                ));
+            }
+            return cb.and(preds.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        var result=services.findAll(spec, PageRequest.of(page,size,Sort.by("createdAt","serviceId").descending()));
         return PageResponse.<ServiceResponse>builder().currentPage(page).pageSize(size).totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
             .data(result.stream().map(mapper::toServiceResponse).toList()).build();
     }
     @Transactional @PreAuthorize("hasRole('ADMIN')")
     public ServiceResponse moderate(UUID id,boolean hidden,long version,String reason){
-        if(reason==null || reason.isBlank() || reason.length()>1000)throw new AppException(ErrorCode.INVALID_KEY);
+        String effectiveReason = (reason == null || reason.isBlank())
+                ? (hidden ? null : "SERVICE_RESTORED")
+                : reason.strip();
+        if(effectiveReason == null || effectiveReason.length()>1000)throw new AppException(ErrorCode.INVALID_KEY);
         var service=services.findByIdForRatingUpdate(id).orElseThrow(()->new AppException(ErrorCode.SERVICE_NOT_EXISTED));
         boolean before=service.isModerationHidden();
-        if(jdbc.update("update services set moderation_hidden=?,moderation_reason=?,moderation_version=moderation_version+1 where service_id=? and moderation_version=?",hidden,reason.strip(),id,version)!=1)throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
+        if(jdbc.update("update services set moderation_hidden=?,moderation_reason=?,moderation_version=moderation_version+1 where service_id=? and moderation_version=?",hidden,effectiveReason,id,version)!=1)throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
         em.refresh(service);
-        audit.record(AdminAction.builder().action(AdminActionType.SERVICE_MODERATED).targetType("SERVICE").targetId(id).reason(reason.strip())
+        audit.record(AdminAction.builder().action(AdminActionType.SERVICE_MODERATED).targetType("SERVICE").targetId(id).reason(effectiveReason)
             .beforeState(Map.of("hidden",before)).afterState(Map.of("hidden",hidden)).build());
         return mapper.toServiceResponse(service);
     }
@@ -100,6 +119,40 @@ public class CatalogExtrasService {
     public ServiceResponse moderationDetails(UUID id) {
         return services.findById(id).map(mapper::toServiceResponse)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+    }
+
+    public record InternalModerationResult(UUID serviceId, UUID providerId, boolean hidden, long moderationVersion) {}
+
+    @Transactional
+    public InternalModerationResult moderateInternal(UUID id, boolean hidden, Long expectedVersion, UUID actorId, String reason) {
+        String effectiveReason = (reason == null || reason.isBlank())
+                ? (hidden ? "REPORT_MODERATION_HIDE" : "SERVICE_RESTORED")
+                : reason.strip();
+        if (effectiveReason.length() > 1000) throw new AppException(ErrorCode.INVALID_KEY);
+        var service = services.findByIdForRatingUpdate(id)
+                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+        long currentVersion = service.getModerationVersion();
+        if (expectedVersion != null && currentVersion != expectedVersion) {
+            throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
+        }
+        boolean before = service.isModerationHidden();
+        if (before != hidden) {
+            if (jdbc.update(
+                    "update services set moderation_hidden=?,moderation_reason=?,moderation_version=moderation_version+1 where service_id=? and moderation_version=?",
+                    hidden, effectiveReason, id, currentVersion) != 1) {
+                throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
+            }
+            em.refresh(service);
+            audit.recordAsActor(actorId, "ADMIN", AdminAction.builder()
+                    .action(AdminActionType.SERVICE_MODERATED)
+                    .targetType("SERVICE")
+                    .targetId(id)
+                    .reason(effectiveReason)
+                    .beforeState(Map.of("hidden", before))
+                    .afterState(Map.of("hidden", hidden))
+                    .build());
+        }
+        return new InternalModerationResult(service.getServiceId(), service.getProviderId(), service.isModerationHidden(), service.getModerationVersion());
     }
     @Transactional @PreAuthorize("hasRole('PROVIDER')")
     public BookingSlotResponse blockSlot(UUID id,boolean blocked,String version){

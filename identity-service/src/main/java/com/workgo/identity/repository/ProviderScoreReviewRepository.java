@@ -5,4 +5,5 @@ import java.util.*;
 public interface ProviderScoreReviewRepository extends JpaRepository<ProviderScoreReview,UUID> {
     Optional<ProviderScoreReview> findByProviderIdAndReputationVersion(UUID provider,long version);
     List<ProviderScoreReview> findTop100ByProviderIdOrderByReviewedAtDesc(UUID provider);
+    long countByUserIdAndOutcome(UUID userId, String outcome);
 }

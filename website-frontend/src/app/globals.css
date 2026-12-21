@@ -71,26 +71,6 @@
   --exec-appointment-bg: #f3e8ff;
   --exec-appointment-fg: #6d28d9;
 
-  /* Global WorkGo aliases retained for Admin components until Đợt 7 */
-  --wg-primary: #17804f;
-  --wg-primary-hover: #136b42;
-  --wg-primary-active: #136b42;
-  --wg-primary-fill-active: #0f5c38;
-  --wg-primary-text: #136b42;
-  --wg-primary-light: #e4f3ea;
-  --wg-primary-glow: rgba(23, 128, 79, 0.16);
-  --wg-bg: #f7f8f9;
-  --wg-background: #f7f8f9;
-  --wg-surface: #ffffff;
-  --wg-surface-alt: #f1f3f5;
-  --wg-text: #1f2328;
-  --wg-text-secondary: #4b525a;
-  --wg-text-muted: #6a7178;
-  --wg-border: #e3e6e9;
-  --wg-border-light: #eef0f2;
-  --wg-danger: #dc2626;
-  --wg-star: #d97706;
-
   /* ---- Renovation tokens (Đợt 0b) ---- */
   --ink: #1f2328;
   --ink-hover: #3a4048;

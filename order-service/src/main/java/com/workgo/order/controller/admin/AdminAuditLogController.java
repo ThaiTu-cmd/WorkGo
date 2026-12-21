@@ -27,7 +27,7 @@ public class AdminAuditLogController {
     OrderAdminAuditService orderAdminAuditService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     ApiResponse<PageResponse<OrderAdminAuditService.AdminActionLogResponse>> searchLogs(
             @RequestParam(value = "actorId", required = false) UUID actorId,
             @RequestParam(value = "action", required = false) String action,

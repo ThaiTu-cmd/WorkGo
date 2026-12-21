@@ -22,7 +22,10 @@ public class JobAdminService {
     @Transactional
     public Job moderate(UUID id, boolean hidden, String reason, long version) {
         access.role("ROLE_ADMIN");
-        if (reason == null || reason.isBlank() || reason.length()>1000) throw new AppException(ErrorCode.INVALID_REQUEST);
+        String effectiveReason = (reason == null || reason.isBlank())
+                ? (hidden ? null : "JOB_RESTORED")
+                : reason.strip();
+        if (effectiveReason == null || effectiveReason.length()>1000) throw new AppException(ErrorCode.INVALID_REQUEST);
         var job=access.lock(id);
         UUID currentUser=token.getCurrentUserId();
         UUID provider=token.getCurrentProviderIdOrNull();
@@ -44,7 +47,7 @@ public class JobAdminService {
         }
         if (!java.util.Objects.equals(job.getVersion(),version)) throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         if (job.isModerationHidden()==hidden) throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
-        audit.save(new JobAdminAudit(currentUser,id,reason.strip(),job.isModerationHidden(),hidden));
+        audit.save(new JobAdminAudit(currentUser,id,effectiveReason,job.isModerationHidden(),hidden));
         job.setModerationHidden(hidden);
         jobs.flush();
         return job;

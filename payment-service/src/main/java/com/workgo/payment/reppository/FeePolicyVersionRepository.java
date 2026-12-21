@@ -14,6 +14,10 @@ public interface FeePolicyVersionRepository extends JpaRepository<FeePolicyVersi
 
     Optional<FeePolicyVersion> findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(Instant now);
 
+    Optional<FeePolicyVersion> findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(Instant now);
+
+    long countByActiveTrue();
+
     Optional<FeePolicyVersion> findTopByOrderByVersionNoDesc();
 
     Optional<FeePolicyVersion> findByVersionNo(Integer versionNo);

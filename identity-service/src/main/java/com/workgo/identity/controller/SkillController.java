@@ -31,6 +31,13 @@ public class SkillController {
         return ApiResponse.<Skill>builder().code(ErrorCode.SUCCESS.getCode())
                 .result(showcase.createSkill(req)).build();
     }
+    @PutMapping("/admin/skills/bulk-status")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<List<ProfileShowcaseService.SkillBulkItemResult>> bulkStatus(
+            @RequestBody ProfileShowcaseService.SkillBulkStatusRequest req) {
+        return ApiResponse.<List<ProfileShowcaseService.SkillBulkItemResult>>builder().code(ErrorCode.SUCCESS.getCode())
+                .result(showcase.bulkSetSkillStatus(req)).build();
+    }
     @PutMapping("/admin/skills/{skillId}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<Skill> update(@PathVariable UUID skillId,

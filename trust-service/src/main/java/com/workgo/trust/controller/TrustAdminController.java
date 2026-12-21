@@ -44,7 +44,9 @@ public class TrustAdminController {
         result.put("openOnsiteIncidents", onsiteIncidents.countByConclusionStatus("AWAITING_ADMIN_CONCLUSION"));
         return ApiResponse.<Map<String, Object>>builder().code(1000).result(result).build();
     }
-    public record Change<T>(@NotNull T status,@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
+    public record Change<T>(@NotNull T status,@Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
+    public record ReportResolutionReq(@NotBlank String action,@NotNull @PositiveOrZero Long expectedReportVersion,
+            Long expectedTargetVersion,@Size(max=1000) String reason,java.util.List<String> evidenceRefs) {}
     public record CaseAction(@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
     public record EvidenceExtensionReq(@NotBlank String party, @NotNull java.time.Instant requestedUntil,
             @NotBlank @Size(max=1000) String reason, @NotNull @PositiveOrZero Long expectedVersion) {}
@@ -52,6 +54,11 @@ public class TrustAdminController {
             @NotBlank @Size(max=2000) String evidenceSummary,@NotNull @PositiveOrZero Long expectedVersion,
             String faultType,@Min(0) @Max(6) Integer lateCycles,UUID supersedesDecisionId,
             com.workgo.trust.service.DecisionService.CashEvidence cash,boolean seriousEvidenceError) {}
+    @PostMapping("/reports/{id}/resolution") @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<TrustAdminService.ReportResolutionResult> resolveReport(@PathVariable UUID id,@Valid @RequestBody ReportResolutionReq req){
+        return ApiResponse.<TrustAdminService.ReportResolutionResult>builder()
+                .result(service.resolveReport(id,req.action(),req.expectedReportVersion(),req.reason(),req.evidenceRefs())).build();
+    }
     @PostMapping("/disputes/{id}/resolve") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<DisputeDecision> resolve(@PathVariable UUID id,@Valid @RequestBody Resolve req){return ApiResponse.<DisputeDecision>builder().result(decisionService.decide(id,req.operation(),req.branch(),req.reason(),req.evidenceSummary(),req.expectedVersion(),req.faultType(),req.lateCycles(),req.supersedesDecisionId(),req.cash(),req.seriousEvidenceError())).build();}
     @GetMapping("/disputes/{id}/decision") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
@@ -210,7 +217,7 @@ public class TrustAdminController {
             .header("Content-Disposition","attachment; filename=\"trust-audit.csv\"")
             .header("Cache-Control","no-store").header("X-Next-Cursor",result.nextCursor()==null?"":result.nextCursor().toString()).body(result.csv());
     }
-    @GetMapping("/audit-logs") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @GetMapping("/audit-logs") @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<Page<com.workgo.trust.service.AuditQueryService.AuditRecord>> audit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,

@@ -99,7 +99,7 @@ public class ProviderVerificationService {
         ProviderVerification verification = providerVerificationRepository.findById(verificationId)
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
-        if (!isSuperAdmin()) {
+        if (!isAdminOrSuperAdmin()) {
             assertOwner(verification);
             if (verification.getIsDeleted() != 0) {
                 throw new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED);
@@ -110,7 +110,7 @@ public class ProviderVerificationService {
     }
 
 
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @Transactional(readOnly = true)
     public PageResponse<ProviderVerificationResponse> getVerificationsByStatus(
             VerificationStatus status, UUID providerProfileId, int page, int size) {
@@ -134,7 +134,7 @@ public class ProviderVerificationService {
     }
 
     @Transactional
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ProviderVerificationResponse reviewVerification(
             UUID verificationId, ProviderVerificationReviewRequest request) {
 
@@ -196,9 +196,10 @@ public class ProviderVerificationService {
         }
     }
 
-    private boolean isSuperAdmin() {
+    private boolean isAdminOrSuperAdmin() {
 
         return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
+                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 }

@@ -41,6 +41,9 @@ public class AccountAdminService {
 
     static Duration REAUTHENTICATION_WINDOW = Duration.ofMinutes(5);
     static Set<RoleName> MANAGED_ROLES = EnumSet.of(RoleName.ADMIN, RoleName.SUPER_ADMIN);
+    static String DEFAULT_UNLOCK_REASON = "ACCOUNT_UNLOCK_CONFIRMED";
+    static String DEFAULT_UPDATE_REASON = "ACCOUNT_UPDATED";
+    static String DEFAULT_ROLE_REASON = "ACCOUNT_ROLES_UPDATED";
 
     UserRepository userRepository;
     RoleRepository roleRepository;
@@ -50,12 +53,12 @@ public class AccountAdminService {
     AdminAuditService adminAuditService;
 
     @Transactional
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public UserResponse updateUser(UUID userId, AdminUserUpdateRequest request) {
 
-        assertReason(request.getReason());
+        String reason = resolveOptionalReason(request.getReason(), DEFAULT_UPDATE_REASON);
 
-        User user = loadUser(userId, request.getVersion());
+        User user = loadUser(userId, request.getVersion(), true, false);
         assertNotSelf(user);
 
         List<String> updatedFields = new ArrayList<>();
@@ -88,7 +91,7 @@ public class AccountAdminService {
                 .action(AdminActionType.USER_UPDATED)
                 .targetType("USER")
                 .targetId(userId)
-                .reason(request.getReason())
+                .reason(reason)
                 .afterState(Map.of("updatedFields", updatedFields))
                 .build());
 
@@ -96,13 +99,13 @@ public class AccountAdminService {
     }
 
     @Transactional
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public void lockUser(UUID userId, AccountLockRequest request) {
 
         assertReason(request.getReason());
         assertRecentlyAuthenticated();
 
-        User user = loadUser(userId, request.getVersion());
+        User user = loadUser(userId, request.getVersion(), true, false);
         assertNotSelf(user);
 
         if (hasRole(user, RoleName.SUPER_ADMIN)) assertNotLastSuperAdmin();
@@ -126,12 +129,63 @@ public class AccountAdminService {
 
     @Transactional
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public UserResponse unlockUser(UUID userId, AccountLockRequest request) {
-
-        assertReason(request.getReason());
+    public UserResponse replaceRoles(UUID userId, List<RoleName> desiredRoles, Long expectedVersion, String rawReason) {
+        if (desiredRoles == null) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        String reason = resolveOptionalReason(rawReason, DEFAULT_ROLE_REASON);
         assertRecentlyAuthenticated();
 
-        User user = loadUser(userId, request.getVersion(), false);
+        User user = loadUser(userId, expectedVersion, true, true);
+        assertNotSelf(user);
+
+        if (hasRole(user, RoleName.SUPER_ADMIN) || desiredRoles.contains(RoleName.SUPER_ADMIN)) {
+            throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
+        }
+
+        boolean wantAdmin = desiredRoles.contains(RoleName.ADMIN);
+        boolean hadAdmin = hasRole(user, RoleName.ADMIN);
+        List<RoleName> beforeRoles = roleNames(user);
+
+        if (wantAdmin && !hadAdmin) {
+            Role role = roleRepository.getOrCreate(RoleName.ADMIN);
+            UserRole grant = userRoleRepository.save(UserRole.builder()
+                    .grantedAt(Instant.now())
+                    .userNameHost(currentJwt().getSubject())
+                    .user(user)
+                    .role(role)
+                    .build());
+            user.getUserRoles().add(grant);
+            user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+        } else if (!wantAdmin && hadAdmin) {
+            user.getUserRoles().stream()
+                    .filter(ur -> ur.getRole().getRoleName() == RoleName.ADMIN)
+                    .findFirst()
+                    .ifPresent(existing -> {
+                        user.getUserRoles().remove(existing);
+                        userRoleRepository.delete(existing);
+                    });
+            user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+        }
+
+        User savedUser = userRepository.saveAndFlush(user);
+        adminAuditService.record(AdminAction.builder()
+                .action(AdminActionType.ROLES_REPLACED)
+                .targetType("USER")
+                .targetId(userId)
+                .reason(reason)
+                .beforeState(Map.of("roles", beforeRoles))
+                .afterState(Map.of("roles", roleNames(savedUser)))
+                .build());
+        return userMapper.toUserResponse(savedUser);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public UserResponse unlockUser(UUID userId, AccountLockRequest request) {
+
+        String reason = resolveUnlockReason(request.getReason());
+        assertRecentlyAuthenticated();
+
+        User user = loadUser(userId, request.getVersion(), false, false);
         assertNotSelf(user);
 
         if (user.getStatus() != UserStatus.DISABLE) {
@@ -162,7 +216,7 @@ public class AccountAdminService {
                 .action(AdminActionType.USER_ENABLED)
                 .targetType("USER")
                 .targetId(userId)
-                .reason(request.getReason())
+                .reason(reason)
                 .beforeState(Map.of("status", beforeStatus))
                 .afterState(Map.of("status", UserStatus.ACTIVE))
                 .build());
@@ -252,28 +306,62 @@ public class AccountAdminService {
     //=====================================
 
     private User loadUser(UUID userId, Long version) {
-        return loadUser(userId, version, true);
+        return loadUser(userId, version, true, true);
     }
 
-    private User loadUser(UUID userId, Long version, boolean activeOnly) {
+    private User loadUser(UUID userId, Long version, boolean activeOnly, boolean requireSuperAdmin) {
 
         roleRepository.lockByName(RoleName.SUPER_ADMIN)
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
         User actor = userRepository.lockActiveById(UUID.fromString(currentJwt().getClaimAsString("userId")))
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
-        if (actor.getStatus() != UserStatus.ACTIVE || !hasRole(actor, RoleName.SUPER_ADMIN)
+        boolean jwtSuperAdmin = jwtHasRole("ROLE_SUPER_ADMIN");
+        boolean jwtAdmin = jwtHasRole("ROLE_ADMIN");
+        if (!jwtSuperAdmin && (requireSuperAdmin || !jwtAdmin)) {
+            throw new org.springframework.security.access.AccessDeniedException("Insufficient role for account operation");
+        }
+        boolean actorIsSuperAdmin = jwtSuperAdmin && hasRole(actor, RoleName.SUPER_ADMIN);
+        boolean actorAllowed = actorIsSuperAdmin || (!requireSuperAdmin && jwtAdmin && hasRole(actor, RoleName.ADMIN));
+        if (actor.getStatus() != UserStatus.ACTIVE
                 || sanctions.active(actor.getUserId(), Set.of("ACCOUNT", "SECURITY"), Instant.now()) > 0) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        if (!actorAllowed) {
+            if (jwtSuperAdmin) throw new AppException(ErrorCode.UNAUTHORIZED);
+            throw new org.springframework.security.access.AccessDeniedException("Insufficient role for account operation");
         }
 
         User user = (activeOnly ? userRepository.lockActiveById(userId) : userRepository.lockById(userId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        if (!actorIsSuperAdmin && isPrivileged(user)) {
+            throw new org.springframework.security.access.AccessDeniedException("Cannot manage privileged account");
+        }
 
         if (version == null || !version.equals(user.getVersion())) {
             throw new AppException(ErrorCode.STALE_VERSION);
         }
 
         return user;
+    }
+
+    private boolean isPrivileged(User user) {
+        return hasRole(user, RoleName.ADMIN) || hasRole(user, RoleName.SUPER_ADMIN);
+    }
+
+    private String resolveUnlockReason(String reason) {
+        return resolveOptionalReason(reason, DEFAULT_UNLOCK_REASON);
+    }
+
+    private String resolveOptionalReason(String reason, String defaultReason) {
+        if (reason == null || reason.isBlank()) {
+            return defaultReason;
+        }
+        String trimmed = reason.trim();
+        if (trimmed.length() > 500) {
+            throw new AppException(ErrorCode.REASON_REQUIRED);
+        }
+        return trimmed;
     }
 
     private void assertReason(String reason) {
@@ -326,6 +414,12 @@ public class AccountAdminService {
                 .map(userRole -> userRole.getRole().getRoleName())
                 .sorted()
                 .toList();
+    }
+
+    private boolean jwtHasRole(String authority) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(granted -> authority.equals(granted.getAuthority()));
     }
 
     private Jwt currentJwt() {

@@ -2,6 +2,7 @@ package com.workgo.payment.enumeration;
 
 public enum AdminActionType {
     FEE_POLICY_CREATED,
+    FEE_POLICY_STATUS_CHANGED,
     PAYOUT_PROCESSING,
     PAYOUT_MANUAL_PROPOSED,
     PAYOUT_PAID,

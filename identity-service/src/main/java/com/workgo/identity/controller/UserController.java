@@ -1,5 +1,6 @@
 package com.workgo.identity.controller;
 
+import com.workgo.identity.Exception.AppException;
 import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.dto.ApiResponse;
 import com.workgo.identity.dto.PageResponse;
@@ -12,6 +13,7 @@ import com.workgo.identity.dto.response.UserCreationResponse;
 import com.workgo.identity.dto.response.UserResponse;
 import com.workgo.identity.enumeration.RoleName;
 import com.workgo.identity.enumeration.UserStatus;
+import com.workgo.identity.repository.AdminUserRepository;
 import com.workgo.identity.service.UserService;
 import com.workgo.identity.service.admin.AccountAdminService;
 import jakarta.validation.Valid;
@@ -19,10 +21,15 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -59,13 +66,34 @@ public class UserController {
             @RequestParam(value = "size", required = false, defaultValue = "10") int size,
             @RequestParam(value = "query", required = false) String query,
             @RequestParam(value = "status", required = false) UserStatus status,
-            @RequestParam(value = "role", required = false) RoleName role
+            @RequestParam(value = "role", required = false) RoleName role,
+            @RequestParam(value = "fields", required = false) List<String> fields,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
     ){
         return ApiResponse.<PageResponse<UserResponse>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(userService.getUsers(page, size, query, status, role))
+                .result(userService.getUsers(page, size, query, status, role, parseSearchFields(fields), from, to))
                 .build();
+    }
+
+    private Set<AdminUserRepository.SearchField> parseSearchFields(List<String> rawFields) {
+        if (rawFields == null || rawFields.isEmpty()) return Set.of();
+        Set<AdminUserRepository.SearchField> parsed = EnumSet.noneOf(AdminUserRepository.SearchField.class);
+        for (String item : rawFields) {
+            if (item == null || item.isBlank()) continue;
+            for (String token : item.split(",")) {
+                String normalized = token.trim().toUpperCase(Locale.ROOT);
+                if (normalized.isEmpty()) continue;
+                try {
+                    parsed.add(AdminUserRepository.SearchField.valueOf(normalized));
+                } catch (IllegalArgumentException ex) {
+                    throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+                }
+            }
+        }
+        return parsed;
     }
 
     @GetMapping("/{userId}")
@@ -107,6 +135,20 @@ public class UserController {
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
                 .result(accountAdminService.grantRole(userId, request))
+                .build();
+    }
+
+    public record ReplaceRolesRequest(List<RoleName> roles, Long expectedVersion, String reason) {}
+
+    @PutMapping("/{userId}/roles")
+    ApiResponse<UserResponse> replaceRoles(
+            @PathVariable UUID userId,
+            @RequestBody ReplaceRolesRequest request
+    ) {
+        return ApiResponse.<UserResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(accountAdminService.replaceRoles(userId, request.roles(), request.expectedVersion(), request.reason()))
                 .build();
     }
 

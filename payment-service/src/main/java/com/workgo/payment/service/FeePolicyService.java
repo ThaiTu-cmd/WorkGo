@@ -85,6 +85,55 @@ public class FeePolicyService {
         return after;
     }
 
+    @Transactional
+    public FeePolicyResponse setStatus(UUID policyId, boolean active, Long expectedVersion, String rawReason) {
+        if (expectedVersion == null) throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+        Instant now = Instant.now();
+        List<FeePolicyVersion> all = feePolicyVersionRepository.findAllByOrderByVersionNoDesc();
+        FeePolicyVersion target = all.stream()
+                .filter(v -> v.getFeePolicyVersionId().equals(policyId))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.FEE_POLICY_NOT_FOUND));
+        if (!java.util.Objects.equals(target.getVersion(), expectedVersion)) {
+            throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+        }
+        String reason = (rawReason == null || rawReason.isBlank())
+                ? (active ? "FEE_POLICY_ACTIVATED" : "FEE_POLICY_DEACTIVATED")
+                : rawReason.strip();
+
+        if (active) {
+            for (FeePolicyVersion other : all) {
+                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()) {
+                    other.setActive(false);
+                    other.setEndedAt(now);
+                    feePolicyVersionRepository.save(other);
+                }
+            }
+            target.setActive(true);
+            target.setEffectiveFrom(now);
+            target.setEndedAt(null);
+        } else {
+            long otherActive = all.stream()
+                    .filter(v -> !v.getFeePolicyVersionId().equals(policyId) && v.isActive())
+                    .count();
+            if (otherActive == 0) {
+                throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+            }
+            target.setActive(false);
+            target.setEndedAt(now);
+        }
+        FeePolicyVersion saved = feePolicyVersionRepository.saveAndFlush(target);
+        FeePolicyResponse after = feePolicyMapper.toResponse(saved);
+        adminAuditService.record(AdminAction.builder()
+                .action(AdminActionType.FEE_POLICY_STATUS_CHANGED)
+                .targetType("FEE_POLICY")
+                .targetId(policyId)
+                .reason(reason)
+                .afterState(after)
+                .build());
+        return after;
+    }
+
     @Transactional(readOnly = true)
     public List<FeePolicyResponse> getVersions() {
 
@@ -124,7 +173,8 @@ public class FeePolicyService {
 
     private FeePolicyVersion loadEffective(Instant at) {
 
-        return feePolicyVersionRepository.findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at)
+        return feePolicyVersionRepository.findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at)
+                .or(() -> feePolicyVersionRepository.findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at))
                 .orElseThrow(() -> new AppException(ErrorCode.FEE_POLICY_NOT_FOUND));
     }
 

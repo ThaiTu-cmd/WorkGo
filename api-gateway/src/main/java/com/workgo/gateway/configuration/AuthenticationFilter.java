@@ -157,9 +157,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 ||read&&relative.equals("/identity/sanction-appeals/pending")
                 ||!read&&relative.matches("/identity/sanction-appeals/[^/]+/review"))return roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/(identity|catalog|payment|order|job|trust|communication)/admin/audit-logs(?:/.*)?")) {
-            if (!read) return false;
-            if (relative.endsWith("/export")) return roles.contains("ROLE_SUPER_ADMIN");
-            return roles.contains("ROLE_SUPER_ADMIN") || roles.contains("ROLE_ADMIN");
+            return read && roles.contains("ROLE_SUPER_ADMIN");
         }
         if (read && relative.matches("/(identity|catalog|payment|order|job|trust|communication)/admin/stats")) {
             return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
@@ -167,11 +165,15 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         if (HttpMethod.POST.equals(request.getMethod()) && relative.equals("/identity/admin/actors/lookup")) {
             return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
         }
+        if (relative.matches("/identity/admin/(?:provider-applications|provider-score-reviews|support-cases)(?:/.*)?")) {
+            return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
+        }
         if (relative.matches("/order/admin/(?:preview-support|input-support|revision-support)(?:/.*)?")) {
             return read ? (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"))
                     : HttpMethod.POST.equals(request.getMethod()) && roles.contains("ROLE_ADMIN");
         }
-        if (relative.matches("/order/admin/orders(?:/.*)?") || relative.matches("/payment/admin/escrows(?:/.*)?")) {
+        if (relative.matches("/order/admin/orders(?:/.*)?")
+                || relative.matches("/payment/admin/(?:escrows|fee-assessments)(?:/.*)?")) {
             return read && (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"));
         }
         if (relative.matches("/payment/admin/(?:payouts|reconciliation|payments|top-ups|refunds|financial-restrictions)(?:/.*)?")) {
@@ -191,14 +193,20 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         if (relative.equals("/communication/admin/notifications/broadcast")) {
             return HttpMethod.POST.equals(request.getMethod()) && roles.contains("ROLE_SUPER_ADMIN");
         }
+        if (relative.equals("/communication/admin/notifications/broadcast-jobs")) {
+            return (read || HttpMethod.POST.equals(request.getMethod())) && roles.contains("ROLE_SUPER_ADMIN");
+        }
         if (relative.matches("/communication/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN");
         if (relative.equals("/identity/users/myInfo/posting-eligibility")) return read;
+        if (relative.matches("/identity/users/[^/]+/roles(?:/.*)?")
+                || relative.matches("/catalog/categories(?:/.*)?") && !read) return roles.contains("ROLE_SUPER_ADMIN");
         if (relative.matches("/identity/users(?:/.*)?") && !relative.equals("/identity/users/myInfo")
                 || relative.equals("/identity/provider-verifications") && read
                 || relative.equals("/identity/providers") && read
                 || relative.matches("/identity/provider-verifications/[^/]+/review")
-                || relative.matches("/identity/providers/[^/]+/verification")
-                || relative.matches("/catalog/categories(?:/.*)?") && !read) return roles.contains("ROLE_SUPER_ADMIN");
+                || relative.matches("/identity/providers/[^/]+/verification")) {
+            return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN");
+        }
         return true;
     }
 

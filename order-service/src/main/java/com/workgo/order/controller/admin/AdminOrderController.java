@@ -25,6 +25,40 @@ import java.util.UUID;
 public class AdminOrderController {
 
     OrderMonitoringService orderMonitoringService;
+    com.workgo.order.reppository.ExecutionRepository executionRepository;
+    com.workgo.order.reppository.WorkEvidenceRepository workEvidenceRepository;
+    com.workgo.order.mapper.WorkEvidenceMapper workEvidenceMapper;
+
+    @GetMapping("/{orderId}/evidence")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    ApiResponse<PageResponse<com.workgo.order.dto.response.WorkEvidenceResponse>> getOrderEvidence(
+            @PathVariable UUID orderId,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size
+    ) {
+        var execOpt = executionRepository.findByOrder_OrderId(orderId);
+        if (execOpt.isEmpty()) {
+            return ApiResponse.<PageResponse<com.workgo.order.dto.response.WorkEvidenceResponse>>builder()
+                    .code(ErrorCode.SUCCESS.getCode())
+                    .message(ErrorCode.SUCCESS.getMessage())
+                    .result(PageResponse.<com.workgo.order.dto.response.WorkEvidenceResponse>builder()
+                            .currentPage(page).pageSize(size).totalElements(0).totalPages(0).data(java.util.List.of()).build())
+                    .build();
+        }
+        var pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.min(Math.max(size, 1), 100),
+                org.springframework.data.domain.Sort.by("createdAt").descending());
+        var pageData = workEvidenceRepository.findByExecution_ExecutionId(execOpt.get().getExecutionId(), pageable);
+        return ApiResponse.<PageResponse<com.workgo.order.dto.response.WorkEvidenceResponse>>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(PageResponse.<com.workgo.order.dto.response.WorkEvidenceResponse>builder()
+                        .currentPage(page).pageSize(pageData.getSize())
+                        .totalElements(pageData.getTotalElements()).totalPages(pageData.getTotalPages())
+                        .data(pageData.stream().map(workEvidenceMapper::toWorkEvidenceResponse).toList())
+                        .build())
+                .build();
+    }
 
     @GetMapping
     ApiResponse<PageResponse<OrderResponse>> searchOrders(

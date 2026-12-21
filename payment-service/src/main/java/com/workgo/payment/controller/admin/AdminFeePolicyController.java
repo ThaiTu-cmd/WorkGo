@@ -33,6 +33,21 @@ public class AdminFeePolicyController {
                 .build();
     }
 
+    public record FeePolicyStatusRequest(boolean active, Long expectedVersion, String reason) {}
+
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PostMapping("/{policyId}/status")
+    ApiResponse<FeePolicyResponse> setStatus(
+            @PathVariable java.util.UUID policyId,
+            @RequestBody FeePolicyStatusRequest request
+    ) {
+        return ApiResponse.<FeePolicyResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(feePolicyService.setStatus(policyId, request.active(), request.expectedVersion(), request.reason()))
+                .build();
+    }
+
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @GetMapping
     ApiResponse<List<FeePolicyResponse>> getVersions(){

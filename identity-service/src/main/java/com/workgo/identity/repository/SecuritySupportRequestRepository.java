@@ -11,5 +11,7 @@ public interface SecuritySupportRequestRepository extends JpaRepository<Security
     List<SecuritySupportRequest> findTop100ByStatusOrderByCreatedAtAsc(String status);
     List<SecuritySupportRequest> findTop100ByStatusOrderByResolvedAtDescCreatedAtDesc(String status);
     List<SecuritySupportRequest> findTop100ByOrderByCreatedAtDesc();
+    List<SecuritySupportRequest> findTop100ByEscalatedAtIsNotNullOrderByEscalatedAtDescCreatedAtDesc();
+    List<SecuritySupportRequest> findTop100ByAssignedTeamOrderByCreatedAtDesc(String assignedTeam);
     long countByStatus(String status);
 }

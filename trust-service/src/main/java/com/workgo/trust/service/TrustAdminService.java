@@ -27,7 +27,10 @@ public class TrustAdminService {
     public record EvidenceExtensionResult(UUID disputeId, String party, Instant evidenceDueAt, boolean extensionUsed, Long version) {}
 
     public Review moderate(UUID id, ModerationStatus target, String reason, long version) {
-        admin(reason);
+        String effectiveReason = (reason == null || reason.isBlank())
+                ? (target == ModerationStatus.APPROVED ? "REVIEW_RESTORED" : null)
+                : reason.strip();
+        admin(effectiveReason);
         if (target==null || target==ModerationStatus.PENDING) throw new AppException(ErrorCode.INVALID_REQUEST);
         var sample=reviews.findById(id).orElseThrow(()->new AppException(ErrorCode.REVIEW_NOT_FOUND));
         UUID provider=sample.getDirection()==ReviewDirection.CLIENT_TO_PROVIDER?sample.getRevieweeId():sample.getReviewerId();
@@ -37,7 +40,7 @@ public class TrustAdminService {
             version(review.getVersion(),version);
             if(review.getModerationStatus()==ModerationStatus.REJECTED)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             if (review.getModerationStatus()==target) throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
-            log(id,"REVIEW_MODERATION",reason,review.getModerationStatus().name(),target.name());
+            log(id,"REVIEW_MODERATION",effectiveReason,review.getModerationStatus().name(),target.name());
             review.setModerationStatus(target); reviews.flush();
             if (review.isPublished() && review.getDirection()==ReviewDirection.CLIENT_TO_PROVIDER) {
                 var stats=reviews.calculateRevieweeRatingStats(provider,ReviewDirection.CLIENT_TO_PROVIDER);
@@ -50,6 +53,70 @@ public class TrustAdminService {
             return review;
         });
     }
+    public record ReportResolutionResult(Report report, String action, boolean targetUpdated, String reporterMessage) {}
+
+    public ReportResolutionResult resolveReport(UUID id, String actionRaw, long expectedReportVersion, String reasonRaw, List<String> evidenceRefs) {
+        String action = actionRaw == null ? "" : actionRaw.strip().toUpperCase(Locale.ROOT);
+        if (!Set.of("HIDE", "REMOVE", "REQUEST_EDIT", "WARN", "DISMISS").contains(action)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+        String reason = (reasonRaw == null || reasonRaw.isBlank()) ? ("REPORT_ACTION_" + action) : reasonRaw.strip();
+        admin(reason);
+        var sample = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+        reportIndependent(sample);
+        return transactions.locked(List.of("report:" + id), () -> {
+            var r = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+            version(r.getVersion(), expectedReportVersion);
+            if (r.getStatus() == ReportStatus.RESOLVED || r.getStatus() == ReportStatus.REJECTED) {
+                throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+            }
+            boolean targetUpdated = false;
+            UUID authorUserId = null;
+            if (r.getTargetType() == ReportTargetType.REVIEW) {
+                var revOpt = reviews.findById(r.getTargetId());
+                if (revOpt.isPresent()) {
+                    var rev = revOpt.get();
+                    authorUserId = rev.getReviewerId();
+                    if ("HIDE".equals(action) || "REMOVE".equals(action)) {
+                        rev.setModerationStatus("REMOVE".equals(action) ? ModerationStatus.REJECTED : ModerationStatus.HIDDEN);
+                        reviews.flush();
+                        targetUpdated = true;
+                        UUID provider = rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER ? rev.getRevieweeId() : rev.getReviewerId();
+                        if (rev.isPublished() && rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER) {
+                            var stats = reviews.calculateRevieweeRatingStats(provider, ReviewDirection.CLIENT_TO_PROVIDER);
+                            outbox.add("PROVIDER", provider, "review.published.provider",
+                                    new ProviderRatingStatsRequest(ReviewService.avg(stats), ReviewService.count(stats), transactions.nextVersion("rating:provider:" + provider)));
+                            if (rev.getServiceId() != null) {
+                                var serviceStats = reviews.calculateServiceRatingStats(rev.getServiceId());
+                                outbox.add("SERVICE", rev.getServiceId(), "review.published.service",
+                                        new ServiceRatingStatsRequest(ReviewService.avg(serviceStats), ReviewService.count(serviceStats), transactions.nextVersion("rating:service:" + rev.getServiceId())));
+                            }
+                        }
+                    }
+                }
+            }
+            String before = r.getStatus().name();
+            ReportStatus nextStatus = "DISMISS".equals(action) ? ReportStatus.REJECTED : ReportStatus.RESOLVED;
+            r.setStatus(nextStatus);
+            if (r.getHandledBy() == null) r.setHandledBy(token.getCurrentUserId());
+            r.setResolvedAt(Instant.now());
+            r.setResolvedBy(token.getCurrentUserId());
+            r.setResolutionNote(action + ": " + reason);
+            reports.flush();
+
+            String reporterContent = "Cảm ơn bạn đã góp ý. WorkGo đã xem xét báo cáo và xử lý (" + action + "): " + reason;
+            outbox.notifyWithContent(r.getReporterId(), null, "REPORT_STATUS_CHANGED",
+                    "Kết quả báo cáo của bạn", reporterContent, "REPORT", r.getReportId());
+            if (authorUserId != null && !authorUserId.equals(r.getReporterId())) {
+                String authorContent = "WorkGo đã xem xét nội dung của bạn (" + action + "): " + reason;
+                outbox.notifyWithContent(authorUserId, null, "REPORT_STATUS_CHANGED",
+                        "Kết quả kiểm duyệt nội dung của bạn", authorContent, "REPORT", r.getReportId());
+            }
+            log(id, "REPORT_RESOLUTION_" + action, reason, before, nextStatus.name());
+            return new ReportResolutionResult(r, action, targetUpdated, reporterContent);
+        });
+    }
+
     public Report report(UUID id,ReportStatus target,String reason,long version) {
         admin(reason);
         if(target==null || target==ReportStatus.PENDING) throw new AppException(ErrorCode.INVALID_REQUEST);

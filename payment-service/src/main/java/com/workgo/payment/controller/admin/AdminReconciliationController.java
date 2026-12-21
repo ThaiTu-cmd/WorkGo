@@ -11,6 +11,7 @@ import com.workgo.payment.service.TopUpService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class AdminReconciliationController {
     TopUpService topUpService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     ApiResponse<List<ReconciliationCase>> getCases(){
         return ApiResponse.<List<ReconciliationCase>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
@@ -36,6 +38,7 @@ public class AdminReconciliationController {
     }
 
     @PostMapping("/top-ups/{topUpId}/resolve")
+    @PreAuthorize("hasRole('ADMIN')")
     ApiResponse<TopUpResponse> resolveTopUp(
             @PathVariable UUID topUpId,
             @RequestBody TopUpResolveRequest request
@@ -48,6 +51,7 @@ public class AdminReconciliationController {
     }
 
     @PostMapping("/orders/{orderId}/retry-order-sync")
+    @PreAuthorize("hasRole('ADMIN')")
     ApiResponse<ReconciliationCase> retryOrderSync(
             @PathVariable UUID orderId,
             @RequestBody ReconciliationActionRequest request

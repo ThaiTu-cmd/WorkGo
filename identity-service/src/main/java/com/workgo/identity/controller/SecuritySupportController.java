@@ -1,5 +1,8 @@
 package com.workgo.identity.controller;
-import com.workgo.identity.entity.SecuritySupportRequest;import com.workgo.identity.repository.SecuritySupportRequestRepository;
+import com.workgo.identity.entity.SecuritySupportEvent;
+import com.workgo.identity.entity.SecuritySupportRequest;
+import com.workgo.identity.repository.SecuritySupportEventRepository;
+import com.workgo.identity.repository.SecuritySupportRequestRepository;
 import com.workgo.identity.dto.ApiResponse;import com.workgo.identity.Exception.*;
 import com.workgo.identity.enumeration.AdminActionType;
 import com.workgo.identity.service.admin.AdminAction;
@@ -13,11 +16,13 @@ import java.util.*;import java.time.Instant;
 @RestController @RequiredArgsConstructor
 public class SecuritySupportController {
  private final SecuritySupportRequestRepository rows;
+ private final SecuritySupportEventRepository events;
  private final AdminAuditService audit;
  private final Map<String,Deque<Instant>> rate=new LinkedHashMap<>();
  public record Create(@Email @NotBlank @Size(max=254)String contact,@NotBlank @Size(max=2000)String description){}
  public record Receipt(UUID id,String status){}
  public record ResolveSecuritySupportRequest(@NotBlank String status,@NotBlank @Size(max=1000)String resolutionNote){}
+ public record SupportCaseActionRequest(@NotBlank String action,@NotNull Long expectedVersion,@Size(max=2000) String note){}
  @PostMapping("/support/security-access")
  public synchronized ApiResponse<Receipt> create(@Valid @RequestBody Create req,HttpServletRequest http){
   var now=Instant.now();var timestamps=rate.computeIfAbsent(http.getRemoteAddr()+":"+req.contact().strip().toLowerCase(Locale.ROOT),key->new ArrayDeque<>());
@@ -68,5 +73,138 @@ public class SecuritySupportController {
           .afterState(Map.of("status",targetStatus))
           .build());
   return ApiResponse.<SecuritySupportRequest>builder().code(1000).result(row).build();
+ }
+
+ @GetMapping("/admin/support-cases")
+ @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+ public ApiResponse<List<SecuritySupportRequest>> listCases(@RequestParam(required=false) String status){
+  boolean superAdmin=isSuperAdmin();
+  UUID actorId=currentUserId();
+  List<SecuritySupportRequest> base=superAdmin
+          ? rows.findTop100ByEscalatedAtIsNotNullOrderByEscalatedAtDescCreatedAtDesc()
+          : rows.findTop100ByOrderByCreatedAtDesc().stream()
+              .filter(r->r.getEscalatedAt()==null || actorId.equals(r.getReceivedBy()) || actorId.equals(r.getEscalatedBy()))
+              .toList();
+  if(status!=null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.strip())){
+   String normalized=status.strip().toUpperCase(Locale.ROOT);
+   base=base.stream().filter(r->normalized.equalsIgnoreCase(r.getStatus())).toList();
+  }
+  return ApiResponse.<List<SecuritySupportRequest>>builder().code(1000).result(base).build();
+ }
+
+ @GetMapping("/admin/support-cases/{id}/events")
+ @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+ public ApiResponse<List<SecuritySupportEvent>> caseEvents(@PathVariable UUID id){
+  rows.findById(id).orElseThrow(()->new AppException(ErrorCode.SECURITY_SUPPORT_NOT_EXISTED));
+  return ApiResponse.<List<SecuritySupportEvent>>builder().code(1000).result(events.findByCaseIdOrderByCreatedAtAsc(id)).build();
+ }
+
+ @PostMapping("/admin/support-cases/{id}/actions")
+ @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+ @Transactional
+ public ApiResponse<SecuritySupportRequest> actOnCase(@PathVariable UUID id,@Valid @RequestBody SupportCaseActionRequest req){
+  boolean superAdmin=isSuperAdmin();
+  UUID actorId=currentUserId();
+  String actorLabel=currentActorLabel();
+  String action=req.action().strip().toUpperCase(Locale.ROOT);
+  String note=req.note()==null?"":req.note().strip();
+  var row=rows.lock(id).orElseThrow(()->new AppException(ErrorCode.SECURITY_SUPPORT_NOT_EXISTED));
+  if(row.getVersion()!=null && !Objects.equals(row.getVersion(),req.expectedVersion())){
+   throw new AppException(ErrorCode.STALE_VERSION);
+  }
+  boolean escalated=row.getEscalatedAt()!=null;
+  if(superAdmin && !escalated){
+   throw new AppException(ErrorCode.UNAUTHORIZED);
+  }
+  if(!superAdmin && escalated){
+   throw new AppException(ErrorCode.UNAUTHORIZED);
+  }
+  String before=row.getStatus();
+  Instant now=Instant.now();
+  String visibility="INTERNAL";
+  switch(action){
+   case "RECEIVE" -> {
+    if(!"OPEN".equals(before)) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus("RECEIVED");
+    row.setReceivedBy(actorId);
+    row.setReceivedAt(now);
+   }
+   case "REQUEST_INFO" -> {
+    if(!Set.of("RECEIVED","ESCALATED").contains(before) || note.isEmpty()) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus("AWAITING_USER");
+    visibility="OUTBOUND";
+   }
+   case "RECORD_REPLY" -> {
+    if(!"AWAITING_USER".equals(before) || note.isEmpty()) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus(escalated?"ESCALATED":"RECEIVED");
+   }
+   case "ESCALATE" -> {
+    if(superAdmin || !Set.of("RECEIVED","AWAITING_USER").contains(before)) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus("ESCALATED");
+    row.setAssignedTeam("SUPER_ADMIN");
+    row.setEscalatedAt(now);
+    row.setEscalatedBy(actorId);
+   }
+   case "RESOLVE" -> {
+    if(!Set.of("RECEIVED","ESCALATED").contains(before) || note.isEmpty()) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus("RESOLVED");
+    row.setResolvedAt(now);
+    row.setResolvedBy(actorId);
+    row.setResolutionNote(note.length()>1000?note.substring(0,1000):note);
+    visibility="OUTBOUND";
+   }
+   case "REJECT" -> {
+    if(!Set.of("RECEIVED","ESCALATED").contains(before) || note.isEmpty()) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+    row.setStatus("REJECTED");
+    row.setResolvedAt(now);
+    row.setResolvedBy(actorId);
+    row.setResolutionNote(note.length()>1000?note.substring(0,1000):note);
+    visibility="OUTBOUND";
+   }
+   default -> throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+  }
+  row.setUpdatedAt(now);
+  row=rows.saveAndFlush(row);
+
+  SecuritySupportEvent ev=new SecuritySupportEvent();
+  ev.setCaseId(row.getId());
+  ev.setActorId("RECORD_REPLY".equals(action)?null:actorId);
+  ev.setActorLabel("RECORD_REPLY".equals(action)?row.getContact():actorLabel);
+  ev.setAction(action);
+  ev.setVisibility(visibility);
+  ev.setMessage(note.isEmpty()?action:note);
+  ev.setCreatedAt(now);
+  events.save(ev);
+
+  audit.record(AdminAction.builder()
+          .action(AdminActionType.SUPPORT_CASE_UPDATED)
+          .targetType("SECURITY_SUPPORT")
+          .targetId(row.getId())
+          .reason(note.isEmpty()?action:(note.length()>500?note.substring(0,500):note))
+          .beforeState(Map.of("status",before))
+          .afterState(Map.of("status",row.getStatus(),"assignedTeam",row.getAssignedTeam()))
+          .build());
+  return ApiResponse.<SecuritySupportRequest>builder().code(1000).result(row).build();
+ }
+
+ private boolean isSuperAdmin(){
+  var auth=SecurityContextHolder.getContext().getAuthentication();
+  return auth!=null && auth.getAuthorities().stream().anyMatch(a->"ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+ }
+
+ private UUID currentUserId(){
+  var auth=SecurityContextHolder.getContext().getAuthentication();
+  if(auth==null || !(auth.getPrincipal() instanceof Jwt jwt) || jwt.getClaimAsString("userId")==null){
+   throw new AppException(ErrorCode.UNAUTHENTICATED);
+  }
+  return UUID.fromString(jwt.getClaimAsString("userId"));
+ }
+
+ private String currentActorLabel(){
+  var auth=SecurityContextHolder.getContext().getAuthentication();
+  if(auth!=null && auth.getPrincipal() instanceof Jwt jwt && jwt.getSubject()!=null){
+   return jwt.getSubject();
+  }
+  return "ADMIN";
  }
 }

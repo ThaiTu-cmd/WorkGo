@@ -1,5 +1,6 @@
 package com.workgo.communication.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.workgo.communication.dto.response.ApiResponse;
 import com.workgo.communication.dto.response.PageResponse;
 import com.workgo.communication.service.AuditLogQueryService.AuditRecord;
@@ -26,6 +27,7 @@ public class AdminAuditLogController {
     AuditLogQueryService auditLogQueryService;
 
     @GetMapping
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     ApiResponse<PageResponse<AuditRecord>> searchLogs(
             @RequestParam(value = "actorId", required = false) UUID actorId,
             @RequestParam(value = "action", required = false) String action,
@@ -43,6 +45,7 @@ public class AdminAuditLogController {
     }
 
     @GetMapping("/export")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     ResponseEntity<byte[]> exportLogs(
             @RequestParam(value = "actorId", required = false) UUID actorId,
             @RequestParam(value = "action", required = false) String action,

@@ -20,12 +20,82 @@ public class ProviderScoreReviewService {
     private final InternalProviderProfileRepository profiles;
     private final ProviderSanctionService sanctions;
     private final AdminAuditService audit;
+    private static final int MAX_RECOVERY_ATTEMPTS = 2;
+    private static final int RECOVERY_TARGET_SCORE = 5;
+
     public record Command(Long expectedReputationVersion,String outcome,String reason,String reference){}
-    public record Pending(UUID providerId,int score,long sourceVersion,Instant lowScoreSince){}
+    public record Pending(UUID providerId,UUID userId,int score,long sourceVersion,Instant lowScoreSince,long usedAttempts,long remainingAttempts){}
+    public record RecoveryDecision(String decision,Long expectedReputationVersion,String reason){}
     public record Receipt(UUID reviewId,UUID providerId,int score,long sourceVersion,String outcome,String reason,String reference,Instant reviewedAt,UUID sanctionId){}
 
-    @Transactional(readOnly=true) @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public List<Pending> pending(){return reputation.pendingScoreReviews(org.springframework.data.domain.PageRequest.of(0,100)).stream().map(p->new Pending(p.getProviderId(),p.getScore(),p.getSourceVersion(),p.getLowScoreSince())).toList();}
+    @Transactional(readOnly=true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public List<Pending> pending(){
+        return reputation.pendingScoreReviews(org.springframework.data.domain.PageRequest.of(0,100)).stream()
+                .map(p -> {
+                    UUID userId = profiles.findById(p.getProviderId()).map(com.workgo.identity.dto.response.InternalProviderProfileResponse::userId).orElse(null);
+                    long used = userId == null ? 0 : reviews.countByUserIdAndOutcome(userId, "RECOVERY_APPROVED");
+                    return new Pending(p.getProviderId(), userId, p.getScore(), p.getSourceVersion(), p.getLowScoreSince(), used, Math.max(0, MAX_RECOVERY_ATTEMPTS - used));
+                })
+                .toList();
+    }
+
+    @Transactional @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public Receipt decideRecovery(UUID providerId, RecoveryDecision request) {
+        if (request == null || request.decision() == null || request.expectedReputationVersion() == null) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        String decision = request.decision().strip().toUpperCase(Locale.ROOT);
+        if (!Set.of("APPROVE", "REJECT").contains(decision)) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        var profile = profiles.findById(providerId).orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        if (profile.userId().equals(sanctions.actor())) {
+            throw new AccessDeniedException("Independent score reviewer required");
+        }
+        profiles.lockFinancialRestriction(profile.userId()).orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        var score = reputation.lockByProviderId(providerId).orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE_TRANSITION));
+        String outcome = "APPROVE".equals(decision) ? "RECOVERY_APPROVED" : "RECOVERY_REJECTED";
+        String reason = request.reason() == null || request.reason().isBlank()
+                ? ("APPROVE".equals(decision) ? "SCORE_RECOVERY_APPROVED" : "SCORE_RECOVERY_REJECTED")
+                : request.reason().strip();
+        if (reason.length() > 1000) throw new AppException(ErrorCode.REASON_REQUIRED);
+
+        var existing = reviews.findByProviderIdAndReputationVersion(providerId, request.expectedReputationVersion()).orElse(null);
+        if (existing != null) {
+            if (!existing.getOutcome().equals(outcome)) throw new AppException(ErrorCode.STALE_VERSION);
+            return receipt(existing);
+        }
+        if (score.getSourceVersion() != request.expectedReputationVersion()) throw new AppException(ErrorCode.STALE_VERSION);
+        if (score.getScore() < 0 || score.getScore() > 4) throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+
+        int beforeScore = score.getScore();
+        int afterScore = beforeScore;
+        if ("APPROVE".equals(decision)) {
+            long used = reviews.countByUserIdAndOutcome(profile.userId(), "RECOVERY_APPROVED");
+            if (used >= MAX_RECOVERY_ATTEMPTS) {
+                throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            }
+            afterScore = RECOVERY_TARGET_SCORE;
+            score.setScore(afterScore);
+            score.setSourceVersion(score.getSourceVersion() + 1);
+            reputation.saveAndFlush(score);
+        }
+
+        String ref = "SR-" + providerId.toString().substring(0, 8).toUpperCase(Locale.ROOT) + "-V" + request.expectedReputationVersion();
+        var saved = reviews.saveAndFlush(new ProviderScoreReview(
+                UUID.randomUUID(), providerId, profile.userId(), sanctions.actor(),
+                beforeScore, request.expectedReputationVersion(), outcome, reason, ref, null));
+
+        audit.record(AdminAction.builder()
+                .action(AdminActionType.SCORE_REVIEW_DECIDED)
+                .targetType("PROVIDER_SCORE_REVIEW")
+                .targetId(saved.getId())
+                .reason(reason)
+                .beforeState(Map.of("score", beforeScore, "reputationVersion", request.expectedReputationVersion()))
+                .afterState(Map.of("providerId", providerId, "outcome", outcome, "score", afterScore))
+                .build());
+        return receipt(saved);
+    }
 
     @Transactional @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Receipt review(UUID provider,Command request){

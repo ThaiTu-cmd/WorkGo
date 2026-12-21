@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -125,17 +126,32 @@ public class UserService {
         return userMapper.toUserResponse(user);
     }
 
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public PageResponse<UserResponse> getUsers(int page, int size, String query){
-        return getUsers(page, size, query, null, null);
+        return getUsers(page, size, query, null, null, Set.of(), null, null);
     }
 
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public PageResponse<UserResponse> getUsers(int page, int size, String query, UserStatus status, RoleName role){
+        return getUsers(page, size, query, status, role, Set.of(), null, null);
+    }
 
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public PageResponse<UserResponse> getUsers(
+            int page,
+            int size,
+            String query,
+            UserStatus status,
+            RoleName role,
+            Set<AdminUserRepository.SearchField> fields,
+            LocalDate from,
+            LocalDate to
+    ){
         if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
+        if (from != null && to != null && to.isBefore(from)) throw new AppException(ErrorCode.PROFILE_FIELD_INVALID);
         Pageable pageable = PageRequest.of(page, size);
 
         String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT)
@@ -144,7 +160,8 @@ public class UserService {
                 .replace("_", "!_");
         String statusValue = status == null ? "" : status.name();
         String roleValue = role == null ? "" : role.name();
-        var pageData = adminUsers.search(term, statusValue, roleValue, pageable);
+        Set<AdminUserRepository.SearchField> safeFields = fields == null ? Set.of() : fields;
+        var pageData = adminUsers.search(term, statusValue, roleValue, safeFields, from, to, !isSuperAdmin(), pageable);
         populateAdminRoles(pageData.getContent());
 
         return PageResponse.<UserResponse>builder()
@@ -156,14 +173,20 @@ public class UserService {
                 .build();
     }
 
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public UserResponse getUser(UUID userId){
 
-        UserResponse user = adminUsers.findById(userId)
+        UserResponse user = adminUsers.findById(userId, !isSuperAdmin())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         populateAdminRoles(List.of(user));
         return user;
+    }
+
+    private boolean isSuperAdmin() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
     }
 
     private void populateAdminRoles(List<UserResponse> users) {

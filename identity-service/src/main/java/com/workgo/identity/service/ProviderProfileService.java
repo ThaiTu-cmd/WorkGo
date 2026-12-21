@@ -86,7 +86,7 @@ public class ProviderProfileService {
 
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               String status, int page, int size, String query) {
 
@@ -102,7 +102,7 @@ public class ProviderProfileService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public PageResponse<ProviderProfileResponse> getProvidersByVerificationStatus(
               VerificationStatus status, int page, int size, String query) {
 
@@ -149,7 +149,7 @@ public class ProviderProfileService {
 
 
     @Transactional
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ProviderProfileResponse updateVerificationStatus(UUID providerId, VerificationStatus status) {
         ProviderProfile providerProfile = providerProfileRepository.findById(providerId)
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
@@ -210,6 +210,108 @@ public class ProviderProfileService {
         return providerProfileMapper.toProviderProfileResponse(savedProfile);
     }
 
+
+    public record ApplicationDecisionResult(
+            UUID providerProfileId,
+            UUID verificationId,
+            VerificationStatus profileStatus,
+            VerificationStatus verificationStatus
+    ) {}
+
+    /**
+     * Atomic decision updating both the ProviderProfile and its latest pending KYC verification
+     * in a single transaction so neither record can end up half-reviewed.
+     */
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public ApplicationDecisionResult decideApplication(UUID providerId, String decision, String reason) {
+        String normalized = decision == null ? "" : decision.trim().toUpperCase(java.util.Locale.ROOT);
+        VerificationStatus target;
+        if ("APPROVE".equals(normalized) || "VERIFIED".equals(normalized)) {
+            target = VerificationStatus.VERIFIED;
+        } else if ("REJECT".equals(normalized) || "REJECTED".equals(normalized)) {
+            target = VerificationStatus.REJECTED;
+        } else {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+
+        ProviderProfile profile = providerProfileRepository.findById(providerId)
+                .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        User user = profile.getUser();
+        if (user != null) {
+            profile = providerProfileRepository.lockByUserId(user.getUserId())
+                    .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED));
+        }
+
+        VerificationStatus beforeProfileStatus = profile.getVerificationStatus();
+        String auditReason = (reason == null || reason.isBlank())
+                ? ("PROVIDER_APPLICATION_" + target.name())
+                : reason.trim();
+        if (auditReason.length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
+
+        if (profile.getVerificationStatus() == VerificationStatus.PENDING) {
+            profile.setVerificationStatus(profile.getVerificationStatus().transitionTo(target));
+        } else if (profile.getVerificationStatus() != target) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+
+        var pendingVerifications = providerVerificationRepository
+                .findAdminVerifications(providerId, VerificationStatus.PENDING, PageRequest.of(0, 1, Sort.by("submittedAt").descending()))
+                .getContent();
+
+        UUID verificationId = null;
+        VerificationStatus finalVerificationStatus = target;
+        User actor = attributeUtil.getCurrentUser();
+        if (!pendingVerifications.isEmpty()) {
+            var kyc = pendingVerifications.getFirst();
+            verificationId = kyc.getProviderVerificationId();
+            kyc.setVerificationStatus(kyc.getVerificationStatus().transitionTo(target));
+            kyc.setVerifiedAt(Instant.now());
+            kyc.setVerifiedBy(actor.getUserId());
+            kyc.setUpdatedAt(Instant.now());
+            providerVerificationRepository.save(kyc);
+            finalVerificationStatus = kyc.getVerificationStatus();
+        }
+
+        if (target == VerificationStatus.VERIFIED && user != null) {
+            boolean hasProviderRole = user.getUserRoles().stream()
+                    .anyMatch(ur -> ur.getRole().getRoleName() == RoleName.PROVIDER);
+            if (!hasProviderRole) {
+                Role role = roleRepository.getOrCreate(RoleName.PROVIDER);
+                UserRole userRole = UserRole.builder()
+                        .grantedAt(Instant.now())
+                        .userNameHost("System")
+                        .user(user)
+                        .role(role)
+                        .build();
+                userRoleRepository.save(userRole);
+                user.getUserRoles().add(userRole);
+                user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+            }
+            user.setProviderProfile(profile);
+            userRepository.save(user);
+            if (!providerTrustEvents.existsById(providerId)) {
+                providerTrustEvents.save(new com.workgo.identity.entity.ProviderTrustEvent(providerId, user.getUserId()));
+            }
+        }
+
+        profile.setUpdatedAt(Instant.now());
+        ProviderProfile saved = providerProfileRepository.saveAndFlush(profile);
+
+        adminAuditService.record(AdminAction.builder()
+                .action(AdminActionType.PROVIDER_APPLICATION_DECIDED)
+                .targetType("PROVIDER_APPLICATION")
+                .targetId(providerId)
+                .reason(auditReason)
+                .beforeState(Map.of("profileStatus", beforeProfileStatus))
+                .afterState(Map.of(
+                        "profileStatus", saved.getVerificationStatus(),
+                        "verificationStatus", finalVerificationStatus,
+                        "verificationId", verificationId == null ? "" : verificationId.toString()))
+                .build());
+
+        return new ApplicationDecisionResult(providerId, verificationId, saved.getVerificationStatus(), finalVerificationStatus);
+    }
 
     public void deleteMyProviderProfile() {
         User user = attributeUtil.getCurrentUser();

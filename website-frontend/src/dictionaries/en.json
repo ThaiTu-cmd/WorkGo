@@ -151,6 +151,8 @@
       "queueCleared": "Queue cleared",
       "systemHealth": "System health",
       "online": "Online",
+      "offline": "Offline",
+      "forbidden": "No access",
       "quickAccess": "Quick access",
       "unavailable": "Some data sources could not be reached."
     },
@@ -4566,6 +4568,8 @@
     "c1dfc4db949": "Decision",
     "c391476939f": "Continue restrictions on new work",
     "ce2e5d491ed": "Ban provider activity",
+    "scoreRecoveryApproved": "Score recovery approved (5/100)",
+    "scoreRecoveryRejected": "Score recovery rejected",
     "c5d29205550": "Reference case",
     "c1df41a337a": "No confirmation received. Retry the same decision to retrieve its receipt; if the version changed, reload the queue before reviewing again.",
     "c74930d7e8d": "Close case and reload",
@@ -7024,7 +7028,9 @@
       "reviewsHelp": "Decisions made when the score dropped to 0–4. A decision doesn't raise the score by itself; restrictions can be appealed in the Restrictions tab.",
       "outcome": {
         "KEEP_RESTRICTED": "New work stays restricted",
-        "BAN_PROVIDER": "Selling suspended"
+        "BAN_PROVIDER": "Selling suspended",
+        "RECOVERY_APPROVED": "Score recovery approved (5/100)",
+        "RECOVERY_REJECTED": "Score recovery rejected"
       },
       "reviewMeta": "Score {p0} · reference {p1}",
       "ledgerTitle": "Score history",
@@ -7039,7 +7045,8 @@
         "REWARD": "Order completed",
         "PENALTY": "Penalty",
         "CORRECTION": "Correction",
-        "RECOVERY": "Recovery approved"
+        "RECOVERY": "Recovery approved",
+        "SCORE_RECOVERY": "Score recovery"
       },
       "viewOrder": "View order",
       "capped": "requested {p0}",

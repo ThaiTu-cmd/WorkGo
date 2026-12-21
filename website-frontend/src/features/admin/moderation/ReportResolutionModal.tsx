@@ -33,7 +33,15 @@ export type ReportRow = {
 };
 
 type ReportAction = "HIDE" | "REMOVE" | "REQUEST_EDIT" | "WARN" | "DISMISS";
-const ACTIONS: readonly ReportAction[] = ["HIDE", "REMOVE", "REQUEST_EDIT", "WARN", "DISMISS"];
+const TARGET_MUTATION_TYPES = new Set(["REVIEW", "SERVICE", "POST", "JOB"]);
+
+function allowedActionsFor(targetType?: string): readonly ReportAction[] {
+  const normalized = String(targetType ?? "").toUpperCase();
+  if (TARGET_MUTATION_TYPES.has(normalized)) {
+    return ["HIDE", "REMOVE", "REQUEST_EDIT", "WARN", "DISMISS"];
+  }
+  return ["WARN", "REQUEST_EDIT", "DISMISS"];
+}
 
 type Props = {
   report: ReportRow | null;
@@ -49,17 +57,52 @@ export function ReportResolutionModal({ report, onClose }: Props) {
   const { sessionKey } = useAdmin();
 
   const [resolveOpen, setResolveOpen] = useState(false);
-  const [action, setAction] = useState<ReportAction>("HIDE");
+  const [action, setAction] = useState<ReportAction>("DISMISS");
   const [note, setNote] = useState("");
   const [sliderOpen, setSliderOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [targetPreview, setTargetPreview] = useState<string | null>(null);
+  const [targetVersion, setTargetVersion] = useState<number | null>(null);
+
+  const availableActions = allowedActionsFor(report?.targetType);
+  const activeAction: ReportAction = availableActions.includes(action) ? action : availableActions[0];
+
+  const loadOriginalTarget = async (target: ReportRow) => {
+    try {
+      const normalized = target.targetType.toUpperCase();
+      let res: unknown = null;
+      if (normalized === "REVIEW") res = await adminApi.getModerationReview(target.targetId);
+      else if (normalized === "JOB" || normalized === "POST") res = await adminApi.getModerationJob(target.targetId);
+      else if (normalized === "SERVICE") res = await adminApi.getModerationService(target.targetId);
+      const result = (res as { result?: Record<string, unknown> } | null)?.result;
+      if (result) {
+        const ver =
+          typeof result.moderationVersion === "number"
+            ? result.moderationVersion
+            : typeof result.version === "number"
+              ? result.version
+              : null;
+        setTargetVersion(ver);
+        setTargetPreview(String(result.title ?? result.comment ?? JSON.stringify(result).slice(0, 400)));
+      } else {
+        setTargetVersion(null);
+        setTargetPreview(t("common.missing"));
+      }
+    } catch {
+      setTargetVersion(null);
+      setTargetPreview(t("common.missing"));
+    }
+  };
 
   const resolveMutation = useMutation({
     mutationFn: (target: ReportRow) =>
       adminApi.resolveReport(target.reportId, {
-        action,
+        action: activeAction,
         expectedReportVersion: target.version,
+        expectedTargetVersion:
+          (activeAction === "HIDE" || activeAction === "REMOVE") && targetVersion !== null
+            ? targetVersion
+            : undefined,
         reason: note.trim() || undefined,
         evidenceRefs: target.evidenceUrl ? [target.evidenceUrl] : undefined,
       }),
@@ -71,6 +114,7 @@ export function ReportResolutionModal({ report, onClose }: Props) {
       setNote("");
       setActionError(null);
       setSliderOpen(false);
+      setTargetVersion(null);
       onClose();
     },
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
@@ -78,30 +122,18 @@ export function ReportResolutionModal({ report, onClose }: Props) {
 
   const openOriginalTarget = async () => {
     if (!report) return;
-    try {
-      let res: unknown = null;
-      if (report.targetType === "REVIEW") res = await adminApi.getModerationReview(report.targetId);
-      else if (report.targetType === "JOB") res = await adminApi.getModerationJob(report.targetId);
-      else if (report.targetType === "SERVICE") res = await adminApi.getModerationService(report.targetId);
-      const result = (res as { result?: Record<string, unknown> } | null)?.result;
-      setTargetPreview(
-        result
-          ? String(result.title ?? result.comment ?? JSON.stringify(result).slice(0, 400))
-          : t("common.missing"),
-      );
-    } catch {
-      setTargetPreview(t("common.missing"));
-    }
+    await loadOriginalTarget(report);
   };
 
   const canResolve = Boolean(report && report.status !== "RESOLVED" && report.status !== "REJECTED");
-  const isDanger = action !== "DISMISS";
+  const isDanger = activeAction !== "DISMISS";
 
   const resetAll = () => {
     setResolveOpen(false);
     setSliderOpen(false);
     setActionError(null);
     setTargetPreview(null);
+    setTargetVersion(null);
     setNote("");
     onClose();
   };
@@ -127,7 +159,11 @@ export function ReportResolutionModal({ report, onClose }: Props) {
               variant="dark"
               onClick={() => {
                 setActionError(null);
+                setAction(allowedActionsFor(report.targetType)[0]);
                 setResolveOpen(true);
+                if (TARGET_MUTATION_TYPES.has(report.targetType.toUpperCase())) {
+                  void loadOriginalTarget(report);
+                }
               }}
             >
               {report.status === "PENDING" ? t("reports.takeAndResolve") : t("reports.resolve")}
@@ -222,13 +258,13 @@ export function ReportResolutionModal({ report, onClose }: Props) {
 
             <fieldset style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 8 }}>
               <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>{t("reports.outcome")}</legend>
-              {ACTIONS.map((item) => (
+              {availableActions.map((item) => (
                 <label key={item} className={shared.checkboxRow}>
                   <input
                     type="radio"
                     name="report-action"
                     value={item}
-                    checked={action === item}
+                    checked={activeAction === item}
                     onChange={() => setAction(item)}
                   />
                   <span>{t(`reports.actions.${item}` as "reports.actions.HIDE")}</span>

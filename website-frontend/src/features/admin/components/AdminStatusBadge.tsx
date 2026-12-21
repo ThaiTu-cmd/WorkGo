@@ -96,15 +96,16 @@ const KNOWN_STATUS_KEYS = new Set([
 ]);
 
 type Props = {
-  status: string;
+  status?: string | null;
   label?: string;
 };
 
 export function AdminStatusBadge({ status, label }: Props) {
   const t = useTranslations("admin");
-  const key = status.toUpperCase();
+  const normalized = status ? String(status) : "UNKNOWN";
+  const key = normalized.toUpperCase();
   const tone: BadgeTone = TONE_MAP[key] ?? "neutral";
-  const text = label ?? (KNOWN_STATUS_KEYS.has(key) ? t(`status.${key}` as "status.OPEN") : status);
+  const text = label ?? (KNOWN_STATUS_KEYS.has(key) ? t(`status.${key}` as "status.OPEN") : normalized);
   return (
     <Badge tone={tone} dot style={{ width: "fit-content", alignSelf: "flex-start" }}>
       {text}

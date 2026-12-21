@@ -17,6 +17,11 @@ import { AdminModal } from "../components/AdminModal";
 import { AdminStatusBadge } from "../components/AdminStatusBadge";
 import { CopyIdButton } from "../components/CopyIdButton";
 import { SlideConfirm } from "../components/SlideConfirm";
+import {
+  parseSourceEvidenceJson,
+  readSourceEvidenceFile,
+  type SourceEvidenceMap,
+} from "./sourceEvidence";
 import shared from "../components/AdminShared.module.css";
 
 export type PayoutRow = {
@@ -28,14 +33,20 @@ export type PayoutRow = {
   bankCode?: string | null;
   accountNumber?: string | null;
   accountName?: string | null;
+  verifiedBeneficiaryId?: string | null;
   status: string;
   externalReference?: string | null;
-  manualConfirmation?: { id?: string; reference?: string; reason?: string } | null;
+  manualConfirmation?: {
+    id?: string;
+    proposedBy?: string;
+    reference?: string;
+    reason?: string;
+  } | null;
   failureReason?: string | null;
   createdAt?: string | null;
 };
 
-type ConfirmMode = "processing" | "paid-manually" | "failed" | null;
+type ConfirmMode = "processing" | "paid" | "paid-manually" | "failed" | "unknown" | null;
 
 type Props = {
   payout: PayoutRow | null;
@@ -44,25 +55,55 @@ type Props = {
 
 export function PayoutDetailModal({ payout, onClose }: Props) {
   const t = useTranslations("admin");
+  const tOps = useTranslations("adminOperations");
+  const tUi = useTranslations("ui");
   const tErr = useTranslations("apiErrors");
   const locale = useLocale();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { sessionKey } = useAdmin();
+  const { actorId, sessionKey } = useAdmin();
 
   const [confirmMode, setConfirmMode] = useState<ConfirmMode>(null);
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
+  const [evidenceText, setEvidenceText] = useState("");
+  const [evidenceMap, setEvidenceMap] = useState<SourceEvidenceMap | null>(null);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [sliderOpen, setSliderOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const pendingApproval =
+    payout?.manualConfirmation?.id && payout.manualConfirmation.proposedBy !== actorId
+      ? payout.manualConfirmation
+      : null;
+
   const actionMutation = useMutation({
-    mutationFn: ({ target, action }: { target: PayoutRow; action: "processing" | "paid-manually" | "failed" }) =>
-      adminApi.markPayout(target.payoutId, action, {
+    mutationFn: ({
+      target,
+      action,
+    }: {
+      target: PayoutRow;
+      action: "processing" | "paid" | "paid-manually" | "failed" | "unknown";
+    }) => {
+      const payload: {
+        reason: string;
+        externalReference?: string;
+        sourceEvidence?: SourceEvidenceMap;
+        manualConfirmationId?: string;
+      } = {
         reason: reason.trim() || `PAYOUT_${action.toUpperCase()}`,
-        externalReference: reference.trim() || undefined,
-        manualConfirmationId: target.manualConfirmation?.id,
-      }),
+      };
+      if (action === "paid" || action === "failed") {
+        payload.externalReference = reference.trim();
+        payload.sourceEvidence = evidenceMap ?? undefined;
+      } else if (action === "paid-manually") {
+        payload.externalReference = (pendingApproval?.reference || reference).trim();
+        if (pendingApproval?.id) {
+          payload.manualConfirmationId = pendingApproval.id;
+        }
+      }
+      return adminApi.markPayout(target.payoutId, action, payload);
+    },
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("common.saved") });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "payouts"] });
@@ -70,6 +111,9 @@ export function PayoutDetailModal({ payout, onClose }: Props) {
       setConfirmMode(null);
       setReference("");
       setReason("");
+      setEvidenceText("");
+      setEvidenceMap(null);
+      setEvidenceError(null);
       setActionError(null);
       setSliderOpen(false);
       onClose();
@@ -78,25 +122,62 @@ export function PayoutDetailModal({ payout, onClose }: Props) {
   });
 
   const canProcess = Boolean(payout && payout.status === "REQUESTED");
-  const canSettle = Boolean(payout && ["REQUESTED", "PROCESSING", "UNKNOWN"].includes(payout.status));
+  const canFail = Boolean(payout && ["REQUESTED", "PROCESSING", "UNKNOWN"].includes(payout.status));
+  const canPayVerified = Boolean(payout && ["PROCESSING", "UNKNOWN"].includes(payout.status));
+  const canPayManual = Boolean(
+    payout && ["PROCESSING", "UNKNOWN"].includes(payout.status) && payout.verifiedBeneficiaryId,
+  );
+  const canMarkUnknown = Boolean(payout && payout.status === "PROCESSING");
+
+  const resetEvidence = () => {
+    setEvidenceText("");
+    setEvidenceMap(null);
+    setEvidenceError(null);
+  };
 
   const resetAll = () => {
     setConfirmMode(null);
     setReference("");
     setReason("");
+    resetEvidence();
     setActionError(null);
     setSliderOpen(false);
     onClose();
   };
 
+  const openConfirm = (mode: Exclude<ConfirmMode, null>, initialRef = "") => {
+    setReference(initialRef);
+    setReason("");
+    resetEvidence();
+    setActionError(null);
+    setConfirmMode(mode);
+  };
+
   const confirmTitle =
     confirmMode === "paid-manually"
-      ? t("finance.confirmPaid")
-      : confirmMode === "failed"
-        ? t("finance.markFailed")
-        : confirmMode === "processing"
-          ? t("finance.markProcessing")
-          : "";
+      ? pendingApproval
+        ? tOps("manualPayoutApprove")
+        : t("finance.confirmPaid")
+      : confirmMode === "paid"
+        ? tOps("paid")
+        : confirmMode === "failed"
+          ? t("finance.markFailed")
+          : confirmMode === "processing"
+            ? t("finance.markProcessing")
+            : confirmMode === "unknown"
+              ? tOps("unknown")
+              : "";
+
+  const requiresSourceEvidence = confirmMode === "failed" || confirmMode === "paid";
+  const requiresReference = requiresSourceEvidence || confirmMode === "paid-manually";
+  const effectiveReference = confirmMode === "paid-manually" && pendingApproval?.reference
+    ? pendingApproval.reference
+    : reference;
+
+  const confirmDisabled =
+    (requiresReference && !effectiveReference.trim()) ||
+    (requiresSourceEvidence && !evidenceMap) ||
+    ((confirmMode === "failed" || confirmMode === "paid" || confirmMode === "unknown") && !reason.trim());
 
   return (
     <>
@@ -114,41 +195,41 @@ export function PayoutDetailModal({ payout, onClose }: Props) {
           ) : ""
         }
         actions={
-          payout && canSettle ? (
+          payout && (canProcess || canFail || canPayVerified || canPayManual || canMarkUnknown) ? (
             <>
               {canProcess && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setReason("");
-                    setActionError(null);
-                    setConfirmMode("processing");
-                  }}
-                >
+                <Button variant="secondary" onClick={() => openConfirm("processing")}>
                   {t("finance.markProcessing")}
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setReason("");
-                  setActionError(null);
-                  setConfirmMode("failed");
-                }}
-              >
-                {t("finance.markFailed")}
-              </Button>
-              <Button
-                variant="dark"
-                onClick={() => {
-                  setReference(payout.externalReference ?? "");
-                  setReason("");
-                  setActionError(null);
-                  setConfirmMode("paid-manually");
-                }}
-              >
-                {t("finance.confirmPaid")}
-              </Button>
+              {canMarkUnknown && (
+                <Button variant="secondary" onClick={() => openConfirm("unknown")}>
+                  {tOps("unknown")}
+                </Button>
+              )}
+              {canFail && (
+                <Button variant="secondary" onClick={() => openConfirm("failed", payout.externalReference ?? "")}>
+                  {t("finance.markFailed")}
+                </Button>
+              )}
+              {canPayVerified && (
+                <Button variant="secondary" onClick={() => openConfirm("paid", payout.externalReference ?? "")}>
+                  {tOps("paid")}
+                </Button>
+              )}
+              {canPayManual && (
+                <Button
+                  variant="dark"
+                  onClick={() =>
+                    openConfirm(
+                      "paid-manually",
+                      pendingApproval?.reference ?? payout.manualConfirmation?.reference ?? payout.externalReference ?? "",
+                    )
+                  }
+                >
+                  {pendingApproval ? tOps("manualPayoutApprove") : t("finance.confirmPaid")}
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -198,10 +279,7 @@ export function PayoutDetailModal({ payout, onClose }: Props) {
                 buttonVariant="dark"
                 triggerLabel={t("common.confirm")}
                 sliderLabel={confirmMode === "failed" ? t("common.slideDanger") : t("common.slideConfirm")}
-                disabled={
-                  (confirmMode === "paid-manually" && !reference.trim()) ||
-                  (confirmMode === "failed" && !reason.trim())
-                }
+                disabled={confirmDisabled}
                 loading={actionMutation.isPending}
                 onOpenChange={setSliderOpen}
                 onConfirm={() => actionMutation.mutateAsync({ target: payout, action: confirmMode })}
@@ -223,24 +301,78 @@ export function PayoutDetailModal({ payout, onClose }: Props) {
               </div>
             </div>
 
-            {confirmMode === "paid-manually" && (
+            {requiresReference && (
               <>
                 <Input
                   label={t("finance.reference")}
                   required
-                  maxLength={120}
-                  value={reference}
+                  maxLength={255}
+                  readOnly={confirmMode === "paid-manually" && Boolean(pendingApproval?.reference)}
+                  value={effectiveReference}
                   placeholder="VCB-..."
                   onChange={(event) => setReference(event.target.value)}
                 />
-                <p style={{ margin: 0, fontSize: 13 }}>{t("finance.manualNotice")}</p>
+                {confirmMode === "paid-manually" && (
+                  <p style={{ margin: 0, fontSize: 13 }}>
+                    {pendingApproval ? tOps("manualPayoutApprovalInstructions") : t("finance.manualNotice")}
+                  </p>
+                )}
               </>
+            )}
+
+            {requiresSourceEvidence && (
+              <div className={shared.stack}>
+                <label style={{ fontSize: 13, fontWeight: 600 }}>
+                  {t("finance.sourceEvidence")} ({tUi("c1e2f14a857")})
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    style={{ display: "block", marginTop: 6 }}
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) {
+                        resetEvidence();
+                        return;
+                      }
+                      const parsed = await readSourceEvidenceFile(file);
+                      if (!parsed) {
+                        setEvidenceMap(null);
+                        setEvidenceError(tErr("3707"));
+                      } else {
+                        setEvidenceMap(parsed);
+                        setEvidenceText(JSON.stringify(parsed));
+                        setEvidenceError(null);
+                      }
+                    }}
+                  />
+                </label>
+                <Textarea
+                  label={t("finance.sourceEvidence")}
+                  required
+                  rows={3}
+                  value={evidenceText}
+                  placeholder='{"merchant":"...","kind":"PAYOUT","signature":"..."}'
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setEvidenceText(next);
+                    if (!next.trim()) {
+                      setEvidenceMap(null);
+                      setEvidenceError(null);
+                      return;
+                    }
+                    const parsed = parseSourceEvidenceJson(next);
+                    setEvidenceMap(parsed);
+                    setEvidenceError(parsed ? null : tErr("3707"));
+                  }}
+                />
+                {evidenceError && <p className={shared.inlineError} role="alert">{evidenceError}</p>}
+              </div>
             )}
 
             {confirmMode !== "processing" && (
               <Textarea
                 label={t("common.reason")}
-                required={confirmMode === "failed"}
+                required={confirmMode === "failed" || confirmMode === "paid" || confirmMode === "unknown"}
                 rows={2}
                 maxLength={1000}
                 value={reason}

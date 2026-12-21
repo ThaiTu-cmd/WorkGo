@@ -168,7 +168,7 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
         {scoreReviews.isPending ? <Text>{uiCopy('ui.ced9a09cf4d')}</Text> : scoreReviews.error ? <Text accessibilityRole="alert">{scoreReviews.error.message}</Text> : <>
           {!scoreReviews.data?.length && <Text>{uiCopy('ui.c2d15904799')}</Text>}
           {scoreReviews.data?.map(row => <View key={row.reviewId}>
-            <Text>{row.outcome === 'BAN_PROVIDER' ? uiCopy('ui.ce2e5d491ed') : uiCopy('ui.c391476939f')}</Text>
+            <Text>{row.outcome === 'BAN_PROVIDER' ? uiCopy('ui.ce2e5d491ed') : row.outcome === 'RECOVERY_APPROVED' ? uiCopy('ui.scoreRecoveryApproved') : row.outcome === 'RECOVERY_REJECTED' ? uiCopy('ui.scoreRecoveryRejected') : uiCopy('ui.c391476939f')}</Text>
             <Text>{uiCopy('ui.c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('ui.c9a0c5e4e53')}{" "}{row.sourceVersion} · {row.reviewedAt}</Text>
             <Text>{row.reason} {" "}{uiCopy('ui.cf1296a6eb9')}{" "}{row.reference}</Text>
             {row.sanctionId && <Text>{uiCopy('ui.c6650823176')}{" "}{row.sanctionId}</Text>}

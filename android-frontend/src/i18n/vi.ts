@@ -1008,6 +1008,8 @@ export const vi = {
   "ui.c1dfc4db949": "Kết luận",
   "ui.c391476939f": "Tiếp tục hạn chế nhận việc",
   "ui.ce2e5d491ed": "Cấm hoạt động Provider",
+  "ui.scoreRecoveryApproved": "Đã duyệt khôi phục điểm (5/100)",
+  "ui.scoreRecoveryRejected": "Từ chối khôi phục điểm",
   "ui.c5d29205550": "Hồ sơ tham chiếu",
   "ui.c1df41a337a": "Chưa nhận được xác nhận. Thử lại giữ nguyên quyết định để lấy biên nhận; nếu phiên bản đã đổi, tải lại hàng chờ trước khi xét lại.",
   "ui.c74930d7e8d": "Đóng hồ sơ và tải lại",

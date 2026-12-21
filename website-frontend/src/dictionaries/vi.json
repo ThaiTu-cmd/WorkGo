@@ -151,6 +151,8 @@
       "queueCleared": "Đã xử lý hết",
       "systemHealth": "Tình trạng hệ thống",
       "online": "Hoạt động",
+      "offline": "Ngừng hoạt động",
+      "forbidden": "Không có quyền",
       "quickAccess": "Truy cập nhanh",
       "unavailable": "Một số nguồn dữ liệu chưa phản hồi."
     },
@@ -4566,6 +4568,8 @@
     "c1dfc4db949": "Kết luận",
     "c391476939f": "Tiếp tục hạn chế nhận việc",
     "ce2e5d491ed": "Cấm hoạt động Provider",
+    "scoreRecoveryApproved": "Đã duyệt khôi phục điểm (5/100)",
+    "scoreRecoveryRejected": "Từ chối khôi phục điểm",
     "c5d29205550": "Hồ sơ tham chiếu",
     "c1df41a337a": "Chưa nhận được xác nhận. Thử lại giữ nguyên quyết định để lấy biên nhận; nếu phiên bản đã đổi, tải lại hàng chờ trước khi xét lại.",
     "c74930d7e8d": "Đóng hồ sơ và tải lại",
@@ -7024,7 +7028,9 @@
       "reviewsHelp": "Các quyết định khi điểm xuống 0–4. Quyết định không tự tăng điểm; có thể kháng nghị hạn chế ở tab Hạn chế.",
       "outcome": {
         "KEEP_RESTRICTED": "Tiếp tục hạn chế nhận việc",
-        "BAN_PROVIDER": "Đình chỉ bán hàng"
+        "BAN_PROVIDER": "Đình chỉ bán hàng",
+        "RECOVERY_APPROVED": "Đã duyệt khôi phục điểm (5/100)",
+        "RECOVERY_REJECTED": "Từ chối khôi phục điểm"
       },
       "reviewMeta": "Điểm {p0} · tham chiếu {p1}",
       "ledgerTitle": "Lịch sử điểm",
@@ -7039,7 +7045,8 @@
         "REWARD": "Hoàn thành đơn",
         "PENALTY": "Bị trừ điểm",
         "CORRECTION": "Điều chỉnh",
-        "RECOVERY": "Được phục hồi"
+        "RECOVERY": "Được phục hồi",
+        "SCORE_RECOVERY": "Khôi phục điểm"
       },
       "viewOrder": "Xem đơn",
       "capped": "yêu cầu {p0}",

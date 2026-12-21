@@ -5,20 +5,41 @@ import com.workgo.identity.repository.SecuritySupportEventRepository;
 import com.workgo.identity.repository.SecuritySupportRequestRepository;
 import com.workgo.identity.dto.ApiResponse;import com.workgo.identity.Exception.*;
 import com.workgo.identity.enumeration.AdminActionType;
+import com.workgo.identity.service.SupportOutboundNotifier;
 import com.workgo.identity.service.admin.AdminAction;
 import com.workgo.identity.service.admin.AdminAuditService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;import org.springframework.security.access.prepost.PreAuthorize;import jakarta.validation.Valid;import jakarta.validation.constraints.*;import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;import java.time.Instant;
-@RestController @RequiredArgsConstructor
+@RestController
 public class SecuritySupportController {
  private final SecuritySupportRequestRepository rows;
  private final SecuritySupportEventRepository events;
  private final AdminAuditService audit;
+ private final ObjectProvider<SupportOutboundNotifier> outboundNotifier;
  private final Map<String,Deque<Instant>> rate=new LinkedHashMap<>();
+
+ @Autowired
+ public SecuritySupportController(SecuritySupportRequestRepository rows,
+                                  SecuritySupportEventRepository events,
+                                  AdminAuditService audit,
+                                  ObjectProvider<SupportOutboundNotifier> outboundNotifier) {
+  this.rows = rows;
+  this.events = events;
+  this.audit = audit;
+  this.outboundNotifier = outboundNotifier;
+ }
+
+ public SecuritySupportController(SecuritySupportRequestRepository rows,
+                                  SecuritySupportEventRepository events,
+                                  AdminAuditService audit) {
+  this(rows, events, audit, null);
+ }
  public record Create(@Email @NotBlank @Size(max=254)String contact,@NotBlank @Size(max=2000)String description){}
  public record Receipt(UUID id,String status){}
  public record ResolveSecuritySupportRequest(@NotBlank String status,@NotBlank @Size(max=1000)String resolutionNote){}
@@ -77,26 +98,41 @@ public class SecuritySupportController {
 
  @GetMapping("/admin/support-cases")
  @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
- public ApiResponse<List<SecuritySupportRequest>> listCases(@RequestParam(required=false) String status){
+ public ApiResponse<List<SecuritySupportRequest>> listCases(
+         @RequestParam(required=false) String status,
+         @RequestParam(defaultValue="0") int page,
+         @RequestParam(defaultValue="100") int size){
   boolean superAdmin=isSuperAdmin();
   UUID actorId=currentUserId();
+  int safePage=Math.max(0,page);
+  int safeSize=Math.max(1,Math.min(size,100));
+  String normalized=(status==null || status.isBlank() || "ALL".equalsIgnoreCase(status.strip()))
+          ? null
+          : status.strip().toUpperCase(Locale.ROOT);
+  PageRequest pageable=PageRequest.of(safePage,safeSize);
   List<SecuritySupportRequest> base=superAdmin
-          ? rows.findTop100ByEscalatedAtIsNotNullOrderByEscalatedAtDescCreatedAtDesc()
-          : rows.findTop100ByOrderByCreatedAtDesc().stream()
-              .filter(r->r.getEscalatedAt()==null || actorId.equals(r.getReceivedBy()) || actorId.equals(r.getEscalatedBy()))
-              .toList();
-  if(status!=null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.strip())){
-   String normalized=status.strip().toUpperCase(Locale.ROOT);
-   base=base.stream().filter(r->normalized.equalsIgnoreCase(r.getStatus())).toList();
-  }
+          ? rows.findEscalatedCases(normalized,pageable)
+          : rows.findAdminCases(actorId,normalized,pageable);
   return ApiResponse.<List<SecuritySupportRequest>>builder().code(1000).result(base).build();
  }
 
  @GetMapping("/admin/support-cases/{id}/events")
  @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
  public ApiResponse<List<SecuritySupportEvent>> caseEvents(@PathVariable UUID id){
-  rows.findById(id).orElseThrow(()->new AppException(ErrorCode.SECURITY_SUPPORT_NOT_EXISTED));
+  var row=rows.findById(id).orElseThrow(()->new AppException(ErrorCode.SECURITY_SUPPORT_NOT_EXISTED));
+  if(!canViewCase(row,isSuperAdmin(),currentUserId())){
+   throw new AppException(ErrorCode.UNAUTHORIZED);
+  }
   return ApiResponse.<List<SecuritySupportEvent>>builder().code(1000).result(events.findByCaseIdOrderByCreatedAtAsc(id)).build();
+ }
+
+ private boolean canViewCase(SecuritySupportRequest row,boolean superAdmin,UUID actorId){
+  if(superAdmin){
+   return row.getEscalatedAt()!=null;
+  }
+  return row.getEscalatedAt()==null
+          || Objects.equals(actorId,row.getReceivedBy())
+          || Objects.equals(actorId,row.getEscalatedBy());
  }
 
  @PostMapping("/admin/support-cases/{id}/actions")
@@ -175,6 +211,13 @@ public class SecuritySupportController {
   ev.setMessage(note.isEmpty()?action:note);
   ev.setCreatedAt(now);
   events.save(ev);
+
+  if("OUTBOUND".equals(visibility) && outboundNotifier!=null){
+   SupportOutboundNotifier notifier=outboundNotifier.getIfAvailable();
+   if(notifier!=null){
+    notifier.dispatch(row,action,ev.getMessage());
+   }
+  }
 
   audit.record(AdminAction.builder()
           .action(AdminActionType.SUPPORT_CASE_UPDATED)

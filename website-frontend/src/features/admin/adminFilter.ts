@@ -94,7 +94,7 @@ export function switchAdminLocalePath(pathname: string, targetLocale: string): s
   return `/${targetLocale}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
 }
 
-export function shortCode(prefix: string, id: string): string {
-  const clean = id.replaceAll("-", "").slice(0, 6).toUpperCase();
+export function shortCode(prefix: string, id: string | null | undefined): string {
+  const clean = String(id ?? "").replaceAll("-", "").slice(0, 6).toUpperCase();
   return clean ? `${prefix}-${clean}` : prefix;
 }

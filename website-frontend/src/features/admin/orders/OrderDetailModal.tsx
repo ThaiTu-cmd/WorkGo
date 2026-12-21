@@ -11,6 +11,7 @@ import { AdminDetailPair } from "../components/AdminDetailPair";
 import { AdminModal } from "../components/AdminModal";
 import { AdminStatusBadge } from "../components/AdminStatusBadge";
 import { CopyIdButton } from "../components/CopyIdButton";
+import { unwrapOrderDetail } from "./orderDetailNormalizer";
 import shared from "../components/AdminShared.module.css";
 
 export type AdminOrderRow = {
@@ -59,7 +60,10 @@ export function OrderDetailModal({ orderId, initialOrder, onClose }: Props) {
   const detailQuery = useQuery({
     queryKey: ["admin", sessionKey, "order-detail", orderId],
     enabled: Boolean(orderId),
-    queryFn: async () => (await adminApi.getOrder(orderId!))?.result as AdminOrderRow,
+    queryFn: async () => {
+      const res = await adminApi.getOrder(orderId!);
+      return unwrapOrderDetail<AdminOrderRow>(res?.result);
+    },
   });
 
   const historyQuery = useQuery({
@@ -80,9 +84,12 @@ export function OrderDetailModal({ orderId, initialOrder, onClose }: Props) {
     },
   });
 
-  const order = detailQuery.data ?? initialOrder ?? null;
+  const order = detailQuery.data?.order ?? initialOrder ?? null;
   const history = historyQuery.data ?? [];
-  const evidences = evidenceQuery.data ?? [];
+  const evidences =
+    evidenceQuery.data && evidenceQuery.data.length > 0
+      ? evidenceQuery.data
+      : ((detailQuery.data?.workEvidences ?? []) as WorkEvidenceItem[]);
 
   return (
     <AdminModal

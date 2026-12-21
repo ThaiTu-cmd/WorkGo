@@ -86,6 +86,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "SELECT COUNT(*) FROM users WHERE status = :status", nativeQuery = true)
     long countByStatusNative(@Param("status") String status);
 
+    @Query("select u.userId from User u order by u.userId asc")
+    List<UUID> findActiveUserIds(Pageable pageable);
+
     Page<User> findAll(Pageable pageable);
 
     @Query("select u from User u where lower(u.userName) like concat('%', :query, '%') " +

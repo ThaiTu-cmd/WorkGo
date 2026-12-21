@@ -26,9 +26,14 @@ public class AuditLogQueryService {
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public PageResponse<AuditRecord> searchLogs(UUID actorId,String action,String targetType,String targetId,
                                                 Instant from,Instant to,int page,int size) {
+        return searchLogs(actorId,action,targetType,targetId,null,from,to,page,size);
+    }
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public PageResponse<AuditRecord> searchLogs(UUID actorId,String action,String targetType,String targetId,
+                                                String correlationId,Instant from,Instant to,int page,int size) {
         if(page<0 || size<1 || (long)page*Math.min(size,100)>1_000_000L) invalid();
         int bounded=Math.min(size,100);
-        Query query=filters(isSuperAdmin()?actorId:actor(),action,targetType,targetId,from,to);
+        Query query=filters(isSuperAdmin()?actorId:actor(),action,targetType,targetId,correlationId,from,to);
         long count=mongo.count(query,CommunicationAudit.class);
         var data=mongo.find(query.with(Sort.by("createdAt","id").descending()).skip((long)page*bounded).limit(bounded),CommunicationAudit.class);
         return PageResponse.<AuditRecord>builder().data(data.stream().map(AuditLogQueryService::projection).toList())
@@ -37,10 +42,15 @@ public class AuditLogQueryService {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ExportPage exportPage(UUID actorId,String action,String targetType,String targetId,
                                   Instant from,Instant to,int cursor,int limit) {
+        return exportPage(actorId,action,targetType,targetId,null,from,to,cursor,limit);
+    }
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ExportPage exportPage(UUID actorId,String action,String targetType,String targetId,
+                                  String correlationId,Instant from,Instant to,int cursor,int limit) {
         if(from==null || to==null || !from.isBefore(to) || Duration.between(from,to).compareTo(Duration.ofDays(92))>0
             || cursor<0 || limit<1 || limit>1000 || (long)cursor*limit>1_000_000L) invalid();
         return transactions.execute(()->{
-            var query=filters(actorId,action,targetType,targetId,from,to);
+            var query=filters(actorId,action,targetType,targetId,correlationId,from,to);
             var rows=mongo.find(query.with(Sort.by("createdAt","id").ascending()).skip((long)cursor*limit).limit(limit+1),CommunicationAudit.class);
             boolean more=rows.size()>limit;
             var csv=new StringBuilder("id,actorId,actorRole,action,targetType,targetId,correlationId,source,createdAt\n");
@@ -52,13 +62,14 @@ public class AuditLogQueryService {
             return new ExportPage(csv.toString(),more?cursor+1:null);
         });
     }
-    private Query filters(UUID actorId,String action,String targetType,String targetId,Instant from,Instant to) {
+    private Query filters(UUID actorId,String action,String targetType,String targetId,String correlationId,Instant from,Instant to) {
         if(from!=null && to!=null && !from.isBefore(to))invalid();
         var query=new Query();
         if(actorId!=null)query.addCriteria(Criteria.where("actorId").is(actorId));
         if(action!=null)query.addCriteria(Criteria.where("action").is(action));
         if(targetType!=null)query.addCriteria(Criteria.where("targetType").is(targetType));
         if(targetId!=null){try{query.addCriteria(Criteria.where("targetId").is(UUID.fromString(targetId)));}catch(IllegalArgumentException e){invalid();}}
+        if(correlationId!=null && !correlationId.isBlank())query.addCriteria(Criteria.where("correlationId").is(correlationId.strip()));
         if(from!=null || to!=null){var time=Criteria.where("createdAt");if(from!=null)time.gte(from);if(to!=null)time.lt(to);query.addCriteria(time);}
         return query;
     }

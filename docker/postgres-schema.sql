@@ -2345,6 +2345,16 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
  attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
 );
 CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS ended_at timestamp(6) with time zone;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;
+UPDATE fee_policy_versions SET is_active = true WHERE is_active IS NULL;
+UPDATE fee_policy_versions SET version = 0 WHERE version IS NULL;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_id uuid;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_proposed_by uuid;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_reference varchar(255);
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_reason varchar(1000);
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_proposed_at timestamp(6) with time zone;
 \endif
 SELECT :'workgo_service' = 'order' AS workgo_apply \gset
 \if :workgo_apply
@@ -2394,6 +2404,13 @@ ALTER TABLE provider_sanctions ALTER COLUMN version SET DEFAULT 0;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_at timestamp(6) with time zone;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_by uuid;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolution_note varchar(1000);
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS assigned_team varchar(24) NOT NULL DEFAULT 'ADMIN';
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS received_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS received_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS escalated_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS escalated_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS updated_at timestamp(6) with time zone;
+CREATE INDEX IF NOT EXISTS idx_security_support_events_case ON security_support_events (case_id, created_at);
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
 COMMIT;
 \endif

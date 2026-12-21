@@ -9,6 +9,7 @@ public interface ReputationLedgerRepository extends JpaRepository<ReputationLedg
     @Query("select coalesce(sum(e.requestedDelta),0) from ReputationLedgerEntry e where e.providerId=:provider and e.orderId=:order and e.kind in ('PENALTY','CORRECTION')")
     long penalties(UUID provider,UUID order);
     Page<ReputationLedgerEntry> findByProviderId(UUID provider,Pageable pageable);
+    long countByProviderIdAndKind(UUID provider,String kind);
     @Query("select coalesce(sum(e.requestedDelta),0) from ReputationLedgerEntry e where e.providerId=:provider and e.kind='REWARD' and (:client is null or e.clientId=:client) and e.createdAt>=:since")
     long rewards(UUID provider,UUID client,java.time.Instant since);
 }

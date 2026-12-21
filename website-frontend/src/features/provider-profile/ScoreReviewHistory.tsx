@@ -4,20 +4,35 @@ import { useTranslations as useUiCopy } from 'next-intl';
 import { useEffect, useState } from "react";
 import { adminApi, useAuthToken } from "@/components/shell/backend";
 
+export type ScoreReviewOutcome =
+  | "KEEP_RESTRICTED"
+  | "BAN_PROVIDER"
+  | "RECOVERY_APPROVED"
+  | "RECOVERY_REJECTED";
+
 export type ScoreReviewReceipt = {
   reviewId: string;
   providerId: string;
   score: number;
   sourceVersion: number;
-  outcome: "KEEP_RESTRICTED" | "BAN_PROVIDER";
+  outcome: ScoreReviewOutcome;
   reason: string;
   reference: string;
   reviewedAt: string;
   sanctionId?: string | null;
 };
 
-export function scoreReviewLabel(outcome: ScoreReviewReceipt["outcome"], t: (key: string) => string) {
-  return t(outcome === "BAN_PROVIDER" ? "ce2e5d491ed" : "c391476939f");
+export function scoreReviewLabel(outcome: ScoreReviewOutcome, t: (key: string) => string) {
+  switch (outcome) {
+    case "BAN_PROVIDER":
+      return t("ce2e5d491ed");
+    case "RECOVERY_APPROVED":
+      return t("scoreRecoveryApproved");
+    case "RECOVERY_REJECTED":
+      return t("scoreRecoveryRejected");
+    default:
+      return t("c391476939f");
+  }
 }
 
 export default function ScoreReviewHistory({ providerId, revision = 0 }: { providerId: string; revision?: number }) {

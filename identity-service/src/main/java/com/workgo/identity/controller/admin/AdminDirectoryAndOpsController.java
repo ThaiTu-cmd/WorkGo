@@ -55,7 +55,8 @@ public class AdminDirectoryAndOpsController {
     SecuritySupportRequestRepository securitySupportRequestRepository;
     com.workgo.identity.service.ProviderProfileService providerProfileService;
 
-    public record ProviderApplicationDecisionRequest(String decision, String reasonCode, String reason) {}
+    public record ProviderApplicationDecisionRequest(
+            String decision, UUID verificationId, String reasonCode, String reason) {}
 
     @PostMapping("/provider-applications/{id}/decision")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
@@ -69,7 +70,7 @@ public class AdminDirectoryAndOpsController {
         return ApiResponse.<com.workgo.identity.service.ProviderProfileService.ApplicationDecisionResult>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(providerProfileService.decideApplication(id, request.decision(), note))
+                .result(providerProfileService.decideApplication(id, request.decision(), request.verificationId(), note))
                 .build();
     }
 
@@ -90,6 +91,7 @@ public class AdminDirectoryAndOpsController {
         result.put("pendingSanctionAppeals", sanctionAppealRepository.countByStatus("PENDING"));
         result.put("pendingScoreReviews", providerReputationSnapshotRepository.countPendingScoreReviews());
         result.put("openSecuritySupport", securitySupportRequestRepository.countByStatus("OPEN"));
+        result.put("escalatedSecuritySupport", securitySupportRequestRepository.countActiveEscalated());
         return ApiResponse.<Map<String, Object>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())

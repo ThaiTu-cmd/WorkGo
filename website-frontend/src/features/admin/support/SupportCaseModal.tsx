@@ -96,6 +96,7 @@ export function SupportCaseModal({ item, onClose }: Props) {
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "support-cases"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "support-events", item?.id] });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "stats"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "queue"] });
       onClose();
     },
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),

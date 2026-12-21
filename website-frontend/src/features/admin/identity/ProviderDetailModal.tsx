@@ -91,8 +91,11 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
     },
   });
 
+  const pendingVerification =
+    verificationsQuery.data?.find((item) => item.verificationStatus === "PENDING") ?? null;
+
   const latestVerification =
-    verificationsQuery.data?.find((item) => item.verificationStatus === "PENDING") ??
+    pendingVerification ??
     verificationsQuery.data?.[0] ??
     null;
 
@@ -148,6 +151,7 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
     mutationFn: ({ target, decision }: { target: AdminProviderRow; decision: "APPROVE" | "REJECT" }) =>
       adminApi.decideProviderApplication(target.providerProfileId, {
         decision,
+        verificationId: pendingVerification?.providerVerificationId,
         reason: reason.trim() || undefined,
       }),
     onSuccess: async (_res, vars) => {
@@ -176,9 +180,7 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
   };
 
   const canDecide = Boolean(
-    provider &&
-      (provider.verificationStatus === "PENDING" ||
-        latestVerification?.verificationStatus === "PENDING"),
+    provider && !verificationsQuery.isPending && pendingVerification,
   );
 
   const isPdf = activeMime.toLowerCase().includes("pdf");
@@ -254,7 +256,13 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
                   />
                   <AdminDetailPair
                     label={t("providers.kycStatus")}
-                    value={<AdminStatusBadge status={latestVerification?.verificationStatus || "PENDING"} />}
+                    value={
+                      latestVerification?.verificationStatus ? (
+                        <AdminStatusBadge status={latestVerification.verificationStatus} />
+                      ) : (
+                        t("common.missing")
+                      )
+                    }
                   />
                   <AdminDetailPair
                     label={t("providers.serviceArea")}

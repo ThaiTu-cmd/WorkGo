@@ -273,6 +273,22 @@
   background: var(--primary);
 }
 
+.healthOffline {
+  color: var(--danger, #c4362c);
+}
+
+.healthOffline::before {
+  background: var(--danger, #c4362c);
+}
+
+.healthForbidden {
+  color: var(--warning-text, #9a6700);
+}
+
+.healthForbidden::before {
+  background: var(--warning, #d29922);
+}
+
 .task {
   padding: 0 21px;
   display: grid;

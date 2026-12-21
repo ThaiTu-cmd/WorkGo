@@ -5,6 +5,17 @@ import { previewSupportPage, previewSupportReceipt } from './orderSupportContrac
 const AUDIT_SOURCES = ['identity', 'catalog', 'payment', 'order', 'communication', 'job', 'trust'];
 const STATS_SOURCES = ['identity', 'catalog', 'payment', 'order', 'job', 'trust'];
 
+export const normalizeJobSnapshot = (item) => {
+  if (item && typeof item === 'object' && 'job' in item && item.job && typeof item.job === 'object') {
+    return {
+      ...item.job,
+      version: item.version ?? item.job.version ?? 0,
+      moderationHidden: Boolean(item.moderationHidden ?? item.job.moderationHidden),
+    };
+  }
+  return item;
+};
+
 const springPage = async (request) => {
   const response = await request;
   const page = response?.result;
@@ -49,8 +60,16 @@ export const adminApi = {
     axiosClient.post(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`,
       { expectedVersion: version, action: 'CLOSE', note }).then(response => previewSupportReceipt(response, orderId, previewId)),
 
-  listModerationJobs: (page = 0, params = {}) => springPage(axiosClient.get('/job/admin/jobs', { params: { ...params, page } })),
-  getModerationJob: (id) => axiosClient.get(`/job/admin/jobs/${id}`),
+  listModerationJobs: async (page = 0, params = {}) => {
+    const res = await springPage(axiosClient.get('/job/admin/jobs', { params: { ...params, page } }));
+    return { ...res, result: { ...res.result, data: res.result.data.map(normalizeJobSnapshot) } };
+  },
+  getModerationJob: async (id) => {
+    const res = await axiosClient.get(`/job/admin/jobs/${id}`);
+    return res && typeof res === 'object' && 'result' in res
+      ? { ...res, result: normalizeJobSnapshot(res.result) }
+      : res;
+  },
   getModerationJobHistory: (id, page = 0) => springPage(axiosClient.get(`/job/admin/jobs/${id}/history`, { params: { page } })),
   moderateJob: (id, body) => axiosClient.put(`/job/admin/jobs/${id}/moderation`, body),
   listModerationReviews: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/reviews', { params: { ...params, page } })),
@@ -192,7 +211,7 @@ export const adminApi = {
   revokeUserRole: (userId, body) => axiosClient.post(`/identity/users/${userId}/roles/revoke`, body),
   /** @param {string} userId @param {{ roles: string[], expectedVersion: number, reason?: string }} body */
   replaceUserRoles: (userId, body) => axiosClient.put(`/identity/users/${encodeURIComponent(userId)}/roles`, body),
-  /** @param {string} providerId @param {{ decision: 'APPROVE' | 'REJECT', reasonCode?: string, reason?: string }} body */
+  /** @param {string} providerId @param {{ decision: 'APPROVE' | 'REJECT', verificationId?: string, reasonCode?: string, reason?: string }} body */
   decideProviderApplication: (providerId, body) =>
     axiosClient.post(`/identity/admin/provider-applications/${encodeURIComponent(providerId)}/decision`, body),
   /** @param {string} providerId @param {{ decision: 'APPROVE' | 'REJECT', expectedReputationVersion: number, reason?: string }} body */

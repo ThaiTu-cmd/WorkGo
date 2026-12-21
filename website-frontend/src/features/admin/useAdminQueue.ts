@@ -60,15 +60,16 @@ export function useAdminQueue(role: AdminRole | null, sessionKey: string) {
     queryFn: async (): Promise<LiveQueueItem[]> => {
       if (role === "SUPER_ADMIN") {
         try {
-          const res = await adminApi.securitySupport({ status: "OPEN" });
+          const res = await adminApi.listSupportCases();
           return readPageRows<SecurityRow>(res)
+            .filter((row) => !["RESOLVED", "REJECTED"].includes((row.status ?? "").toUpperCase()))
             .map((row) => ({
               id: row.id,
-              code: shortCode("SU", row.id),
+              code: shortCode("SP", row.id),
               section: "support" as const,
               kind: "support" as const,
-              actorName: row.contact || shortCode("SU", row.id),
-              status: row.status || "OPEN",
+              actorName: row.contact || shortCode("SP", row.id),
+              status: row.status || "ESCALATED",
               createdAt: row.createdAt || new Date().toISOString(),
             }))
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

@@ -16,7 +16,14 @@ import { ActionQueueCard } from "./ActionQueueCard";
 import { OrderStatusDonut } from "./OrderStatusDonut";
 import styles from "./AdminOverview.module.css";
 
-const HEALTH_SERVICES = ["Identity", "Catalog", "Job", "Order", "Payment", "Trust"] as const;
+const HEALTH_SERVICES = [
+  { key: "identity", label: "Identity" },
+  { key: "catalog", label: "Catalog" },
+  { key: "job", label: "Job" },
+  { key: "order", label: "Order" },
+  { key: "payment", label: "Payment" },
+  { key: "trust", label: "Trust" },
+] as const;
 
 export default function AdminOverview() {
   const t = useTranslations("admin");
@@ -59,7 +66,7 @@ export default function AdminOverview() {
     );
   }
 
-  const { identity, order, payment, trust, activeFeeVersions, unavailable, refreshedAt } = stats.data;
+  const { identity, order, payment, trust, activeFeeVersions, serviceHealth, unavailable, refreshedAt } = stats.data;
   const heading = (
     <div className={styles.heading}>
       <div>
@@ -88,10 +95,11 @@ export default function AdminOverview() {
   ) : null;
 
   if (role === "SUPER_ADMIN") {
+    const onlineCount = HEALTH_SERVICES.filter((svc) => serviceHealth[svc.key] === "online").length;
     const superCards = [
       {
         label: t("overview.security"),
-        value: identity.openSecuritySupport ?? 0,
+        value: identity.escalatedSecuritySupport ?? 0,
         href: adminHref(locale, "support"),
       },
       {
@@ -125,16 +133,33 @@ export default function AdminOverview() {
           <div className={styles.sectionTitle}>
             <h2>{t("overview.systemHealth")}</h2>
             <span className={styles.currencyTag}>
-              {unavailable ? "5 / 6" : "6 / 6"}
+              {onlineCount} / {HEALTH_SERVICES.length}
             </span>
           </div>
           <div className={styles.health}>
-            {HEALTH_SERVICES.map((service) => (
-              <div key={service} className={styles.healthItem}>
-                <span>{service}</span>
-                <span className={styles.healthDot}>{t("overview.online")}</span>
-              </div>
-            ))}
+            {HEALTH_SERVICES.map((service) => {
+              const state = serviceHealth[service.key];
+              const stateLabel =
+                state === "online"
+                  ? t("overview.online")
+                  : state === "forbidden"
+                    ? t("overview.forbidden")
+                    : t("overview.offline");
+              return (
+                <div key={service.key} className={styles.healthItem}>
+                  <span>{service.label}</span>
+                  <span
+                    className={clsx(
+                      styles.healthDot,
+                      state === "offline" && styles.healthOffline,
+                      state === "forbidden" && styles.healthForbidden,
+                    )}
+                  >
+                    {stateLabel}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       </>

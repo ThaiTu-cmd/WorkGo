@@ -54,7 +54,9 @@ public class FeePolicyService {
             throw new AppException(ErrorCode.FEE_POLICY_INVALID);
         }
 
-        FeePolicyResponse before = feePolicyVersionRepository.findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(now).map(feePolicyMapper::toResponse).orElse(null);
+        FeePolicyResponse before = feePolicyVersionRepository
+                .findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(now)
+                .map(feePolicyMapper::toResponse).orElse(null);
         int versionNo = feePolicyVersionRepository.findTopByOrderByVersionNoDesc()
                 .map(FeePolicyVersion::getVersionNo)
                 .orElse(0) + 1;
@@ -89,7 +91,7 @@ public class FeePolicyService {
     public FeePolicyResponse setStatus(UUID policyId, boolean active, Long expectedVersion, String rawReason) {
         if (expectedVersion == null) throw new AppException(ErrorCode.FEE_POLICY_INVALID);
         Instant now = Instant.now();
-        List<FeePolicyVersion> all = feePolicyVersionRepository.findAllByOrderByVersionNoDesc();
+        List<FeePolicyVersion> all = feePolicyVersionRepository.lockAllOrderByVersionNoDesc();
         FeePolicyVersion target = all.stream()
                 .filter(v -> v.getFeePolicyVersionId().equals(policyId))
                 .findFirst()
@@ -101,9 +103,11 @@ public class FeePolicyService {
                 ? (active ? "FEE_POLICY_ACTIVATED" : "FEE_POLICY_DEACTIVATED")
                 : rawReason.strip();
 
+        FeePolicyResponse before = feePolicyMapper.toResponse(target);
         if (active) {
             for (FeePolicyVersion other : all) {
-                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()) {
+                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()
+                        && (other.getEffectiveFrom() == null || !other.getEffectiveFrom().isAfter(now))) {
                     other.setActive(false);
                     other.setEndedAt(now);
                     feePolicyVersionRepository.save(other);
@@ -113,10 +117,12 @@ public class FeePolicyService {
             target.setEffectiveFrom(now);
             target.setEndedAt(null);
         } else {
-            long otherActive = all.stream()
-                    .filter(v -> !v.getFeePolicyVersionId().equals(policyId) && v.isActive())
-                    .count();
-            if (otherActive == 0) {
+            boolean hasOtherEffectiveNow = all.stream().anyMatch(v ->
+                    !v.getFeePolicyVersionId().equals(policyId)
+                            && v.isActive()
+                            && v.getEffectiveFrom() != null
+                            && !v.getEffectiveFrom().isAfter(now));
+            if (!hasOtherEffectiveNow) {
                 throw new AppException(ErrorCode.FEE_POLICY_INVALID);
             }
             target.setActive(false);
@@ -129,6 +135,7 @@ public class FeePolicyService {
                 .targetType("FEE_POLICY")
                 .targetId(policyId)
                 .reason(reason)
+                .beforeState(before)
                 .afterState(after)
                 .build());
         return after;
@@ -172,9 +179,8 @@ public class FeePolicyService {
     //=====================================
 
     private FeePolicyVersion loadEffective(Instant at) {
-
-        return feePolicyVersionRepository.findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at)
-                .or(() -> feePolicyVersionRepository.findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at))
+        return feePolicyVersionRepository
+                .findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(at)
                 .orElseThrow(() -> new AppException(ErrorCode.FEE_POLICY_NOT_FOUND));
     }
 

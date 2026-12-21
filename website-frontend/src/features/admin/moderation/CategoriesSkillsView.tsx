@@ -31,6 +31,7 @@ type CatalogItem = {
   id: string;
   name: string;
   slug: string;
+  parent?: string | null;
   description?: string | null;
   active: boolean;
   createdAt?: string | null;
@@ -69,7 +70,13 @@ export default function CategoriesSkillsView() {
   const [bulkActive, setBulkActive] = useState<boolean | null>(null);
   const [sliderOpen, setSliderOpen] = useState(false);
 
-  const [editing, setEditing] = useState<{ kind: CatalogTab; id?: string; isActive?: boolean } | null>(null);
+  const [editing, setEditing] = useState<{
+    kind: CatalogTab;
+    id?: string;
+    parent?: string | null;
+    isActive?: boolean;
+  } | null>(null);
+  const [bulkFailed, setBulkFailed] = useState<{ id: string; name: string; error: string }[]>([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
@@ -102,6 +109,7 @@ export default function CategoriesSkillsView() {
         id: String(c.categoryId ?? ""),
         name: String(c.name ?? ""),
         slug: String(c.slug ?? ""),
+        parent: c.parent ? String(c.parent) : null,
         description: c.description ? String(c.description) : null,
         active: c.isActive !== false,
         createdAt: c.createdAt ? String(c.createdAt) : null,
@@ -148,7 +156,12 @@ export default function CategoriesSkillsView() {
       const cleanSlug = slug.trim() || slugify(cleanName);
       if (!cleanName || !cleanSlug) throw new Error(t("users.validationError"));
       if (editing?.kind === "categories") {
-        const body = { name: cleanName, slug: cleanSlug, description: description.trim() || undefined, parent: null };
+        const body = {
+          name: cleanName,
+          slug: cleanSlug,
+          description: description.trim() || undefined,
+          parent: editing.id ? (editing.parent ?? null) : null,
+        };
         return editing.id ? adminApi.updateCategory(editing.id, body) : adminApi.createCategory(body);
       }
       const skillBody = {
@@ -173,7 +186,8 @@ export default function CategoriesSkillsView() {
 
   const bulkMutation = useMutation({
     mutationFn: async (active: boolean) => {
-      const payload = { ids: selectedIds, active };
+      const visibleIds = selectedItems.map((item) => item.id);
+      const payload = { ids: visibleIds, active };
       const res = tab === "categories"
         ? await adminApi.bulkCategoryStatus(payload)
         : await adminApi.bulkSkillStatus(payload);
@@ -181,13 +195,26 @@ export default function CategoriesSkillsView() {
     },
     onSuccess: async (results) => {
       const ok = results.filter((item) => item.ok).length;
+      const failed = results
+        .filter((item) => !item.ok)
+        .map((item) => {
+          const match = selectedItems.find((row) => row.id === item.id);
+          return {
+            id: item.id,
+            name: match?.name ?? shortCode(prefix, item.id),
+            error: item.error || t("common.missing"),
+          };
+        });
+      setBulkFailed(failed);
       toast.show({
-        tone: ok === results.length ? "success" : "info",
+        tone: failed.length === 0 ? "success" : "info",
         message: t("categories.bulkResult", { ok, total: results.length }),
       });
       await invalidate();
-      setSelectedIds([]);
-      setBulkActive(null);
+      setSelectedIds(failed.map((item) => item.id));
+      if (failed.length === 0) {
+        setBulkActive(null);
+      }
       setSliderOpen(false);
     },
     onError: (error) => toast.show({ tone: "danger", message: apiErrorMessage(error, (key) => tErr(key)) }),
@@ -200,7 +227,7 @@ export default function CategoriesSkillsView() {
     setDescription(row?.description ?? "");
     setReason("");
     setInspecting(null);
-    setEditing({ kind, id: row?.id, isActive: row?.active ?? true });
+    setEditing({ kind, id: row?.id, parent: row?.parent ?? null, isActive: row?.active ?? true });
   };
 
   const selectedItems = rows.filter((row) => selectedIds.includes(row.id));
@@ -273,8 +300,14 @@ export default function CategoriesSkillsView() {
           fromAriaLabel={t("users.fromDate")}
           toAriaLabel={t("users.toDate")}
           dateError={dateError}
-          onFromChange={setFrom}
-          onToChange={setTo}
+          onFromChange={(val) => {
+            setFrom(val);
+            setSelectedIds([]);
+          }}
+          onToChange={(val) => {
+            setTo(val);
+            setSelectedIds([]);
+          }}
           resetLabel={t("common.reset")}
           onReset={() => {
             setQueryText("");
@@ -295,16 +328,22 @@ export default function CategoriesSkillsView() {
             <button
               type="button"
               className={shared.miniBtn}
-              disabled={selectedIds.length === 0}
-              onClick={() => setBulkActive(true)}
+              disabled={selectedItems.length === 0}
+              onClick={() => {
+                setBulkFailed([]);
+                setBulkActive(true);
+              }}
             >
               {t("common.activate")}
             </button>
             <button
               type="button"
               className={shared.miniBtn}
-              disabled={selectedIds.length === 0}
-              onClick={() => setBulkActive(false)}
+              disabled={selectedItems.length === 0}
+              onClick={() => {
+                setBulkFailed([]);
+                setBulkActive(false);
+              }}
             >
               {t("common.deactivate")}
             </button>
@@ -330,7 +369,10 @@ export default function CategoriesSkillsView() {
                 pageSize={20}
                 totalPages={categoriesQuery.data?.totalPages ?? 0}
                 totalElements={categoriesQuery.data?.totalElements ?? 0}
-                onChange={setCatPage}
+                onChange={(nextPage) => {
+                  setCatPage(nextPage);
+                  setSelectedIds([]);
+                }}
               />
             ) : undefined
           }
@@ -509,6 +551,15 @@ export default function CategoriesSkillsView() {
             </li>
           ))}
         </ul>
+        {bulkFailed.length > 0 && (
+          <ul className={shared.bulkList} role="alert">
+            {bulkFailed.map((item) => (
+              <li key={item.id} className={shared.inlineError}>
+                {item.name} ({shortCode(prefix, item.id)}): {item.error}
+              </li>
+            ))}
+          </ul>
+        )}
       </AdminModal>
     </>
   );

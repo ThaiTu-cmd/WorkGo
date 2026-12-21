@@ -6,6 +6,7 @@ import com.workgo.communication.dto.response.ApiResponse;
 import com.workgo.communication.entity.CommunicationAudit;
 import com.workgo.communication.exception.AppException;
 import com.workgo.communication.exception.ErrorCode;
+import com.workgo.communication.service.IdentityActiveUserClient;
 import com.workgo.communication.service.NotificationIngestionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -49,6 +50,7 @@ public class AdminBroadcastController {
 
     private final NotificationIngestionService ingestionService;
     private final MongoTemplate mongoTemplate;
+    private final IdentityActiveUserClient identityActiveUserClient;
 
     public record BroadcastRequest(
             @NotEmpty @Size(max = 100) List<@NotNull UUID> recipientIds,
@@ -177,7 +179,8 @@ public class AdminBroadcastController {
             int failedCount,
             String status,
             UUID actorId,
-            Instant createdAt) {
+            Instant createdAt,
+            String payloadHash) {
     }
 
     @GetMapping("/broadcast-jobs")
@@ -215,16 +218,46 @@ public class AdminBroadcastController {
         if (title.isEmpty() || body.isEmpty()) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-        Set<UUID> recipients = request.recipientIds() == null
-                ? new LinkedHashSet<>()
-                : request.recipientIds().stream().filter(java.util.Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
-        if (recipients.isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST);
+
+        Set<UUID> recipients;
+        String payloadSignature;
+        if ("ALL".equals(audience)) {
+            payloadSignature = sha256Hex("ALL|" + title + "|" + body);
+        } else {
+            recipients = request.recipientIds() == null
+                    ? new LinkedHashSet<>()
+                    : request.recipientIds().stream().filter(java.util.Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+            if (recipients.isEmpty()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+            String sortedIds = recipients.stream().map(UUID::toString).sorted().collect(Collectors.joining(","));
+            payloadSignature = sha256Hex("SELECTED|" + title + "|" + body + "|" + sortedIds);
         }
 
         String keyBasis = buildKeyBasis(actorId, idempotencyKey, audience + ":" + title, body, "SYSTEM_BROADCAST_CONFIRMED", Instant.now());
         String broadcastDigest = sha256Hex(keyBasis);
         UUID broadcastId = UUID.nameUUIDFromBytes(broadcastDigest.getBytes(StandardCharsets.UTF_8));
+
+        BroadcastJobRecord existing = mongoTemplate.findById(broadcastId, BroadcastJobRecord.class, "communication_broadcast_jobs");
+        if (existing != null) {
+            if (existing.payloadHash() != null && !existing.payloadHash().equals(payloadSignature)) {
+                throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+            }
+            if ("COMPLETE".equals(existing.status())) {
+                return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(existing).build();
+            }
+        }
+
+        if ("ALL".equals(audience)) {
+            recipients = identityActiveUserClient.fetchAllActiveUserIds();
+            if (recipients == null || recipients.isEmpty()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+        } else {
+            recipients = request.recipientIds().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
 
         int createdCount = 0;
         int replayedCount = 0;
@@ -236,21 +269,32 @@ public class AdminBroadcastController {
                         eventId, recipientId, "SYSTEM_BROADCAST", title, body, null, null));
                 if (result.created()) createdCount++;
                 else replayedCount++;
+            } catch (AppException ex) {
+                if (ex.getErrorCode() == ErrorCode.IDEMPOTENCY_CONFLICT) {
+                    throw ex;
+                }
+                failedCount++;
+                log.warn("Broadcast recipient failed broadcastId={} code={}", broadcastId, ex.getErrorCode().getCode());
             } catch (RuntimeException ex) {
                 failedCount++;
-                log.warn("Broadcast recipient failed broadcastId={} recipientId={}", broadcastId, recipientId, ex);
+                log.warn("Broadcast recipient failed broadcastId={}", broadcastId, ex);
             }
         }
         String status = failedCount == 0 ? "COMPLETE" : (createdCount + replayedCount > 0 ? "PARTIAL" : "FAILED");
         BroadcastJobRecord job = new BroadcastJobRecord(
                 broadcastId, audience, title, body, recipients.size(),
-                createdCount, replayedCount, failedCount, status, actorId, Instant.now());
+                createdCount, replayedCount, failedCount, status, actorId,
+                existing != null ? existing.createdAt() : Instant.now(),
+                payloadSignature);
         mongoTemplate.save(job, "communication_broadcast_jobs");
-        mongoTemplate.insert(new CommunicationAudit(
-                UUID.randomUUID(), actorId, actorRoles, "ADMIN_BROADCAST_SENT",
-                "NOTIFICATION_BROADCAST", broadcastId, "SYSTEM_BROADCAST_CONFIRMED",
-                null, "{\"audience\":\"" + audience + "\",\"total\":" + recipients.size() + ",\"failed\":" + failedCount + "}",
-                CorrelationTrace.current(), "COMMUNICATION", Instant.now()), "communication_admin_audit");
+        if (existing == null || createdCount > 0) {
+            mongoTemplate.insert(new CommunicationAudit(
+                    UUID.randomUUID(), actorId, actorRoles, "ADMIN_BROADCAST_SENT",
+                    "NOTIFICATION_BROADCAST", broadcastId, "SYSTEM_BROADCAST_CONFIRMED",
+                    existing != null ? "{\"status\":\"" + existing.status() + "\",\"failed\":" + existing.failedCount() + "}" : null,
+                    "{\"audience\":\"" + audience + "\",\"total\":" + recipients.size() + ",\"created\":" + createdCount + ",\"replayed\":" + replayedCount + ",\"failed\":" + failedCount + ",\"status\":\"" + status + "\"}",
+                    CorrelationTrace.current(), "COMMUNICATION", Instant.now()), "communication_admin_audit");
+        }
         return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(job).build();
     }
 

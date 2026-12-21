@@ -80,10 +80,11 @@ public class JobAdminController {
     public org.springframework.http.ResponseEntity<String> exportAudit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int cursor, @RequestParam(defaultValue="1000") int limit) {
-        var result=auditQuery.export(actorId,targetId,action,targetType,from,to,cursor,limit);
+        var result=auditQuery.export(actorId,targetId,action,targetType,correlationId,from,to,cursor,limit);
         return org.springframework.http.ResponseEntity.ok().header("Content-Type","text/csv;charset=UTF-8")
             .header("Content-Disposition","attachment; filename=\"job-audit.csv\"")
             .header("Cache-Control","no-store").header("X-Next-Cursor",result.nextCursor()==null?"":result.nextCursor().toString()).body(result.csv());
@@ -92,11 +93,12 @@ public class JobAdminController {
     public ApiResponse<Page<com.workgo.job.service.AuditQueryService.AuditRecord>> audit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="50") int size, @RequestParam(defaultValue="createdAt,desc") String sort) {
         return ApiResponse.<Page<com.workgo.job.service.AuditQueryService.AuditRecord>>builder()
-            .result(auditQuery.search(actorId,targetId,action,targetType,from,to,page,size,sort)).build();
+            .result(auditQuery.search(actorId,targetId,action,targetType,correlationId,from,to,page,size,sort)).build();
     }
 
 }

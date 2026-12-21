@@ -20,8 +20,8 @@ public class ProviderScoreReviewService {
     private final InternalProviderProfileRepository profiles;
     private final ProviderSanctionService sanctions;
     private final AdminAuditService audit;
+    private final TrustScoreRecoveryClient trustRecovery;
     private static final int MAX_RECOVERY_ATTEMPTS = 2;
-    private static final int RECOVERY_TARGET_SCORE = 5;
 
     public record Command(Long expectedReputationVersion,String outcome,String reason,String reference){}
     public record Pending(UUID providerId,UUID userId,int score,long sourceVersion,Instant lowScoreSince,long usedAttempts,long remainingAttempts){}
@@ -70,15 +70,34 @@ public class ProviderScoreReviewService {
 
         int beforeScore = score.getScore();
         int afterScore = beforeScore;
+        long afterVersion = score.getSourceVersion();
         if ("APPROVE".equals(decision)) {
             long used = reviews.countByUserIdAndOutcome(profile.userId(), "RECOVERY_APPROVED");
             if (used >= MAX_RECOVERY_ATTEMPTS) {
                 throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
             }
-            afterScore = RECOVERY_TARGET_SCORE;
-            score.setScore(afterScore);
-            score.setSourceVersion(score.getSourceVersion() + 1);
-            reputation.saveAndFlush(score);
+            var receipt = trustRecovery.recoverLowScore(
+                    providerId, request.expectedReputationVersion(), sanctions.actor(), reason);
+            if (receipt == null
+                    || !providerId.equals(receipt.providerId())
+                    || receipt.score() < 0 || receipt.score() > 100
+                    || receipt.sourceVersion() <= request.expectedReputationVersion()
+                    || !"WG-POLICY-1.0".equals(receipt.policyVersion())) {
+                throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            }
+            afterScore = receipt.score();
+            afterVersion = receipt.sourceVersion();
+            if (receipt.sourceVersion() > score.getSourceVersion()) {
+                if (receipt.score() < 20 && score.getLowScoreSince() == null) {
+                    score.setLowScoreSince(Instant.now());
+                } else if (receipt.score() >= 20) {
+                    score.setLowScoreSince(null);
+                }
+                score.setScore(receipt.score());
+                score.setSourceVersion(receipt.sourceVersion());
+                score.setPolicyVersion(receipt.policyVersion());
+                reputation.saveAndFlush(score);
+            }
         }
 
         String ref = "SR-" + providerId.toString().substring(0, 8).toUpperCase(Locale.ROOT) + "-V" + request.expectedReputationVersion();
@@ -92,7 +111,7 @@ public class ProviderScoreReviewService {
                 .targetId(saved.getId())
                 .reason(reason)
                 .beforeState(Map.of("score", beforeScore, "reputationVersion", request.expectedReputationVersion()))
-                .afterState(Map.of("providerId", providerId, "outcome", outcome, "score", afterScore))
+                .afterState(Map.of("providerId", providerId, "outcome", outcome, "score", afterScore, "reputationVersion", afterVersion))
                 .build());
         return receipt(saved);
     }

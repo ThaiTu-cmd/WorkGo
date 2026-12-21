@@ -94,7 +94,6 @@ export default function FeeAssessmentsView() {
       <AdminTabs
         tabs={[
           { key: "OUTSTANDING", label: t("status.OUTSTANDING") },
-          { key: "PARTIALLY_COLLECTED", label: t("status.PARTIALLY_COLLECTED") },
           { key: "COLLECTED", label: t("status.COLLECTED") },
           { key: "WAIVED", label: t("status.WAIVED") },
         ]}

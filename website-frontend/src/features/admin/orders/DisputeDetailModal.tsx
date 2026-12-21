@@ -79,10 +79,60 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
   const [lateCycles, setLateCycles] = useState("1");
   const [decisionReason, setDecisionReason] = useState("");
   const [evidenceSummary, setEvidenceSummary] = useState("");
+  const [cashPaymentReceived, setCashPaymentReceived] = useState(false);
+  const [cashActualReceived, setCashActualReceived] = useState("0");
 
   const isSupportCase = Boolean(
     dispute && ["POST_PAYMENT", "CASH_PAYMENT"].includes(dispute.caseType ?? ""),
   );
+
+  const orderContextQuery = useQuery({
+    queryKey: ["admin", sessionKey, "dispute-order-context", dispute?.orderId],
+    enabled: Boolean(dispute?.orderId),
+    retry: false,
+    queryFn: async () => {
+      try {
+        const res = await adminApi.getOrder(dispute!.orderId);
+        return (res?.result?.order ?? res?.result ?? null) as {
+          executionType?: string;
+          paymentMethod?: string;
+          totalAmount?: number;
+          orderStatus?: string;
+          paymentStatus?: string;
+          startedAt?: string | null;
+        } | null;
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  const incidentsQuery = useQuery({
+    queryKey: ["admin", sessionKey, "dispute-onsite-incidents", dispute?.orderId],
+    enabled: Boolean(dispute?.orderId),
+    retry: false,
+    queryFn: async () => {
+      try {
+        const res = await adminApi.listOnsiteIncidents({ orderId: dispute!.orderId, size: 10 });
+        const list = res?.result?.data ?? res?.result?.content ?? [];
+        return (Array.isArray(list) ? list : []) as {
+          incidentType?: string;
+          forceMajeure?: boolean;
+        }[];
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const orderContext = orderContextQuery.data ?? null;
+  const onsiteIncidents = incidentsQuery.data ?? [];
+  const isOnsite = orderContext?.executionType === "ONSITE";
+  const isCashEscrow = !isSupportCase && orderContext?.paymentMethod === "CASH";
+  const requiresCashEvidence = isCashEscrow && (operation === "RELEASE" || operation === "REFUND");
+  const isEarlyCancelNoFault =
+    isOnsite && onsiteIncidents.some((inc) => inc.incidentType === "CANCELLATION_BEFORE_24H");
+  const orderTotalAmount = Number(orderContext?.totalAmount ?? 0);
 
   const decisionQuery = useQuery({
     queryKey: ["admin", sessionKey, "dispute-decision", dispute?.disputeId],
@@ -155,18 +205,36 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
   });
 
+  const allowsPartyFault = operation === "REFUND" || (isSupportCase && operation === "SUPPORT");
+
   const resolveMutation = useMutation({
-    mutationFn: (target: DisputeRow) =>
-      adminApi.resolveDispute(target.disputeId, {
+    mutationFn: (target: DisputeRow) => {
+      const effectiveBranch = allowsPartyFault ? branch : "NONE";
+      const effectiveFault = allowsPartyFault ? faultType : "NONE";
+      const parsedCash = Number(cashActualReceived);
+      const body: Record<string, unknown> = {
         operation,
-        branch: operation === "REFUND" ? branch : "NONE",
-        faultType: operation === "REFUND" ? faultType : "NONE",
-        lateCycles: operation === "REFUND" && faultType === "LATE" ? Number(lateCycles) || 1 : 0,
+        branch: effectiveBranch,
+        faultType: effectiveFault,
+        lateCycles: effectiveFault === "LATE" ? Number(lateCycles) || 1 : 0,
         reason: decisionReason.trim(),
         evidenceSummary: evidenceSummary.trim(),
         expectedVersion: target.version,
         seriousEvidenceError: false,
-      }),
+      };
+      if (requiresCashEvidence) {
+        body.cash = {
+          workAccepted: operation === "RELEASE",
+          paymentReceived: cashPaymentReceived,
+          actualReceivedAmount: cashPaymentReceived
+            ? orderTotalAmount
+            : Number.isFinite(parsedCash)
+              ? Math.trunc(parsedCash)
+              : 0,
+        };
+      }
+      return adminApi.resolveDispute(target.disputeId, body);
+    },
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("common.saved") });
       setStep(0);
@@ -219,10 +287,20 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
         { value: "REJECT", label: tMod("rejectCase") },
       ];
 
+  const branchOptions = isEarlyCancelNoFault && operation === "REFUND"
+    ? [{ value: "NONE", label: tMod("faultNONE") }]
+    : [
+        { value: "NONE", label: tMod("faultNONE") },
+        { value: "PROVIDER", label: t("orders.provider") },
+        { value: "CLIENT", label: t("orders.client") },
+      ];
+
   const faultOptions = [
     { value: "NONE", label: tMod("faultNONE") },
-    { value: "LATE", label: tMod("faultLATE") },
-    ...(branch === "PROVIDER"
+    ...(!isOnsite && branch !== "CLIENT"
+      ? [{ value: "LATE", label: tMod("faultLATE") }]
+      : []),
+    ...(allowsPartyFault && branch === "PROVIDER"
       ? [
           { value: "ABANDONMENT", label: tMod("faultABANDONMENT") },
           { value: "CAPABILITY", label: tMod("faultCAPABILITY") },
@@ -242,7 +320,19 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
       CAPABILITY: tMod("faultCAPABILITY"),
     }[f] ?? f);
 
-  const wizardValid = decisionReason.trim().length > 0 && evidenceSummary.trim().length > 0;
+  const cashAmountNumber = Number(cashActualReceived);
+  const cashEvidenceValid =
+    !requiresCashEvidence ||
+    cashPaymentReceived ||
+    (cashActualReceived.trim() !== "" &&
+      Number.isInteger(cashAmountNumber) &&
+      cashAmountNumber >= 0 &&
+      (orderTotalAmount <= 0 || cashAmountNumber <= orderTotalAmount));
+
+  const wizardValid =
+    decisionReason.trim().length > 0 &&
+    evidenceSummary.trim().length > 0 &&
+    cashEvidenceValid;
 
   return (
     <>
@@ -369,10 +459,17 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                             variant="dark"
                             onClick={() => {
                               setActionError(null);
-                              setOperation(isSupportCase ? "SUPPORT" : "RELEASE");
-                              setBranch("PROVIDER");
+                              const defaultOp = isSupportCase ? "SUPPORT" : "RELEASE";
+                              setOperation(defaultOp);
+                              setBranch("NONE");
                               setFaultType("NONE");
                               setLateCycles("1");
+                              setCashPaymentReceived(defaultOp === "RELEASE");
+                              setCashActualReceived(
+                                defaultOp === "RELEASE" && orderTotalAmount > 0
+                                  ? String(orderTotalAmount)
+                                  : "0",
+                              );
                               setStep(1);
                             }}
                           >
@@ -399,28 +496,37 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                     onChange={(event) => {
                       const next = event.target.value;
                       setOperation(next);
-                      if (next !== "REFUND") {
+                      const nextAllowsParty = next === "REFUND" || (isSupportCase && next === "SUPPORT");
+                      if (!nextAllowsParty) {
                         setBranch("NONE");
                         setFaultType("NONE");
-                      } else if (branch === "NONE") {
-                        setBranch("PROVIDER");
+                      } else if (next === "REFUND" && isEarlyCancelNoFault) {
+                        setBranch("NONE");
+                        setFaultType("NONE");
+                      }
+                      if (isCashEscrow) {
+                        const releaseOp = next === "RELEASE";
+                        setCashPaymentReceived(releaseOp);
+                        setCashActualReceived(
+                          releaseOp && orderTotalAmount > 0 ? String(orderTotalAmount) : "0",
+                        );
                       }
                     }}
                   />
 
-                  {operation === "REFUND" && (
+                  {allowsPartyFault && (
                     <>
                       <Select
                         label={t("orders.responsibleParty")}
                         value={branch}
-                        options={[
-                          { value: "PROVIDER", label: t("orders.provider") },
-                          { value: "CLIENT", label: t("orders.client") },
-                        ]}
+                        options={branchOptions}
                         onChange={(event) => {
                           const next = event.target.value;
                           setBranch(next);
-                          if (next !== "PROVIDER" && (faultType === "ABANDONMENT" || faultType === "CAPABILITY")) {
+                          if (
+                            (next !== "PROVIDER" && (faultType === "ABANDONMENT" || faultType === "CAPABILITY")) ||
+                            (next === "CLIENT" && faultType === "LATE")
+                          ) {
                             setFaultType("NONE");
                           }
                         }}
@@ -431,7 +537,7 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                         options={faultOptions}
                         onChange={(event) => setFaultType(event.target.value)}
                       />
-                      {faultType === "LATE" && (
+                      {faultType === "LATE" && !isOnsite && (
                         <Input
                           label={t("orders.lateCycles")}
                           type="number"
@@ -442,6 +548,37 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                         />
                       )}
                     </>
+                  )}
+
+                  {requiresCashEvidence && (
+                    <div className={shared.stack}>
+                      <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{tMod("onsiteCash")}</h4>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                        <input
+                          type="checkbox"
+                          checked={cashPaymentReceived}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setCashPaymentReceived(checked);
+                            if (checked && orderTotalAmount > 0) {
+                              setCashActualReceived(String(orderTotalAmount));
+                            }
+                          }}
+                        />
+                        <span>{tMod("paymentReceived")}</span>
+                      </label>
+                      <Input
+                        label={tMod("actualReceivedAmount")}
+                        type="number"
+                        min={0}
+                        max={orderTotalAmount > 0 ? orderTotalAmount : undefined}
+                        step={1}
+                        required
+                        readOnly={cashPaymentReceived}
+                        value={cashPaymentReceived && orderTotalAmount > 0 ? String(orderTotalAmount) : cashActualReceived}
+                        onChange={(event) => setCashActualReceived(event.target.value)}
+                      />
+                    </div>
                   )}
 
                   <Textarea
@@ -456,7 +593,7 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                     label={t("orders.evidenceSummary")}
                     required
                     rows={3}
-                    maxLength={1000}
+                    maxLength={2000}
                     value={evidenceSummary}
                     onChange={(event) => setEvidenceSummary(event.target.value)}
                   />
@@ -485,15 +622,21 @@ export function DisputeDetailModal({ dispute, onClose }: Props) {
                     <AdminDetailPair label={t("orders.decisionOutcome")} value={labelForOperation(operation)} />
                     <AdminDetailPair
                       label={t("orders.responsibleParty")}
-                      value={labelForBranch(operation === "REFUND" ? branch : "NONE")}
+                      value={labelForBranch(allowsPartyFault ? branch : "NONE")}
                     />
                     <AdminDetailPair
                       label={t("orders.faultType")}
                       value={
-                        labelForFault(operation === "REFUND" ? faultType : "NONE") +
-                        (operation === "REFUND" && faultType === "LATE" ? ` × ${lateCycles}` : "")
+                        labelForFault(allowsPartyFault ? faultType : "NONE") +
+                        (allowsPartyFault && faultType === "LATE" ? ` × ${lateCycles}` : "")
                       }
                     />
+                    {requiresCashEvidence && (
+                      <AdminDetailPair
+                        label={tMod("actualReceivedAmount")}
+                        value={cashPaymentReceived && orderTotalAmount > 0 ? String(orderTotalAmount) : cashActualReceived}
+                      />
+                    )}
                     <AdminDetailPair label={t("common.reason")} value={decisionReason} />
                     <AdminDetailPair label={t("orders.evidenceSummary")} value={evidenceSummary} />
                   </div>

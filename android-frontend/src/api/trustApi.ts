@@ -15,9 +15,22 @@ import type {
   ReviewSubmitReq,
 } from './types';
 
+export type ProviderScoreReviewOutcome =
+  | 'KEEP_RESTRICTED'
+  | 'BAN_PROVIDER'
+  | 'RECOVERY_APPROVED'
+  | 'RECOVERY_REJECTED';
+
+const SCORE_REVIEW_OUTCOMES = new Set<string>([
+  'KEEP_RESTRICTED',
+  'BAN_PROVIDER',
+  'RECOVERY_APPROVED',
+  'RECOVERY_REJECTED',
+]);
+
 export type ProviderScoreReview = {
   reviewId: string; providerId: string; score: number; sourceVersion: number;
-  outcome: 'KEEP_RESTRICTED' | 'BAN_PROVIDER'; reason: string; reference: string;
+  outcome: ProviderScoreReviewOutcome; reason: string; reference: string;
   reviewedAt: string; sanctionId?: string | null;
 };
 export type ProviderSanction = {
@@ -107,8 +120,9 @@ export const trustApi = {
     if (response?.code !== 1000 || !Array.isArray(response.result) || response.result.some(row =>
       row.providerId !== providerId || !row.reviewId || !Number.isInteger(row.score) || row.score < 0 || row.score > 4
       || !Number.isSafeInteger(row.sourceVersion) || row.sourceVersion < 0
-      || !['KEEP_RESTRICTED', 'BAN_PROVIDER'].includes(row.outcome) || !row.reason || !row.reference
-      || !Number.isFinite(Date.parse(row.reviewedAt)) || row.outcome === 'BAN_PROVIDER' && !row.sanctionId)) {
+      || !SCORE_REVIEW_OUTCOMES.has(row.outcome) || !row.reason || !row.reference
+      || !Number.isFinite(Date.parse(row.reviewedAt))
+      || (row.outcome === 'BAN_PROVIDER' ? !row.sanctionId : row.sanctionId != null))) {
       throw new Error(translate('api.invalidScoreHistory'));
     }
     return response;

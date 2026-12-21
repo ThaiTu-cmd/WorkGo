@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -12,7 +13,7 @@ import { formatVnd } from "@/lib/format";
 import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
-import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
+import { adminHref, groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
 import { normalizeSearchText, shortCode, validateDateRange } from "../adminFilter";
 import { AdminDateCell, formatAdminTimestamp } from "../components/AdminDateCell";
 import { AdminDetailPair } from "../components/AdminDetailPair";
@@ -23,6 +24,11 @@ import { AdminStatusBadge } from "../components/AdminStatusBadge";
 import { AdminTableToolbar } from "../components/AdminTableToolbar";
 import { CopyIdButton } from "../components/CopyIdButton";
 import { SlideConfirm } from "../components/SlideConfirm";
+import {
+  parseSourceEvidenceJson,
+  readSourceEvidenceFile,
+  type SourceEvidenceMap,
+} from "./sourceEvidence";
 import shared from "../components/AdminShared.module.css";
 
 const PAGE_SIZE = 8;
@@ -34,7 +40,9 @@ type ReconRow = {
   orderId?: string | null;
   amount?: number | null;
   status: string;
+  committedSteps?: string[] | null;
   pendingStep?: string | null;
+  ledgerTransactionId?: string | null;
   since?: string | null;
 };
 
@@ -42,6 +50,8 @@ type ConfirmOp = "RETRY" | "SUCCEEDED" | "FAILED" | null;
 
 export default function ReconciliationView() {
   const t = useTranslations("admin");
+  const tOps = useTranslations("adminOperations");
+  const tUi = useTranslations("ui");
   const tErr = useTranslations("apiErrors");
   const locale = useLocale();
   const toast = useToast();
@@ -58,6 +68,9 @@ export default function ReconciliationView() {
   const [confirmOp, setConfirmOp] = useState<ConfirmOp>(null);
   const [externalRef, setExternalRef] = useState("");
   const [reason, setReason] = useState("");
+  const [evidenceText, setEvidenceText] = useState("");
+  const [evidenceMap, setEvidenceMap] = useState<SourceEvidenceMap | null>(null);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [sliderOpen, setSliderOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -69,12 +82,19 @@ export default function ReconciliationView() {
     queryFn: async () => ((await adminApi.listReconciliationCases())?.result ?? []) as ReconRow[],
   });
 
+  const resetEvidence = () => {
+    setEvidenceText("");
+    setEvidenceMap(null);
+    setEvidenceError(null);
+  };
+
   const resolveTopUpMutation = useMutation({
     mutationFn: ({ item, result }: { item: ReconRow; result: "SUCCEEDED" | "FAILED" }) =>
       adminApi.resolveTopUp(item.referenceId, {
         result,
         externalReference: externalRef.trim(),
         reason: reason.trim(),
+        sourceEvidence: evidenceMap ?? undefined,
       }),
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("common.saved") });
@@ -83,16 +103,21 @@ export default function ReconciliationView() {
       setSelected(null);
       setExternalRef("");
       setReason("");
+      resetEvidence();
       setSliderOpen(false);
     },
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
   });
 
   const retrySyncMutation = useMutation({
-    mutationFn: (item: ReconRow) =>
-      adminApi.retryOrderSync(item.orderId || item.referenceId, {
+    mutationFn: (item: ReconRow) => {
+      if (!item.orderId) {
+        return Promise.reject(new Error("Missing orderId for ORDER_SYNC_FAILED"));
+      }
+      return adminApi.retryOrderSync(item.orderId, {
         reason: reason.trim() || "RETRY_ORDER_SYNC",
-      }),
+      });
+    },
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("common.saved") });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "reconciliation"] });
@@ -129,7 +154,10 @@ export default function ReconciliationView() {
   const safePage = Math.min(page, totalPages - 1);
   const pagedRows = rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  const isTopUp = Boolean(selected && selected.caseType.toUpperCase().includes("TOP_UP"));
+  const normalizedCaseType = selected?.caseType.toUpperCase() ?? "";
+  const isTopUp = normalizedCaseType === "TOP_UP_UNKNOWN";
+  const isOrderSync = normalizedCaseType === "ORDER_SYNC_FAILED" && Boolean(selected?.orderId);
+  const isPayoutCase = normalizedCaseType.startsWith("PAYOUT_");
   const busy = resolveTopUpMutation.isPending || retrySyncMutation.isPending;
 
   return (
@@ -274,25 +302,27 @@ export default function ReconciliationView() {
                   onClick={() => {
                     setReason("");
                     setExternalRef("");
+                    resetEvidence();
                     setActionError(null);
                     setConfirmOp("FAILED");
                   }}
                 >
-                  {t("status.FAILED")}
+                  {tOps("gatewayFailed")}
                 </Button>
                 <Button
                   variant="dark"
                   onClick={() => {
                     setReason("");
                     setExternalRef("");
+                    resetEvidence();
                     setActionError(null);
                     setConfirmOp("SUCCEEDED");
                   }}
                 >
-                  {t("status.PAID")}
+                  {tOps("gatewaySuccess")}
                 </Button>
               </>
-            ) : (
+            ) : isOrderSync ? (
               <Button
                 variant="dark"
                 onClick={() => {
@@ -303,7 +333,15 @@ export default function ReconciliationView() {
               >
                 {t("finance.retrySync")}
               </Button>
-            )
+            ) : isPayoutCase ? (
+              <Link
+                href={adminHref(locale, "payouts")}
+                className={shared.inlineLink}
+                onClick={() => setSelected(null)}
+              >
+                {t("sections.payouts")}
+              </Link>
+            ) : undefined
           ) : undefined
         }
       >
@@ -342,9 +380,9 @@ export default function ReconciliationView() {
           confirmOp === "RETRY"
             ? t("finance.retrySync")
             : confirmOp === "FAILED"
-              ? t("status.FAILED")
+              ? tOps("gatewayFailed")
               : confirmOp === "SUCCEEDED"
-                ? t("status.PAID")
+                ? tOps("gatewaySuccess")
                 : ""
         }
         actions={
@@ -358,7 +396,9 @@ export default function ReconciliationView() {
                 buttonVariant="dark"
                 triggerLabel={t("common.confirm")}
                 sliderLabel={confirmOp === "FAILED" ? t("common.slideDanger") : t("common.slideConfirm")}
-                disabled={confirmOp !== "RETRY" && (!externalRef.trim() || !reason.trim())}
+                disabled={
+                  confirmOp !== "RETRY" && (!externalRef.trim() || !reason.trim() || !evidenceMap)
+                }
                 loading={busy}
                 onOpenChange={setSliderOpen}
                 onConfirm={() => {
@@ -385,12 +425,60 @@ export default function ReconciliationView() {
             </div>
 
             {confirmOp !== "RETRY" && (
-              <Input
-                label={t("finance.reference")}
-                required
-                value={externalRef}
-                onChange={(event) => setExternalRef(event.target.value)}
-              />
+              <>
+                <Input
+                  label={t("finance.reference")}
+                  required
+                  value={externalRef}
+                  onChange={(event) => setExternalRef(event.target.value)}
+                />
+                <div className={shared.stack}>
+                  <label style={{ fontSize: 13, fontWeight: 600 }}>
+                    {t("finance.sourceEvidence")} ({tUi("c1e2f14a857")})
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      style={{ display: "block", marginTop: 6 }}
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) {
+                          resetEvidence();
+                          return;
+                        }
+                        const parsed = await readSourceEvidenceFile(file);
+                        if (!parsed) {
+                          setEvidenceMap(null);
+                          setEvidenceError(tErr("3506"));
+                        } else {
+                          setEvidenceMap(parsed);
+                          setEvidenceText(JSON.stringify(parsed));
+                          setEvidenceError(null);
+                        }
+                      }}
+                    />
+                  </label>
+                  <Textarea
+                    label={t("finance.sourceEvidence")}
+                    required
+                    rows={3}
+                    value={evidenceText}
+                    placeholder='{"vnp_TxnRef":"...","vnp_SecureHash":"..."}'
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setEvidenceText(next);
+                      if (!next.trim()) {
+                        setEvidenceMap(null);
+                        setEvidenceError(null);
+                        return;
+                      }
+                      const parsed = parseSourceEvidenceJson(next);
+                      setEvidenceMap(parsed);
+                      setEvidenceError(parsed ? null : tErr("3506"));
+                    }}
+                  />
+                  {evidenceError && <p className={shared.inlineError} role="alert">{evidenceError}</p>}
+                </div>
+              </>
             )}
 
             <Textarea

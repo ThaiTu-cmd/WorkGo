@@ -116,27 +116,46 @@ export default function AuditLogView() {
 
       if (tab === "trace") {
         const traceTerm = queryText.trim();
-        if (!traceTerm) return { data: [], totalElements: 0, totalPages: 0 };
+        if (!traceTerm) {
+          return { data: [], totalElements: 0, totalPages: 0, failedSources: [] as Source[] };
+        }
         const settled = await Promise.allSettled(
           SOURCES.map(async (source) => {
-            const res = await adminApi.listAuditLogs(source, { ...params, correlationId: traceTerm, size: 10 });
+            const res = await adminApi.listAuditLogs(source, {
+              ...(from ? { from: `${from}T00:00:00Z` } : {}),
+              ...(to ? { to: `${to}T23:59:59Z` } : {}),
+              correlationId: traceTerm,
+              page: 0,
+              size: 100,
+            });
             const items = (res?.result?.data ?? []) as AuditRow[];
-            return items.map((row) => ({ ...row, _source: source }));
+            return items
+              .filter((row) => (row.correlationId ?? row.traceId) === traceTerm)
+              .map((row) => ({ ...row, _source: source }));
           }),
         );
-        const merged = settled.flatMap((item) => (item.status === "fulfilled" ? item.value : []));
+        const failedSources: Source[] = [];
+        const merged: AuditRow[] = [];
+        settled.forEach((item, idx) => {
+          if (item.status === "fulfilled") merged.push(...item.value);
+          else failedSources.push(SOURCES[idx]);
+        });
         merged.sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""));
-        return { data: merged, totalElements: merged.length, totalPages: 1 };
+        const totalPages = Math.max(1, Math.ceil(merged.length / PAGE_SIZE));
+        return { data: merged, totalElements: merged.length, totalPages, failedSources };
       }
 
       const res = await adminApi.listAuditLogs(tab, params);
-      return res?.result;
+      return { ...(res?.result ?? { data: [], totalElements: 0, totalPages: 0 }), failedSources: [] as Source[] };
     },
   });
 
   const rows = useMemo(() => {
     const rawRows = (listQuery.data?.data ?? []) as AuditRow[];
-    if (tab === "trace" || !queryText.trim()) return rawRows;
+    if (tab === "trace") {
+      return rawRows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    }
+    if (!queryText.trim()) return rawRows;
     const q = normalizeSearchText(queryText.trim());
     return rawRows.filter((row, idx) => {
       const logId = row.adminActionLogId ?? row.id ?? String(idx);
@@ -148,7 +167,7 @@ export default function AuditLogView() {
       const keys = columns.length > 0 ? columns : Object.keys(fields);
       return keys.some((key) => normalizeSearchText(fields[key] ?? "").includes(q));
     });
-  }, [listQuery.data?.data, tab, queryText, columns]);
+  }, [listQuery.data?.data, tab, queryText, columns, page]);
 
   const handleExport = async () => {
     if (tab === "trace") return;
@@ -201,6 +220,7 @@ export default function AuditLogView() {
       });
   }, [selected, changeSearch, changeCols]);
 
+  const failedSources = (listQuery.data?.failedSources ?? []) as Source[];
   const selectedLogId = selected ? (selected.adminActionLogId ?? selected.id ?? "") : "";
   const selectedSource: Source = selected?._source ?? (tab === "trace" ? "identity" : tab);
 
@@ -280,6 +300,12 @@ export default function AuditLogView() {
           }}
         />
 
+        {failedSources.length > 0 && (
+          <p className={shared.inlineError} role="alert" style={{ padding: "8px 16px", margin: 0 }}>
+            {t("audit.source")}: {failedSources.map((s) => SOURCE_LABELS[s]).join(", ")} ({t("overview.unavailable")})
+          </p>
+        )}
+
         <DataTable
           className={shared.innerTable}
           headers={[
@@ -294,7 +320,7 @@ export default function AuditLogView() {
           empty={!listQuery.isPending && !listQuery.isError && rows.length === 0}
           onRetry={() => void listQuery.refetch()}
           pagination={
-            tab !== "trace" && (listQuery.data?.totalElements ?? 0) > 0 ? (
+            (listQuery.data?.totalElements ?? 0) > 0 ? (
               <AdminPagination
                 page={page}
                 pageSize={PAGE_SIZE}

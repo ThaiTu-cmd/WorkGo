@@ -57,7 +57,7 @@ public class TrustAdminController {
     @PostMapping("/reports/{id}/resolution") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<TrustAdminService.ReportResolutionResult> resolveReport(@PathVariable UUID id,@Valid @RequestBody ReportResolutionReq req){
         return ApiResponse.<TrustAdminService.ReportResolutionResult>builder()
-                .result(service.resolveReport(id,req.action(),req.expectedReportVersion(),req.reason(),req.evidenceRefs())).build();
+                .result(service.resolveReport(id,req.action(),req.expectedReportVersion(),req.expectedTargetVersion(),req.reason(),req.evidenceRefs())).build();
     }
     @PostMapping("/disputes/{id}/resolve") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<DisputeDecision> resolve(@PathVariable UUID id,@Valid @RequestBody Resolve req){return ApiResponse.<DisputeDecision>builder().result(decisionService.decide(id,req.operation(),req.branch(),req.reason(),req.evidenceSummary(),req.expectedVersion(),req.faultType(),req.lateCycles(),req.supersedesDecisionId(),req.cash(),req.seriousEvidenceError())).build();}
@@ -209,10 +209,11 @@ public class TrustAdminController {
     public org.springframework.http.ResponseEntity<String> exportAudit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int cursor, @RequestParam(defaultValue="1000") int limit) {
-        var result=auditQuery.export(actorId,targetId,action,targetType,from,to,cursor,limit);
+        var result=auditQuery.export(actorId,targetId,action,targetType,correlationId,from,to,cursor,limit);
         return org.springframework.http.ResponseEntity.ok().header("Content-Type","text/csv;charset=UTF-8")
             .header("Content-Disposition","attachment; filename=\"trust-audit.csv\"")
             .header("Cache-Control","no-store").header("X-Next-Cursor",result.nextCursor()==null?"":result.nextCursor().toString()).body(result.csv());
@@ -221,11 +222,12 @@ public class TrustAdminController {
     public ApiResponse<Page<com.workgo.trust.service.AuditQueryService.AuditRecord>> audit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="50") int size, @RequestParam(defaultValue="createdAt,desc") String sort) {
         return ApiResponse.<Page<com.workgo.trust.service.AuditQueryService.AuditRecord>>builder()
-            .result(auditQuery.search(actorId,targetId,action,targetType,from,to,page,size,sort)).build();
+            .result(auditQuery.search(actorId,targetId,action,targetType,correlationId,from,to,page,size,sort)).build();
     }
 
     private Pageable allowlistedPage(int page, int size, String sort, java.time.Instant from, java.time.Instant to, java.util.Set<String> allowedSorts) {

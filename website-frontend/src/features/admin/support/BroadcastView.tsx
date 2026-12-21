@@ -65,10 +65,16 @@ export default function BroadcastView({ embedded = false }: Props) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sliderOpen, setSliderOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [sendIntentKey, setSendIntentKey] = useState<string | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["admin", sessionKey, "broadcast-users"],
     queryFn: async () => ((await adminApi.listUsers({ page: 0, size: 100 }))?.result?.data ?? []) as UserOption[],
+  });
+
+  const statsQuery = useQuery({
+    queryKey: ["admin", sessionKey, "broadcast-identity-stats"],
+    queryFn: async () => (await adminApi.getStats("identity"))?.result as Record<string, number> | undefined,
   });
 
   const jobsQuery = useQuery({
@@ -78,6 +84,7 @@ export default function BroadcastView({ embedded = false }: Props) {
 
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
   const jobs = jobsQuery.data ?? [];
+  const totalActiveUsers = Number(statsQuery.data?.activeUsers ?? users.length);
 
   const filteredUsers = useMemo(() => {
     const q = normalizeSearchText(recipientSearch.trim());
@@ -91,47 +98,64 @@ export default function BroadcastView({ embedded = false }: Props) {
     () => (audience === "ALL" ? users : users.filter((user) => selectedIds.includes(user.userId))),
     [audience, users, selectedIds],
   );
-  const effectiveRecipients = useMemo(() => effectiveUsers.map((user) => user.userId), [effectiveUsers]);
+  const effectiveRecipients = useMemo(
+    () => (audience === "ALL" ? [] : effectiveUsers.map((user) => user.userId)),
+    [audience, effectiveUsers],
+  );
+  const recipientCount = audience === "ALL" ? totalActiveUsers : effectiveUsers.length;
 
   const sendMutation = useMutation({
-    mutationFn: () =>
-      adminApi.createBroadcastJob(
+    mutationFn: () => {
+      const key = sendIntentKey || crypto.randomUUID();
+      if (!sendIntentKey) setSendIntentKey(key);
+      return adminApi.createBroadcastJob(
         {
           audience,
           recipientIds: effectiveRecipients,
           title: title.trim(),
           body: body.trim(),
         },
-        crypto.randomUUID(),
-      ),
-    onSuccess: async () => {
+        key,
+      );
+    },
+    onSuccess: async (res) => {
+      const job = (res as { result?: BroadcastJobRow } | null)?.result;
+      await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "broadcast-jobs"] });
+      setSliderOpen(false);
+      if (job && job.status !== "COMPLETE") {
+        setActionError(`${job.status} (${job.createdCount + job.replayedCount}/${job.totalRecipients}, failed: ${job.failedCount})`);
+        return;
+      }
       toast.show({ tone: "success", message: t("support.broadcastSent") });
       setTitle("");
       setBody("");
       setSelectedIds([]);
+      setSendIntentKey(null);
       setActionError(null);
-      setSliderOpen(false);
       setConfirmOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "broadcast-jobs"] });
     },
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
   });
 
   const toggleUser = (id: string) => {
+    setSendIntentKey(null);
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   const canSend =
-    title.trim().length > 0 && body.trim().length > 0 && effectiveRecipients.length > 0;
+    title.trim().length > 0 &&
+    body.trim().length > 0 &&
+    (audience === "ALL" ? recipientCount > 0 : effectiveRecipients.length > 0);
 
   const audienceSummary =
     (audience === "ALL" ? t("support.allRecipientsPrefix") : "") +
-    t("support.recipientCount", { count: effectiveRecipients.length });
+    t("support.recipientCount", { count: recipientCount });
 
   const handleReviewSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSend) return;
     setActionError(null);
+    setSendIntentKey((prev) => prev || crypto.randomUUID());
     setConfirmOpen(true);
   };
 
@@ -166,7 +190,10 @@ export default function BroadcastView({ embedded = false }: Props) {
                   type="radio"
                   name="bc-audience"
                   checked={audience === "SELECTED"}
-                  onChange={() => setAudience("SELECTED")}
+                  onChange={() => {
+                    setAudience("SELECTED");
+                    setSendIntentKey(null);
+                  }}
                 />
                 <span>{t("support.selected")}</span>
               </label>
@@ -176,7 +203,10 @@ export default function BroadcastView({ embedded = false }: Props) {
                   type="radio"
                   name="bc-audience"
                   checked={audience === "ALL"}
-                  onChange={() => setAudience("ALL")}
+                  onChange={() => {
+                    setAudience("ALL");
+                    setSendIntentKey(null);
+                  }}
                 />
                 <span>{t("support.all")}</span>
               </label>
@@ -218,7 +248,10 @@ export default function BroadcastView({ embedded = false }: Props) {
               required
               maxLength={160}
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setSendIntentKey(null);
+              }}
             />
             <Textarea
               label={t("support.body")}
@@ -226,7 +259,10 @@ export default function BroadcastView({ embedded = false }: Props) {
               rows={4}
               maxLength={1000}
               value={body}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => {
+                setBody(event.target.value);
+                setSendIntentKey(null);
+              }}
             />
 
             <Button type="submit" variant="dark" disabled={!canSend} style={{ alignSelf: "flex-start" }}>
@@ -330,14 +366,16 @@ export default function BroadcastView({ embedded = false }: Props) {
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title.trim()}</h3>
           <p style={{ margin: 0, fontSize: 13, whiteSpace: "pre-wrap" }}>{body.trim()}</p>
           <strong style={{ fontSize: 13 }}>{audienceSummary}</strong>
-          <ul className={shared.bulkList}>
-            {effectiveUsers.map((user) => (
-              <li key={user.userId}>
-                {displayUserName(user)}
-                <small>{user.email || shortCode("US", user.userId)}</small>
-              </li>
-            ))}
-          </ul>
+          {audience === "SELECTED" && (
+            <ul className={shared.bulkList}>
+              {effectiveUsers.map((user) => (
+                <li key={user.userId}>
+                  {displayUserName(user)}
+                  <small>{user.email || shortCode("US", user.userId)}</small>
+                </li>
+              ))}
+            </ul>
+          )}
           {actionError && <p className={shared.inlineError} role="alert">{actionError}</p>}
         </div>
       </AdminModal>

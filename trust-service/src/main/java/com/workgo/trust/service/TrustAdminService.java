@@ -4,7 +4,10 @@ import com.workgo.trust.entity.*;
 import com.workgo.trust.enumeration.*;
 import com.workgo.trust.exception.*;
 import com.workgo.trust.repository.*;
+import com.workgo.trust.repository.client.CatalogClient;
 import com.workgo.trust.repository.client.IdentityClient;
+import com.workgo.trust.repository.client.JobClient;
+import com.workgo.trust.repository.client.TrustClientException;
 import com.workgo.trust.dto.request.client.*;
 import com.workgo.trust.utils.TokenUtils;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,8 @@ public class TrustAdminService {
     private final TrustTransactions transactions;
     private final TrustOutbox outbox;
     private final IdentityClient identity;
+    private final CatalogClient catalog;
+    private final JobClient jobs;
     private final TokenUtils token;
 
     public record EvidenceExtensionResult(UUID disputeId, String party, Instant evidenceDueAt, boolean extensionUsed, Long version) {}
@@ -56,6 +61,10 @@ public class TrustAdminService {
     public record ReportResolutionResult(Report report, String action, boolean targetUpdated, String reporterMessage) {}
 
     public ReportResolutionResult resolveReport(UUID id, String actionRaw, long expectedReportVersion, String reasonRaw, List<String> evidenceRefs) {
+        return resolveReport(id, actionRaw, expectedReportVersion, null, reasonRaw, evidenceRefs);
+    }
+
+    public ReportResolutionResult resolveReport(UUID id, String actionRaw, long expectedReportVersion, Long expectedTargetVersion, String reasonRaw, List<String> evidenceRefs) {
         String action = actionRaw == null ? "" : actionRaw.strip().toUpperCase(Locale.ROOT);
         if (!Set.of("HIDE", "REMOVE", "REQUEST_EDIT", "WARN", "DISMISS").contains(action)) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
@@ -64,7 +73,25 @@ public class TrustAdminService {
         admin(reason);
         var sample = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
         reportIndependent(sample);
-        return transactions.locked(List.of("report:" + id), () -> {
+        boolean mutatesTarget = "HIDE".equals(action) || "REMOVE".equals(action);
+        ReportTargetType targetType = sample.getTargetType();
+        if (mutatesTarget && !Set.of(ReportTargetType.REVIEW, ReportTargetType.SERVICE, ReportTargetType.POST, ReportTargetType.JOB).contains(targetType)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        List<String> lockKeys = new ArrayList<>();
+        lockKeys.add("report:" + id);
+        if (targetType == ReportTargetType.REVIEW) {
+            var revSample = reviews.findById(sample.getTargetId()).orElse(null);
+            if (revSample != null) {
+                UUID provider = revSample.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER
+                        ? revSample.getRevieweeId() : revSample.getReviewerId();
+                reviewIndependent(revSample, provider);
+                lockKeys.addAll(ReviewService.keys(revSample.getOrderId(), provider, revSample.getServiceId()));
+            }
+        }
+
+        return transactions.locked(lockKeys, () -> {
             var r = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
             version(r.getVersion(), expectedReportVersion);
             if (r.getStatus() == ReportStatus.RESOLVED || r.getStatus() == ReportStatus.REJECTED) {
@@ -72,16 +99,33 @@ public class TrustAdminService {
             }
             boolean targetUpdated = false;
             UUID authorUserId = null;
+            UUID authorProviderId = null;
+            UUID actorId = token.getCurrentUserId();
+
             if (r.getTargetType() == ReportTargetType.REVIEW) {
                 var revOpt = reviews.findById(r.getTargetId());
-                if (revOpt.isPresent()) {
+                if (revOpt.isEmpty()) {
+                    if (mutatesTarget) throw new AppException(ErrorCode.TARGET_NOT_FOUND);
+                } else {
                     var rev = revOpt.get();
-                    authorUserId = rev.getReviewerId();
-                    if ("HIDE".equals(action) || "REMOVE".equals(action)) {
-                        rev.setModerationStatus("REMOVE".equals(action) ? ModerationStatus.REJECTED : ModerationStatus.HIDDEN);
+                    if (rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER) {
+                        authorUserId = rev.getReviewerId();
+                    } else {
+                        authorProviderId = rev.getReviewerId();
+                    }
+                    if (mutatesTarget) {
+                        if (expectedTargetVersion != null) {
+                            version(rev.getVersion(), expectedTargetVersion);
+                        }
+                        if (rev.getModerationStatus() == ModerationStatus.REJECTED) {
+                            throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+                        }
+                        ModerationStatus desired = "REMOVE".equals(action) ? ModerationStatus.REJECTED : ModerationStatus.HIDDEN;
+                        rev.setModerationStatus(desired);
                         reviews.flush();
                         targetUpdated = true;
-                        UUID provider = rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER ? rev.getRevieweeId() : rev.getReviewerId();
+                        UUID provider = rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER
+                                ? rev.getRevieweeId() : rev.getReviewerId();
                         if (rev.isPublished() && rev.getDirection() == ReviewDirection.CLIENT_TO_PROVIDER) {
                             var stats = reviews.calculateRevieweeRatingStats(provider, ReviewDirection.CLIENT_TO_PROVIDER);
                             outbox.add("PROVIDER", provider, "review.published.provider",
@@ -94,13 +138,36 @@ public class TrustAdminService {
                         }
                     }
                 }
+            } else if (mutatesTarget && r.getTargetType() == ReportTargetType.SERVICE) {
+                CatalogClient.InternalModerationResult res = callRemoteTarget(() ->
+                        catalog.moderateService(r.getTargetId(),
+                                new CatalogClient.InternalModerationRequest(true, expectedTargetVersion, actorId, reason)));
+                if (res == null || !res.hidden()) {
+                    throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+                }
+                targetUpdated = true;
+                authorProviderId = res.providerId();
+            } else if (mutatesTarget && (r.getTargetType() == ReportTargetType.POST || r.getTargetType() == ReportTargetType.JOB)) {
+                JobClient.InternalModerationResult res = callRemoteTarget(() ->
+                        jobs.moderateJob(r.getTargetId(),
+                                new JobClient.InternalModerationRequest(true, expectedTargetVersion, actorId, reason)));
+                if (res == null || !res.hidden()) {
+                    throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+                }
+                targetUpdated = true;
+                authorUserId = res.clientId();
             }
+
+            if (mutatesTarget && !targetUpdated) {
+                throw new AppException(ErrorCode.TARGET_NOT_FOUND);
+            }
+
             String before = r.getStatus().name();
             ReportStatus nextStatus = "DISMISS".equals(action) ? ReportStatus.REJECTED : ReportStatus.RESOLVED;
             r.setStatus(nextStatus);
-            if (r.getHandledBy() == null) r.setHandledBy(token.getCurrentUserId());
+            if (r.getHandledBy() == null) r.setHandledBy(actorId);
             r.setResolvedAt(Instant.now());
-            r.setResolvedBy(token.getCurrentUserId());
+            r.setResolvedBy(actorId);
             r.setResolutionNote(action + ": " + reason);
             reports.flush();
 
@@ -111,10 +178,26 @@ public class TrustAdminService {
                 String authorContent = "WorkGo đã xem xét nội dung của bạn (" + action + "): " + reason;
                 outbox.notifyWithContent(authorUserId, null, "REPORT_STATUS_CHANGED",
                         "Kết quả kiểm duyệt nội dung của bạn", authorContent, "REPORT", r.getReportId());
+            } else if (authorProviderId != null) {
+                String authorContent = "WorkGo đã xem xét nội dung của bạn (" + action + "): " + reason;
+                outbox.notifyWithContent(null, authorProviderId, "REPORT_STATUS_CHANGED",
+                        "Kết quả kiểm duyệt nội dung của bạn", authorContent, "REPORT", r.getReportId());
             }
             log(id, "REPORT_RESOLUTION_" + action, reason, before, nextStatus.name());
             return new ReportResolutionResult(r, action, targetUpdated, reporterContent);
         });
+    }
+
+    private <T> T callRemoteTarget(java.util.function.Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (TrustClientException e) {
+            if (e.getHttpStatus() == 404) throw new AppException(ErrorCode.TARGET_NOT_FOUND);
+            if (e.getHttpStatus() == 409) throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
+            throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+        } catch (RuntimeException e) {
+            throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+        }
     }
 
     public Report report(UUID id,ReportStatus target,String reason,long version) {

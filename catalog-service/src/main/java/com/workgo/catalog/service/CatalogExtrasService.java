@@ -120,6 +120,40 @@ public class CatalogExtrasService {
         return services.findById(id).map(mapper::toServiceResponse)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
     }
+
+    public record InternalModerationResult(UUID serviceId, UUID providerId, boolean hidden, long moderationVersion) {}
+
+    @Transactional
+    public InternalModerationResult moderateInternal(UUID id, boolean hidden, Long expectedVersion, UUID actorId, String reason) {
+        String effectiveReason = (reason == null || reason.isBlank())
+                ? (hidden ? "REPORT_MODERATION_HIDE" : "SERVICE_RESTORED")
+                : reason.strip();
+        if (effectiveReason.length() > 1000) throw new AppException(ErrorCode.INVALID_KEY);
+        var service = services.findByIdForRatingUpdate(id)
+                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+        long currentVersion = service.getModerationVersion();
+        if (expectedVersion != null && currentVersion != expectedVersion) {
+            throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
+        }
+        boolean before = service.isModerationHidden();
+        if (before != hidden) {
+            if (jdbc.update(
+                    "update services set moderation_hidden=?,moderation_reason=?,moderation_version=moderation_version+1 where service_id=? and moderation_version=?",
+                    hidden, effectiveReason, id, currentVersion) != 1) {
+                throw new AppException(ErrorCode.CATALOG_STATE_CONFLICT);
+            }
+            em.refresh(service);
+            audit.recordAsActor(actorId, "ADMIN", AdminAction.builder()
+                    .action(AdminActionType.SERVICE_MODERATED)
+                    .targetType("SERVICE")
+                    .targetId(id)
+                    .reason(effectiveReason)
+                    .beforeState(Map.of("hidden", before))
+                    .afterState(Map.of("hidden", hidden))
+                    .build());
+        }
+        return new InternalModerationResult(service.getServiceId(), service.getProviderId(), service.isModerationHidden(), service.getModerationVersion());
+    }
     @Transactional @PreAuthorize("hasRole('PROVIDER')")
     public BookingSlotResponse blockSlot(UUID id,boolean blocked,String version){
         var slot=slots.findByIdForUpdate(id).orElseThrow(()->new AppException(ErrorCode.SERVICE_NOT_EXISTED));tokens.assertServiceOwner(slot.getService());

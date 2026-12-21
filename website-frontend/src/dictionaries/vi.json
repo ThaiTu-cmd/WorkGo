@@ -354,7 +354,8 @@
         "DISMISS": "Giữ nguyên vì không vi phạm"
       },
       "reporterThanks": "Thông báo gửi người báo cáo mở đầu bằng: \"Cảm ơn bạn đã góp ý.\"",
-      "resolved": "Đã xử lý báo cáo"
+      "resolved": "Đã xử lý báo cáo",
+      "queued": "Đã tiếp nhận yêu cầu. Báo cáo sẽ đóng khi hệ thống xác nhận đã ẩn nội dung."
     },
     "orders": {
       "order": "Đơn hàng",
@@ -456,6 +457,7 @@
       "policyActive": "Hoạt động",
       "policyExpired": "Hết hiệu lực",
       "policyCreated": "Đã tạo phiên bản chính sách phí",
+      "invalidPolicy": "Nhập đủ hai mức phí từ 0 đến 50% với tối đa hai chữ số thập phân. Trần phí hủy phải là số nguyên không âm.",
       "policyUpdated": "Đã cập nhật trạng thái phiên bản phí",
       "deactivateOthersNotice": "Phiên bản đang hoạt động sẽ dừng hiệu lực."
     },

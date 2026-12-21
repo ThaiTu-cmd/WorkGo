@@ -13,6 +13,7 @@ import java.util.*;
 public class TrustOutboxStore {
     @PersistenceContext private EntityManager em;
     private final TrustTransactions transactions;
+    private final TrustOutbox outbox;
     private final com.fasterxml.jackson.databind.ObjectMapper json;
     @Value("${app.outbox.max-attempts:5}") private int maxAttempts;
     @Value("${app.outbox.lease-seconds:60}") private int leaseSeconds;
@@ -23,7 +24,7 @@ public class TrustOutboxStore {
         return transactions.execute(() -> {
             var e = em.find(TrustOutboxEvent.class,id,LockModeType.PESSIMISTIC_WRITE);
             if (e == null || e.getStatus() != OutboxStatus.PENDING || e.getNextAttemptAt().isAfter(Instant.now())) return null;
-            if (e.getAttempts() >= maxAttempts) {
+            if (e.getAttempts() >= maxAttempts && !ReportModeration.EVENT.equals(e.getEventType())) {
                 e.setStatus(OutboxStatus.FAILED); e.setLastError("RECONCILE_EXPIRED_FINAL_ATTEMPT"); e.setClaimToken(null); return null;
             }
             e.setAttempts(e.getAttempts()+1); e.setClaimToken(UUID.randomUUID());
@@ -44,12 +45,37 @@ public class TrustOutboxStore {
             var e = owned(delivery);
             if (e == null) return null;
             e.setClaimToken(null); e.setLastError(error); e.setDeliveryResult(result);
-            if (error == null) { e.setStatus(OutboxStatus.COMPLETED); e.setProcessedAt(Instant.now()); evidenceAcknowledged(e); }
-            else if (!retry || e.getAttempts() >= maxAttempts) e.setStatus(OutboxStatus.FAILED);
+            boolean moderation = ReportModeration.EVENT.equals(e.getEventType());
+            if (error == null) {
+                if (moderation) finishModeration(e);
+                e.setStatus(OutboxStatus.COMPLETED);
+                e.setProcessedAt(Instant.now());
+                evidenceAcknowledged(e);
+            }
+            // Keep retrying an ambiguous PUT until its outcome can be read back.
+            else if (!retry || (!moderation && e.getAttempts() >= maxAttempts)) e.setStatus(OutboxStatus.FAILED);
             else e.setNextAttemptAt(Instant.now().plusSeconds(Math.min(300, 5L << Math.min(e.getAttempts()-1,6))));
             return null;
         });
     }
+    private void finishModeration(TrustOutboxEvent event) {
+        ReportModeration task;
+        try {
+            task = json.readValue(event.getPayload(), ReportModeration.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("Invalid moderation payload", ex);
+        }
+        var report = em.find(Report.class, event.getAggregateId(), LockModeType.PESSIMISTIC_WRITE);
+        if (report == null || report.getStatus() != ReportStatus.REVIEWING
+                || report.getTargetType() != task.type() || !report.getTargetId().equals(task.targetId())) {
+            throw new IllegalStateException("Moderation no longer matches report");
+        }
+        ReportModeration.complete(report, task.actorId(), task.action(), task.reason(),
+                task.authorUserId(), task.authorProviderId(), outbox);
+        em.persist(TrustAdminAudit.system(report.getReportId(), "REPORT_RESOLUTION_" + task.action(),
+                task.reason(), ReportStatus.REVIEWING.name(), report.getStatus().name()));
+    }
+
     private void evidenceAcknowledged(TrustOutboxEvent event) {
         if (!"notification.send".equals(event.getEventType())) return;
         try {

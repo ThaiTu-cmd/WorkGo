@@ -106,8 +106,9 @@ export function ReportResolutionModal({ report, onClose }: Props) {
         reason: note.trim() || undefined,
         evidenceRefs: target.evidenceUrl ? [target.evidenceUrl] : undefined,
       }),
-    onSuccess: async () => {
-      toast.show({ tone: "success", message: t("reports.resolved") });
+    onSuccess: async (response) => {
+      const queued = response?.result?.report?.status === "REVIEWING";
+      toast.show({ tone: "success", message: t(queued ? "reports.queued" : "reports.resolved") });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "mod-reports"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "stats"] });
       setResolveOpen(false);

@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,22 +26,20 @@ public class FeePolicyBootstrap implements ApplicationRunner {
     FeePolicyVersionRepository feePolicyVersionRepository;
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
 
+        feePolicyVersionRepository.lockVersionAllocation();
         if (feePolicyVersionRepository.count() > 0) return;
 
-        try {
-            feePolicyVersionRepository.saveAndFlush(FeePolicyVersion.builder()
-                    .versionNo(1)
-                    .successFeeRate(new BigDecimal("0.1000"))
-                    .cancellationFeeRate(new BigDecimal("0.0200"))
-                    .cancellationFeeCap(100_000L)
-                    .effectiveFrom(Instant.EPOCH)
-                    .reason("WG-POLICY-1.0 default")
-                    .build());
-            log.info("Default fee policy version 1 created");
-        } catch (DataIntegrityViolationException e) {
-            log.info("Default fee policy was created by another instance");
-        }
+        feePolicyVersionRepository.saveAndFlush(FeePolicyVersion.builder()
+                .versionNo(1)
+                .successFeeRate(new BigDecimal("0.1000"))
+                .cancellationFeeRate(new BigDecimal("0.0200"))
+                .cancellationFeeCap(100_000L)
+                .effectiveFrom(Instant.EPOCH)
+                .reason("WG-POLICY-1.0 default")
+                .build());
+        log.info("Default fee policy version 1 created");
     }
 }

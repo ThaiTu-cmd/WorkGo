@@ -15,6 +15,10 @@ import java.util.UUID;
 @Repository
 public interface FeePolicyVersionRepository extends JpaRepository<FeePolicyVersion, UUID> {
 
+    // Serialize allocation across instances even before the first policy exists.
+    @Query(value = "select 1 from pg_advisory_xact_lock(hashtext('payment:fee-policy-version'))", nativeQuery = true)
+    int lockVersionAllocation();
+
     Optional<FeePolicyVersion> findTopByEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(Instant now);
 
     Optional<FeePolicyVersion> findTopByActiveTrueAndEffectiveFromLessThanEqualOrderByEffectiveFromDescVersionNoDesc(Instant now);

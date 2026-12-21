@@ -39,7 +39,9 @@ public class ReputationService {
             if(a.getScore()<0||a.getScore()>4)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             if(ledger.countByProviderIdAndKind(provider,"SCORE_RECOVERY")>=maxAttempts)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             int delta=targetScore-a.getScore();
-            append(a,null,null,source,"SCORE_RECOVERY",delta,delta,"Score recovery approved by "+actor+": "+trimmed,payload,null);
+            String note = "Score recovery approved by " + actor + ": " + trimmed;
+            // Identity retains the complete reason and actor in the original review.
+            append(a,null,null,source,"SCORE_RECOVERY",delta,delta,ledgerNote(note),payload,null);
             accounts.flush();
             return new ScoreRecoveryResult(provider,a.getScore(),projections.currentVersion(provider),"WG-POLICY-1.0",false);
         });
@@ -51,7 +53,7 @@ public class ReputationService {
             var old=ledger.findByProviderIdAndSourceKey(provider,source).orElse(null);
             if(old!=null){if(!payload.equals(old.getPayloadHash()))throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);return a;}
             if(a.getScore()<5||a.getScore()>=20)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
-            int delta=20-a.getScore();append(a,null,null,source,"RECOVERY",delta,delta,"Recovery approved by "+actor+": "+reason,payload,null);accounts.flush();return a;
+            int delta=20-a.getScore();append(a,null,null,source,"RECOVERY",delta,delta,ledgerNote("Recovery approved by "+actor+": "+reason),payload,null);accounts.flush();return a;
         });
     }
     public ReputationAccount approved(UUID provider,UUID user) {
@@ -112,6 +114,11 @@ public class ReputationService {
             var entry=new ReputationLedgerEntry(snapshot.getProviderId(),snapshot.getOrderId(),null,source,"REWARD",granted,before,after,"Confirmed completion; rolling limits applied",snapshot.getInputHash(),null);
             entry.assignRewardClient(snapshot.getClientId());ledger.save(entry);account.setScore(after);projections.record(account.getProviderId(),after);accounts.flush();return account;
         });
+    }
+    private static String ledgerNote(String note) {
+        if (note.length() <= 1000) return note;
+        int end = Character.isHighSurrogate(note.charAt(998)) ? 998 : 999;
+        return note.substring(0, end) + "…";
     }
     private ReputationAccount initialize(UUID provider){
         var account=accounts.findById(provider).orElse(null);if(account!=null)return account;

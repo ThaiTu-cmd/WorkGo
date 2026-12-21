@@ -123,6 +123,12 @@ public class CatalogExtrasService {
 
     public record InternalModerationResult(UUID serviceId, UUID providerId, boolean hidden, long moderationVersion) {}
 
+    @Transactional(readOnly = true)
+    public InternalModerationResult moderationState(UUID id) {
+        var service = services.findById(id).orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+        return new InternalModerationResult(id, service.getProviderId(), service.isModerationHidden(), service.getModerationVersion());
+    }
+
     @Transactional
     public InternalModerationResult moderateInternal(UUID id, boolean hidden, Long expectedVersion, UUID actorId, String reason) {
         String effectiveReason = (reason == null || reason.isBlank())

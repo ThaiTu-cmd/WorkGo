@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import adminApi from "@/marketplace/api/adminApi";
 import type { AdminRole, AdminSection } from "./adminPolicy";
 import { shortCode } from "./adminFilter";
+import { collectPages } from "./adminData";
 
 export type LiveQueueItem = {
   id: string;
@@ -57,11 +58,13 @@ export function useAdminQueue(role: AdminRole | null, sessionKey: string) {
     queryKey: ["admin", sessionKey, "queue", role],
     enabled: Boolean(role && sessionKey),
     staleTime: 30_000,
-    queryFn: async (): Promise<LiveQueueItem[]> => {
+    queryFn: async ({ signal }): Promise<LiveQueueItem[]> => {
       if (role === "SUPER_ADMIN") {
         try {
-          const res = await adminApi.listSupportCases();
-          return readPageRows<SecurityRow>(res)
+          const cases = await collectPages<SecurityRow>(async (page, size) => ({
+            data: readPageRows<SecurityRow>(await adminApi.listSupportCases({ page, size })),
+          }), signal);
+          return cases
             .filter((row) => !["RESOLVED", "REJECTED"].includes((row.status ?? "").toUpperCase()))
             .map((row) => ({
               id: row.id,

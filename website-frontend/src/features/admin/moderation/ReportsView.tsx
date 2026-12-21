@@ -38,6 +38,9 @@ export default function ReportsView() {
 
   const listQuery = useQuery({
     queryKey: ["admin", sessionKey, "mod-reports", status, page],
+    refetchInterval: (query) => query.state.data?.data?.some(
+      (row: ReportRow) => row.status === "REVIEWING",
+    ) ? 10_000 : false,
     queryFn: async () => {
       const params: Record<string, string | number> = { size: PAGE_SIZE };
       if (status) params.status = status;

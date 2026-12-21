@@ -354,7 +354,8 @@
         "DISMISS": "Dismiss report"
       },
       "reporterThanks": "Reporter notification begins with: \"Cảm ơn bạn đã góp ý.\"",
-      "resolved": "Report resolved"
+      "resolved": "Report resolved",
+      "queued": "Request received. The report will close once the content is confirmed hidden."
     },
     "orders": {
       "order": "Order",
@@ -456,6 +457,7 @@
       "policyActive": "Active",
       "policyExpired": "Inactive",
       "policyCreated": "Fee policy version created",
+      "invalidPolicy": "Enter both rates from 0 to 50% with up to two decimal places. The cancellation cap must be a nonnegative whole number.",
       "policyUpdated": "Fee policy status updated",
       "deactivateOthersNotice": "The currently active version will be deactivated."
     },

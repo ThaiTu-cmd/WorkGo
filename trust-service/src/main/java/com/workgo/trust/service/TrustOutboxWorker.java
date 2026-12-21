@@ -25,6 +25,7 @@ public class TrustOutboxWorker {
     private final PaymentClient payment;
     private final IdentityClient identity;
     private final CatalogClient catalog;
+    private final JobClient jobs;
     private final CommunicationClient communication;
     private final OrderClient orders;
     @Value("${app.workers.enabled:true}") private boolean enabled;
@@ -56,6 +57,17 @@ public class TrustOutboxWorker {
     }
     private String dispatch(TrustOutboxStore.Delivery d) throws Exception {
         return switch (d.eventType()) {
+            case ReportModeration.EVENT -> {
+                var task = json.readValue(d.payload(), ReportModeration.class);
+                try {
+                    task.apply(catalog, jobs);
+                } catch (com.workgo.trust.exception.AppException ex) {
+                    if (ex.getErrorCode() == com.workgo.trust.exception.ErrorCode.CONCURRENT_MODIFICATION)
+                        throw new ReconciliationRequired("MODERATION_TARGET_CHANGED");
+                    throw ex;
+                }
+                yield "MODERATION_CONFIRMED";
+            }
             case "decision.penalty" -> {
                 var req=json.readValue(d.payload(),ReputationService.Penalty.class);
                 if(reputation.superseded(req.decisionId()))yield "SUPERSEDED";

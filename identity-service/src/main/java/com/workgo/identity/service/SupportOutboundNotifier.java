@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Component
@@ -37,19 +39,28 @@ public class SupportOutboundNotifier {
             default -> "WorkGo Support update";
         };
 
-        // 1. Durable in-app notification via outbox when a trusted active account matches the contact email.
-        users.findByIdentifierIgnoreCase(contact).ifPresent(user ->
-                notificationOutbox.enqueue(
-                        user.getUserId(),
-                        "SECURITY_SUPPORT_" + action,
-                        "SECURITY_SUPPORT",
-                        supportCase.getId(),
-                        subject,
-                        message
-                ));
+        // Public contact details are not proof of account ownership. Never copy case text into the inbox.
+        users.findByIdentifierIgnoreCase(contact)
+                .filter(user -> user.getEmailVerifiedAt() != null && contact.equalsIgnoreCase(user.getEmail()))
+                .ifPresent(user -> notificationOutbox.enqueue(
+                        user.getUserId(), "SECURITY_SUPPORT_" + action, "SECURITY_SUPPORT",
+                        supportCase.getId(), subject, "Check your email for a security support update."));
 
-        // 2. Email delivery to contact address when SMTP mail is enabled.
-        JavaMailSender sender = emailEnabled ? mailSenderProvider.getIfAvailable() : null;
+        if (!emailEnabled) return;
+        var caseId = supportCase.getId();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    sendEmail(caseId, contact, subject, message);
+                }
+            });
+        } else {
+            sendEmail(caseId, contact, subject, message);
+        }
+    }
+
+    private void sendEmail(java.util.UUID caseId, String contact, String subject, String message) {
+        JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (sender != null) {
             try {
                 SimpleMailMessage mail = new SimpleMailMessage();
@@ -61,7 +72,7 @@ public class SupportOutboundNotifier {
                 mail.setText(message);
                 sender.send(mail);
             } catch (RuntimeException ex) {
-                log.warn("Failed to send support email for caseId={}", supportCase.getId(), ex);
+                log.warn("Failed to send support email for caseId={}", caseId, ex);
             }
         }
     }

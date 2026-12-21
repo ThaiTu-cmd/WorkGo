@@ -55,6 +55,12 @@ public class JobAdminService {
 
     public record InternalModerationResult(UUID jobId, UUID clientId, boolean hidden, long version) {}
 
+    @Transactional(readOnly = true)
+    public InternalModerationResult moderationState(UUID id) {
+        var job = access.read(id);
+        return new InternalModerationResult(id, job.getClientId(), job.isModerationHidden(), job.getVersion());
+    }
+
     @Transactional
     public InternalModerationResult moderateInternal(UUID id, boolean hidden, Long expectedVersion, UUID actorId, String reason) {
         String effectiveReason = (reason == null || reason.isBlank())

@@ -56,7 +56,11 @@ export function resolveAdminSection(policy: ReturnType<typeof adminPolicy>, sect
 export function extractAdminSection(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length < 3 || segments[1] !== "admin") return "home";
-  return decodeURIComponent(segments[2]);
+  try {
+    return decodeURIComponent(segments[2]);
+  } catch {
+    return "";
+  }
 }
 
 export function sectionLabelKey(role: AdminRole, section: AdminSection): string {

@@ -266,6 +266,7 @@
       "rejectSuccess": "Provider & KYC rejected"
     },
     "scoreReviews": {
+      "retryApproval": "Result unconfirmed. Approve again to sync the original decision.",
       "score": "Reputation score",
       "attempts": "Attempts used",
       "attemptsLeft": "Attempts left",
@@ -338,6 +339,7 @@
       ]
     },
     "reports": {
+      "moderationFailed": "Moderation failed. Check the content before retrying.",
       "reporter": "Reporter",
       "violation": "Reported violation",
       "target": "Target",
@@ -354,7 +356,8 @@
         "DISMISS": "Dismiss report"
       },
       "reporterThanks": "Reporter notification begins with: \"Cảm ơn bạn đã góp ý.\"",
-      "resolved": "Report resolved"
+      "resolved": "Report resolved",
+      "queued": "Request received. The report will close once the content is confirmed hidden."
     },
     "orders": {
       "order": "Order",
@@ -404,6 +407,7 @@
       "internal": "Internal note",
       "outbound": "Outbound reply",
       "assignedTeam": "Assigned team",
+      "broadcastLimit": "Select up to 100 recipients per broadcast.",
       "broadcastTitle": "Compose notification",
       "audience": "Recipients",
       "selected": "Select recipients",
@@ -456,10 +460,12 @@
       "policyActive": "Active",
       "policyExpired": "Inactive",
       "policyCreated": "Fee policy version created",
+      "invalidPolicy": "Enter both rates from 0 to 50% with up to two decimal places. The cancellation cap must be a nonnegative whole number.",
       "policyUpdated": "Fee policy status updated",
-      "deactivateOthersNotice": "The currently active version will be deactivated."
+      "deactivateOthersNotice": "All other versions will be deactivated, including scheduled versions."
     },
     "audit": {
+      "limit": "Too many records. Narrow the date range.",
       "actor": "Actor",
       "roleAtTime": "Role at time",
       "action": "Action",

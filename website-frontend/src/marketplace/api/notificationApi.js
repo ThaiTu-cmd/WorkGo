@@ -22,6 +22,8 @@ export function notificationTarget(item) {
     case 'DISPUTE': return { page: 'dispute-center', params: {} };
     case 'PAYMENT': return { page: 'finance', params: { tab: 'deposit' } };
     case 'REVIEW': return { page: 'orders', params: {} };
+    // Public support cases have no authenticated customer detail route.
+    case 'SECURITY_SUPPORT': return null;
     default: return null;
   }
 }

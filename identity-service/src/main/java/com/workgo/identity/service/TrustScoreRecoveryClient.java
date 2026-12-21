@@ -51,8 +51,11 @@ public class TrustScoreRecoveryClient {
             if (response.statusCode() == 409) {
                 throw new AppException(ErrorCode.STALE_VERSION);
             }
-            if (response.statusCode() != 200) {
+            if (response.statusCode() == 400 || response.statusCode() == 422) {
                 throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            }
+            if (response.statusCode() != 200) {
+                throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
             }
             JsonNode root = json.readTree(response.body());
             JsonNode result = root.path("result");
@@ -60,22 +63,22 @@ public class TrustScoreRecoveryClient {
                     || !providerId.toString().equals(result.path("providerId").asText())
                     || !result.path("score").isIntegralNumber()
                     || !result.path("sourceVersion").isIntegralNumber()) {
-                throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+                throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
             }
             int score = result.path("score").asInt(-1);
             long sourceVersion = result.path("sourceVersion").asLong(-1);
             String policyVersion = result.path("policyVersion").asText("");
-            if (score < 0 || score > 100 || sourceVersion < 1 || !"WG-POLICY-1.0".equals(policyVersion)) {
-                throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            if (score < 0 || score > 100 || sourceVersion <= expectedSourceVersion || !"WG-POLICY-1.0".equals(policyVersion)) {
+                throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
             }
             return new RecoveryReceipt(providerId, score, sourceVersion, policyVersion);
         } catch (AppException e) {
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+            throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
         }
     }
 }

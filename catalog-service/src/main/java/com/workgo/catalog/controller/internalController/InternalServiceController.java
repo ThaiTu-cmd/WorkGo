@@ -44,6 +44,12 @@ public class InternalServiceController {
         return serviceService.updateRatingStats(serviceId, request);
     }
 
+    @GetMapping("/{serviceId}/moderation")
+    @PreAuthorize("hasAuthority('INTERNAL_SERVICE')")
+    CatalogExtrasService.InternalModerationResult moderationState(@PathVariable UUID serviceId) {
+        return catalogExtrasService.moderationState(serviceId);
+    }
+
     @PutMapping("/{serviceId}/moderation")
     @PreAuthorize("hasAuthority('INTERNAL_SERVICE')")
     CatalogExtrasService.InternalModerationResult moderateService(

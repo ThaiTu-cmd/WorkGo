@@ -89,9 +89,10 @@ public class CatalogExtrasService {
             var preds = new ArrayList<jakarta.persistence.criteria.Predicate>();
             if (hidden != null) preds.add(cb.equal(root.get("moderationHidden"), hidden));
             if (!term.isEmpty()) {
+                String pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
                 preds.add(cb.or(
-                        cb.like(cb.lower(root.get("title")), "%" + term + "%"),
-                        cb.like(cb.lower(root.get("slug")), "%" + term + "%")
+                        cb.like(cb.lower(root.get("title")), pattern, '!'),
+                        cb.like(cb.lower(root.get("slug")), pattern, '!')
                 ));
             }
             return cb.and(preds.toArray(jakarta.persistence.criteria.Predicate[]::new));
@@ -122,6 +123,12 @@ public class CatalogExtrasService {
     }
 
     public record InternalModerationResult(UUID serviceId, UUID providerId, boolean hidden, long moderationVersion) {}
+
+    @Transactional(readOnly = true)
+    public InternalModerationResult moderationState(UUID id) {
+        var service = services.findById(id).orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_EXISTED));
+        return new InternalModerationResult(id, service.getProviderId(), service.isModerationHidden(), service.getModerationVersion());
+    }
 
     @Transactional
     public InternalModerationResult moderateInternal(UUID id, boolean hidden, Long expectedVersion, UUID actorId, String reason) {

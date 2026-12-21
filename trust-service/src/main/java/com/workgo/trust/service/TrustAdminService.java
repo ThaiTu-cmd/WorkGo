@@ -20,6 +20,7 @@ import java.util.*;
 public class TrustAdminService {
     private final ReviewRepository reviews;
     private final ReportRepository reports;
+    private final TrustOutboxEventRepository events;
     private final DisputeRepository disputes;
     private final TrustAdminAuditRepository audit;
     private final TrustTransactions transactions;
@@ -94,6 +95,7 @@ public class TrustAdminService {
         return transactions.locked(lockKeys, () -> {
             var r = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
             version(r.getVersion(), expectedReportVersion);
+            ensureNoPendingModeration(id);
             if (r.getStatus() == ReportStatus.RESOLVED || r.getStatus() == ReportStatus.REJECTED) {
                 throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             }
@@ -138,54 +140,36 @@ public class TrustAdminService {
                         }
                     }
                 }
-            } else if (mutatesTarget && r.getTargetType() == ReportTargetType.SERVICE) {
-                CatalogClient.InternalModerationResult res = callRemoteTarget(() ->
-                        catalog.moderateService(r.getTargetId(),
-                                new CatalogClient.InternalModerationRequest(true, expectedTargetVersion, actorId, reason)));
-                if (res == null || !res.hidden()) {
-                    throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
+            } else if (!"DISMISS".equals(action) && (targetType == ReportTargetType.SERVICE
+                    || targetType == ReportTargetType.POST || targetType == ReportTargetType.JOB)) {
+                var target = callRemoteTarget(() -> ReportModeration.lookup(targetType, r.getTargetId(), catalog, jobs));
+                authorUserId = target.userId();
+                authorProviderId = target.providerId();
+                if (mutatesTarget) {
+                    if (expectedTargetVersion != null) version(target.version(), expectedTargetVersion);
+                    String before = r.getStatus().name();
+                    r.setStatus(ReportStatus.REVIEWING);
+                    if (r.getHandledBy() == null) r.setHandledBy(actorId);
+                    outbox.add("REPORT", id, ReportModeration.EVENT, new ReportModeration(targetType,
+                            r.getTargetId(), target.version(), actorId, action, reason, authorUserId, authorProviderId));
+                    log(id, "REPORT_QUEUED_" + action, reason, before, r.getStatus().name());
+                    reports.flush();
+                    return new ReportResolutionResult(r, action, false, null);
                 }
-                targetUpdated = true;
-                authorProviderId = res.providerId();
-            } else if (mutatesTarget && (r.getTargetType() == ReportTargetType.POST || r.getTargetType() == ReportTargetType.JOB)) {
-                JobClient.InternalModerationResult res = callRemoteTarget(() ->
-                        jobs.moderateJob(r.getTargetId(),
-                                new JobClient.InternalModerationRequest(true, expectedTargetVersion, actorId, reason)));
-                if (res == null || !res.hidden()) {
-                    throw new AppException(ErrorCode.DEPENDENCY_UNAVAILABLE);
-                }
-                targetUpdated = true;
-                authorUserId = res.clientId();
-            }
-
-            if (mutatesTarget && !targetUpdated) {
-                throw new AppException(ErrorCode.TARGET_NOT_FOUND);
             }
 
             String before = r.getStatus().name();
-            ReportStatus nextStatus = "DISMISS".equals(action) ? ReportStatus.REJECTED : ReportStatus.RESOLVED;
-            r.setStatus(nextStatus);
             if (r.getHandledBy() == null) r.setHandledBy(actorId);
-            r.setResolvedAt(Instant.now());
-            r.setResolvedBy(actorId);
-            r.setResolutionNote(action + ": " + reason);
+            String message = ReportModeration.complete(r, actorId, action, reason, authorUserId, authorProviderId, outbox);
+            log(id, "REPORT_RESOLUTION_" + action, reason, before, r.getStatus().name());
             reports.flush();
-
-            String reporterContent = "Cảm ơn bạn đã góp ý. WorkGo đã xem xét báo cáo và xử lý (" + action + "): " + reason;
-            outbox.notifyWithContent(r.getReporterId(), null, "REPORT_STATUS_CHANGED",
-                    "Kết quả báo cáo của bạn", reporterContent, "REPORT", r.getReportId());
-            if (authorUserId != null && !authorUserId.equals(r.getReporterId())) {
-                String authorContent = "WorkGo đã xem xét nội dung của bạn (" + action + "): " + reason;
-                outbox.notifyWithContent(authorUserId, null, "REPORT_STATUS_CHANGED",
-                        "Kết quả kiểm duyệt nội dung của bạn", authorContent, "REPORT", r.getReportId());
-            } else if (authorProviderId != null) {
-                String authorContent = "WorkGo đã xem xét nội dung của bạn (" + action + "): " + reason;
-                outbox.notifyWithContent(null, authorProviderId, "REPORT_STATUS_CHANGED",
-                        "Kết quả kiểm duyệt nội dung của bạn", authorContent, "REPORT", r.getReportId());
-            }
-            log(id, "REPORT_RESOLUTION_" + action, reason, before, nextStatus.name());
-            return new ReportResolutionResult(r, action, targetUpdated, reporterContent);
+            return new ReportResolutionResult(r, action, targetUpdated, message);
         });
+    }
+
+    private void ensureNoPendingModeration(UUID id) {
+        if (events.existsByAggregateIdAndEventTypeAndStatus(id, ReportModeration.EVENT, OutboxStatus.PENDING))
+            throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
     }
 
     private <T> T callRemoteTarget(java.util.function.Supplier<T> call) {
@@ -207,6 +191,7 @@ public class TrustAdminService {
         reportIndependent(sample);
         return transactions.locked(List.of("report:"+id),()->{
             var r=reports.findById(id).orElseThrow(()->new AppException(ErrorCode.REPORT_NOT_FOUND));version(r.getVersion(),version);
+            ensureNoPendingModeration(id);
             if(r.getStatus()==ReportStatus.RESOLVED||r.getStatus()==ReportStatus.REJECTED||r.getStatus()==target)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
             log(id,"REPORT_RESOLUTION",reason,r.getStatus().name(),target.name());r.setStatus(target);
             if(r.getHandledBy()==null)r.setHandledBy(token.getCurrentUserId());

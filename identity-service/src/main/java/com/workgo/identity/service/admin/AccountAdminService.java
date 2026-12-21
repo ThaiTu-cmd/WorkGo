@@ -145,6 +145,16 @@ public class AccountAdminService {
         boolean hadAdmin = hasRole(user, RoleName.ADMIN);
         List<RoleName> beforeRoles = roleNames(user);
 
+        var requested = EnumSet.noneOf(RoleName.class);
+        for (var role : desiredRoles) {
+            if (role == null) throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
+            if (role != RoleName.ADMIN) requested.add(role);
+        }
+        var current = EnumSet.noneOf(RoleName.class);
+        current.addAll(beforeRoles);
+        current.remove(RoleName.ADMIN);
+        if (!requested.equals(current)) throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
+
         if (wantAdmin && !hadAdmin) {
             Role role = roleRepository.getOrCreate(RoleName.ADMIN);
             UserRole grant = userRoleRepository.save(UserRole.builder()

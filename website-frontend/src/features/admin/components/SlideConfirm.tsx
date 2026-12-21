@@ -88,7 +88,8 @@ export function SlideConfirm({
       confirmedRef.current = true;
       setValue(0);
       setOpenState(false);
-      void onConfirm();
+      // Mutations display API errors through their onError callbacks.
+      void Promise.resolve(onConfirm()).catch(() => undefined);
     }
   };
 

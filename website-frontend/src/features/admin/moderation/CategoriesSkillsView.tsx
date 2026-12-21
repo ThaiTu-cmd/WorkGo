@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,8 +133,7 @@ export default function CategoriesSkillsView() {
       if (statusFilter === "INACTIVE" && row.active) return false;
       if (!dateError && row.createdAt) {
         const ts = Date.parse(row.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       return normalizeSearchText(`${row.name} ${row.slug} ${row.id}`).includes(q);

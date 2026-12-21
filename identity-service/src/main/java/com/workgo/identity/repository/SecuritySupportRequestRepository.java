@@ -19,13 +19,13 @@ public interface SecuritySupportRequestRepository extends JpaRepository<Security
 
     @Query("select r from SecuritySupportRequest r where r.escalatedAt is not null " +
             "and (:status is null or upper(r.status) = :status) " +
-            "order by r.escalatedAt desc, r.createdAt desc")
+            "order by r.escalatedAt desc, r.createdAt desc, r.id desc")
     List<SecuritySupportRequest> findEscalatedCases(@Param("status") String status, Pageable pageable);
 
     @Query("select r from SecuritySupportRequest r where " +
             "(r.escalatedAt is null or r.receivedBy = :actorId or r.escalatedBy = :actorId) " +
             "and (:status is null or upper(r.status) = :status) " +
-            "order by r.createdAt desc")
+            "order by r.createdAt desc, r.id desc")
     List<SecuritySupportRequest> findAdminCases(@Param("actorId") UUID actorId, @Param("status") String status, Pageable pageable);
 
     @Query("select count(r) from SecuritySupportRequest r where r.escalatedAt is not null and upper(r.status) not in ('RESOLVED','REJECTED')")

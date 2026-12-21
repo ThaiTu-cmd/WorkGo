@@ -36,6 +36,8 @@ public class AdminOrderController {
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "20") int size
     ) {
+        page = Math.max(0, page);
+        size = Math.min(Math.max(size, 1), 100);
         var execOpt = executionRepository.findByOrder_OrderId(orderId);
         if (execOpt.isEmpty()) {
             return ApiResponse.<PageResponse<com.workgo.order.dto.response.WorkEvidenceResponse>>builder()
@@ -46,7 +48,7 @@ public class AdminOrderController {
                     .build();
         }
         var pageable = org.springframework.data.domain.PageRequest.of(
-                Math.max(0, page), Math.min(Math.max(size, 1), 100),
+                page, size,
                 org.springframework.data.domain.Sort.by("createdAt").descending());
         var pageData = workEvidenceRepository.findByExecution_ExecutionId(execOpt.get().getExecutionId(), pageable);
         return ApiResponse.<PageResponse<com.workgo.order.dto.response.WorkEvidenceResponse>>builder()

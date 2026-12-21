@@ -14,6 +14,9 @@ public interface CatalogClient {
     @PutMapping("/internal/services/{serviceId}/rating-stats")
     ServiceResponse updateRatingStats(@PathVariable("serviceId") UUID serviceId, @RequestBody ServiceRatingStatsRequest request);
 
+    @GetMapping("/internal/services/{serviceId}/moderation")
+    InternalModerationResult moderationState(@PathVariable("serviceId") UUID serviceId);
+
     @PutMapping("/internal/services/{serviceId}/moderation")
     InternalModerationResult moderateService(@PathVariable("serviceId") UUID serviceId, @RequestBody InternalModerationRequest request);
 }

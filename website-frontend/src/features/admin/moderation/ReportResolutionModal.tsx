@@ -27,6 +27,7 @@ export type ReportRow = {
   description?: string | null;
   evidenceUrl?: string | null;
   status: string;
+  moderationStatus?: string | null;
   resolutionNote?: string | null;
   version: number;
   createdAt?: string | null;
@@ -106,8 +107,9 @@ export function ReportResolutionModal({ report, onClose }: Props) {
         reason: note.trim() || undefined,
         evidenceRefs: target.evidenceUrl ? [target.evidenceUrl] : undefined,
       }),
-    onSuccess: async () => {
-      toast.show({ tone: "success", message: t("reports.resolved") });
+    onSuccess: async (response) => {
+      const queued = response?.result?.report?.status === "REVIEWING";
+      toast.show({ tone: "success", message: t(queued ? "reports.queued" : "reports.resolved") });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "mod-reports"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "stats"] });
       setResolveOpen(false);
@@ -125,7 +127,7 @@ export function ReportResolutionModal({ report, onClose }: Props) {
     await loadOriginalTarget(report);
   };
 
-  const canResolve = Boolean(report && report.status !== "RESOLVED" && report.status !== "REJECTED");
+  const canResolve = Boolean(report && report.moderationStatus !== "PENDING" && report.status !== "RESOLVED" && report.status !== "REJECTED");
   const isDanger = activeAction !== "DISMISS";
 
   const resetAll = () => {
@@ -175,6 +177,7 @@ export function ReportResolutionModal({ report, onClose }: Props) {
           <div className={shared.stack}>
             <div className={shared.summary}>
               <AdminStatusBadge status={report.status} />
+              {report.moderationStatus === "FAILED" && <p role="alert">{t("reports.moderationFailed")}</p>}
               <h2>{report.reason}</h2>
               <div className={shared.pairs}>
                 <AdminDetailPair label={t("reports.reporter")} value={shortCode("US", report.reporterId)} />
@@ -237,7 +240,7 @@ export function ReportResolutionModal({ report, onClose }: Props) {
                 sliderLabel={isDanger ? t("common.slideDanger") : t("common.slideConfirm")}
                 loading={resolveMutation.isPending}
                 onOpenChange={setSliderOpen}
-                onConfirm={() => resolveMutation.mutateAsync(report)}
+                onConfirm={() => resolveMutation.mutate(report)}
               />
             </>
           ) : undefined

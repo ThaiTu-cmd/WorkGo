@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
@@ -49,8 +50,7 @@ export default function ProvidersView() {
     return rawRows.filter((item) => {
       if (!dateError && item.joinedAt) {
         const ts = Date.parse(item.joinedAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q || columns.length === 0) return true;
       const fields: Record<string, string> = {

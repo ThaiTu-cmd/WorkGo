@@ -8,6 +8,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
+import { inAdminRange, collectPages, supportPageParams } from "../adminData";
 import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
 import { normalizeSearchText, shortCode, validateDateRange } from "../adminFilter";
 import { AdminDateCell } from "../components/AdminDateCell";
@@ -49,11 +50,9 @@ export default function SupportCenterView({ initialTab = "cases" }: Props) {
   const listQuery = useQuery({
     queryKey: ["admin", sessionKey, "support-cases", status],
     enabled: tab === "cases",
-    queryFn: async () => {
-      const params: Record<string, string> = {};
-      if (status) params.status = status;
-      return ((await adminApi.listSupportCases(params))?.result ?? []) as SupportCaseRow[];
-    },
+    queryFn: ({ signal }) => collectPages<SupportCaseRow>(async (page, size) => ({
+      data: (await adminApi.listSupportCases(supportPageParams(status, page, size)))?.result ?? [],
+    }), signal),
   });
 
   const rows = useMemo(() => {
@@ -62,8 +61,7 @@ export default function SupportCenterView({ initialTab = "cases" }: Props) {
     return rawRows.filter((item) => {
       if (!dateError && item.createdAt) {
         const ts = Date.parse(item.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const fields: Record<string, string> = {

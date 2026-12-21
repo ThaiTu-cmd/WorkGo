@@ -19,6 +19,11 @@ public class InternalJobController {
     @GetMapping("/jobs/{id}")
     public JobDetailDto job(@PathVariable UUID id) { return service.job(id); }
 
+    @GetMapping("/jobs/{id}/moderation")
+    public JobAdminService.InternalModerationResult moderationState(@PathVariable UUID id) {
+        return adminService.moderationState(id);
+    }
+
     @PutMapping("/jobs/{id}/moderation")
     public JobAdminService.InternalModerationResult moderate(@PathVariable UUID id, @RequestBody InternalModerationRequest req) {
         return adminService.moderateInternal(id, req.hidden(), req.expectedVersion(), req.actorId(), req.reason());

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -11,7 +11,9 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
 import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
-import { normalizeSearchText, shortCode } from "../adminFilter";
+import { shortCode } from "../adminFilter";
+import { recipientQuery, toggleRecipient } from "../adminData";
+import { AdminPagination } from "../components/AdminPagination";
 import { formatAdminTimestamp } from "../components/AdminDateCell";
 import { AdminDetailPair } from "../components/AdminDetailPair";
 import { AdminModal } from "../components/AdminModal";
@@ -59,7 +61,8 @@ export default function BroadcastView({ embedded = false }: Props) {
 
   const [audience, setAudience] = useState<"SELECTED" | "ALL">("SELECTED");
   const [recipientSearch, setRecipientSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedUsers, setSelectedUsers] = useState<UserOption[]>([]);
+  const [recipientPage, setRecipientPage] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -68,8 +71,11 @@ export default function BroadcastView({ embedded = false }: Props) {
   const [sendIntentKey, setSendIntentKey] = useState<string | null>(null);
 
   const usersQuery = useQuery({
-    queryKey: ["admin", sessionKey, "broadcast-users"],
-    queryFn: async () => ((await adminApi.listUsers({ page: 0, size: 100 }))?.result?.data ?? []) as UserOption[],
+    queryKey: ["admin", sessionKey, "broadcast-users", recipientSearch.trim(), recipientPage],
+    enabled: audience === "SELECTED",
+    queryFn: async () => (await adminApi.listUsers({
+      page: recipientPage, size: 20, query: recipientQuery(recipientSearch), status: "ACTIVE",
+    }))?.result as { data: UserOption[]; totalElements: number; totalPages: number },
   });
 
   const statsQuery = useQuery({
@@ -82,27 +88,11 @@ export default function BroadcastView({ embedded = false }: Props) {
     queryFn: async () => ((await adminApi.listBroadcastJobs())?.result ?? []) as BroadcastJobRow[],
   });
 
-  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const filteredUsers = usersQuery.data?.data ?? [];
   const jobs = jobsQuery.data ?? [];
-  const totalActiveUsers = Number(statsQuery.data?.activeUsers ?? users.length);
-
-  const filteredUsers = useMemo(() => {
-    const q = normalizeSearchText(recipientSearch.trim());
-    if (!q) return users;
-    return users.filter((user) =>
-      normalizeSearchText(`${displayUserName(user)} ${user.userName} ${user.email ?? ""} ${shortCode("US", user.userId)}`).includes(q),
-    );
-  }, [users, recipientSearch]);
-
-  const effectiveUsers = useMemo(
-    () => (audience === "ALL" ? users : users.filter((user) => selectedIds.includes(user.userId))),
-    [audience, users, selectedIds],
-  );
-  const effectiveRecipients = useMemo(
-    () => (audience === "ALL" ? [] : effectiveUsers.map((user) => user.userId)),
-    [audience, effectiveUsers],
-  );
-  const recipientCount = audience === "ALL" ? totalActiveUsers : effectiveUsers.length;
+  const totalActiveUsers = Number(statsQuery.data?.activeUsers ?? 0);
+  const effectiveRecipients = audience === "ALL" ? [] : selectedUsers.map(user => user.userId);
+  const recipientCount = audience === "ALL" ? totalActiveUsers : selectedUsers.length;
 
   const sendMutation = useMutation({
     mutationFn: () => {
@@ -129,7 +119,7 @@ export default function BroadcastView({ embedded = false }: Props) {
       toast.show({ tone: "success", message: t("support.broadcastSent") });
       setTitle("");
       setBody("");
-      setSelectedIds([]);
+      setSelectedUsers([]);
       setSendIntentKey(null);
       setActionError(null);
       setConfirmOpen(false);
@@ -137,12 +127,12 @@ export default function BroadcastView({ embedded = false }: Props) {
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
   });
 
-  const toggleUser = (id: string) => {
+  const toggleUser = (user: UserOption) => {
     setSendIntentKey(null);
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    setSelectedUsers(prev => toggleRecipient(prev, user));
   };
 
-  const canSend =
+  const canSend = recipientCount <= 100 &&
     title.trim().length > 0 &&
     body.trim().length > 0 &&
     (audience === "ALL" ? recipientCount > 0 : effectiveRecipients.length > 0);
@@ -218,9 +208,14 @@ export default function BroadcastView({ embedded = false }: Props) {
                     aria-label={t("support.searchRecipients")}
                     placeholder={t("support.searchRecipients")}
                     value={recipientSearch}
-                    onChange={(event) => setRecipientSearch(event.target.value)}
+                    onChange={(event) => {
+                      setRecipientSearch(event.target.value);
+                      setRecipientPage(0);
+                    }}
                   />
-                  {filteredUsers.length === 0 ? (
+                  {usersQuery.isError ? (
+                    <p className={shared.inlineError} role="alert">{apiErrorMessage(usersQuery.error, key => tErr(key))}</p>
+                  ) : usersQuery.isPending ? <progress /> : filteredUsers.length === 0 ? (
                     <small style={{ color: "var(--ink-soft)" }}>{t("support.noRecipients")}</small>
                   ) : (
                     <div className={shared.scrollPeople}>
@@ -228,8 +223,8 @@ export default function BroadcastView({ embedded = false }: Props) {
                         <label key={user.userId} className={shared.personChoice}>
                           <input
                             type="checkbox"
-                            checked={selectedIds.includes(user.userId)}
-                            onChange={() => toggleUser(user.userId)}
+                            checked={effectiveRecipients.includes(user.userId)}
+                            onChange={() => toggleUser(user)}
                           />
                           <span>
                             <span>{displayUserName(user)}</span>
@@ -239,6 +234,10 @@ export default function BroadcastView({ embedded = false }: Props) {
                       ))}
                     </div>
                   )}
+                  {usersQuery.data && <AdminPagination
+                    page={recipientPage} pageSize={20} totalPages={usersQuery.data.totalPages}
+                    totalElements={usersQuery.data.totalElements} onChange={setRecipientPage}
+                  />}
                 </div>
               )}
             </fieldset>
@@ -265,6 +264,7 @@ export default function BroadcastView({ embedded = false }: Props) {
               }}
             />
 
+            {recipientCount > 100 && <p role="alert">{t("support.broadcastLimit")}</p>}
             <Button type="submit" variant="dark" disabled={!canSend} style={{ alignSelf: "flex-start" }}>
               {t("support.reviewAndSend")}
             </Button>
@@ -357,7 +357,7 @@ export default function BroadcastView({ embedded = false }: Props) {
               disabled={!canSend}
               loading={sendMutation.isPending}
               onOpenChange={setSliderOpen}
-              onConfirm={() => sendMutation.mutateAsync()}
+              onConfirm={() => sendMutation.mutate()}
             />
           </>
         }
@@ -368,7 +368,7 @@ export default function BroadcastView({ embedded = false }: Props) {
           <strong style={{ fontSize: 13 }}>{audienceSummary}</strong>
           {audience === "SELECTED" && (
             <ul className={shared.bulkList}>
-              {effectiveUsers.map((user) => (
+              {selectedUsers.map((user) => (
                 <li key={user.userId}>
                   {displayUserName(user)}
                   <small>{user.email || shortCode("US", user.userId)}</small>

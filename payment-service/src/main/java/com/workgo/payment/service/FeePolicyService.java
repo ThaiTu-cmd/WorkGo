@@ -43,12 +43,14 @@ public class FeePolicyService {
     @Transactional
     public FeePolicyResponse createVersion(FeePolicyCreationRequest request) {
 
+        feePolicyVersionRepository.lockVersionAllocation();
         Instant now = Instant.now();
         Instant effectiveFrom = request.getEffectiveFrom() == null ? now : request.getEffectiveFrom();
 
         if (request.getReason() == null || request.getReason().isBlank()
                 || !validRate(request.getSuccessFeeRate()) || !validRate(request.getCancellationFeeRate())
                 || request.getCancellationFeeCap() == null || request.getCancellationFeeCap().signum() < 0
+                || request.getCancellationFeeCap().compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0
                 || request.getCancellationFeeCap().stripTrailingZeros().scale() > 0
                 || effectiveFrom.isBefore(now.minusSeconds(60))) {
             throw new AppException(ErrorCode.FEE_POLICY_INVALID);
@@ -90,6 +92,7 @@ public class FeePolicyService {
     @Transactional
     public FeePolicyResponse setStatus(UUID policyId, boolean active, Long expectedVersion, String rawReason) {
         if (expectedVersion == null) throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+        feePolicyVersionRepository.lockVersionAllocation();
         Instant now = Instant.now();
         List<FeePolicyVersion> all = feePolicyVersionRepository.lockAllOrderByVersionNoDesc();
         FeePolicyVersion target = all.stream()
@@ -97,7 +100,7 @@ public class FeePolicyService {
                 .findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.FEE_POLICY_NOT_FOUND));
         if (!java.util.Objects.equals(target.getVersion(), expectedVersion)) {
-            throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+            throw new AppException(ErrorCode.FEE_POLICY_CONFLICT);
         }
         String reason = (rawReason == null || rawReason.isBlank())
                 ? (active ? "FEE_POLICY_ACTIVATED" : "FEE_POLICY_DEACTIVATED")
@@ -106,8 +109,7 @@ public class FeePolicyService {
         FeePolicyResponse before = feePolicyMapper.toResponse(target);
         if (active) {
             for (FeePolicyVersion other : all) {
-                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()
-                        && (other.getEffectiveFrom() == null || !other.getEffectiveFrom().isAfter(now))) {
+                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()) {
                     other.setActive(false);
                     other.setEndedAt(now);
                     feePolicyVersionRepository.save(other);

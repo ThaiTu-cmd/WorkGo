@@ -266,6 +266,7 @@
       "rejectSuccess": "Đã từ chối hồ sơ và KYC"
     },
     "scoreReviews": {
+      "retryApproval": "Chưa xác nhận được kết quả. Duyệt lại để đồng bộ quyết định ban đầu.",
       "score": "Điểm uy tín",
       "attempts": "Số lượt đã dùng",
       "attemptsLeft": "Số lượt còn lại",
@@ -338,6 +339,7 @@
       ]
     },
     "reports": {
+      "moderationFailed": "Kiểm duyệt thất bại. Hãy kiểm tra nội dung trước khi thử lại.",
       "reporter": "Người báo cáo",
       "violation": "Nội dung vi phạm",
       "target": "Đối tượng",
@@ -354,7 +356,8 @@
         "DISMISS": "Giữ nguyên vì không vi phạm"
       },
       "reporterThanks": "Thông báo gửi người báo cáo mở đầu bằng: \"Cảm ơn bạn đã góp ý.\"",
-      "resolved": "Đã xử lý báo cáo"
+      "resolved": "Đã xử lý báo cáo",
+      "queued": "Đã tiếp nhận yêu cầu. Báo cáo sẽ đóng khi hệ thống xác nhận đã ẩn nội dung."
     },
     "orders": {
       "order": "Đơn hàng",
@@ -404,6 +407,7 @@
       "internal": "Ghi chú nội bộ",
       "outbound": "Phản hồi người dùng",
       "assignedTeam": "Đội phụ trách",
+      "broadcastLimit": "Chọn tối đa 100 người nhận cho mỗi lần gửi.",
       "broadcastTitle": "Soạn thông báo",
       "audience": "Người nhận",
       "selected": "Chọn người nhận",
@@ -456,10 +460,12 @@
       "policyActive": "Hoạt động",
       "policyExpired": "Hết hiệu lực",
       "policyCreated": "Đã tạo phiên bản chính sách phí",
+      "invalidPolicy": "Nhập đủ hai mức phí từ 0 đến 50% với tối đa hai chữ số thập phân. Trần phí hủy phải là số nguyên không âm.",
       "policyUpdated": "Đã cập nhật trạng thái phiên bản phí",
-      "deactivateOthersNotice": "Phiên bản đang hoạt động sẽ dừng hiệu lực."
+      "deactivateOthersNotice": "Tất cả phiên bản khác sẽ ngừng hoạt động, kể cả phiên bản đã lên lịch."
     },
     "audit": {
+      "limit": "Có quá nhiều bản ghi. Hãy thu hẹp khoảng ngày.",
       "actor": "Người thao tác",
       "roleAtTime": "Vai trò lúc thao tác",
       "action": "Thao tác",

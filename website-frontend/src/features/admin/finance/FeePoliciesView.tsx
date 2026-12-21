@@ -12,6 +12,7 @@ import { formatVnd } from "@/lib/format";
 import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
+import { inAdminRange, feeAmounts } from "../adminData";
 import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
 import { normalizeSearchText, shortCode, validateDateRange } from "../adminFilter";
 import { AdminDateCell, formatAdminTimestamp } from "../components/AdminDateCell";
@@ -84,8 +85,7 @@ export default function FeePoliciesView() {
       const dateStr = displayEffectiveDate(row);
       if (!dateError && dateStr) {
         const ts = Date.parse(dateStr);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const title = `v${row.versionNo} · ${Number((row.successFeeRate * 100).toFixed(2))}% ${shortCode("FE", row.feePolicyVersionId)}`;
@@ -93,21 +93,13 @@ export default function FeePoliciesView() {
     });
   }, [allRows, queryText, statusFilter, from, to, dateError]);
 
+  const amounts = feeAmounts(successPct, cancelPct, cancelCap);
   const createMutation = useMutation({
-    mutationFn: () => {
-      const sRate = Number(successPct);
-      const cRate = Number(cancelPct);
-      const cap = Number(cancelCap);
-      if (!Number.isFinite(sRate) || sRate < 0 || sRate > 50 || !Number.isFinite(cRate) || cRate < 0 || cRate > 50 || !Number.isFinite(cap) || cap < 0) {
-        throw new Error(t("users.validationError"));
-      }
-      return adminApi.createFeeVersion({
-        successFeeRate: sRate / 100,
-        cancellationFeeRate: cRate / 100,
-        cancellationFeeCap: Math.round(cap),
+    mutationFn: (values: NonNullable<typeof amounts>) =>
+      adminApi.createFeeVersion({
+        ...values,
         reason: reason.trim() || "FEE_POLICY_CREATED",
-      });
-    },
+      }),
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("finance.policyCreated") });
       await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "fee-policies"] });
@@ -317,7 +309,7 @@ export default function FeePoliciesView() {
                 sliderLabel={confirmTarget.active ? t("common.slideDanger") : t("common.slideConfirm")}
                 loading={statusMutation.isPending}
                 onOpenChange={setSliderOpen}
-                onConfirm={() => statusMutation.mutateAsync(confirmTarget)}
+                onConfirm={() => statusMutation.mutate(confirmTarget)}
               />
             </>
           ) : undefined
@@ -358,8 +350,9 @@ export default function FeePoliciesView() {
               triggerLabel={t("common.confirm")}
               sliderLabel={t("common.slideConfirm")}
               loading={createMutation.isPending}
+              disabled={!amounts}
               onOpenChange={setSliderOpen}
-              onConfirm={() => createMutation.mutateAsync()}
+              onConfirm={() => { if (amounts) createMutation.mutate(amounts); }}
             />
           </>
         }
@@ -398,7 +391,9 @@ export default function FeePoliciesView() {
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-          {formError && <p className={shared.inlineError} role="alert">{formError}</p>}
+          {(!amounts || formError) && (
+            <p className={shared.inlineError} role="alert">{amounts ? formError : t("finance.invalidPolicy")}</p>
+          )}
         </div>
       </AdminModal>
     </>

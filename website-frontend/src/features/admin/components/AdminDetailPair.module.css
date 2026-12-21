@@ -1,0 +1,28 @@
+.pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  font-size: 13px;
+}
+
+.label {
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.value {
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .pair {
+    gap: 10px;
+  }
+  .label {
+    flex-shrink: 1;
+  }
+}

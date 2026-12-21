@@ -55,6 +55,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
@@ -79,6 +85,12 @@ services:
       - type: bind
         source: ./docker/postgres-schema.sql
         target: /workgo/postgres-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
         read_only: true
         bind:
           create_host_path: false
@@ -109,6 +121,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
@@ -133,6 +151,12 @@ services:
       - type: bind
         source: ./docker/postgres-schema.sql
         target: /workgo/postgres-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
         read_only: true
         bind:
           create_host_path: false
@@ -163,6 +187,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
@@ -187,6 +217,12 @@ services:
       - type: bind
         source: ./docker/postgres-schema.sql
         target: /workgo/postgres-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./deploy/oracle/migrations
+        target: /workgo/migrations
         read_only: true
         bind:
           create_host_path: false

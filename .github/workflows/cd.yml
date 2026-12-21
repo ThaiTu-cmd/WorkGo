@@ -143,10 +143,12 @@ jobs:
             fi
             cd "$workgo_root/current"
 
-            # Ensure bind-mounted DB init scripts/schemas remain readable by non-root container UIDs (postgres=70, mongo=999)
-            chmod a+rx "$workgo_root" "$workgo_root/current" "$workgo_root/current/docker" "$workgo_root/current/deploy" "$workgo_root/current/deploy/oracle"
+            # Ensure bind-mounted DB init scripts/schemas/migrations remain readable by non-root container UIDs (postgres=70, mongo=999)
+            chmod a+rx "$workgo_root" "$workgo_root/current" "$workgo_root/current/docker" "$workgo_root/current/deploy" "$workgo_root/current/deploy/oracle" "$workgo_root/current/deploy/oracle/migrations"
             chmod 644 docker/postgres-schema.sql docker/mongo-indexes.js
             chmod 755 docker/init-postgres.sh docker/init-mongo.sh deploy/oracle/init-mongo-auth.sh
+            find "$workgo_root/current/deploy/oracle/migrations" -type d -exec chmod a+rx {} +
+            find "$workgo_root/current/deploy/oracle/migrations" -type f -name '*.sql' -exec chmod 644 {} +
 
             # 2. Sync operational files without touching mongo.keyfile
             cp deploy/oracle/compose.oracle.yml "$workgo_root/shared/compose.oracle.yml"
@@ -222,18 +224,27 @@ jobs:
               done
             fi
 
-            # 7. Backup existing databases to R2 before rollout (skipped on very first deploy)
-            if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
-              "$workgo_root/shared/backup-r2.sh"
+            apply_migrations() {
               for owner in identity order catalog payment job trust; do
                 if ! sudo docker ps --format '{{.Names}}' | grep -qx "workgo-postgres-$owner"; then continue; fi
                 for f in deploy/oracle/migrations/"$owner"/*.sql; do
                   [ -f "$f" ] || continue
+                  echo "Applying migration $f to ${owner}_db"
                   sudo docker exec -i "workgo-postgres-$owner" psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-postgres}" -d "${owner}_db" < "$f"
                 done
               done
+            }
+
+            # 7. Backup existing databases to R2 and apply migrations before rollout.
+            # On first-time deploy, start PostgreSQL first (init-postgres.sh runs baseline + migrations),
+            # then run apply_migrations explicitly before starting application containers.
+            if sudo docker ps --format '{{.Names}}' | grep -qx 'workgo-postgres-identity'; then
+              "$workgo_root/shared/backup-r2.sh"
+              apply_migrations
             else
               echo "First-time deploy detected (database containers not yet running) — skipping pre-deploy backup."
+              "$workgo_root/dc" up -d --wait --wait-timeout 180 postgres-identity postgres-catalog postgres-order postgres-payment postgres-job postgres-trust
+              apply_migrations
             fi
 
             # 8. Start/rolling-update containers and wait for all healthchecks

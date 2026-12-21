@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -135,8 +136,7 @@ export default function ReconciliationView() {
     return raw.filter((item) => {
       if (!dateError && item.since) {
         const ts = Date.parse(item.since);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const fields: Record<string, string> = {

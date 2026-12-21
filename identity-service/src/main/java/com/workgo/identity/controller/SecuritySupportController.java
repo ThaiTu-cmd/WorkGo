@@ -14,7 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;import org.springframework.security.access.prepost.PreAuthorize;import jakarta.validation.Valid;import jakarta.validation.constraints.*;import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.*;import org.springframework.security.access.prepost.PreAuthorize;import jakarta.validation.Valid;import jakarta.validation.constraints.*;
 import java.util.*;import java.time.Instant;
 @RestController
 public class SecuritySupportController {
@@ -45,8 +45,8 @@ public class SecuritySupportController {
  public record ResolveSecuritySupportRequest(@NotBlank String status,@NotBlank @Size(max=1000)String resolutionNote){}
  public record SupportCaseActionRequest(@NotBlank String action,@NotNull Long expectedVersion,@Size(max=2000) String note){}
  @PostMapping("/support/security-access")
- public synchronized ApiResponse<Receipt> create(@Valid @RequestBody Create req,HttpServletRequest http){
-  var now=Instant.now();var timestamps=rate.computeIfAbsent(http.getRemoteAddr()+":"+req.contact().strip().toLowerCase(Locale.ROOT),key->new ArrayDeque<>());
+ public synchronized ApiResponse<Receipt> create(@Valid @RequestBody Create req){
+  var now=Instant.now();var timestamps=rate.computeIfAbsent(req.contact().strip().toLowerCase(Locale.ROOT),key->new ArrayDeque<>());
   timestamps.removeIf(t->t.isBefore(now.minusSeconds(3600)));if(timestamps.size()>=5)throw new AppException(ErrorCode.SECURITY_SUPPORT_RATE_LIMIT);
   if(rate.size()>10000)rate.remove(rate.keySet().iterator().next());timestamps.add(now);
   var r=new SecuritySupportRequest();r.setContact(req.contact().strip());r.setDescription(req.description().strip());r=rows.saveAndFlush(r);

@@ -1,6 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {feeAmounts, collectPages, toggleRecipient, supportPageParams, recipientQuery} from '../src/features/admin/adminData.js';
+import {adminDayStart, inAdminRange, feeAmounts, collectPages, toggleRecipient, supportPageParams, recipientQuery} from '../src/features/admin/adminData.js';
+
+test('page scans stop at the configured limit and handle absent pages',async()=>{
+  let calls=0;
+  await assert.rejects(collectPages(async()=>({data:[++calls],totalPages:100}),undefined,2), /limit/i);
+  assert.equal(calls,2);
+  assert.deepEqual(await collectPages(async()=>undefined),[]);
+  assert.deepEqual(await collectPages(async()=>({data:{}})),[]);
+});
+test('Vietnam admin dates use an exclusive end across year boundaries',()=>{
+  assert.equal(adminDayStart('2026-12-31'), '2026-12-30T17:00:00.000Z');
+  assert.equal(adminDayStart('2026-12-31',1), '2026-12-31T17:00:00.000Z');
+  assert.equal(inAdminRange(Date.parse('2026-12-31T16:59:59.999Z'),'2026-12-31','2026-12-31'),true);
+  assert.equal(inAdminRange(Date.parse('2026-12-31T17:00:00Z'),'2026-12-31','2026-12-31'),false);
+});
 
 test('fees accept exact hundredths and reject empty, excess precision and fractional VND', () => {
   assert.deepEqual(feeAmounts('3.14','7.2','0'), {successFeeRate:0.0314,cancellationFeeRate:0.072,cancellationFeeCap:0});

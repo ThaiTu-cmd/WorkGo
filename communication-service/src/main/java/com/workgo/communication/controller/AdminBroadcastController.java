@@ -1,5 +1,7 @@
 package com.workgo.communication.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.mongodb.core.query.Criteria;
 import com.workgo.communication.configuration.CorrelationTrace;
 import com.workgo.communication.dto.request.InternalNotificationCreateReq;
 import com.workgo.communication.dto.response.ApiResponse;
@@ -50,6 +52,7 @@ public class AdminBroadcastController {
 
     private final NotificationIngestionService ingestionService;
     private final MongoTemplate mongoTemplate;
+    private final ObjectMapper json;
     private final IdentityActiveUserClient identityActiveUserClient;
 
     public record BroadcastRequest(
@@ -127,10 +130,9 @@ public class AdminBroadcastController {
         } finally {
             if (createdCount > 0) {
                 // Keep operational audit metadata free of notification title/body content.
-                String afterState = "{\"recipientCount\":" + uniqueRecipients.size()
-                        + ",\"createdCount\":" + createdCount
-                        + ",\"replayedCount\":" + replayedCount
-                        + ",\"partialFailure\":" + partialFailure + "}";
+                String afterState = json.createObjectNode().put("recipientCount", uniqueRecipients.size())
+                        .put("createdCount", createdCount).put("replayedCount", replayedCount)
+                        .put("partialFailure", partialFailure).toString();
                 try {
                     mongoTemplate.insert(new CommunicationAudit(
                             UUID.randomUUID(),
@@ -163,7 +165,7 @@ public class AdminBroadcastController {
 
     public record BroadcastJobRequest(
             @NotBlank String audience,
-            List<UUID> recipientIds,
+            @Size(max = IdentityActiveUserClient.BROADCAST_LIMIT) List<@NotNull UUID> recipientIds,
             @NotBlank @Size(max = 160) String title,
             @NotBlank @Size(max = 1000) String body) {
     }
@@ -180,7 +182,8 @@ public class AdminBroadcastController {
             String status,
             UUID actorId,
             Instant createdAt,
-            String payloadHash) {
+            String payloadHash,
+            Instant startedAt) {
     }
 
     @GetMapping("/broadcast-jobs")
@@ -243,7 +246,8 @@ public class AdminBroadcastController {
             if (existing.payloadHash() != null && !existing.payloadHash().equals(payloadSignature)) {
                 throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
             }
-            if ("COMPLETE".equals(existing.status())) {
+            if ("COMPLETE".equals(existing.status()) || ("PROCESSING".equals(existing.status())
+                    && existing.startedAt() != null && existing.startedAt().isAfter(Instant.now().minusSeconds(300)))) {
                 return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(existing).build();
             }
         }
@@ -259,6 +263,19 @@ public class AdminBroadcastController {
                     .collect(Collectors.toCollection(LinkedHashSet::new));
         }
 
+        Instant started = Instant.now();
+        var running = new BroadcastJobRecord(broadcastId, audience, title, body, recipients.size(),
+                0, 0, 0, "PROCESSING", actorId, existing == null ? started : existing.createdAt(), payloadSignature, started);
+        if (existing == null) {
+            try {
+                mongoTemplate.insert(running, "communication_broadcast_jobs");
+            } catch (org.springframework.dao.DuplicateKeyException concurrent) {
+                throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+            }
+        } else if (mongoTemplate.findAndReplace(jobAttempt(existing), running, "communication_broadcast_jobs") == null) {
+            throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+        }
+
         int createdCount = 0;
         int replayedCount = 0;
         int failedCount = 0;
@@ -270,9 +287,6 @@ public class AdminBroadcastController {
                 if (result.created()) createdCount++;
                 else replayedCount++;
             } catch (AppException ex) {
-                if (ex.getErrorCode() == ErrorCode.IDEMPOTENCY_CONFLICT) {
-                    throw ex;
-                }
                 failedCount++;
                 log.warn("Broadcast recipient failed broadcastId={} code={}", broadcastId, ex.getErrorCode().getCode());
             } catch (RuntimeException ex) {
@@ -284,15 +298,19 @@ public class AdminBroadcastController {
         BroadcastJobRecord job = new BroadcastJobRecord(
                 broadcastId, audience, title, body, recipients.size(),
                 createdCount, replayedCount, failedCount, status, actorId,
-                existing != null ? existing.createdAt() : Instant.now(),
-                payloadSignature);
-        mongoTemplate.save(job, "communication_broadcast_jobs");
+                running.createdAt(), payloadSignature, started);
+        if (mongoTemplate.findAndReplace(jobAttempt(running), job, "communication_broadcast_jobs") == null) {
+            throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+        }
         if (existing == null || createdCount > 0) {
             mongoTemplate.insert(new CommunicationAudit(
                     UUID.randomUUID(), actorId, actorRoles, "ADMIN_BROADCAST_SENT",
                     "NOTIFICATION_BROADCAST", broadcastId, "SYSTEM_BROADCAST_CONFIRMED",
-                    existing != null ? "{\"status\":\"" + existing.status() + "\",\"failed\":" + existing.failedCount() + "}" : null,
-                    "{\"audience\":\"" + audience + "\",\"total\":" + recipients.size() + ",\"created\":" + createdCount + ",\"replayed\":" + replayedCount + ",\"failed\":" + failedCount + ",\"status\":\"" + status + "\"}",
+                    existing == null ? null : json.createObjectNode().put("status", existing.status())
+                            .put("failed", existing.failedCount()).toString(),
+                    json.createObjectNode().put("audience", audience).put("total", recipients.size())
+                            .put("created", createdCount).put("replayed", replayedCount)
+                            .put("failed", failedCount).put("status", status).toString(),
                     CorrelationTrace.current(), "COMMUNICATION", Instant.now()), "communication_admin_audit");
         }
         return ApiResponse.<BroadcastJobRecord>builder().code(1000).result(job).build();
@@ -314,5 +332,10 @@ public class AdminBroadcastController {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    private Query jobAttempt(BroadcastJobRecord job) {
+        return Query.query(Criteria.where("_id").is(job.id()).and("status").is(job.status())
+                .and("startedAt").is(job.startedAt()));
     }
 }

@@ -26,22 +26,36 @@ export function recipientQuery(text) {
   return text.trim().replace(/^US-(?=[0-9a-f]{6}$)/i, "");
 }
 
+/** @param {string} date @param {number} [offset] */
+export function adminDayStart(date, offset = 0) {
+  return new Date(Date.parse(date + "T00:00:00+07:00") + offset * 86400000).toISOString();
+}
+
+/** @param {number} ts @param {string} from @param {string} to */
+export function inAdminRange(ts, from, to) {
+  return (!from || ts >= Date.parse(adminDayStart(from))) &&
+    (!to || ts < Date.parse(adminDayStart(to, 1)));
+}
+
 /**
  * Support returns a bare page, while audit APIs also report totalPages.
  * @template T
- * @param {(page: number, size: number) => Promise<{data:T[], totalPages?:number}>} fetchPage
+ * @param {(page: number, size: number) => Promise<{data?:T[], totalPages?:number} | undefined | null>} fetchPage
  * @param {AbortSignal} [signal]
+ * @param {number} [maxPages]
  * @returns {Promise<T[]>}
  */
-export async function collectPages(fetchPage, signal) {
+export async function collectPages(fetchPage, signal, maxPages = 100) {
   const size = 100;
   const rows = [];
-  for (let page = 0; ; page++) {
+  for (let page = 0; page < maxPages; page++) {
     signal?.throwIfAborted();
-    const { data, totalPages } = await fetchPage(page, size);
+    const { data, totalPages } = (await fetchPage(page, size)) ?? {};
+    if (!Array.isArray(data)) return rows;
     rows.push(...data);
     if (!data.length || (totalPages == null ? data.length < size : page + 1 >= totalPages)) return rows;
   }
+  throw new RangeError("Page limit exceeded");
 }
 
 /**

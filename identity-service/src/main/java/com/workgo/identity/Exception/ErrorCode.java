@@ -55,6 +55,7 @@ public enum ErrorCode {
 
     //===============ACCOUNT ADMIN====================
     REASON_REQUIRED(1032, "Reason is required and must be at most 500 characters", HttpStatus.BAD_REQUEST),
+    DEPENDENCY_UNAVAILABLE(1094, "Dependency unavailable, retry later", HttpStatus.SERVICE_UNAVAILABLE),
     STALE_VERSION(1033, "Data was changed by someone else, reload and try again", HttpStatus.CONFLICT),
     REAUTHENTICATION_REQUIRED(1034, "Please sign in again to confirm this action", HttpStatus.FORBIDDEN),
     ROLE_NOT_GRANTABLE(1035, "This role cannot be granted or revoked here", HttpStatus.BAD_REQUEST),

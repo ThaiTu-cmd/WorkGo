@@ -100,7 +100,7 @@ public class FeePolicyService {
                 .findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.FEE_POLICY_NOT_FOUND));
         if (!java.util.Objects.equals(target.getVersion(), expectedVersion)) {
-            throw new AppException(ErrorCode.FEE_POLICY_INVALID);
+            throw new AppException(ErrorCode.FEE_POLICY_CONFLICT);
         }
         String reason = (rawReason == null || rawReason.isBlank())
                 ? (active ? "FEE_POLICY_ACTIVATED" : "FEE_POLICY_DEACTIVATED")
@@ -109,8 +109,7 @@ public class FeePolicyService {
         FeePolicyResponse before = feePolicyMapper.toResponse(target);
         if (active) {
             for (FeePolicyVersion other : all) {
-                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()
-                        && (other.getEffectiveFrom() == null || !other.getEffectiveFrom().isAfter(now))) {
+                if (!other.getFeePolicyVersionId().equals(policyId) && other.isActive()) {
                     other.setActive(false);
                     other.setEndedAt(now);
                     feePolicyVersionRepository.save(other);

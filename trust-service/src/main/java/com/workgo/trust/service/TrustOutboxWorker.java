@@ -32,8 +32,11 @@ public class TrustOutboxWorker {
     @Scheduled(fixedDelayString="${app.outbox.poll-interval-ms:5000}",initialDelayString="${app.outbox.initial-delay-ms:10000}")
     public void scheduled() { if (enabled) poll(); }
     public void poll() {
-        var due = repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
-                OutboxStatus.PENDING,Instant.now(),PageRequest.of(0,100));
+        var now = Instant.now();
+        var due = new java.util.ArrayList<>(repository.findByStatusAndEventTypeNotAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
+                OutboxStatus.PENDING, ReportModeration.EVENT, now, PageRequest.of(0,100)));
+        due.addAll(repository.findByStatusAndEventTypeAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
+                OutboxStatus.PENDING, ReportModeration.EVENT, now, PageRequest.of(0,5)));
         for (var event : due) {
             try { deliver(event.getId()); }
             catch (RuntimeException e) { log.warn("Outbox delivery deferred {} ({})",event.getId(),e.getClass().getSimpleName()); }

@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,8 +83,7 @@ export default function JobsModerationView() {
     return raw.filter((item) => {
       if (!dateError && item.createdAt) {
         const ts = Date.parse(item.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q || columns.length === 0) return true;
       const fields: Record<string, string> = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +34,7 @@ type PendingScoreRow = {
   score: number;
   sourceVersion: number;
   lowScoreSince?: string | null;
+  recovering?: boolean;
   usedAttempts?: number;
   remainingAttempts?: number;
 };
@@ -85,7 +87,12 @@ export default function ScoreReviewsView() {
       setActionError(null);
       setSliderOpen(false);
     },
-    onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
+    onError: async (error) => {
+      setActionError(apiErrorMessage(error, (key) => tErr(key)));
+      const { data } = await query.refetch();
+      setSelected(current => data?.find(row =>
+        row.providerId === current?.providerId && row.sourceVersion === current.sourceVersion) ?? current);
+    },
   });
 
   const rows = useMemo(() => {
@@ -94,8 +101,7 @@ export default function ScoreReviewsView() {
     return raw.filter((row) => {
       if (!dateError && row.lowScoreSince) {
         const ts = Date.parse(row.lowScoreSince);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const fields: Record<string, string> = {
@@ -264,6 +270,7 @@ export default function ScoreReviewsView() {
             <>
               <Button
                 variant="secondary"
+                disabled={selected.recovering}
                 onClick={() => {
                   setNote("");
                   setActionError(null);
@@ -288,6 +295,7 @@ export default function ScoreReviewsView() {
       >
         {selected && (
           <div className={shared.summary}>
+            {selected.recovering && <p role="alert">{t("scoreReviews.retryApproval")}</p>}
             <AdminStatusBadge status={(selected.remainingAttempts ?? 2) > 0 ? "PENDING" : "EXHAUSTED"} />
             <h2>{selected.score} / 100</h2>
             <div className={shared.pairs}>

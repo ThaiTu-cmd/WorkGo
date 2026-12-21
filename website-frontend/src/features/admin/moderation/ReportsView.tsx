@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +40,7 @@ export default function ReportsView() {
   const listQuery = useQuery({
     queryKey: ["admin", sessionKey, "mod-reports", status, page],
     refetchInterval: (query) => query.state.data?.data?.some(
-      (row: ReportRow) => row.status === "REVIEWING",
+      (row: ReportRow) => row.moderationStatus === "PENDING",
     ) ? 10_000 : false,
     queryFn: async () => {
       const params: Record<string, string | number> = { size: PAGE_SIZE };
@@ -54,8 +55,7 @@ export default function ReportsView() {
     return rawRows.filter((item) => {
       if (!dateError && item.createdAt) {
         const ts = Date.parse(item.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const fields: Record<string, string> = {
@@ -158,6 +158,7 @@ export default function ReportsView() {
               <td className={shared.wrapCell}>{item.reason}</td>
               <td>
                 <AdminStatusBadge status={item.status} />
+                {item.moderationStatus === "FAILED" && <p>{t("reports.moderationFailed")}</p>}
               </td>
               <td>
                 <AdminDateCell value={item.createdAt} />
@@ -180,7 +181,12 @@ export default function ReportsView() {
         </DataTable>
       </section>
 
-      <ReportResolutionModal report={selected} onClose={() => setSelected(null)} />
+      <ReportResolutionModal
+        report={selected?.moderationStatus === "PENDING"
+          ? rows.find((row: ReportRow) => row.reportId === selected.reportId) ?? selected
+          : selected}
+        onClose={() => setSelected(null)}
+      />
     </>
   );
 }

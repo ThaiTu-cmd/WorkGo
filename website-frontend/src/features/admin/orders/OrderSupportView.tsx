@@ -1,5 +1,6 @@
 "use client";
 
+import { inAdminRange } from "../adminData";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -129,8 +130,7 @@ export default function OrderSupportView() {
       if (statusFilter && item.status.toUpperCase() !== statusFilter) return false;
       if (!dateError && item.createdAt) {
         const ts = Date.parse(item.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const fields: Record<string, string> = {
@@ -150,8 +150,7 @@ export default function OrderSupportView() {
     return raw.filter((item) => {
       if (!dateError && item.createdAt) {
         const ts = Date.parse(item.createdAt);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       return normalizeSearchText(`${item.orderNumber ?? ""} ${item.orderId} ${item.status ?? ""}`).includes(q);

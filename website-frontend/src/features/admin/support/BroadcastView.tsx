@@ -132,7 +132,7 @@ export default function BroadcastView({ embedded = false }: Props) {
     setSelectedUsers(prev => toggleRecipient(prev, user));
   };
 
-  const canSend =
+  const canSend = recipientCount <= 100 &&
     title.trim().length > 0 &&
     body.trim().length > 0 &&
     (audience === "ALL" ? recipientCount > 0 : effectiveRecipients.length > 0);
@@ -264,6 +264,7 @@ export default function BroadcastView({ embedded = false }: Props) {
               }}
             />
 
+            {recipientCount > 100 && <p role="alert">{t("support.broadcastLimit")}</p>}
             <Button type="submit" variant="dark" disabled={!canSend} style={{ alignSelf: "flex-start" }}>
               {t("support.reviewAndSend")}
             </Button>
@@ -356,7 +357,7 @@ export default function BroadcastView({ embedded = false }: Props) {
               disabled={!canSend}
               loading={sendMutation.isPending}
               onOpenChange={setSliderOpen}
-              onConfirm={() => sendMutation.mutateAsync()}
+              onConfirm={() => sendMutation.mutate()}
             />
           </>
         }

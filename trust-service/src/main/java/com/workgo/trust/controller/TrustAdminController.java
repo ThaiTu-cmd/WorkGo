@@ -24,6 +24,7 @@ public class TrustAdminController {
     private final DisputeDecisionRepository decisions;
     private final ReviewRepository reviews;
     private final ReportRepository reports;
+    private final TrustOutboxEventRepository outboxEvents;
     private final DisputeRepository disputes;
     private final TrustAdminAuditRepository audits;
     private final RewardReviewRepository rewardReviews;
@@ -133,7 +134,7 @@ public class TrustAdminController {
         UUID effectiveAssignee = assigneeId != null ? assigneeId : handledBy;
         ReportTargetType effectiveType = targetType == ReportTargetType.JOB ? ReportTargetType.POST : targetType;
         Pageable pageable = allowlistedPage(page, size, sort, from, to, java.util.Set.of("createdAt,desc","createdAt,asc","updatedAt,desc","updatedAt,asc"));
-        return ApiResponse.<Page<Report>>builder().result(reports.findAll((root, query, cb) -> {
+        var result = reports.findAll((root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (effectiveAssignee != null) predicates.add(cb.equal(root.get("handledBy"), effectiveAssignee));
@@ -143,10 +144,23 @@ public class TrustAdminController {
             if (from != null) predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
             if (to != null) predicates.add(cb.lessThan(root.get("createdAt"), to));
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
-        }, pageable)).build();
+        }, pageable);
+        addModerationStatus(result.getContent());
+        return ApiResponse.<Page<Report>>builder().result(result).build();
     }
     @GetMapping("/reports/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
-    public ApiResponse<Report> report(@PathVariable UUID id){return ApiResponse.<Report>builder().result(reports.findById(id).orElseThrow(()->new AppException(ErrorCode.REPORT_NOT_FOUND))).build();}
+    public ApiResponse<Report> report(@PathVariable UUID id) {
+        var report = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+        addModerationStatus(java.util.List.of(report));
+        return ApiResponse.<Report>builder().result(report).build();
+    }
+
+    private void addModerationStatus(java.util.List<Report> rows) {
+        var active = new java.util.HashMap<UUID, Report>();
+        rows.stream().filter(r -> r.getStatus() == ReportStatus.REVIEWING).forEach(r -> active.put(r.getReportId(),r));
+        if (!active.isEmpty()) outboxEvents.latestModeration(active.keySet())
+                .forEach(e -> active.get(e.getAggregateId()).setModerationStatus(e.getStatus()));
+    }
     @GetMapping("/disputes") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<Dispute>> disputes(
             @RequestParam(required=false) DisputeStatus status,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Download } from "lucide-react";
@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
-import { collectPages } from "../adminData";
+import { adminDayStart, collectPages } from "../adminData";
 import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
 import { normalizeSearchText, shortCode, validateDateRange } from "../adminFilter";
 import { AdminDateCell, formatAdminTimestamp } from "../components/AdminDateCell";
@@ -77,10 +77,11 @@ function toObject(val: unknown): Record<string, unknown> {
 
 function defaultRange() {
   const now = new Date();
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   return {
-    from: weekAgo.toISOString().slice(0, 10),
-    to: now.toISOString().slice(0, 10),
+    from: date.format(weekAgo),
+    to: date.format(now),
   };
 }
 
@@ -107,25 +108,32 @@ export default function AuditLogView() {
   const dateErrorKey = validateDateRange(from, to);
   const dateError = dateErrorKey ? t(`users.${dateErrorKey}`) : null;
 
-  const searching = Boolean(queryText.trim());
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(queryText.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [queryText]);
+
+  const searching = Boolean(term);
   const localPaging = tab === "trace" || searching;
   const listQuery = useQuery({
-    queryKey: ["admin", sessionKey, "audit", tab, from, to, tab === "trace" ? queryText : "", localPaging ? "all" : page],
-    enabled: !dateError,
+    queryKey: ["admin", sessionKey, "audit", tab, from, to, tab === "trace" ? term : "", localPaging ? "all" : page],
+    enabled: !dateError && term === queryText.trim(),
+    retry: false,
     queryFn: async ({ signal }) => {
       const params: Record<string, string | number> = { page, size: PAGE_SIZE };
-      if (from) params.from = `${from}T00:00:00Z`;
-      if (to) params.to = `${to}T23:59:59Z`;
+      if (from) params.from = adminDayStart(from);
+      if (to) params.to = adminDayStart(to, 1);
       const allPages = (source: Source, correlationId?: string) =>
         collectPages<AuditRow>(async (index, size) => {
           const res = await adminApi.listAuditLogs(source, {
             ...params, page: index, size, ...(correlationId ? { correlationId } : {}),
           });
-          return res.result;
-        }, signal);
+          return res?.result;
+        }, signal, 20);
 
       if (tab === "trace") {
-        const traceTerm = queryText.trim();
+        const traceTerm = term;
         if (!traceTerm) {
           return { data: [], totalElements: 0, totalPages: 0, failedSources: [] as Source[] };
         }
@@ -141,6 +149,7 @@ export default function AuditLogView() {
         const merged: AuditRow[] = [];
         settled.forEach((item, idx) => {
           if (item.status === "fulfilled") merged.push(...item.value);
+          else if (item.reason instanceof RangeError) throw item.reason;
           else failedSources.push(SOURCES[idx]);
         });
         merged.sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""));
@@ -159,8 +168,8 @@ export default function AuditLogView() {
 
   const matches = useMemo(() => {
     const rawRows = (listQuery.data?.data ?? []) as AuditRow[];
-    if (tab === "trace" || !queryText.trim()) return rawRows;
-    const q = normalizeSearchText(queryText.trim());
+    if (tab === "trace" || !term) return rawRows;
+    const q = normalizeSearchText(term);
     return rawRows.filter((row, idx) => {
       const logId = row.adminActionLogId ?? row.id ?? String(idx);
       const fields: Record<string, string> = {
@@ -171,7 +180,7 @@ export default function AuditLogView() {
       const keys = columns.length > 0 ? columns : Object.keys(fields);
       return keys.some((key) => normalizeSearchText(fields[key] ?? "").includes(q));
     });
-  }, [listQuery.data?.data, tab, queryText, columns]);
+  }, [listQuery.data?.data, tab, term, columns]);
   const totalElements = localPaging ? matches.length : listQuery.data?.totalElements ?? 0;
   const rows = localPaging ? matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : matches;
 
@@ -184,8 +193,8 @@ export default function AuditLogView() {
     setExporting(true);
     try {
       const blob = await adminApi.exportAuditLogs(tab, {
-        from: `${from}T00:00:00Z`,
-        to: `${to}T23:59:59Z`,
+        from: adminDayStart(from),
+        to: adminDayStart(to, 1),
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -322,7 +331,7 @@ export default function AuditLogView() {
             "",
           ]}
           loading={listQuery.isPending}
-          error={listQuery.isError ? apiErrorMessage(listQuery.error, (key) => tErr(key)) : null}
+          error={listQuery.error instanceof RangeError ? t("audit.limit") : listQuery.isError ? apiErrorMessage(listQuery.error, (key) => tErr(key)) : null}
           empty={!listQuery.isPending && !listQuery.isError && rows.length === 0}
           onRetry={() => void listQuery.refetch()}
           pagination={

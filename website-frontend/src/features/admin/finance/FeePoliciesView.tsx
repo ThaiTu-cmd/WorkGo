@@ -12,7 +12,7 @@ import { formatVnd } from "@/lib/format";
 import { apiErrorMessage } from "@/lib/api/errors";
 import adminApi from "@/marketplace/api/adminApi";
 import { useAdmin } from "../AdminShell";
-import { feeAmounts } from "../adminData";
+import { inAdminRange, feeAmounts } from "../adminData";
 import { groupLabelKeyForSection, sectionLabelKey } from "../adminPolicy";
 import { normalizeSearchText, shortCode, validateDateRange } from "../adminFilter";
 import { AdminDateCell, formatAdminTimestamp } from "../components/AdminDateCell";
@@ -85,8 +85,7 @@ export default function FeePoliciesView() {
       const dateStr = displayEffectiveDate(row);
       if (!dateError && dateStr) {
         const ts = Date.parse(dateStr);
-        if (from && ts < Date.parse(`${from}T00:00:00`)) return false;
-        if (to && ts > Date.parse(`${to}T23:59:59`)) return false;
+        if (!inAdminRange(ts, from, to)) return false;
       }
       if (!q) return true;
       const title = `v${row.versionNo} · ${Number((row.successFeeRate * 100).toFixed(2))}% ${shortCode("FE", row.feePolicyVersionId)}`;
@@ -310,7 +309,7 @@ export default function FeePoliciesView() {
                 sliderLabel={confirmTarget.active ? t("common.slideDanger") : t("common.slideConfirm")}
                 loading={statusMutation.isPending}
                 onOpenChange={setSliderOpen}
-                onConfirm={() => statusMutation.mutateAsync(confirmTarget)}
+                onConfirm={() => statusMutation.mutate(confirmTarget)}
               />
             </>
           ) : undefined

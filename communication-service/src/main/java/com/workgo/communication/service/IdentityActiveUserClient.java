@@ -22,8 +22,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class IdentityActiveUserClient {
 
-    private static final int PAGE_SIZE = 200;
-    private static final int MAX_PAGES = 500;
+    public static final int BROADCAST_LIMIT = 100;
 
     private final ObjectMapper objectMapper;
     private final HttpClient http = HttpClient.newBuilder()
@@ -38,18 +37,10 @@ public class IdentityActiveUserClient {
     private String internalApiKey;
 
     public Set<UUID> fetchAllActiveUserIds() {
-        Set<UUID> all = new LinkedHashSet<>();
-        for (int page = 0; page < MAX_PAGES; page++) {
-            List<UUID> batch = fetchPage(page, PAGE_SIZE);
-            if (batch.isEmpty()) {
-                break;
-            }
-            all.addAll(batch);
-            if (batch.size() < PAGE_SIZE) {
-                break;
-            }
-        }
-        return all;
+        // Identity permits up to 500 IDs in one page. Never send a truncated ALL broadcast.
+        var ids = fetchPage(0, BROADCAST_LIMIT + 1);
+        if (ids.size() > BROADCAST_LIMIT) throw new AppException(ErrorCode.BROADCAST_LIMIT_EXCEEDED);
+        return new LinkedHashSet<>(ids);
     }
 
     private List<UUID> fetchPage(int page, int size) {

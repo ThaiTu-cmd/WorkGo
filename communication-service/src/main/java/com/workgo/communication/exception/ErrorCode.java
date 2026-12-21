@@ -25,6 +25,7 @@ public enum ErrorCode {
     INVALID_STATUS_TRANSITION(4010, "Chuyển đổi trạng thái hội thoại không hợp lệ", HttpStatus.BAD_REQUEST),
     IDEMPOTENCY_CONFLICT(4011, "Khóa chống trùng đã được dùng với nội dung khác", HttpStatus.CONFLICT),
     SEND_RATE_LIMITED(4012, "Bạn gửi tin nhắn quá nhanh, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
+    BROADCAST_LIMIT_EXCEEDED(4014, "Mỗi lần gửi chỉ được chọn tối đa 100 người nhận", HttpStatus.BAD_REQUEST),
     DEPENDENCY_UNAVAILABLE(4013, "Dịch vụ phụ thuộc tạm thời không khả dụng", HttpStatus.SERVICE_UNAVAILABLE);
 
     private final int code;

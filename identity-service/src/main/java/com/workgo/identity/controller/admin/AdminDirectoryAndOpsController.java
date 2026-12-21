@@ -3,6 +3,7 @@ package com.workgo.identity.controller.admin;
 import com.workgo.identity.Exception.ErrorCode;
 import com.workgo.identity.dto.ApiResponse;
 import com.workgo.identity.dto.response.AdminActorSummaryResponse;
+import com.workgo.identity.enumeration.RoleName;
 import com.workgo.identity.enumeration.UserStatus;
 import com.workgo.identity.enumeration.VerificationStatus;
 import com.workgo.identity.repository.ProviderProfileRepository;
@@ -13,6 +14,7 @@ import com.workgo.identity.repository.SanctionAppealRepository;
 import com.workgo.identity.repository.SecuritySupportRequestRepository;
 import com.workgo.identity.repository.UserRepository;
 import com.workgo.identity.repository.UserRepository.ActorUserProjection;
+import com.workgo.identity.repository.UserRoleRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -45,11 +47,32 @@ import java.util.stream.Stream;
 public class AdminDirectoryAndOpsController {
 
     UserRepository userRepository;
+    UserRoleRepository userRoleRepository;
     ProviderProfileRepository providerProfileRepository;
     ProviderVerificationRepository providerVerificationRepository;
     SanctionAppealRepository sanctionAppealRepository;
     ProviderReputationSnapshotRepository providerReputationSnapshotRepository;
     SecuritySupportRequestRepository securitySupportRequestRepository;
+    com.workgo.identity.service.ProviderProfileService providerProfileService;
+
+    public record ProviderApplicationDecisionRequest(
+            String decision, UUID verificationId, String reasonCode, String reason) {}
+
+    @PostMapping("/provider-applications/{id}/decision")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public ApiResponse<com.workgo.identity.service.ProviderProfileService.ApplicationDecisionResult> decideProviderApplication(
+            @org.springframework.web.bind.annotation.PathVariable UUID id,
+            @RequestBody ProviderApplicationDecisionRequest request
+    ) {
+        String note = request.reason() != null && !request.reason().isBlank()
+                ? request.reason().trim()
+                : request.reasonCode();
+        return ApiResponse.<com.workgo.identity.service.ProviderProfileService.ApplicationDecisionResult>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(providerProfileService.decideApplication(id, request.decision(), request.verificationId(), note))
+                .build();
+    }
 
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
@@ -60,12 +83,15 @@ public class AdminDirectoryAndOpsController {
         result.put("activeUsers", userRepository.countByStatusNative(UserStatus.ACTIVE.name()));
         result.put("disabledUsers", userRepository.countByStatusNative(UserStatus.DISABLE.name()));
         result.put("pendingProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.PENDING));
+        result.put("pendingProviderPeople", providerProfileRepository.countDistinctUsersAwaitingReview());
+        result.put("operationsAdminCount", userRoleRepository.countByRole_RoleNameAndUser_Status(RoleName.ADMIN, UserStatus.ACTIVE));
         result.put("verifiedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.VERIFIED));
         result.put("suspendedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.SUSPENDED));
         result.put("pendingVerifications", providerVerificationRepository.countByVerificationStatusAndIsDeleted(VerificationStatus.PENDING, 0));
         result.put("pendingSanctionAppeals", sanctionAppealRepository.countByStatus("PENDING"));
         result.put("pendingScoreReviews", providerReputationSnapshotRepository.countPendingScoreReviews());
         result.put("openSecuritySupport", securitySupportRequestRepository.countByStatus("OPEN"));
+        result.put("escalatedSecuritySupport", securitySupportRequestRepository.countActiveEscalated());
         return ApiResponse.<Map<String, Object>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())

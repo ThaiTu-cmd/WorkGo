@@ -1,9 +1,20 @@
 import axiosClient, { getSessionGeneration } from './axiosClient.js';
 import { pendingScoreReviews, scoreReviewHistory, scoreReviewReceipt } from './scoreReviewContract.js';
-import { previewSupportPage, previewSupportReceipt } from '../../components/admin/orderSupportContract.js';
+import { previewSupportPage, previewSupportReceipt } from './orderSupportContract.js';
 
 const AUDIT_SOURCES = ['identity', 'catalog', 'payment', 'order', 'communication', 'job', 'trust'];
 const STATS_SOURCES = ['identity', 'catalog', 'payment', 'order', 'job', 'trust'];
+
+export const normalizeJobSnapshot = (item) => {
+  if (item && typeof item === 'object' && 'job' in item && item.job && typeof item.job === 'object') {
+    return {
+      ...item.job,
+      version: item.version ?? item.job.version ?? 0,
+      moderationHidden: Boolean(item.moderationHidden ?? item.job.moderationHidden),
+    };
+  }
+  return item;
+};
 
 const springPage = async (request) => {
   const response = await request;
@@ -49,8 +60,16 @@ export const adminApi = {
     axiosClient.post(`/order/admin/preview-support/${encodeURIComponent(orderId)}/${encodeURIComponent(previewId)}`,
       { expectedVersion: version, action: 'CLOSE', note }).then(response => previewSupportReceipt(response, orderId, previewId)),
 
-  listModerationJobs: (page = 0, params = {}) => springPage(axiosClient.get('/job/admin/jobs', { params: { ...params, page } })),
-  getModerationJob: (id) => axiosClient.get(`/job/admin/jobs/${id}`),
+  listModerationJobs: async (page = 0, params = {}) => {
+    const res = await springPage(axiosClient.get('/job/admin/jobs', { params: { ...params, page } }));
+    return { ...res, result: { ...res.result, data: res.result.data.map(normalizeJobSnapshot) } };
+  },
+  getModerationJob: async (id) => {
+    const res = await axiosClient.get(`/job/admin/jobs/${id}`);
+    return res && typeof res === 'object' && 'result' in res
+      ? { ...res, result: normalizeJobSnapshot(res.result) }
+      : res;
+  },
   getModerationJobHistory: (id, page = 0) => springPage(axiosClient.get(`/job/admin/jobs/${id}/history`, { params: { page } })),
   moderateJob: (id, body) => axiosClient.put(`/job/admin/jobs/${id}/moderation`, body),
   listModerationReviews: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/reviews', { params: { ...params, page } })),
@@ -166,8 +185,8 @@ export const adminApi = {
     return axiosClient.get('/identity' + url, { responseType: 'blob' });
   },
 
-  /** @param {{ page?: number, size?: number, query?: string, status?: string, role?: string }} [params] */
-  listUsers: ({ page = 0, size = 10, query = '', status, role } = {}) =>
+  /** @param {{ page?: number, size?: number, query?: string, status?: string, role?: string, fields?: string[], from?: string, to?: string }} [params] */
+  listUsers: ({ page = 0, size = 10, query = '', status, role, fields, from, to } = {}) =>
     axiosClient.get('/identity/users', {
       params: {
         page,
@@ -175,6 +194,9 @@ export const adminApi = {
         ...(query ? { query } : {}),
         ...(status ? { status } : {}),
         ...(role ? { role } : {}),
+        ...(Array.isArray(fields) && fields.length > 0 ? { fields: fields.join(',') } : {}),
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
       },
     }),
   getUser: (userId) => axiosClient.get(`/identity/users/${userId}`),
@@ -187,6 +209,37 @@ export const adminApi = {
   grantUserRole: (userId, body) => axiosClient.post(`/identity/users/${userId}/roles/grant`, body),
   /** @param {string} userId @param {RoleChange} body */
   revokeUserRole: (userId, body) => axiosClient.post(`/identity/users/${userId}/roles/revoke`, body),
+  /** @param {string} userId @param {{ roles: string[], expectedVersion: number, reason?: string }} body */
+  replaceUserRoles: (userId, body) => axiosClient.put(`/identity/users/${encodeURIComponent(userId)}/roles`, body),
+  /** @param {string} providerId @param {{ decision: 'APPROVE' | 'REJECT', verificationId?: string, reasonCode?: string, reason?: string }} body */
+  decideProviderApplication: (providerId, body) =>
+    axiosClient.post(`/identity/admin/provider-applications/${encodeURIComponent(providerId)}/decision`, body),
+  /** @param {string} providerId @param {{ decision: 'APPROVE' | 'REJECT', expectedReputationVersion: number, reason?: string }} body */
+  decideScoreReview: (providerId, body) =>
+    axiosClient.post(`/identity/admin/provider-score-reviews/${encodeURIComponent(providerId)}/decision`, body),
+  listReputationAccounts: (params = {}) => springPage(axiosClient.get('/trust/admin/reputation/accounts', { params })),
+  listReputationLedger: (providerId, params = {}) =>
+    springPage(axiosClient.get(`/trust/admin/reputation/${encodeURIComponent(providerId)}/ledger`, { params })),
+  bulkSkillStatus: (body) => axiosClient.put('/identity/admin/skills/bulk-status', body),
+  bulkCategoryStatus: (body) => axiosClient.put('/catalog/admin/categories/bulk-status', body),
+  listModerationServices: (params = {}) => axiosClient.get('/catalog/admin/services', { params }),
+  getModerationService: (id) => axiosClient.get(`/catalog/admin/services/${encodeURIComponent(id)}`),
+  moderateService: (id, body) => axiosClient.put(`/catalog/admin/services/${encodeURIComponent(id)}/moderation`, body),
+  resolveReport: (id, body) => axiosClient.post(`/trust/admin/reports/${encodeURIComponent(id)}/resolution`, body),
+  getOrderEvidence: (orderId, page = 0) =>
+    axiosClient.get(`/order/admin/orders/${encodeURIComponent(orderId)}/evidence`, { params: { page, size: 20 } }),
+  listSupportCases: (params = {}) => axiosClient.get('/identity/admin/support-cases', { params }),
+  listSupportCaseEvents: (id) => axiosClient.get(`/identity/admin/support-cases/${encodeURIComponent(id)}/events`),
+  actOnSupportCase: (id, body) => axiosClient.post(`/identity/admin/support-cases/${encodeURIComponent(id)}/actions`, body),
+  listBroadcastJobs: () => axiosClient.get('/communication/admin/notifications/broadcast-jobs'),
+  createBroadcastJob: (body, idempotencyKey) =>
+    axiosClient.post(
+      '/communication/admin/notifications/broadcast-jobs',
+      body,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
+    ),
+  setFeePolicyStatus: (policyId, body) =>
+    axiosClient.post(`/payment/admin/fee-policies/${encodeURIComponent(policyId)}/status`, body),
 
   /** @param {Record<string, string | number>} params */
   listOrders: (params) => axiosClient.get('/order/admin/orders', { params }),

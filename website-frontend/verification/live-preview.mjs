@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewActions } from '../src/marketplace/pages/OrderDashboard/components/livePreviewPolicy.js';
+import { readFileSync } from 'node:fs';
+import { previewActions } from '../src/features/orders/livePreviewPolicy.js';
 import { orderApi } from '../src/marketplace/api/orderApi.js';
 import axiosClient from '../src/marketplace/api/axiosClient.js';
 
@@ -37,4 +38,10 @@ test('preview API uses versioned commands and Meet authorization routes', async 
   ]);
   assert.equal(calls[2][2].expectedVersion, 3);
   assert.deepEqual(calls[4][2], { expectedVersion: 5, spaceName: 'spaces/x' });
+});
+
+test('Meet callback keeps OAuth code/state mounted by opening SiteChrome login modal', () => {
+  const source = readFileSync(new URL('../src/app/[locale]/(shop)/meet/callback/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /openAuth\("login"\)/);
+  assert.doesNotMatch(source, /href=\{`\/\$\{locale\}\/login`\}/);
 });

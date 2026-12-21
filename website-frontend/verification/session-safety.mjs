@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCheckoutDraft } from '../src/components/shell/checkoutDraft.js';
+import { readCheckoutDraft } from '../src/features/checkout/checkoutDraft.js';
 
 test('checkout draft belongs to the current account key', () => {
   const first = { service: { serviceId: 's1' }, pkg: { id: 'p1' } };

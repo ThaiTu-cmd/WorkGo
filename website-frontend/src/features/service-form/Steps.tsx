@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Field";
 import { flattenCategories, useRootCategories } from "@/features/catalog/queries";
-import { DESC_MIN, TITLE_MAX } from "@/marketplace/pages/ServiceForm/formValidation";
+import { DESC_MIN, TITLE_MAX } from "@/features/service-form/formValidation";
 import { type Errors, type ServiceForm, DAY_OPTIONS, MAX_FAQS, MINUTE_OPTIONS, newKey } from "./form";
 import styles from "./ServiceForm.module.css";
 
@@ -19,6 +19,10 @@ export type StepProps = {
 };
 
 const toNumber = (v: string): number | "" => (v === "" ? "" : Number(v));
+
+// A stored duration can be outside the current presets.
+const withCurrent = (values: number[], current: number | "") =>
+  current && !values.includes(current) ? [...values, current].sort((a, b) => a - b) : values;
 
 export function OverviewStep({ form, errors, onChange }: StepProps) {
   const t = useTranslations("serviceForm.overview");
@@ -98,16 +102,18 @@ export function PricingStep({ form, errors, onChange }: StepProps) {
           {onsite ? (
             <Select
               label={t("duration")}
+              placeholder={t("noDuration")}
               value={String(form.minutes)}
-              options={MINUTE_OPTIONS.map((m) => ({ value: String(m), label: t("minutes", { p0: m }) }))}
-              onChange={(e) => onChange("minutes", Number(e.target.value))}
+              options={withCurrent(MINUTE_OPTIONS, form.minutes).map((m) => ({ value: String(m), label: t("minutes", { p0: m }) }))}
+              onChange={(e) => onChange("minutes", toNumber(e.target.value))}
             />
           ) : (
             <Select
               label={t("delivery")}
+              placeholder={t("noDuration")}
               value={String(form.days)}
-              options={DAY_OPTIONS.map((d) => ({ value: String(d), label: t("days", { p0: d }) }))}
-              onChange={(e) => onChange("days", Number(e.target.value))}
+              options={withCurrent(DAY_OPTIONS, form.days).map((d) => ({ value: String(d), label: t("days", { p0: d }) }))}
+              onChange={(e) => onChange("days", toNumber(e.target.value))}
             />
           )}
           <Input
@@ -116,6 +122,7 @@ export function PricingStep({ form, errors, onChange }: StepProps) {
             inputMode="numeric"
             min={0}
             value={form.revisions}
+            error={errors.revisions}
             hint={t("revisionsHint")}
             onChange={(e) => onChange("revisions", e.target.value)}
           />

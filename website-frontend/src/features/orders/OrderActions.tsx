@@ -54,7 +54,10 @@ export function actionsFor(order: Order, role: OrderRole, now: number, hasCancel
   const recent = s !== "COMPLETED" || !order.completedAt || !now || now - Date.parse(order.completedAt) <= DISPUTE_WINDOW_MS;
   if ((s === "IN_PROGRESS" || s === "DELIVERED" || s === "COMPLETED") && recent && !hasDispute) list.push({ kind: "dialog", id: "dispute" });
   const mode = cancelMode(order, role);
-  if (mode && !hasCancellation) list.push({ kind: "dialog", id: "cancel", label: mode === "immediate" ? "cancelNow" : "cancelRequest" });
+  if (mode && !hasCancellation) {
+    const reject = role === "PROVIDER" && s === "PENDING_PROVIDER";
+    list.push({ kind: "dialog", id: "cancel", label: reject ? "rejectOrder" : mode === "immediate" ? "cancelNow" : "cancelRequest" });
+  }
   return list;
 }
 
@@ -96,7 +99,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
       {actions.map((a) => (
         <Button
           key={a.id}
-          variant={a.primary ? "primary" : a.id === "cancel" ? "ghost" : "secondary"}
+          variant={a.primary ? "dark" : a.id === "cancel" ? "ghost" : "secondary"}
           loading={run.isPending && run.variables?.id === a.id}
           disabled={run.isPending}
           onClick={() => {

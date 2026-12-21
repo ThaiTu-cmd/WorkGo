@@ -14,6 +14,9 @@ public interface PaymentGatewayClient {
 
     PaymentGateway supports();
 
+    /** Reject invalid gateway bounds before reserving an UNKNOWN top-up row. */
+    default void validateCharge(long amount, String currency) {}
+
     GatewayCreateResult createPayment(GatewayCharge charge, String clientIp);
 
     GatewayCallbackResult verifyCallback(Map<String, String> params);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { remainingTimerSeconds, canExtendTimer, canSubmitProgress, canSubmitExplanation } from '../src/marketplace/pages/OrderDashboard/components/orderTimerState.js';
+import { remainingTimerSeconds, canExtendTimer, canSubmitProgress, canSubmitExplanation } from '../src/features/orders/orderTimerState.js';
 
 test('countdown pauses at the server snapshot and extension is client only before expiry', () => {
   const now = Date.parse('2026-12-13T00:00:00Z');

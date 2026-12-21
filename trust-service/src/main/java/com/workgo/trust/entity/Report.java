@@ -1,6 +1,7 @@
 package com.workgo.trust.entity;
 
 import com.workgo.trust.enumeration.ReportStatus;
+import com.workgo.trust.enumeration.OutboxStatus;
 import com.workgo.trust.enumeration.ReportTargetType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -51,6 +52,10 @@ public class Report {
     @Column(name = "status", nullable = false)
     @Builder.Default
     private ReportStatus status = ReportStatus.PENDING;
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private OutboxStatus moderationStatus;
 
     @Column(name = "resolved_at")
     private Instant resolvedAt;

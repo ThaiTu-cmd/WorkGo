@@ -47,14 +47,25 @@ public class AuditLogQueryService {
     public PageResponse<AdminActionLogResponse> searchLogs(UUID actorId, String action, String targetType,
                                                            String targetId, Instant from, Instant to,
                                                            int page, int size) {
+        return searchLogs(actorId, action, targetType, targetId, null, from, to, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public PageResponse<AdminActionLogResponse> searchLogs(UUID actorId, String action, String targetType,
+                                                           String targetId, String correlationId, Instant from, Instant to,
+                                                           int page, int size) {
 
         if (page < 0 || size < 1 || from != null && to != null && !from.isBefore(to)) {
             throw new AppException(ErrorCode.INVALID_EXPORT_RANGE);
         }
         UUID scopedActorId = isSuperAdmin() ? actorId : currentUserId();
+        String cleanCorr = (correlationId == null || correlationId.isBlank()) ? null : correlationId.strip();
+        PageRequest pageable = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), Sort.by("createdAt", "adminActionLogId").descending());
 
-        Page<AdminActionLog> pageData = adminActionLogRepository.search(scopedActorId, action, targetType, targetId,
-                from, to, PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), Sort.by("createdAt", "adminActionLogId").descending()));
+        Page<AdminActionLog> pageData = cleanCorr == null
+                ? adminActionLogRepository.search(scopedActorId, action, targetType, targetId, from, to, pageable)
+                : adminActionLogRepository.searchWithCorrelation(scopedActorId, action, targetType, targetId, cleanCorr, from, to, pageable);
 
         return PageResponse.<AdminActionLogResponse>builder()
                 .totalPages(pageData.getTotalPages())
@@ -88,6 +99,13 @@ public class AuditLogQueryService {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ExportPage exportPage(UUID actorId, String action, String targetType, String targetId,
                                  Instant from, Instant to, int cursor, int limit) {
+        return exportPage(actorId, action, targetType, targetId, null, from, to, cursor, limit);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ExportPage exportPage(UUID actorId, String action, String targetType, String targetId, String correlationId,
+                                 Instant from, Instant to, int cursor, int limit) {
         if (cursor < 0 || limit < 1 || limit > MAX_EXPORT_ROWS || (long) cursor * limit > 1_000_000L) {
             throw new AppException(ErrorCode.INVALID_EXPORT_RANGE);
         }
@@ -95,8 +113,11 @@ public class AuditLogQueryService {
             throw new AppException(ErrorCode.INVALID_EXPORT_RANGE);
         }
 
-        Page<AdminActionLog> exportData = adminActionLogRepository.search(actorId, action, targetType, targetId, from, to,
-                PageRequest.of(cursor, limit, Sort.by("createdAt", "adminActionLogId").ascending()));
+        String cleanCorr = (correlationId == null || correlationId.isBlank()) ? null : correlationId.strip();
+        PageRequest pageable = PageRequest.of(cursor, limit, Sort.by("createdAt", "adminActionLogId").ascending());
+        Page<AdminActionLog> exportData = cleanCorr == null
+                ? adminActionLogRepository.search(actorId, action, targetType, targetId, from, to, pageable)
+                : adminActionLogRepository.searchWithCorrelation(actorId, action, targetType, targetId, cleanCorr, from, to, pageable);
         List<AdminActionLog> logs = exportData.getContent();
 
         StringBuilder csv = new StringBuilder("createdAt,actorId,actorRole,action,targetType,targetId,reason,beforeState,afterState,correlationId,source\n");

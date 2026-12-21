@@ -22,7 +22,7 @@
 .starBtn { position: relative; display: inline-grid; padding: 2px; border-radius: var(--radius-sm-ui); cursor: pointer; }
 .starBtn input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .starBtn:has(input:focus-visible) { box-shadow: var(--focus-ring); }
-.starOn { color: var(--wg-star); fill: currentColor; }
+.starOn { color: var(--star); fill: currentColor; }
 .starOff { color: var(--border-strong); }
 .ratingText { margin-inline-start: var(--space-3); font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
 .starsRead { display: inline-flex; gap: 2px; }

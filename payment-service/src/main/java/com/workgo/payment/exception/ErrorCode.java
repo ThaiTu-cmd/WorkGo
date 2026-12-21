@@ -86,6 +86,7 @@ public enum ErrorCode {
     TOP_UP_RESOLVE_INVALID(3506, "Only UNKNOWN top-up can be resolved, with SUCCEEDED or FAILED, a gateway reference and a reason", HttpStatus.BAD_REQUEST),
 
     //===============FEE===================
+    FEE_POLICY_CONFLICT(3606, "Fee policy has changed, reload before retrying", HttpStatus.CONFLICT),
     FEE_POLICY_INVALID(3601, "Fee policy needs a reason, rates from 0 to 0.5, a whole VND cap and an effective time not in the past", HttpStatus.BAD_REQUEST),
     FEE_POLICY_NOT_FOUND(3602, "No fee policy is effective", HttpStatus.INTERNAL_SERVER_ERROR),
     FEE_ALREADY_ASSESSED(3603, "This order already has a fee assessment", HttpStatus.CONFLICT),

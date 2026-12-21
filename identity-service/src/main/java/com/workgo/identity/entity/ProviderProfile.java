@@ -70,8 +70,10 @@ public class ProviderProfile {
     @Column(name = "rating_aggregate_version", nullable = false, updatable = false)
     long ratingAggregateVersion = 0;
 
-    @Column(name = "completed_order_count")
-    int completedOrderCount;
+    @Builder.Default
+    @ColumnDefault("0")
+    @Column(name = "completed_order_count", updatable = false)
+    int completedOrderCount = 0;
 
     @Column(name = "is_accepting_orders")
     boolean isAcceptingOrders;

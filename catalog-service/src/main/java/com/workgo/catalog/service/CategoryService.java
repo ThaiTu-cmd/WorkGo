@@ -242,6 +242,38 @@ public class CategoryService {
 
     }
 
+    public record BulkStatusResult(UUID id, boolean ok, Boolean isActive, String error) {}
+
+    @Transactional
+    public java.util.List<BulkStatusResult> bulkSetActive(java.util.List<UUID> ids, boolean active) {
+        if (ids == null || ids.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_KEY);
+        }
+        lockCategoryHierarchy();
+        java.util.List<BulkStatusResult> results = new java.util.ArrayList<>();
+        for (UUID id : new java.util.LinkedHashSet<>(ids)) {
+            var opt = categoryRepository.findById(id);
+            if (opt.isEmpty()) {
+                results.add(new BulkStatusResult(id, false, null, "CATEGORY_NOT_EXISTED"));
+                continue;
+            }
+            Category category = opt.get();
+            Map<String, Object> before = categoryState(category);
+            category.setIsActive(active);
+            category.setUpdatedAt(Instant.now());
+            Category saved = categoryRepository.save(category);
+            adminAuditService.record(AdminAction.builder()
+                    .action(AdminActionType.CATEGORY_UPDATED)
+                    .targetType("CATEGORY")
+                    .targetId(id)
+                    .beforeState(before)
+                    .afterState(categoryState(saved))
+                    .build());
+            results.add(new BulkStatusResult(id, true, saved.getIsActive(), null));
+        }
+        return results;
+    }
+
     private void lockCategoryHierarchy() {
         jdbc.execute("LOCK TABLE categories IN SHARE ROW EXCLUSIVE MODE");
     }

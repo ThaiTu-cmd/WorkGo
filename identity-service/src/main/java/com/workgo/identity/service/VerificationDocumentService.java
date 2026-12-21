@@ -235,10 +235,11 @@ public class VerificationDocumentService {
 
     private void assertOwnerOrSuperAdmin(ProviderVerification verification) {
 
-        boolean superAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
+        boolean privileged = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_ADMIN".equals(authority.getAuthority()));
 
-        if (!superAdmin) assertOwner(verification);
+        if (!privileged) assertOwner(verification);
     }
 
     private byte[] readContent(MultipartFile file) {

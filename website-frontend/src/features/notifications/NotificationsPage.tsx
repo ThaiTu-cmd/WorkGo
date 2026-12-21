@@ -19,7 +19,7 @@ import { useSession } from "@/lib/session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMessages } from "@/marketplace/hooks/useMessages";
 import {
-  CHANGED_EVENT, isUnread, notificationKeys, notificationTarget, useMarkRead, useNotificationList, useReadAll, useUnreadCount,
+  CHANGED_EVENT, isUnread, notificationKeys, notificationTarget, notificationText, useMarkRead, useNotificationList, useReadAll, useUnreadCount,
   type NotificationItem,
 } from "./api";
 import styles from "./Notifications.module.css";
@@ -175,18 +175,19 @@ function NotificationsContent() {
                     const Icon = (item.referenceType && ICONS[item.referenceType]) || Bell;
                     const target = notificationTarget(item);
                     const fresh = isUnread(item);
+                    const text = notificationText(item, t);
                     return (
                       <li key={item.id}>
                         <button type="button" className={clsx(styles.row, fresh && styles.rowUnread)} onClick={() => open(item)}>
                           <span className={styles.icon} aria-hidden="true"><Icon size={18} /></span>
                           <span className={styles.body}>
                             <span className={styles.rowTop}>
-                              <strong className={styles.rowTitle}>{item.title}</strong>
+                              <strong className={styles.rowTitle}>{text.title}</strong>
                               <time className={styles.time} dateTime={item.createdAt}>
                                 {Number.isNaN(new Date(item.createdAt).getTime()) ? "" : timeFmt.format(new Date(item.createdAt))}
                               </time>
                             </span>
-                            <span className={styles.content}>{item.content}</span>
+                            <span className={styles.content}>{text.content}</span>
                           </span>
                           {fresh && (<><span className={styles.dot} aria-hidden="true" /><span className="sr-only">{t("unread")}</span></>)}
                           {target && <ChevronRight size={16} className={styles.chevron} aria-hidden="true" />}

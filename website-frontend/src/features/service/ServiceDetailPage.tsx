@@ -7,8 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
 import {
-  BadgeCheck, CalendarClock, Check, ChevronDown, ChevronRight, Clock, Flag, Heart, MapPin, MessageSquare,
-  RotateCcw, Share2, ShieldCheck, Star,
+  BadgeCheck, CalendarClock, Check, ChevronDown, ChevronRight, Flag, Heart, MapPin, MessageSquare,
+  Share2, ShieldCheck, Star,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -30,6 +30,7 @@ import { isOrderable } from "@/marketplace/api/orderApi";
 import { trustApi } from "@/marketplace/api/trustApi";
 import { pageItems } from "@/marketplace/api/adapters";
 import { useServiceDetail } from "@/features/catalog/queries";
+import { PackageTerms } from "@/features/catalog/PackageTerms";
 import { useIsSaved, useToggleSaved } from "@/features/catalog/saved";
 import type { ServiceDetailData } from "@/features/catalog/types";
 import { checkoutHref } from "@/features/checkout/checkoutLink";
@@ -292,15 +293,7 @@ function OrderBox({ service, addonIds, onToggleAddon, total, orderable, onOrder,
             <strong className={styles.price}>{formatVnd(pkg.price, locale)}</strong>
           </div>
           {pkg.description && <p className={styles.pkgDesc}>{pkg.description}</p>}
-          <ul className={styles.pkgMeta}>
-            <li>
-              <Clock size={16} aria-hidden="true" />
-              {pkg.durationMinute ? t("duration", { p0: pkg.durationMinute }) : t("delivery", { count: pkg.deliveryDays ?? 0 })}
-            </li>
-            {service.executionType !== "ONSITE" && (
-              <li><RotateCcw size={16} aria-hidden="true" />{t("revisions", { count: pkg.revisionLimit })}</li>
-            )}
-          </ul>
+          <PackageTerms pkg={pkg} onsite={service.executionType === "ONSITE"} className={styles.pkgMeta} />
 
           {service.addons.length > 0 && (
             <fieldset className={styles.addons}>

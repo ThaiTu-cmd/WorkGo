@@ -25,14 +25,18 @@ public class TrustOutboxWorker {
     private final PaymentClient payment;
     private final IdentityClient identity;
     private final CatalogClient catalog;
+    private final JobClient jobs;
     private final CommunicationClient communication;
     private final OrderClient orders;
     @Value("${app.workers.enabled:true}") private boolean enabled;
     @Scheduled(fixedDelayString="${app.outbox.poll-interval-ms:5000}",initialDelayString="${app.outbox.initial-delay-ms:10000}")
     public void scheduled() { if (enabled) poll(); }
     public void poll() {
-        var due = repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
-                OutboxStatus.PENDING,Instant.now(),PageRequest.of(0,100));
+        var now = Instant.now();
+        var due = new java.util.ArrayList<>(repository.findByStatusAndEventTypeNotAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
+                OutboxStatus.PENDING, ReportModeration.EVENT, now, PageRequest.of(0,100)));
+        due.addAll(repository.findByStatusAndEventTypeAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAsc(
+                OutboxStatus.PENDING, ReportModeration.EVENT, now, PageRequest.of(0,5)));
         for (var event : due) {
             try { deliver(event.getId()); }
             catch (RuntimeException e) { log.warn("Outbox delivery deferred {} ({})",event.getId(),e.getClass().getSimpleName()); }
@@ -56,6 +60,17 @@ public class TrustOutboxWorker {
     }
     private String dispatch(TrustOutboxStore.Delivery d) throws Exception {
         return switch (d.eventType()) {
+            case ReportModeration.EVENT -> {
+                var task = json.readValue(d.payload(), ReportModeration.class);
+                try {
+                    task.apply(catalog, jobs);
+                } catch (com.workgo.trust.exception.AppException ex) {
+                    if (ex.getErrorCode() == com.workgo.trust.exception.ErrorCode.CONCURRENT_MODIFICATION)
+                        throw new ReconciliationRequired("MODERATION_TARGET_CHANGED");
+                    throw ex;
+                }
+                yield "MODERATION_CONFIRMED";
+            }
             case "decision.penalty" -> {
                 var req=json.readValue(d.payload(),ReputationService.Penalty.class);
                 if(reputation.superseded(req.decisionId()))yield "SUPERSEDED";

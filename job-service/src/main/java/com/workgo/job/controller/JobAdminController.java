@@ -22,7 +22,7 @@ public class JobAdminController {
     private final JobRepository jobs;
     private final JobAdminAuditRepository audit;
     private final JobMapper mapper;
-    public record Moderation(@NotNull Boolean hidden, @NotBlank @Size(max=1000) String reason, @NotNull @PositiveOrZero Long expectedVersion) {}
+    public record Moderation(@NotNull Boolean hidden, @Size(max=1000) String reason, @NotNull @PositiveOrZero Long expectedVersion) {}
     public record ModerationResult(UUID jobId, boolean hidden, long version) {}
     public record JobSnapshot(JobSummaryDto job,Long version,boolean moderationHidden) {}
     @GetMapping("/stats")
@@ -47,14 +47,17 @@ public class JobAdminController {
     }
     @GetMapping("/jobs") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<JobSnapshot>> list(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size,
+        @RequestParam(required=false) String query,
         @RequestParam(required=false) UUID clientId, @RequestParam(required=false) UUID categoryId,
         @RequestParam(required=false) com.workgo.job.enumeration.JobStatus status,
         @RequestParam(required=false) com.workgo.job.enumeration.ExecutionType executionType,
         @RequestParam(required=false) Boolean hidden,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to) {
-        return ApiResponse.<Page<JobSnapshot>>builder().result(jobs.findAll((root,query,cb)->{
+        String term = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        return ApiResponse.<Page<JobSnapshot>>builder().result(jobs.findAll((root,q,cb)->{
             var predicates=new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if(!term.isEmpty())predicates.add(cb.like(cb.lower(root.get("title")),"%"+term+"%"));
             if(clientId!=null)predicates.add(cb.equal(root.get("clientId"),clientId));
             if(categoryId!=null)predicates.add(cb.equal(root.get("categoryId"),categoryId));
             if(status!=null)predicates.add(cb.equal(root.get("status"),status));
@@ -77,23 +80,25 @@ public class JobAdminController {
     public org.springframework.http.ResponseEntity<String> exportAudit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int cursor, @RequestParam(defaultValue="1000") int limit) {
-        var result=auditQuery.export(actorId,targetId,action,targetType,from,to,cursor,limit);
+        var result=auditQuery.export(actorId,targetId,action,targetType,correlationId,from,to,cursor,limit);
         return org.springframework.http.ResponseEntity.ok().header("Content-Type","text/csv;charset=UTF-8")
             .header("Content-Disposition","attachment; filename=\"job-audit.csv\"")
             .header("Cache-Control","no-store").header("X-Next-Cursor",result.nextCursor()==null?"":result.nextCursor().toString()).body(result.csv());
     }
-    @GetMapping("/audit-logs") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @GetMapping("/audit-logs") @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<Page<com.workgo.job.service.AuditQueryService.AuditRecord>> audit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="50") int size, @RequestParam(defaultValue="createdAt,desc") String sort) {
         return ApiResponse.<Page<com.workgo.job.service.AuditQueryService.AuditRecord>>builder()
-            .result(auditQuery.search(actorId,targetId,action,targetType,from,to,page,size,sort)).build();
+            .result(auditQuery.search(actorId,targetId,action,targetType,correlationId,from,to,page,size,sort)).build();
     }
 
 }

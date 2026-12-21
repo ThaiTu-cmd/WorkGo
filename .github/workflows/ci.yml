@@ -16,6 +16,15 @@ jobs:
   backend-tests:
     name: Backend (${{ matrix.service }})
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: ${{ (matrix.service == 'identity-service' || matrix.service == 'trust-service' || matrix.service == 'payment-service') && 'postgres:16-alpine' || '' }}
+        env:
+          POSTGRES_DB: review
+          POSTGRES_PASSWORD: only-test-e0dd
+        ports:
+          - 55886:5432
+        options: --health-cmd "pg_isready -U postgres -d review" --health-interval 5s --health-timeout 5s --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +66,7 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
           TESTS: ${{ matrix.tests }}
+          WORKGO_REGRESSION_DB: jdbc:postgresql://127.0.0.1:55886/review
           DB_PASSWORD: test-only-password
           JWT_SIGNER_KEY: test-only-signing-key-which-is-at-least-sixty-four-bytes-long-for-hs512
         run: |
@@ -168,7 +178,7 @@ jobs:
             function visit(node) {
               let value;
               if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) value = node.text;
-              if (value && vietnamese.test(value) && !(/^(Ti\u1EBFng Vi\u1EC7t|Ti\u1EBFng Vi\u1EC7t \(VI\))$/.test(value) && /LanguageSwitcher|SettingsScreen/.test(file))) {
+              if (value && vietnamese.test(value) && !(/^(Ti\u1EBFng Vi\u1EC7t|Ti\u1EBFng Vi\u1EC7t \(VI\))$/.test(value) && /LanguageSwitcher|SettingsScreen|ProfileSettings/.test(file))) {
                 errors.push(`${file}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}: ${value.trim()}`);
               }
               ts.forEachChild(node, visit);
@@ -190,8 +200,7 @@ jobs:
           for (const dir of [
             'website-frontend/src/app',
             'website-frontend/src/components',
-            'website-frontend/src/marketplace/pages',
-            'website-frontend/src/marketplace/components',
+            'website-frontend/src/features',
             'android-frontend/src/features',
             'android-frontend/src/app',
             'website-frontend/src/marketplace/api',
@@ -228,7 +237,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test -- --watch=false --silent --passWithNoTests
+      - run: npm test -- --watch=false --silent
 
   deploy-config-lint:
     name: Deploy & Script Lint

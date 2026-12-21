@@ -21,6 +21,31 @@ public class ReputationService {
     private final IdentityClient identity;
     private final ReputationProjectionService projections;
     public boolean superseded(UUID decision){return decision!=null&&decisions.existsBySupersedesDecisionId(decision);}
+    public record ScoreRecoveryResult(UUID providerId,int score,long sourceVersion,String policyVersion,boolean replayed) {}
+    public ScoreRecoveryResult recoverLowScore(UUID provider,long expectedSourceVersion,UUID actor,String reason,int targetScore,int maxAttempts){
+        if(provider==null||actor==null||expectedSourceVersion<0||targetScore<0||targetScore>100||maxAttempts<1||reason==null||reason.isBlank()||reason.length()>1000)throw new AppException(ErrorCode.INVALID_REQUEST);
+        String source="score-recovery:v"+expectedSourceVersion;
+        String payload=hash(provider+"|"+expectedSourceVersion+"|"+targetScore);
+        String trimmed=reason.strip();
+        return transactions.locked(List.of("reputation:"+provider),()->{
+            var a=accounts.findById(provider).orElseThrow(()->new AppException(ErrorCode.TARGET_NOT_FOUND));
+            var old=ledger.findByProviderIdAndSourceKey(provider,source).orElse(null);
+            if(old!=null){
+                if(!payload.equals(old.getPayloadHash()))throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+                return new ScoreRecoveryResult(provider,a.getScore(),projections.currentVersion(provider),"WG-POLICY-1.0",true);
+            }
+            long currentVersion=projections.currentVersion(provider);
+            if(currentVersion!=expectedSourceVersion)throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
+            if(a.getScore()<0||a.getScore()>4)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+            if(ledger.countByProviderIdAndKind(provider,"SCORE_RECOVERY")>=maxAttempts)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
+            int delta=targetScore-a.getScore();
+            String note = "Score recovery approved by " + actor + ": " + trimmed;
+            // Identity retains the complete reason and actor in the original review.
+            append(a,null,null,source,"SCORE_RECOVERY",delta,delta,ledgerNote(note),payload,null);
+            accounts.flush();
+            return new ScoreRecoveryResult(provider,a.getScore(),projections.currentVersion(provider),"WG-POLICY-1.0",false);
+        });
+    }
     public ReputationAccount recover(UUID provider,Set<String> grants,UUID actor,String reason){
         String source="recovery:"+hash(String.join("|",grants));String payload=hash(provider+"|"+actor+"|"+source+"|"+reason);
         return transactions.locked(List.of("reputation:"+provider),()->{
@@ -28,7 +53,7 @@ public class ReputationService {
             var old=ledger.findByProviderIdAndSourceKey(provider,source).orElse(null);
             if(old!=null){if(!payload.equals(old.getPayloadHash()))throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);return a;}
             if(a.getScore()<5||a.getScore()>=20)throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION);
-            int delta=20-a.getScore();append(a,null,null,source,"RECOVERY",delta,delta,"Recovery approved by "+actor+": "+reason,payload,null);accounts.flush();return a;
+            int delta=20-a.getScore();append(a,null,null,source,"RECOVERY",delta,delta,ledgerNote("Recovery approved by "+actor+": "+reason),payload,null);accounts.flush();return a;
         });
     }
     public ReputationAccount approved(UUID provider,UUID user) {
@@ -89,6 +114,11 @@ public class ReputationService {
             var entry=new ReputationLedgerEntry(snapshot.getProviderId(),snapshot.getOrderId(),null,source,"REWARD",granted,before,after,"Confirmed completion; rolling limits applied",snapshot.getInputHash(),null);
             entry.assignRewardClient(snapshot.getClientId());ledger.save(entry);account.setScore(after);projections.record(account.getProviderId(),after);accounts.flush();return account;
         });
+    }
+    private static String ledgerNote(String note) {
+        if (note.length() <= 1000) return note;
+        int end = Character.isHighSurrogate(note.charAt(998)) ? 998 : 999;
+        return note.substring(0, end) + "…";
     }
     private ReputationAccount initialize(UUID provider){
         var account=accounts.findById(provider).orElse(null);if(account!=null)return account;

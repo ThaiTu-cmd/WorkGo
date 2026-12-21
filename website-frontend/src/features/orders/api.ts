@@ -43,6 +43,7 @@ export type Order = {
   paymentMethod?: string;
   placedAt?: string | null;
   providerAcceptedAt?: string | null;
+  payableUntil?: string | null;
   confirmedAt?: string | null;
   startedAt?: string | null;
   deliveredAt?: string | null;
@@ -111,7 +112,8 @@ export const unwrap = <T,>(res: unknown): T | null => ((res as { result?: T })?.
 
 export const orderKeys = {
   all: ["order"] as const,
-  list: (role: OrderRole, page: number) => ["order", "list", role, page] as const,
+  list: (role: OrderRole, page: number, status?: OrderStatus) =>
+    status ? (["order", "list", role, page, status] as const) : (["order", "list", role, page] as const),
   detail: (orderId: string) => ["order", "detail", orderId] as const,
   history: (orderId: string) => ["order", "history", orderId] as const,
   sub: (orderId: string, what: string) => ["order", what, orderId] as const,
@@ -119,12 +121,12 @@ export const orderKeys = {
 
 export const LIST_PAGE_SIZE = 20;
 
-export function useMyOrders(role: OrderRole, page: number) {
+export function useMyOrders(role: OrderRole, page: number, status?: OrderStatus) {
   return useQuery({
-    queryKey: orderKeys.list(role, page),
+    queryKey: orderKeys.list(role, page, status),
     queryFn: async (): Promise<OrderPage> => {
       const r = unwrap<{ data?: Order[]; totalPages?: number; totalElements?: number; currentPage?: number }>(
-        await orderApi.getMyOrders(role, page, LIST_PAGE_SIZE),
+        await orderApi.getMyOrders(role, page, LIST_PAGE_SIZE, status),
       );
       return {
         orders: r?.data ?? [],
@@ -223,6 +225,14 @@ export function useNow(): number {
 // ---------- Thoa thuan, danh sach dau vao, ban giao, yeu cau sua ----------
 export type Agreement = {
   versionNo: number;
+  rewardQuoteRef?: string | null;
+  scheduleStart?: string | null;
+  scheduleEnd?: string | null;
+  address?: string | null;
+  clientConfirmedAt?: string | null;
+  providerConfirmedAt?: string | null;
+  paymentMethod?: string | null;
+  policyVersion?: string | null;
   scope?: string | null;
   acceptanceCriteria?: string | null;
   inputRequirements?: string | null;
@@ -265,12 +275,18 @@ export const parseJson = <T,>(raw: string | null | undefined, fallback: T): T =>
   try { return JSON.parse(raw) as T; } catch { return fallback; }
 };
 
+const agreementQuery = (orderId: string) => ({
+  queryKey: orderKeys.sub(orderId, "agreement"),
+  queryFn: async () => unwrap<Agreement[]>(await orderApi.getAgreement(orderId)) ?? [],
+  meta: { silent: true },
+});
+
+export function useAgreementVersions(orderId: string) {
+  return useQuery(agreementQuery(orderId));
+}
+
 export function useAgreement(orderId: string) {
-  return useQuery({
-    queryKey: orderKeys.sub(orderId, "agreement"),
-    queryFn: async () => (unwrap<Agreement[]>(await orderApi.getAgreement(orderId)) ?? []).at(-1) ?? null,
-    meta: { silent: true },
-  });
+  return useQuery({ ...agreementQuery(orderId), select: (versions) => versions.at(-1) ?? null });
 }
 
 /** null = nguoi ban chua dua danh sach (loi 3051). */

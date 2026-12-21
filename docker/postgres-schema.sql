@@ -236,14 +236,31 @@ BEGIN;
     create table security_support_requests (
         created_at timestamp(6) with time zone not null,
         resolved_at timestamp(6) with time zone,
+        received_at timestamp(6) with time zone,
+        escalated_at timestamp(6) with time zone,
+        updated_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
         resolved_by uuid,
+        received_by uuid,
+        escalated_by uuid,
+        assigned_team varchar(24) not null default 'ADMIN',
         contact varchar(254) not null,
         description varchar(2000) not null,
         resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
+    );
+
+    create table if not exists security_support_events (
+        id uuid primary key,
+        case_id uuid not null,
+        actor_id uuid,
+        actor_label varchar(120) not null,
+        action varchar(32) not null,
+        visibility varchar(16) not null default 'INTERNAL',
+        message varchar(2000),
+        created_at timestamp(6) with time zone not null default now()
     );
 
     create table user_role (
@@ -850,7 +867,7 @@ create table escrow_accounts (held_amount numeric(38,2) not null, order_sync_ret
 create table escrow_command_receipts (processed_at timestamp(6) with time zone not null, dispute_id uuid not null, id uuid not null, operation varchar(16) not null check (operation in ('HOLD','FEE','RELEASE','REFUND','PARTIAL_REFUND','FREEZE','UNFREEZE','ADJUST')), order_id uuid not null, reason_code text not null, primary key (id), constraint uk_escrow_command unique (order_id, dispute_id, operation));
 create table escrow_transactions (amount numeric(38,2) not null, balance_after numeric(38,2) not null, command_fee numeric(38,2), created_at timestamp(6) with time zone, actor_id uuid, escrow_account_id uuid not null, escrow_transaction_id uuid not null, saga_id uuid, reason_code varchar(255), triggered_by varchar(255) check (triggered_by in ('GATEWAY','ORDER','SYSTEM','ADMIN')), txn_type varchar(255) not null check (txn_type in ('HOLD','FEE','RELEASE','REFUND','PARTIAL_REFUND','FREEZE','UNFREEZE','ADJUST')), primary key (escrow_transaction_id));
 create table fee_assessments (amount bigint not null, base_amount bigint not null, collected_amount bigint not null, created_at timestamp(6) with time zone not null, updated_at timestamp(6) with time zone, version bigint, charged_user_id uuid, collect_transaction_id uuid, decision_id uuid, fee_assessment_id uuid not null, fee_policy_version_id uuid not null, order_id uuid not null, charged_party varchar(255) not null check (charged_party in ('NONE','CLIENT','PROVIDER')), fee_type varchar(255) not null check (fee_type in ('SUCCESS','CANCELLATION')), status varchar(255) not null check (status in ('WAIVED','COLLECTED','OUTSTANDING')), primary key (fee_assessment_id), constraint uk_fee_assessment_order unique (order_id));
-create table fee_policy_versions (cancellation_fee_rate numeric(5,4) not null, success_fee_rate numeric(5,4) not null, version_no integer not null, cancellation_fee_cap bigint not null, created_at timestamp(6) with time zone not null, effective_from timestamp(6) with time zone not null, created_by uuid, fee_policy_version_id uuid not null, reason TEXT not null, primary key (fee_policy_version_id), constraint uk_fee_policy_version_no unique (version_no));
+create table fee_policy_versions (cancellation_fee_rate numeric(5,4) not null, success_fee_rate numeric(5,4) not null, version_no integer not null, cancellation_fee_cap bigint not null, created_at timestamp(6) with time zone not null, effective_from timestamp(6) with time zone not null, ended_at timestamp(6) with time zone, is_active boolean not null default true, version bigint not null default 0, created_by uuid, fee_policy_version_id uuid not null, reason TEXT not null, primary key (fee_policy_version_id), constraint uk_fee_policy_version_no unique (version_no));
 create table fee_reminders (cancelled_at timestamp(6) with time zone, delivered_at timestamp(6) with time zone, due_at timestamp(6) with time zone not null, fee_assessment_id uuid not null, id uuid not null, milestone varchar(255) not null, primary key (id), constraint uk_fee_reminder_milestone unique (fee_assessment_id, milestone));
 create table financial_restrictions (is_restricted boolean not null, catalog_synced_version bigint not null, identity_synced_version bigint not null, job_synced_version bigint not null, synced_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint not null, provider_id uuid, user_id uuid not null, last_error varchar(200), primary key (user_id));
 create table payments (amount numeric(38,2) not null, order_sync_retry_count integer, platform_fee_amount numeric(38,2), provider_net_amount numeric(38,2), created_at timestamp(6) with time zone, expires_at timestamp(6) with time zone, order_synced_at timestamp(6) with time zone, paid_at timestamp(6) with time zone, updated_at timestamp(6) with time zone, version bigint, order_id uuid not null, payer_id uuid not null, payment_id uuid not null, provider_id uuid, payment_code varchar(34) not null unique, currency varchar(255), deeplink TEXT, failure_code varchar(255), failure_message varchar(255), gateway varchar(255) not null check (gateway in ('MOCK','VNPAY','MOMO')), gateway_txn_id varchar(255), idempotency_key varchar(255) not null unique, order_sync_status varchar(255) check (order_sync_status in ('NOT_REQUIRED','PENDING','SYNCED','FAILED')), payment_method varchar(255) check (payment_method in ('QR','WALLET','ATM_CARD','INTL_CARD','CASH')), payment_url TEXT, purpose varchar(255) check (purpose in ('FULL','DEPOSIT','BALANCE','EXTRA')), qr_code_url TEXT, raw_response TEXT, status varchar(255) not null check (status in ('INITIATED','PENDING','SUCCEEDED','FAILED','EXPIRED','CANCELLED')), primary key (payment_id));
@@ -2059,14 +2076,30 @@ create table if not exists sanction_projections (
 create table if not exists security_support_requests (
         created_at timestamp(6) with time zone not null,
         resolved_at timestamp(6) with time zone,
+        received_at timestamp(6) with time zone,
+        escalated_at timestamp(6) with time zone,
+        updated_at timestamp(6) with time zone,
         version bigint,
         id uuid not null,
         resolved_by uuid,
+        received_by uuid,
+        escalated_by uuid,
+        assigned_team varchar(24) not null default 'ADMIN',
         contact varchar(254) not null,
         description varchar(2000) not null,
         resolution_note varchar(1000),
         status varchar(255) not null,
         primary key (id)
+    );
+create table if not exists security_support_events (
+        id uuid primary key,
+        case_id uuid not null,
+        actor_id uuid,
+        actor_label varchar(120) not null,
+        action varchar(32) not null,
+        visibility varchar(16) not null default 'INTERNAL',
+        message varchar(2000),
+        created_at timestamp(6) with time zone not null default now()
     );
 COMMIT;
 \endif
@@ -2312,6 +2345,16 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
  attempts integer NOT NULL DEFAULT 0,claim_token uuid,delivered_at timestamp with time zone
 );
 CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending ON notification_outbox(next_attempt_at,created_at) WHERE delivered_at IS NULL;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS ended_at timestamp(6) with time zone;
+ALTER TABLE fee_policy_versions ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;
+UPDATE fee_policy_versions SET is_active = true WHERE is_active IS NULL;
+UPDATE fee_policy_versions SET version = 0 WHERE version IS NULL;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_id uuid;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_proposed_by uuid;
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_reference varchar(255);
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_reason varchar(1000);
+ALTER TABLE wallet_payouts ADD COLUMN IF NOT EXISTS manual_confirmation_proposed_at timestamp(6) with time zone;
 \endif
 SELECT :'workgo_service' = 'order' AS workgo_apply \gset
 \if :workgo_apply
@@ -2361,6 +2404,13 @@ ALTER TABLE provider_sanctions ALTER COLUMN version SET DEFAULT 0;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_at timestamp(6) with time zone;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolved_by uuid;
 ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS resolution_note varchar(1000);
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS assigned_team varchar(24) NOT NULL DEFAULT 'ADMIN';
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS received_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS received_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS escalated_at timestamp(6) with time zone;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS escalated_by uuid;
+ALTER TABLE security_support_requests ADD COLUMN IF NOT EXISTS updated_at timestamp(6) with time zone;
+CREATE INDEX IF NOT EXISTS idx_security_support_events_case ON security_support_events (case_id, created_at);
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
 COMMIT;
 \endif

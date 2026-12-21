@@ -3,30 +3,29 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as authValidation from '../src/components/pages/auth/authValidation.ts';
+import * as authValidation from '../src/features/auth/authValidation.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('authValidation enforces matching confirmPassword on registration', () => {
-  const src = readFileSync(join(root, 'src/components/pages/auth/authValidation.ts'), 'utf8');
+  const src = readFileSync(join(root, 'src/features/auth/authValidation.ts'), 'utf8');
   assert.match(src, /confirmPassword/, 'registerSchema must include confirmPassword');
   assert.match(src, /\.refine\(/, 'registerSchema must refine password === confirmPassword');
 });
 
-test('LoginPage, RegisterPage, AuthModal, and AdminShell use PasswordInput with eye toggle and Register flows include confirmPassword', () => {
-  const login = readFileSync(join(root, 'src/components/pages/auth/LoginPage.tsx'), 'utf8');
-  const reg = readFileSync(join(root, 'src/components/pages/auth/RegisterPage.tsx'), 'utf8');
-  const modal = readFileSync(join(root, 'src/marketplace/components/common/AuthModal/AuthModal.jsx'), 'utf8');
-  const admin = readFileSync(join(root, 'src/components/admin/AdminShell.tsx'), 'utf8');
+test('LoginForm, RegisterForm, AuthModal, and RecoveryPage use password visibility toggle and Register flows include confirmPassword', () => {
+  const login = readFileSync(join(root, 'src/features/auth/LoginForm.tsx'), 'utf8');
+  const reg = readFileSync(join(root, 'src/features/auth/RegisterForm.tsx'), 'utf8');
+  const modal = readFileSync(join(root, 'src/features/auth/AuthModal.tsx'), 'utf8');
+  const recovery = readFileSync(join(root, 'src/features/auth/RecoveryPage.tsx'), 'utf8');
 
-  assert.match(login, /PasswordInput/, 'LoginPage must render PasswordInput');
-  assert.match(reg, /PasswordInput/, 'RegisterPage must render PasswordInput');
-  assert.match(reg, /confirmPassword/, 'RegisterPage must include confirmPassword');
-  assert.match(modal, /PasswordInput/, 'AuthModal must render PasswordInput');
-  assert.match(modal, /confirmPassword/, 'AuthModal register mode must include confirmPassword');
-  assert.match(modal, /phoneSchema/, 'AuthModal register mode must validate the phone number');
-  assert.match(modal, /security-support/, 'AuthModal must link to security support');
-  assert.match(admin, /PasswordInput/, 'AdminShell login must render PasswordInput');
+  assert.match(login, /PasswordField/, 'LoginForm must render PasswordField');
+  assert.match(reg, /PasswordField/, 'RegisterForm must render PasswordField');
+  assert.match(reg, /confirmPassword/, 'RegisterForm must include confirmPassword');
+  assert.match(reg, /registerSchema/, 'RegisterForm must validate with registerSchema (including phoneSchema)');
+  assert.match(modal, /LoginForm/, 'AuthModal must render LoginForm');
+  assert.match(modal, /RegisterForm/, 'AuthModal must render RegisterForm');
+  assert.match(recovery, /security-support/, 'RecoveryPage must link to security support');
 });
 
 test('registerSchema and password confirmation helpers reject missing or mismatched confirmPassword at runtime', () => {

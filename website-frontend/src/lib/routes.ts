@@ -11,13 +11,84 @@ export const PUBLIC_PAGE_SLUGS = [
   "faq",
   "verification-standards",
   "package-rules",
-  "community",
   "about",
-  "careers",
   "terms",
   "privacy",
   "contact",
 ] as const;
+
+const REMOVED_PUBLIC_SLUGS = new Set(["careers", "community"]);
+
+export type CatalogFilterParams = {
+  referenceType?: string;
+  referenceId?: string;
+  category?: string;
+  executionType?: string;
+  query?: string;
+  jobId?: string;
+  providerId?: string;
+  userId?: string;
+  orderId?: string;
+  paymentId?: string;
+  serviceId?: string;
+  section?: string;
+  tab?: string;
+  amount?: string | number;
+  topUpId?: string;
+  chat?: {
+    conversationId?: string;
+    contextType?: string;
+    contextId?: string;
+    participantId?: string;
+    providerId?: string;
+    participantName?: string;
+    participantRole?: string;
+  };
+};
+
+export type PageKey =
+  | "home"
+  | "catalog"
+  | "detail"
+  | "my-services"
+  | "service-setup"
+  | "service-form"
+  | "availability"
+  | "checkout"
+  | "orders"
+  | "order-payment"
+  | "booking-slots"
+  | "verification-center"
+  | "admin-console"
+  | "register"
+  | "login"
+  | "profile-settings"
+  | "security-settings"
+  | "provider-onboarding"
+  | "address-book"
+  | "provider-profile"
+  | "client-profile"
+  | "job-list"
+  | "job-detail"
+  | "notifications"
+  | "saved-services"
+  | "password-reset"
+  | "google-callback"
+  | "email-verification"
+  | "notification-detail"
+  | "job-post"
+  | "submit-proposal"
+  | "proposal-review"
+  | "payment-gateway"
+  | "wallet"
+  | "payout-settings"
+  | "finance"
+  | "review-form"
+  | "dispute-center"
+  | "messages"
+  | "community"
+  | "careers"
+  | (typeof PUBLIC_PAGE_SLUGS)[number];
 
 export type RouteParams = {
   category?: string;
@@ -57,6 +128,7 @@ const STATIC_PATHS: Record<string, string> = {
   messages: "/inbox",
   notifications: "/notifications",
   "profile-settings": "/settings",
+  "security-settings": "/settings/security",
   "address-book": "/settings/addresses",
   "verification-center": "/settings/verification",
   login: "/login",
@@ -93,6 +165,7 @@ export function stripLocale(pathname: string): string {
 
 // Vi, nap tien, rut tien deu nam trong trang Tai chinh.
 export function normalizePage(page: string, params: RouteParams = {}): RouteMatch {
+  if (REMOVED_PUBLIC_SLUGS.has(page)) return { page: "about", params };
   const tab = FINANCE_ALIASES[page];
   if (tab) return { page: "finance", params: { ...params, tab } };
   return { page, params };
@@ -284,7 +357,7 @@ export type RouteAccess = "public" | "auth" | "provider" | "guest";
 const AUTH_PAGES = new Set([
   "checkout", "orders", "order-payment", "review-form", "dispute-center",
   "messages", "notifications", "notification-detail", "saved-services",
-  "finance", "profile-settings", "address-book", "verification-center",
+  "finance", "profile-settings", "security-settings", "address-book", "verification-center",
   "provider-onboarding", "my-services", "service-setup",
   "job-post", "submit-proposal", "proposal-review",
 ]);
@@ -314,12 +387,18 @@ export function checkRouteAccess(page: string, params: RouteParams, session: Rou
 // ===== Trang da trung tu (Dot 2+) =====
 // Cac trang nay co route rieng cua Next (app/[locale]/(shop)/...), khong con render trong MarketplaceShell:
 // shell phai dieu huong toi chung bang router cua Next thay vi pushState.
-const RENOVATED_PAGES = new Set<string>(["home", "catalog", "detail", "saved-services", "checkout", "order-payment", "orders", "review-form", "dispute-center", "my-services", "service-setup", "service-form", "availability", "booking-slots", "provider-onboarding", "provider-profile", "job-list", "job-detail", "job-post", "submit-proposal", "proposal-review", "messages", "notifications", "notification-detail", "login", "register", "password-reset", "email-verification", "google-callback"]);
+const RENOVATED_PAGES = new Set<string>([
+  "home", "catalog", "detail", "saved-services", "checkout", "order-payment", "orders", "review-form", "dispute-center",
+  "my-services", "service-setup", "service-form", "availability", "booking-slots", "provider-onboarding", "provider-profile",
+  "job-list", "job-detail", "job-post", "submit-proposal", "proposal-review", "messages", "notifications", "notification-detail",
+  "login", "register", "password-reset", "email-verification", "google-callback",
+  "finance", "profile-settings", "security-settings", "address-book", "verification-center", "client-profile",
+  ...PUBLIC_PAGE_SLUGS,
+]);
 
 export function isRenovatedPage(rawPage: string, rawParams: RouteParams = {}): boolean {
   const { page, params } = normalizePage(rawPage, rawParams);
   if (!RENOVATED_PAGES.has(page)) return false;
   if (page === "order-payment") return has(params.orderId) || has(params.paymentId);
-  if (page === "review-form") return has(params.orderId);
   return true;
 }

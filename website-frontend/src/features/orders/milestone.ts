@@ -1,4 +1,4 @@
-import { ORDER_PAYMENT_TIMEOUT_MINUTES } from "@/marketplace/api/paymentApi";
+import { orderPaymentDeadline } from "@/marketplace/api/paymentApi";
 import type { Order, OrderRole } from "./api";
 
 // "Buoc tiep theo" cua mot don, theo vai: key trong namespace orders.next + tham so.
@@ -14,9 +14,7 @@ export function milestone(order: Order, role: OrderRole, now: number): Milestone
     case "PENDING_PROVIDER":
       return { key: `pendingProvider_${me}`, warn: role === "PROVIDER" };
     case "PENDING_PAYMENT": {
-      const start = order.providerAcceptedAt || order.createdAt || order.placedAt;
-      const at = start ? new Date(Date.parse(start) + ORDER_PAYMENT_TIMEOUT_MINUTES * 60_000).toISOString() : null;
-      return { key: `pendingPayment_${me}`, at, warn: role === "CLIENT" };
+      return { key: `pendingPayment_${me}`, at: orderPaymentDeadline(order), warn: role === "CLIENT" };
     }
     case "CONFIRMED":
       if (onsite) return { key: `confirmedOnsite_${me}`, warn: role === "PROVIDER" };

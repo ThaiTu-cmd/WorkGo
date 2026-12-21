@@ -7,6 +7,7 @@ import { isUnread, notificationApi, notificationTarget } from "@/marketplace/api
 
 export type NotificationItem = {
   id: string;
+  type: string;
   title: string;
   content: string;
   createdAt: string;
@@ -30,6 +31,7 @@ type PageResult = { data?: unknown; totalPages?: number; totalElements?: number 
 
 const toItem = (raw: Record<string, unknown>): NotificationItem => ({
   id: String(raw.id),
+  type: String(raw.type ?? ""),
   title: String(raw.title ?? ""),
   content: String(raw.content ?? ""),
   createdAt: String(raw.createdAt ?? ""),
@@ -96,3 +98,4 @@ export function useReadAll() {
 }
 
 export { isUnread, notificationTarget };
+export { notificationText } from "@/marketplace/api/notificationApi";

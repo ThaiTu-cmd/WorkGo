@@ -8,6 +8,7 @@ import com.workgo.payment.service.FeeAssessmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,8 +21,8 @@ public class AdminFeeAssessmentController {
 
     FeeAssessmentService feeAssessmentService;
 
-    //SUPER_ADMIN xem cac khoan phi chua thu (OUTSTANDING) / da thu / mien
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     ApiResponse<List<FeeAssessmentResponse>> getByStatus(
             @RequestParam(value = "status", defaultValue = "OUTSTANDING") FeeAssessmentStatus status
             ){

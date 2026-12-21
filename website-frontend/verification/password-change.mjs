@@ -11,7 +11,8 @@ test('password change sends only the two passwords to the protected Identity end
   assert.deepEqual(calls, [{ path: '/identity/auth/password', body: { currentPassword: 'old-secret', newPassword: 'new-secret-123' } }]);
 });
 
-test('profile form signs out after a successful password change', () => {
-  const source = readFileSync(new URL('../src/components/pages/profile/ProfileSettingsPage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /await authApi\.changePassword\(currentPassword, newPassword\);[\s\S]*await authApi\.logout\(\)/);
+test('security settings form signs out after a successful password change', () => {
+  const source = readFileSync(new URL('../src/features/settings/SecuritySettings.tsx', import.meta.url), 'utf8');
+  assert.match(source, /await authApi\.changePassword\(current, password\);[\s\S]*await authApi\.logout\(\)/);
+  assert.match(source, /router\.replace\(localizedPagePath\(locale, "login"\)\)/);
 });

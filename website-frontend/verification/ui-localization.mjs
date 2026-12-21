@@ -6,8 +6,8 @@ import {clientMessage} from '../src/marketplace/i18n/clientMessages.js';
 import {paymentErrorMessage} from '../src/marketplace/api/paymentApi.js';
 import {EVIDENCE_PHASES} from '../src/marketplace/api/evidenceApi.js';
 import {WEEK_DAYS} from '../src/marketplace/api/availabilityApi.js';
-import {PUBLIC_INFO_PAGE_KEYS} from '../src/components/pages/public/publicInfoContent.js';
-import {validateTitle,validatePackagePrices} from '../src/marketplace/pages/ServiceForm/formValidation.js';
+import {HELP_SLUGS as PUBLIC_INFO_PAGE_KEYS} from '../src/features/help/content.ts';
+import {validateTitle,validatePackagePrices} from '../src/features/service-form/formValidation.js';
 
 const VIETNAMESE_COPY_RE=/[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
 function findHardcodedCopy(file,source){

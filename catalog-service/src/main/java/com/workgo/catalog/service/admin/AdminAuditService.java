@@ -54,6 +54,22 @@ public class AdminAuditService {
                 .build());
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordAsActor(UUID actorId, String actorRole, AdminAction action) {
+        if (actorId == null) return;
+        adminActionLogRepository.save(AdminActionLog.builder()
+                .actorId(actorId)
+                .actorRole(actorRole == null || actorRole.isBlank() ? "ADMIN" : actorRole)
+                .action(action.getAction().name())
+                .targetType(action.getTargetType())
+                .targetId(action.getTargetId().toString())
+                .reason(action.getReason())
+                .beforeState(toJson(action.getBeforeState()))
+                .afterState(toJson(action.getAfterState()))
+                .correlationId(correlationId())
+                .build());
+    }
+
     //=====================================
 
     private Authentication loadAuthentication() {

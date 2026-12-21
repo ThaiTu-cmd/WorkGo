@@ -1,4 +1,4 @@
-import type { CatalogFilterParams, PageKey } from "@/components/shell/MarketplaceShell";
+import type { CatalogFilterParams, PageKey } from "@/lib/routes";
 
 // Footer columns. Labels are keys in the `footer` dictionary namespace.
 // Page keys map to real routes via src/lib/routes.ts.
@@ -35,14 +35,12 @@ export const FOOTER_COLUMNS: { titleKey: string; links: FooterLink[] }[] = [
       { labelKey: "linkVerification", page: "verification-standards" },
       { labelKey: "linkPackageRules", page: "package-rules" },
       { labelKey: "linkPayout", page: "payout-settings" },
-      { labelKey: "linkCommunity", page: "community" },
     ],
   },
   {
     titleKey: "colAbout",
     links: [
       { labelKey: "linkAbout", page: "about" },
-      { labelKey: "linkCareers", page: "careers" },
       { labelKey: "linkTerms", page: "terms" },
       { labelKey: "linkPrivacy", page: "privacy" },
       { labelKey: "linkContact", page: "contact" },

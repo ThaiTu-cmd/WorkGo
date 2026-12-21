@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { localizedPagePath, type RouteParams } from "@/lib/routes";
 import { ShieldCheck } from "lucide-react";
-import type { CatalogFilterParams, PageKey } from "@/components/shell/MarketplaceShell";
+import type { CatalogFilterParams, PageKey } from "@/lib/routes";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import { FOOTER_COLUMNS } from "./footerLinks";
 import styles from "./SiteFooter.module.css";

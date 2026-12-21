@@ -9,6 +9,13 @@ import axiosClient from './axiosClient.js';
 export const ORDER_PAYMENT_TIMEOUT_MINUTES = 30;
 export const TOP_UP_MINIMUM_VND = 10_000;
 
+// The server owns the deadline. Older orders only have the start of the payment window.
+export function orderPaymentDeadline(order) {
+  if (order.payableUntil && Number.isFinite(Date.parse(order.payableUntil))) return order.payableUntil;
+  const start = Date.parse(order.providerAcceptedAt || order.createdAt || order.placedAt);
+  return Number.isFinite(start) ? new Date(start + ORDER_PAYMENT_TIMEOUT_MINUTES * 60_000).toISOString() : null;
+}
+
 export const PAYMENT_WAITING_STATUSES = ['INITIATED', 'PENDING'];
 export const isPaymentWaiting = (payment) => PAYMENT_WAITING_STATUSES.includes(payment?.status);
 
@@ -75,7 +82,7 @@ export const paymentApi = {
   },
 
   /**
-   * @param {{ amount: number, bankCode: string, accountName: string, accountNumber: string }} params
+   * @param {{ amount: number, bankCode: string, accountName: string, accountNumber: string, verifiedBeneficiaryId?: string, beneficiaryEvidence?: object }} params
    * @param {string} [idempotencyKey]
    */
   requestPayout: (

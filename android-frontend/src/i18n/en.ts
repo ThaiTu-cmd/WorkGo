@@ -1012,6 +1012,8 @@ export const en: Record<MessageKey, string> = {
   "ui.c1dfc4db949": "Decision",
   "ui.c391476939f": "Continue restrictions on new work",
   "ui.ce2e5d491ed": "Ban provider activity",
+  "ui.scoreRecoveryApproved": "Score recovery approved (5/100)",
+  "ui.scoreRecoveryRejected": "Score recovery rejected",
   "ui.c5d29205550": "Reference case",
   "ui.c1df41a337a": "No confirmation received. Retry the same decision to retrieve its receipt; if the version changed, reload the queue before reviewing again.",
   "ui.c74930d7e8d": "Close case and reload",

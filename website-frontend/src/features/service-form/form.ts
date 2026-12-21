@@ -2,8 +2,8 @@
 
 import { catalogApi } from "@/marketplace/api/catalogApi";
 import { pageItems, toPackages } from "@/marketplace/api/adapters";
-import * as sync from "@/marketplace/pages/ServiceForm/serviceFormSync";
-import { isHttpUrl, sanitizeText, validateAddons, validateDescription, validatePrice, validateTitle } from "@/marketplace/pages/ServiceForm/formValidation";
+import * as sync from "@/features/service-form/serviceFormSync";
+import { isHttpUrl, sanitizeText, validateAddons, validateDescription, validatePrice, validateTitle } from "@/features/service-form/formValidation";
 
 // Trang thai form tao/sua dich vu + tai du lieu khi sua + luu tung buoc len catalog-service.
 
@@ -18,8 +18,8 @@ export type ServiceForm = {
   executionType: Execution;
   description: string;
   price: number | "";
-  days: number;
-  minutes: number;
+  days: number | "";
+  minutes: number | "";
   revisions: string;
   addons: AddonRow[];
   faqs: FaqRow[];
@@ -59,8 +59,8 @@ export const emptyForm = (): ServiceForm => ({
   executionType: "DIGITAL",
   description: "",
   price: "",
-  days: 3,
-  minutes: 60,
+  days: "",
+  minutes: "",
   revisions: "2",
   addons: [],
   faqs: [],
@@ -87,12 +87,11 @@ const mediasToForm = sync.mediasToForm as (m: unknown[]) => ServerMedia;
 const planMediaChanges = sync.planMediaChanges as (before: ServerMedia | null, form: any) => MediaStep[];
 const applyMediaOp = sync.applyMediaOp as (state: ServerMedia | null, step: any, newId?: string | null) => ServerMedia;
 const toAddonBody = sync.toAddonBody as (a: any) => unknown;
-const toPackageBody = sync.toPackageBody as (pkg: any, executionType: string, tier: string) => unknown;
 const toServiceBody = sync.toServiceBody as (f: any) => Record<string, unknown>;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 type Tr = (key: string, values?: Record<string, string | number>) => string;
-export type Errors = Partial<Record<"title" | "categoryId" | "description" | "price" | "addons" | "faqs" | "cover" | "video", string>>;
+export type Errors = Partial<Record<"title" | "categoryId" | "description" | "price" | "revisions" | "addons" | "faqs" | "cover" | "video", string>>;
 
 const isStored = (url?: string) => typeof url === "string" && /^\/medias\/[^/]+\/content$/.test(url);
 
@@ -107,6 +106,9 @@ export function validateStep(step: Step, f: ServiceForm, tv: Tr, te: Tr): Errors
   if (step === "pricing") {
     const price = validatePrice(f.price, tv);
     if (price) e.price = price;
+    if (f.revisions !== "" && (!/^\d+$/.test(f.revisions) || Number(f.revisions) > 2147483647)) {
+      e.revisions = te("revisions");
+    }
     const addons = validateAddons(f.addons, tv);
     if (addons) e.addons = addons;
   }
@@ -137,16 +139,14 @@ type RawAddon = { addOnId?: string; name?: string; description?: string; price?:
 export async function loadService(serviceId: string): Promise<{ form: ServiceForm; server: ServerState; title: string }> {
   const [serviceRes, packagesRes, mediasRes, addonsRes, faqsRes] = await Promise.all([
     catalogApi.getService(serviceId),
-    catalogApi.getPackages(serviceId).catch(() => null),
+    catalogApi.getPackages(serviceId),
     catalogApi.getMedias(serviceId, 0, 50).catch(() => null),
     catalogApi.getAddons(serviceId, 0, 50).catch(() => null),
     catalogApi.getFaqs(serviceId).catch(() => null),
   ]);
   const s = (serviceRes as { result?: Record<string, unknown> })?.result;
   if (!s) throw new Error("Service not found");
-  const rawPackages = pageItems(packagesRes as Page<{ packageId?: string; revisionLimit?: number | null }>) as { packageId?: string; revisionLimit?: number | null }[];
-  const pkg = (toPackages(rawPackages) as RawPackage[])[0];
-  const revisionLimit = rawPackages.find((p) => p.packageId === pkg?.id)?.revisionLimit;
+  const pkg: RawPackage | undefined = toPackages(pageItems(packagesRes))[0];
   const media = mediasToForm(pageItems(mediasRes as Page<unknown>));
   const addons = (pageItems(addonsRes as Page<RawAddon>) as RawAddon[]).filter((a) => a.addOnId && (!a.status || a.status === "ACTIVE"));
   const faqs = ((faqsRes as { result?: { question: string; answer: string }[] })?.result ?? []);
@@ -158,9 +158,9 @@ export async function loadService(serviceId: string): Promise<{ form: ServiceFor
     executionType,
     description: String(s.description ?? ""),
     price: pkg ? Number(pkg.price) : Number(s.basePrice) || "",
-    days: pkg?.deliveryDays || 3,
-    minutes: pkg?.durationMinute || 60,
-    revisions: !pkg ? "2" : revisionLimit == null ? "" : String(revisionLimit),
+    days: pkg?.deliveryDays ?? "",
+    minutes: pkg?.durationMinute ?? "",
+    revisions: !pkg ? "2" : pkg.revisionLimit == null ? "" : String(pkg.revisionLimit),
     addons: addons.map((a) => ({ key: newKey(), id: a.addOnId, name: a.name ?? "", desc: a.description ?? "", price: Number(a.price) || 0 })),
     faqs: faqs.map((q) => ({ key: newKey(), question: q.question, answer: q.answer })),
     cover: media.cover,
@@ -197,7 +197,7 @@ export async function saveService(
   const sv = server.current;
   const body = toServiceBody({ ...f, packages: { basic: { price: f.price } } });
   if (sv.serviceId) {
-    await catalogApi.updateService(sv.serviceId, { ...body, basePrice: undefined });
+    await catalogApi.updateService(sv.serviceId, body);
   } else {
     const res = await catalogApi.createService(body);
     const id = (res as { result?: { serviceId?: string } })?.result?.serviceId;
@@ -207,7 +207,14 @@ export async function saveService(
   }
   const id = sv.serviceId!;
 
-  const pkgBody = toPackageBody({ title: sv.packageName || opts.packageName, desc: "", days: f.days, minutes: f.minutes, rev: f.revisions, price: f.price }, f.executionType, "basic");
+  const pkgBody = sync.toPackageBody({
+    title: sv.packageName || opts.packageName,
+    desc: "",
+    days: f.days,
+    minutes: f.minutes,
+    rev: f.revisions,
+    price: f.price,
+  }, f.executionType);
   if (sv.packageId) await catalogApi.updatePackage(sv.packageId, pkgBody);
   else {
     const res = await catalogApi.createPackage(id, pkgBody);

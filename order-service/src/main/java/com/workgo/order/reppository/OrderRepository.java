@@ -45,11 +45,32 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     Page<Order> findAllByClientId(UUID clientId, Pageable pageable);
 
+    Page<Order> findAllByClientIdAndOrderStatus(UUID clientId, OrderStatus status, Pageable pageable);
+
     Page<Order> findAllByProviderId(UUID providerId, Pageable pageable);
+
+    Page<Order> findAllByProviderIdAndOrderStatus(UUID providerId, OrderStatus status, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.orderId = :orderId")
     Optional<Order> findByIdForUpdate(@Param("orderId") UUID orderId);
+
+    long countByProviderIdAndOrderStatusAndPaymentStatusIn(
+            UUID providerId, OrderStatus orderStatus, Collection<PaymentStatus> paymentStatuses);
+
+    interface ProviderCompletedCount {
+        UUID getProviderId();
+        long getCompletedCount();
+    }
+
+    @Query("select o.providerId as providerId, count(o) as completedCount from Order o "
+            + "where o.orderStatus = :status and o.paymentStatus in :payments "
+            + "and (cast(:after AS uuid) is null or o.providerId > :after) "
+            + "group by o.providerId order by o.providerId")
+    List<ProviderCompletedCount> findProviderCompletedCounts(@Param("status") OrderStatus status,
+                                                             @Param("payments") Collection<PaymentStatus> payments,
+                                                             @Param("after") UUID after,
+                                                             Pageable pageable);
 
     long countByProviderIdAndPaymentMethodAndOrderStatusNotIn(
             UUID providerId, OrderPaymentMethod paymentMethod, Collection<OrderStatus> orderStatuses);

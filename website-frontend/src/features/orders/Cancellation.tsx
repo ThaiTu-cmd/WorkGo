@@ -43,6 +43,7 @@ function CancelDialogBody({ order, role, onOpenChange }: { order: Order; role: O
   const toast = useToast();
   const refresh = useRefreshOrder(order.orderId);
   const mode = cancelMode(order, role) ?? "request";
+  const reject = role === "PROVIDER" && order.orderStatus === "PENDING_PROVIDER";
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -54,7 +55,7 @@ function CancelDialogBody({ order, role, onOpenChange }: { order: Order; role: O
     meta: { silent: true },
     mutationFn: async () => unwrap<Cancellation>(await orderApi.cancelOrder(order.orderId, { reasonCode: reason, note: note.trim() || undefined })),
     onSuccess: async (res) => {
-      toast.show({ tone: "success", message: t(res?.status === "AUTO_APPROVED" ? "doneCancelled" : "doneRequested") });
+      toast.show({ tone: "success", message: t(reject ? "doneRejected" : res?.status === "AUTO_APPROVED" ? "doneCancelled" : "doneRequested") });
       onOpenChange(false);
       await refresh();
     },
@@ -65,8 +66,8 @@ function CancelDialogBody({ order, role, onOpenChange }: { order: Order; role: O
       open
       onOpenChange={(v) => !send.isPending && onOpenChange(v)}
       dismissible={!send.isPending}
-      title={t(mode === "immediate" ? "titleNow" : "titleRequest")}
-      description={t(mode === "immediate" ? "helpNow" : role === "CLIENT" ? "helpRequestClient" : "helpRequestProvider")}
+      title={t(reject ? "titleReject" : mode === "immediate" ? "titleNow" : "titleRequest")}
+      description={t(reject ? "helpReject" : mode === "immediate" ? "helpNow" : role === "CLIENT" ? "helpRequestClient" : "helpRequestProvider")}
       footer={
         <>
           <Button variant="secondary" disabled={send.isPending} onClick={() => onOpenChange(false)}>{t("back")}</Button>
@@ -76,7 +77,7 @@ function CancelDialogBody({ order, role, onOpenChange }: { order: Order; role: O
             disabled={!reason || !agree}
             onClick={() => { setTouched(true); if (noteOk) send.mutate(); }}
           >
-            {t(mode === "immediate" ? "submitNow" : "submitRequest")}
+            {t(reject ? "submitReject" : mode === "immediate" ? "submitNow" : "submitRequest")}
           </Button>
         </>
       }
@@ -107,7 +108,7 @@ function CancelDialogBody({ order, role, onOpenChange }: { order: Order; role: O
         {mode === "request" && <p className={styles.warn}>{t(role === "CLIENT" && order.orderStatus !== "CONFIRMED" ? "feeNoteStarted" : "feeNote")}</p>}
         <label className={styles.check}>
           <input type="checkbox" checked={agree} disabled={send.isPending} onChange={(e) => setAgree(e.target.checked)} />
-          {t("confirm")}
+          {t(reject ? "confirmReject" : "confirm")}
         </label>
         {send.isError && <p className={styles.error} role="alert">{orderErrorMessage(send.error)}</p>}
       </div>

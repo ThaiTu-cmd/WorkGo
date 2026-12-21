@@ -24,6 +24,7 @@ public class TrustAdminController {
     private final DisputeDecisionRepository decisions;
     private final ReviewRepository reviews;
     private final ReportRepository reports;
+    private final TrustOutboxEventRepository outboxEvents;
     private final DisputeRepository disputes;
     private final TrustAdminAuditRepository audits;
     private final RewardReviewRepository rewardReviews;
@@ -44,7 +45,9 @@ public class TrustAdminController {
         result.put("openOnsiteIncidents", onsiteIncidents.countByConclusionStatus("AWAITING_ADMIN_CONCLUSION"));
         return ApiResponse.<Map<String, Object>>builder().code(1000).result(result).build();
     }
-    public record Change<T>(@NotNull T status,@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
+    public record Change<T>(@NotNull T status,@Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
+    public record ReportResolutionReq(@NotBlank String action,@NotNull @PositiveOrZero Long expectedReportVersion,
+            Long expectedTargetVersion,@Size(max=1000) String reason,java.util.List<String> evidenceRefs) {}
     public record CaseAction(@NotBlank @Size(max=1000) String reason,@NotNull @PositiveOrZero Long expectedVersion) {}
     public record EvidenceExtensionReq(@NotBlank String party, @NotNull java.time.Instant requestedUntil,
             @NotBlank @Size(max=1000) String reason, @NotNull @PositiveOrZero Long expectedVersion) {}
@@ -52,6 +55,11 @@ public class TrustAdminController {
             @NotBlank @Size(max=2000) String evidenceSummary,@NotNull @PositiveOrZero Long expectedVersion,
             String faultType,@Min(0) @Max(6) Integer lateCycles,UUID supersedesDecisionId,
             com.workgo.trust.service.DecisionService.CashEvidence cash,boolean seriousEvidenceError) {}
+    @PostMapping("/reports/{id}/resolution") @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<TrustAdminService.ReportResolutionResult> resolveReport(@PathVariable UUID id,@Valid @RequestBody ReportResolutionReq req){
+        return ApiResponse.<TrustAdminService.ReportResolutionResult>builder()
+                .result(service.resolveReport(id,req.action(),req.expectedReportVersion(),req.expectedTargetVersion(),req.reason(),req.evidenceRefs())).build();
+    }
     @PostMapping("/disputes/{id}/resolve") @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<DisputeDecision> resolve(@PathVariable UUID id,@Valid @RequestBody Resolve req){return ApiResponse.<DisputeDecision>builder().result(decisionService.decide(id,req.operation(),req.branch(),req.reason(),req.evidenceSummary(),req.expectedVersion(),req.faultType(),req.lateCycles(),req.supersedesDecisionId(),req.cash(),req.seriousEvidenceError())).build();}
     @GetMapping("/disputes/{id}/decision") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
@@ -126,7 +134,7 @@ public class TrustAdminController {
         UUID effectiveAssignee = assigneeId != null ? assigneeId : handledBy;
         ReportTargetType effectiveType = targetType == ReportTargetType.JOB ? ReportTargetType.POST : targetType;
         Pageable pageable = allowlistedPage(page, size, sort, from, to, java.util.Set.of("createdAt,desc","createdAt,asc","updatedAt,desc","updatedAt,asc"));
-        return ApiResponse.<Page<Report>>builder().result(reports.findAll((root, query, cb) -> {
+        var result = reports.findAll((root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (effectiveAssignee != null) predicates.add(cb.equal(root.get("handledBy"), effectiveAssignee));
@@ -136,10 +144,23 @@ public class TrustAdminController {
             if (from != null) predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
             if (to != null) predicates.add(cb.lessThan(root.get("createdAt"), to));
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
-        }, pageable)).build();
+        }, pageable);
+        addModerationStatus(result.getContent());
+        return ApiResponse.<Page<Report>>builder().result(result).build();
     }
     @GetMapping("/reports/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
-    public ApiResponse<Report> report(@PathVariable UUID id){return ApiResponse.<Report>builder().result(reports.findById(id).orElseThrow(()->new AppException(ErrorCode.REPORT_NOT_FOUND))).build();}
+    public ApiResponse<Report> report(@PathVariable UUID id) {
+        var report = reports.findById(id).orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+        addModerationStatus(java.util.List.of(report));
+        return ApiResponse.<Report>builder().result(report).build();
+    }
+
+    private void addModerationStatus(java.util.List<Report> rows) {
+        var active = new java.util.HashMap<UUID, Report>();
+        rows.stream().filter(r -> r.getStatus() == ReportStatus.REVIEWING).forEach(r -> active.put(r.getReportId(),r));
+        if (!active.isEmpty()) outboxEvents.latestModeration(active.keySet())
+                .forEach(e -> active.get(e.getAggregateId()).setModerationStatus(e.getStatus()));
+    }
     @GetMapping("/disputes") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public ApiResponse<Page<Dispute>> disputes(
             @RequestParam(required=false) DisputeStatus status,
@@ -202,23 +223,25 @@ public class TrustAdminController {
     public org.springframework.http.ResponseEntity<String> exportAudit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int cursor, @RequestParam(defaultValue="1000") int limit) {
-        var result=auditQuery.export(actorId,targetId,action,targetType,from,to,cursor,limit);
+        var result=auditQuery.export(actorId,targetId,action,targetType,correlationId,from,to,cursor,limit);
         return org.springframework.http.ResponseEntity.ok().header("Content-Type","text/csv;charset=UTF-8")
             .header("Content-Disposition","attachment; filename=\"trust-audit.csv\"")
             .header("Cache-Control","no-store").header("X-Next-Cursor",result.nextCursor()==null?"":result.nextCursor().toString()).body(result.csv());
     }
-    @GetMapping("/audit-logs") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @GetMapping("/audit-logs") @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<Page<com.workgo.trust.service.AuditQueryService.AuditRecord>> audit(
         @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID actorId,
         @RequestParam(required=false) String action, @RequestParam(required=false) String targetType,
+        @RequestParam(required=false) String correlationId,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
         @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="50") int size, @RequestParam(defaultValue="createdAt,desc") String sort) {
         return ApiResponse.<Page<com.workgo.trust.service.AuditQueryService.AuditRecord>>builder()
-            .result(auditQuery.search(actorId,targetId,action,targetType,from,to,page,size,sort)).build();
+            .result(auditQuery.search(actorId,targetId,action,targetType,correlationId,from,to,page,size,sort)).build();
     }
 
     private Pageable allowlistedPage(int page, int size, String sort, java.time.Instant from, java.time.Instant to, java.util.Set<String> allowedSorts) {

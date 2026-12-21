@@ -13,14 +13,16 @@ import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { markHomeIntent, useSiteNav } from "@/components/layout/SiteNav";
-import WalletTopUpEmbed from "@/components/pages/payment/WalletTopUpEmbed";
+import TopUpPanel from "@/features/finance/TopUpPanel";
+import { useWallet } from "@/features/finance/api";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
-import { ORDER_PAYMENT_TIMEOUT_MINUTES, isPaymentWaiting, paymentApi, paymentErrorMessage } from "@/marketplace/api/paymentApi";
-import OrderStatusBadge from "@/marketplace/pages/OrderDashboard/components/OrderStatusBadge";
-import { CheckinCode } from "@/marketplace/pages/OrderDashboard/components/OrderFlowDialogs";
+import { orderPaymentDeadline, isPaymentWaiting, paymentApi, paymentErrorMessage } from "@/marketplace/api/paymentApi";
+import OrderStatusBadge from "@/features/orders/OrderStatusBadge";
+import { CheckinCode } from "@/features/orders/CheckinCode";
+import type { OrderStatus } from "@/features/orders/api";
 import { orderLabel } from "@/marketplace/utils/orderNumber";
 import checkoutStyles from "@/features/checkout/CheckoutPage.module.css";
 import styles from "./OrderPayPage.module.css";
@@ -43,6 +45,8 @@ type Order = {
   platformFee?: number | string | null;
   createdAt?: string;
   placedAt?: string;
+  providerAcceptedAt?: string;
+  payableUntil?: string;
 };
 type Payment = {
   paymentId: string;
@@ -139,15 +143,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
     retry: false,
     meta: { silent: true },
   });
-  const wallet = useQuery({
-    queryKey: ["payment", "wallet"],
-    queryFn: async () => {
-      const w = unwrap<{ balance?: number | string }>(await paymentApi.getWallet());
-      return w?.balance == null ? null : Number(w.balance);
-    },
-    refetchOnWindowFocus: true, // nap tien o tab khac roi quay lai
-    meta: { silent: true },
-  });
+  const wallet = useWallet();
 
   const pay = useMutation({
     meta: { silent: true },
@@ -201,7 +197,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
           {charged && <p className={styles.text}>{tr("m1722", { p0: formatVnd(total, locale) })}</p>}
           <div className={styles.orderLine}>
             <span title={o.orderNumber}>{orderLabel(o)}</span>
-            <OrderStatusBadge status={o.orderStatus} />
+            <OrderStatusBadge status={o.orderStatus as OrderStatus} cash={o.paymentMethod === "CASH"} />
           </div>
           {!charged && <p className={styles.text}>{tr("m1719")}</p>}
           {syncing && <p className={styles.note}>{walletT("syncing")}</p>}
@@ -211,10 +207,10 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
     );
   }
 
-  const balance = wallet.data ?? null;
+  const balance = wallet.data?.balance ?? null;
   const needsTopUp = balance !== null && balance < total;
-  const startedAt = o.createdAt || o.placedAt;
-  const deadline = startedAt ? Date.parse(startedAt) + ORDER_PAYMENT_TIMEOUT_MINUTES * 60_000 : null;
+  const payableUntil = orderPaymentDeadline(o);
+  const deadline = payableUntil ? Date.parse(payableUntil) : null;
 
   return (
     <div className={clsx("wg-container", checkoutStyles.page)}>
@@ -243,7 +239,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
           </Card>
 
           {(needsTopUp || topUpId) && (
-            <WalletTopUpEmbed
+            <TopUpPanel
               requiredAmount={total}
               currentBalance={balance ?? undefined}
               initialTopUpId={topUpId}
@@ -255,7 +251,7 @@ function PayOrderView({ orderId, topUpId }: { orderId: string; topUpId?: string 
                 window.history.replaceState(window.history.state, "", url);
               }}
               onSuccess={() => {
-                void wallet.refetch().then((r) => { if (r.data != null && r.data >= total) setPayError(""); });
+                void wallet.refetch().then((r) => { if (r.data != null && r.data.balance >= total) setPayError(""); });
               }}
             />
           )}
@@ -428,7 +424,7 @@ function PaidOrderInfo({ orderId }: { orderId: string }) {
     <>
       <div className={styles.orderLine}>
         <span title={order.data.orderNumber}>{orderLabel(order.data)}</span>
-        <OrderStatusBadge status={order.data.orderStatus} />
+        <OrderStatusBadge status={order.data.orderStatus as OrderStatus} cash={order.data.paymentMethod === "CASH"} />
       </div>
       {order.data.executionType === "ONSITE" && <CheckinBox orderId={orderId} />}
     </>

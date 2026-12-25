@@ -38,7 +38,10 @@ export const setAccessToken = (token) => {
   if (!token || getAccessToken() !== token) {
     sessionVersion++;
     memoryGeneration = crypto.randomUUID();
-    try { localStorage.setItem(GENERATION_KEY, memoryGeneration); } catch { /* in-memory generation */ }
+    try {
+      localStorage.setItem(GENERATION_KEY, memoryGeneration);
+      localStorage.removeItem(ROTATION_KEY);
+    } catch { /* in-memory generation */ }
   }
   writeAccessToken(token);
 };
@@ -96,6 +99,33 @@ const AUTH_GUARD_PATHS = [
 const PUBLIC_PROVIDER_DETAIL_PATH =
   /^\/identity\/providers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:skills|portfolio))?(?:$|\?)/i;
 
+const PROTECTED_PUBLIC_GET_PREFIXES = [
+  '/catalog/services/my-services',
+  '/catalog/services/saved',
+  '/identity/providers/myProfile',
+  '/job/jobs/my-jobs',
+  '/job/jobs/receipt',
+];
+
+const PUBLIC_GET_PATTERNS = [
+  /^\/catalog\/categories(?:\/|$)/i,
+  /^\/catalog\/services(?:\/[^/?]+(?:\/faqs)?)?$/i,
+  /^\/catalog\/(?:packages|addons|medias|rules|slots)(?:\/|$)/i,
+  /^\/job\/jobs(?:\/[^/?]+)?$/i,
+  /^\/trust\/(?:providers|clients|services)\/[^/?]+\/(?:reviews|reputation)$/i,
+  /^\/identity\/skills$/i,
+  /^\/identity\/providers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:skills|portfolio))?$/i,
+  /^\/identity\/users\/[^/?]+\/public-profile$/i,
+  /^\/identity\/profile-media\/[^/?]+\/content$/i,
+];
+
+export function isPublicGetPath(url) {
+  const path = String(url || '').split('?')[0];
+  if (/^\/catalog\/services\/[^/?]+\/saved$/i.test(path)) return false;
+  if (PROTECTED_PUBLIC_GET_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return false;
+  return PUBLIC_GET_PATTERNS.some((pattern) => pattern.test(path));
+}
+
 export function isAuthGuarded(url) {
   if (PUBLIC_PROVIDER_DETAIL_PATH.test(url)) return false;
   return AUTH_GUARD_PATHS.some((path) => url.startsWith(path));
@@ -103,6 +133,10 @@ export function isAuthGuarded(url) {
 
 let refreshFlight = null;
 const ROTATION_KEY = 'workgo.pendingRotation';
+
+const clearRotationMarker = () => {
+  try { localStorage.removeItem(ROTATION_KEY); } catch { /* storage unavailable */ }
+};
 
 async function tryRefreshToken(oldToken, version) {
   if (!refreshFlight || refreshFlight.version !== version) {
@@ -113,30 +147,26 @@ async function tryRefreshToken(oldToken, version) {
       try {
         if (version !== sessionVersion || generation !== getSessionGeneration()) throw sessionChanged();
         if (getAccessToken() !== oldToken) return { token: getAccessToken() };
-        try {
-          if (localStorage.getItem(ROTATION_KEY) === generation) throw new ApiError(503, { message: 'Refresh outcome unknown. Sign in again.' });
-          localStorage.setItem(ROTATION_KEY, generation);
-        } catch (error) { if (error instanceof ApiError) throw error; }
+        // Clear any stale rotation marker from an aborted/5xx previous attempt so
+        // navigator.locks serializes rotation cleanly without permanently bricking the tab.
+        clearRotationMarker();
         const res = await fetch('/api/auth/refresh', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-WorkGo-Session': generation },
           body: '{}', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
         });
-        if (res.status === 401) {
-          try { if (localStorage.getItem(ROTATION_KEY) === generation) localStorage.removeItem(ROTATION_KEY); } catch { /* storage unavailable */ }
-          return null;
-        }
+        if (res.status === 401) return null;
         if (!res.ok) throw new ApiError(res.status, null);
         const body = await res.json().catch(() => null);
         const renewed = body?.result?.token;
         if (!renewed) throw new ApiError(503, null);
         if (version !== sessionVersion || generation !== getSessionGeneration()) throw sessionChanged();
         writeAccessToken(renewed);
-        try { if (localStorage.getItem(ROTATION_KEY) === generation) localStorage.removeItem(ROTATION_KEY); } catch { /* storage unavailable */ }
         return body.result;
       } catch (error) {
         throw error instanceof ApiError ? error : new ApiError(0, null);
       } finally {
+        clearRotationMarker();
         if (refreshFlight === flight) refreshFlight = null;
       }
     });
@@ -160,10 +190,11 @@ const isAuthEndpoint = (url) =>
   url.startsWith('/identity/auth/refresh') ||
   url.startsWith('/identity/users/registration');
 
-async function request(method, url, { params, data, headers: extraHeaders, responseType } = {}, isRetry = false) {
-  const token = getAccessToken();
+async function request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth = false } = {}, isRetry = false) {
+  const token = skipAuth ? null : getAccessToken();
   const version = sessionVersion;
   const generation = getSessionGeneration();
+  const publicGet = method.toUpperCase() === 'GET' && isPublicGetPath(url);
 
   // Guard: Avoid firing unauthenticated requests to protected identity endpoints
   if (!token && isAuthGuarded(url)) {
@@ -190,19 +221,40 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
   }
   const contentType = res.headers.get('content-type') || '';
   const body = (responseType === 'blob' || responseType === 'audit-page') && res.ok ? await res.blob() : await res.json().catch(() => null);
-  if (version !== sessionVersion || generation !== getSessionGeneration()) throw sessionChanged();
+  if (version !== sessionVersion || generation !== getSessionGeneration()) {
+    if (publicGet && !isRetry) {
+      return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken() }, true);
+    }
+    throw sessionChanged();
+  }
   if (!res.ok) {
     const error = new ApiError(res.status, body, contentType);
     if (error.status === 401) {
       if (token && !isRetry && !isAuthEndpoint(url)) {
-        const newToken = getAccessToken() !== token ? getAccessToken() : (await tryRefreshToken(token, version))?.token;
-        if (version !== sessionVersion || generation !== getSessionGeneration()) throw sessionChanged();
+        let newToken = null;
+        try {
+          newToken = getAccessToken() !== token ? getAccessToken() : (await tryRefreshToken(token, version))?.token;
+        } catch (refreshError) {
+          if (publicGet) {
+            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true }, true);
+          }
+          throw refreshError;
+        }
+        if (version !== sessionVersion || generation !== getSessionGeneration()) {
+          if (publicGet) {
+            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken() }, true);
+          }
+          throw sessionChanged();
+        }
         if (newToken) {
           if (getAccessToken() !== newToken) writeAccessToken(newToken);
           return request(method, url, { params, data, headers: extraHeaders, responseType }, true);
         }
       }
       if (token) setAccessToken(null);
+      if (publicGet && !isRetry) {
+        return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true }, true);
+      }
       // Suppress unhandled 401 rejection only for GET background/guest reads to guarded identity endpoints
       if (method.toUpperCase() === 'GET' && isAuthGuarded(url)) {
         return null;

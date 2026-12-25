@@ -41,10 +41,16 @@ public class OrderRewardQuoteService {
         try{return checked(input,client.quote(input));}
         catch(RuntimeException e){throw new AppException(ErrorCode.ORDER_REWARD_QUOTE_UNAVAILABLE);}
     }
-    /** Reward rubric uses calendar days; onsite packages specify a duration in minutes. */
-    static Integer durationDays(com.workgo.order.enumeration.ExecutionType type,Integer deliveryDays,Integer minutes){
-        if(type!=com.workgo.order.enumeration.ExecutionType.ONSITE)return deliveryDays;
-        return minutes==null||minutes<1?null:(int)((minutes+1439L)/1440L);
+    static final int DEFAULT_DURATION_DAYS = 1;
+
+    /** Reward rubric uses calendar days; onsite packages specify a duration in minutes.
+     *  Packages with optional (null) duration fall back to 1 calendar day consistently
+     *  across preview, order creation, and initial agreement. */
+    static Integer durationDays(com.workgo.order.enumeration.ExecutionType type, Integer deliveryDays, Integer minutes) {
+        if (type != com.workgo.order.enumeration.ExecutionType.ONSITE) {
+            return deliveryDays == null || deliveryDays < 1 ? DEFAULT_DURATION_DAYS : deliveryDays;
+        }
+        return minutes == null || minutes < 1 ? DEFAULT_DURATION_DAYS : (int) ((minutes + 1439L) / 1440L);
     }
     public String reference(Input input,String reference){return referenceAt(input,reference,clock.instant());}
     public String referenceAt(Input input,String reference,Instant consentAt){

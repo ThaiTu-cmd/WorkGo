@@ -16,5 +16,13 @@ public interface RefreshSessionRepository extends JpaRepository<RefreshSession, 
     @Modifying
     @Query("update RefreshSession s set s.revoked=true where s.userId=:userId and s.revoked=false")
     int revokeAllForUser(@Param("userId") UUID userId);
+    @Modifying
+    @Query("update RefreshSession s set s.authVersion=:nextVersion " +
+            "where s.userId=:userId and s.revoked=false and s.rotatedTo is null " +
+            "and s.authVersion=:previousVersion and s.expiresAt>:now")
+    int advanceAuthVersion(@Param("userId") UUID userId,
+                           @Param("previousVersion") long previousVersion,
+                           @Param("nextVersion") long nextVersion,
+                           @Param("now") Instant now);
     boolean existsByFamilyIdAndUserIdAndRevokedFalseAndExpiresAtAfter(UUID family, UUID user, Instant now);
 }

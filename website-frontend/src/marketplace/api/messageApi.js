@@ -1,6 +1,6 @@
 import { clientMessage } from '../i18n/clientMessages.js';
 import { Client } from '@stomp/stompjs';
-import axiosClient, { getAccessToken } from './axiosClient.js';
+import axiosClient, { getAccessToken, refreshSession } from './axiosClient.js';
 import { decodeToken } from '../utils/jwt.js';
 
 // Client ↔ provider messaging over communication-service
@@ -29,7 +29,6 @@ const ALLOWED_FILE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'ap
 const ATTACHMENT_PATH = /\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i;
 const PAGE_SIZE = 30;
 const PREVIEW_LIMIT = 20;
-const MAX_TOPIC_SUBSCRIPTIONS = 99; // One of the server's 100 slots is reserved for notifications.
 const LIST_POLL_MS = 30_000;
 const THREAD_POLL_MS = 10_000;
 const RECONNECT_MS = 5_000;
@@ -270,7 +269,15 @@ function upsertConversation(conversation) {
 // ---------------------------------------------------------------- realtime
 
 let client = null;
+let connectedToken = null;
+let lastFocusSync = 0;
 const topics = new Map(); // conversationId → STOMP subscription
+
+function tokenExpiringSoon(token) {
+  const claims = decodeToken(token);
+  const exp = Number(claims?.exp);
+  return Number.isFinite(exp) && exp > 0 && exp * 1000 <= Date.now() + 30_000;
+}
 
 function wsUrl() {
   const override = process.env.NEXT_PUBLIC_COMMUNICATION_WS_URL;
@@ -283,24 +290,10 @@ function wsUrl() {
   return `${proto}://${window.location.host}/api/v1/communication/ws`;
 }
 
-function subscribeTopic(conversationId) {
-  if (!client?.connected || topics.has(conversationId)) return;
-  if (topics.size >= MAX_TOPIC_SUBSCRIPTIONS) {
-    if (conversationId !== activeId) return; // Other rooms still refresh through REST.
-    const displaced = [...topics.keys()].find((id) => id !== activeId);
-    if (displaced) {
-      topics.get(displaced).unsubscribe();
-      topics.delete(displaced);
-    }
-  }
-  const sub = client.subscribe(`/topic/conversations/${conversationId}`, (frame) => {
-    try {
-      receive(JSON.parse(frame.body));
-    } catch {
-      /* malformed frame: the next poll catches up */
-    }
-  });
-  topics.set(conversationId, sub);
+// Per-user /user/queue/messages carries every message and read update for the
+// signed-in account without fanning out per-room topic subscriptions.
+function subscribeTopic(_conversationId) {
+  void _conversationId;
 }
 
 function receive(dto) {
@@ -309,13 +302,17 @@ function receive(dto) {
   const message = toMessage(dto, me);
   // My own send echoed back while its POST is still pending: the POST
   // response swaps the bubble, so skip the echo instead of showing it twice.
-  const echo = state.messages.some(
+  const echo = !dto.readAt && state.messages.some(
     (m) => m.pending && m.conversationId === message.conversationId && message.senderId === ME && m.text === message.text,
   );
   if (echo) return;
-  const known = state.messages.some((m) => m.id === message.id);
+  const existing = state.messages.find((m) => m.id === message.id);
+  const known = Boolean(existing);
   const conversation = state.conversations.find((c) => c.id === message.conversationId);
   if (!conversation) {
+    // Merge message immediately so previews & active views have it as soon as
+    // fetchConversations() adds the new thread row.
+    patch({ messages: mergeMessages(state.messages, [message]) });
     fetchConversations().catch(() => {});
     return;
   }
@@ -323,7 +320,8 @@ function receive(dto) {
     conversation.lastMessageAt && conversation.lastMessageAt > message.createdAt
       ? conversation.lastMessageAt
       : message.createdAt;
-  const unreadCount = conversation.unreadCount + (!known && !message.read ? 1 : 0);
+  const unreadDelta = !known && !message.read ? 1 : (known && !existing.read && message.read ? -1 : 0);
+  const unreadCount = Math.max(0, conversation.unreadCount + unreadDelta);
   emit({
     ...state,
     messages: mergeMessages(state.messages, [message]),
@@ -331,6 +329,9 @@ function receive(dto) {
       c.id === conversation.id ? { ...c, lastMessageAt, unreadCount, hasMessages: true } : c,
     ),
   });
+  if (activeId === conversation.id && message.senderId !== ME && !message.read) {
+    void messageApi.markRead(conversation.id);
+  }
 }
 
 function connect() {
@@ -340,9 +341,14 @@ function connect() {
     reconnectDelay: RECONNECT_MS,
     heartbeatIncoming: HEARTBEAT_MS,
     heartbeatOutgoing: HEARTBEAT_MS,
-    // Runs before every (re)connect, so a refreshed token is picked up.
-    beforeConnect: () => {
-      const token = getAccessToken();
+    // Runs before every (re)connect, refreshing an expired/expiring token first.
+    beforeConnect: async () => {
+      let token = getAccessToken();
+      if (token && tokenExpiringSoon(token)) {
+        try { await refreshSession(); } catch { /* fall through to current token */ }
+        token = getAccessToken();
+      }
+      connectedToken = token;
       stomp.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {};
     },
     onConnect: () => {
@@ -354,7 +360,14 @@ function connect() {
         try { notification = JSON.parse(frame.body); } catch { /* Keep the badge in sync even if payload is malformed. */ }
         window.dispatchEvent(new CustomEvent('workgo-notification', { detail: notification }));
       });
-      state.conversations.forEach((c) => subscribeTopic(c.id));
+      client.subscribe('/user/queue/messages', (frame) => {
+        if (client !== stomp) return;
+        try {
+          receive(JSON.parse(frame.body));
+        } catch {
+          /* malformed frame: the next poll catches up */
+        }
+      });
       // Catch up on what arrived while the socket was down.
       window.dispatchEvent(new Event('workgo-notification'));
       fetchConversations().catch(() => {});
@@ -371,6 +384,7 @@ function connect() {
 function disconnect() {
   const c = client;
   client = null;
+  connectedToken = null;
   topics.clear();
   if (c) c.deactivate().catch(() => {});
 }
@@ -409,9 +423,29 @@ function stop() {
 }
 
 function onAuthChanged() {
-  if (currentUserId() === state.userId) return;
-  stop();
-  if (listeners.size > 0) start();
+  const nextUserId = currentUserId();
+  if (nextUserId !== state.userId) {
+    stop();
+    if (listeners.size > 0) start();
+    return;
+  }
+  const token = getAccessToken();
+  if (nextUserId && token && token !== connectedToken && client) {
+    disconnect();
+    connect();
+  }
+}
+
+function onWindowActive() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  if (!state.userId) return;
+  const now = Date.now();
+  if (now - lastFocusSync < 1500) return;
+  lastFocusSync = now;
+  if (!client) connect();
+  fetchConversations().catch(() => {});
+  if (activeId) refreshThread(activeId).catch(() => {});
+  window.dispatchEvent(new Event('workgo-notification'));
 }
 
 export const subscribe = (onChange) => {
@@ -419,6 +453,9 @@ export const subscribe = (onChange) => {
   if (listeners.size === 1) {
     window.addEventListener('workgo-auth-changed', onAuthChanged);
     window.addEventListener('storage', onAuthChanged);
+    window.addEventListener('focus', onWindowActive);
+    window.addEventListener('online', onWindowActive);
+    document.addEventListener('visibilitychange', onWindowActive);
     queueMicrotask(() => {
       if (listeners.size > 0 && !listTimer) start();
     });
@@ -428,6 +465,9 @@ export const subscribe = (onChange) => {
     if (listeners.size === 0) {
       window.removeEventListener('workgo-auth-changed', onAuthChanged);
       window.removeEventListener('storage', onAuthChanged);
+      window.removeEventListener('focus', onWindowActive);
+      window.removeEventListener('online', onWindowActive);
+      document.removeEventListener('visibilitychange', onWindowActive);
       stop();
     }
   };

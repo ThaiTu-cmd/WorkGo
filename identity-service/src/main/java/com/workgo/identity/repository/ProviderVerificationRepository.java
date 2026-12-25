@@ -48,4 +48,12 @@ public interface ProviderVerificationRepository extends JpaRepository<ProviderVe
             VerificationStatus status, UUID id, int isDeleted);
 
     long countByVerificationStatusAndIsDeleted(VerificationStatus status, int isDeleted);
+
+    @Query("""
+            select count(v) from ProviderVerification v join v.providerProfile p join p.user u
+             where v.isDeleted = 0 and p.isDeleted = 0
+               and u.status = com.workgo.identity.enumeration.UserStatus.ACTIVE
+               and v.verificationStatus = :status
+            """)
+    long countActiveByVerificationStatus(@Param("status") VerificationStatus status);
 }

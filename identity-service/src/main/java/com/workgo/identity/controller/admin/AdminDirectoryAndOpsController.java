@@ -82,12 +82,12 @@ public class AdminDirectoryAndOpsController {
         result.put("totalUsers", userRepository.countAllAnyStatus());
         result.put("activeUsers", userRepository.countByStatusNative(UserStatus.ACTIVE.name()));
         result.put("disabledUsers", userRepository.countByStatusNative(UserStatus.DISABLE.name()));
-        result.put("pendingProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.PENDING));
+        result.put("pendingProviders", providerProfileRepository.countActiveByVerificationStatus(VerificationStatus.PENDING));
         result.put("pendingProviderPeople", providerProfileRepository.countDistinctUsersAwaitingReview());
         result.put("operationsAdminCount", userRoleRepository.countByRole_RoleNameAndUser_Status(RoleName.ADMIN, UserStatus.ACTIVE));
-        result.put("verifiedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.VERIFIED));
-        result.put("suspendedProviders", providerProfileRepository.countByVerificationStatus(VerificationStatus.SUSPENDED));
-        result.put("pendingVerifications", providerVerificationRepository.countByVerificationStatusAndIsDeleted(VerificationStatus.PENDING, 0));
+        result.put("verifiedProviders", providerProfileRepository.countActiveByVerificationStatus(VerificationStatus.VERIFIED));
+        result.put("suspendedProviders", providerProfileRepository.countActiveByVerificationStatus(VerificationStatus.SUSPENDED));
+        result.put("pendingVerifications", providerVerificationRepository.countActiveByVerificationStatus(VerificationStatus.PENDING));
         result.put("pendingSanctionAppeals", sanctionAppealRepository.countByStatus("PENDING"));
         result.put("pendingScoreReviews", providerReputationSnapshotRepository.countPendingScoreReviews());
         result.put("openSecuritySupport", securitySupportRequestRepository.countByStatus("OPEN"));

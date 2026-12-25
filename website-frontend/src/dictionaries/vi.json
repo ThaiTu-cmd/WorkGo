@@ -178,7 +178,7 @@
       "unlock": "Mở khóa",
       "unlockSlide": "Kéo hết sang phải để mở khóa tài khoản",
       "unlockSuccess": "Đã mở khóa tài khoản",
-      "reauthError": "Phiên đăng nhập đã quá 5 phút. Vui lòng đăng nhập lại để xác nhận mở khóa tài khoản.",
+      "reauthError": "Phiên đăng nhập đã quá 5 phút. Vui lòng đăng nhập lại để xác nhận thao tác này.",
       "close": "Đóng",
       "missing": "—",
       "editProfile": "Sửa thông tin",
@@ -198,7 +198,8 @@
       "otherReasonPlaceholder": "Nhập lý do cụ thể…",
       "reasonRequired": "Vui lòng chọn hoặc nhập lý do.",
       "validationError": "Kiểm tra lại các trường đã nhập.",
-      "rolesHint": "Thay đổi hoặc gỡ vai ADMIN cần phiên Super Admin trong vòng 5 phút.",
+      "rolesHint": "Thay đổi vai trò cần phiên Super Admin trong vòng 5 phút. Có thể cấp/thu hồi Admin tự do; Nhà cung cấp chỉ cấp lại hoặc thu hồi khi tài khoản đã có hồ sơ nhà cung cấp.",
+      "providerRequiresProfile": "Tài khoản chưa có hồ sơ nhà cung cấp nên không thể cấp vai Nhà cung cấp.",
       "lockReasons": [
         "Nghi ngờ gian lận hoặc mạo danh",
         "Tài khoản có dấu hiệu bị xâm nhập",
@@ -261,9 +262,16 @@
       "docError": "Không tải được giấy tờ.",
       "expertise": "Chuyên môn / Giới thiệu",
       "serviceArea": "Khu vực phục vụ",
-      "decisionNotice": "Áp dụng đồng thời cho cả hồ sơ nhà cung cấp và KYC chờ duyệt trong một transaction.",
-      "approveSuccess": "Đã duyệt hồ sơ và KYC",
-      "rejectSuccess": "Đã từ chối hồ sơ và KYC"
+      "decisionNotice": "Áp dụng đồng thời cho cả hồ sơ nhà cung cấp và CCCD/KYC chờ duyệt trong một giao dịch.",
+      "approveBoth": "Duyệt hồ sơ & CCCD",
+      "rejectBoth": "Từ chối hồ sơ & CCCD",
+      "providerType": "Loại nhà cung cấp",
+      "typeIndividual": "Cá nhân",
+      "typeCompany": "Doanh nghiệp",
+      "documentNumber": "Giấy tờ định danh",
+      "missingKycNotice": "Hồ sơ này chưa đính kèm CCCD/KYC nên chưa thể duyệt. Bạn có thể từ chối để người dùng nộp lại đầy đủ hồ sơ và CCCD.",
+      "approveSuccess": "Đã duyệt đồng thời hồ sơ và CCCD",
+      "rejectSuccess": "Đã từ chối hồ sơ và CCCD"
     },
     "scoreReviews": {
       "retryApproval": "Chưa xác nhận được kết quả. Duyệt lại để đồng bộ quyết định ban đầu.",
@@ -7406,6 +7414,7 @@
     "bioPlaceholder": "Cho khách biết bạn làm gì và vì sao nên thuê bạn.",
     "kycTitle": "Xác minh danh tính",
     "kycOptional": "Chưa bắt buộc lúc này, nhưng cần có để được duyệt. Bạn có thể bổ sung sau.",
+    "kycRequired": "Bắt buộc cung cấp cùng hồ sơ người bán để quản trị viên duyệt cả hai cùng lúc.",
     "documentType": "Loại giấy tờ",
     "docCccd": "Căn cước công dân (CCCD)",
     "docPassport": "Hộ chiếu",
@@ -7423,15 +7432,17 @@
     "errBio": "Hãy viết ít nhất {p0} ký tự giới thiệu về bạn.",
     "errId": "Số giấy tờ phải có 9 đến 12 chữ số.",
     "errIdRequired": "Nhập số giấy tờ (9 đến 12 chữ số).",
+    "errImagesCccd": "Vui lòng tải lên đầy đủ ảnh mặt trước và mặt sau CCCD.",
+    "errImagesPassport": "Vui lòng tải lên ảnh trang thông tin hộ chiếu.",
     "errAgree": "Bạn cần đồng ý điều khoản dành cho người bán.",
-    "created": "Đã tạo hồ sơ người bán. WorkGo sẽ duyệt sớm.",
+    "created": "Đã gửi hồ sơ người bán và giấy tờ định danh. WorkGo sẽ duyệt cùng lúc.",
     "createdKycFailed": "Đã tạo hồ sơ, nhưng chưa gửi được ảnh giấy tờ. Hãy bổ sung bên dưới.",
     "createFailed": "Không tạo được hồ sơ: {p0}",
     "unknownError": "Đã xảy ra lỗi",
     "howTitle": "Cách hoạt động",
-    "how1": "Tạo hồ sơ người bán.",
-    "how2": "Gửi giấy tờ để WorkGo xác minh danh tính.",
-    "how3": "Sau khi được duyệt, đăng nhập lại và đăng dịch vụ đầu tiên.",
+    "how1": "Điền thông tin hồ sơ người bán và tải lên CCCD/Hộ chiếu.",
+    "how2": "WorkGo duyệt đồng thời hồ sơ và giấy tờ định danh của bạn.",
+    "how3": "Sau khi được duyệt, quyền người bán tự động kích hoạt để bạn đăng dịch vụ ngay.",
     "status": {
       "PENDING": "Đang duyệt",
       "VERIFIED": "Đã duyệt",
@@ -7439,9 +7450,9 @@
       "SUSPENDED": "Bị tạm khoá"
     },
     "statusText": {
-      "PENDING": "Hồ sơ của bạn đang chờ quản trị viên duyệt. Bạn chưa đăng được dịch vụ cho đến khi được duyệt.",
-      "VERIFIED": "Bạn là người bán đã được duyệt. Bạn có thể tạo và đăng dịch vụ.",
-      "REJECTED": "Hồ sơ của bạn bị từ chối. Hãy liên hệ WorkGo để được hỗ trợ.",
+      "PENDING": "Hồ sơ người bán và giấy tờ định danh của bạn đang chờ quản trị viên duyệt cùng lúc.",
+      "VERIFIED": "Hồ sơ và giấy tờ định danh của bạn đã được duyệt. Bạn có thể tạo và đăng dịch vụ ngay.",
+      "REJECTED": "Hồ sơ và giấy tờ định danh chưa được duyệt. Hãy cập nhật lại giấy tờ bên dưới để gửi duyệt lại.",
       "SUSPENDED": "Tài khoản người bán của bạn đang bị tạm khoá."
     },
     "viewProfile": "Xem hồ sơ của tôi",
@@ -7467,7 +7478,7 @@
     "stepId": "Đã gửi giấy tờ",
     "stepApproval": "WorkGo đã duyệt",
     "approvalNote": "Việc duyệt thường mất một thời gian ngắn. WorkGo sẽ báo khi xong.",
-    "relogNote": "Nếu vẫn chưa đăng được dịch vụ, hãy đăng xuất rồi đăng nhập lại để làm mới quyền."
+    "relogNote": "Quyền người bán được tự động kích hoạt ngay sau khi hồ sơ được duyệt."
   },
   "providerPage": {
     "notFoundTitle": "Không tìm thấy người bán",

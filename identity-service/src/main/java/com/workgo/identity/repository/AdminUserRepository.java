@@ -27,7 +27,11 @@ public class AdminUserRepository {
     private static final String COLUMNS = """
             SELECT u.user_id, u.first_name, u.last_name, u.user_name, u.email, u.email_verified_at,
                    u.phone, u.status, u.avatar_url, u.bio, u.date_of_birth, u.gender,
-                   u.city, u.languages, u.created_at, u.version
+                   u.city, u.languages, u.created_at, u.version,
+                   EXISTS (
+                       SELECT 1 FROM provider_profiles p
+                        WHERE p.user_id = u.user_id AND p.is_deleted = 0
+                   ) AS has_provider_profile
               FROM users u
             """;
     private static final String FILTER = """
@@ -76,6 +80,7 @@ public class AdminUserRepository {
                 .dateOfBirth(rs.getObject("date_of_birth", LocalDate.class)).gender(rs.getString("gender"))
                 .city(rs.getString("city")).languages(rs.getString("languages"))
                 .createdAt(createdAt == null ? null : createdAt.toInstant()).version(rs.getObject("version", Long.class))
+                .hasProviderProfile(rs.getBoolean("has_provider_profile"))
                 .build();
     };
 

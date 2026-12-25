@@ -151,7 +151,14 @@ function CheckoutForm({ service }: { service: ServiceDetailData }) {
       if (attempt.current?.base !== base) {
         // Bao gia thuong het han thi lay lai truoc khi gui.
         let q = quote.data;
-        if (!q || isExpired(q)) q = (await quote.refetch()).data;
+        if (!q || isExpired(q)) {
+          const refetched = await quote.refetch();
+          q = refetched.data;
+          if (!q && refetched.error) {
+            const err = refetched.error as { status?: number; code?: number | string };
+            if (err.status && Number(err.code) !== 3055) throw err;
+          }
+        }
         if (!q) throw Object.assign(new Error("quote"), { quoteMissing: true });
         attempt.current = { base, key: newIdempotencyKey(), payload: { ...body, rewardQuoteRef: q.reference } };
       }

@@ -122,7 +122,10 @@ async function tryRefreshToken(oldToken, version) {
           headers: { 'Content-Type': 'application/json', 'X-WorkGo-Session': generation },
           body: '{}', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
         });
-        if (res.status === 401) return null;
+        if (res.status === 401) {
+          try { if (localStorage.getItem(ROTATION_KEY) === generation) localStorage.removeItem(ROTATION_KEY); } catch { /* storage unavailable */ }
+          return null;
+        }
         if (!res.ok) throw new ApiError(res.status, null);
         const body = await res.json().catch(() => null);
         const renewed = body?.result?.token;
@@ -195,7 +198,7 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
         const newToken = getAccessToken() !== token ? getAccessToken() : (await tryRefreshToken(token, version))?.token;
         if (version !== sessionVersion || generation !== getSessionGeneration()) throw sessionChanged();
         if (newToken) {
-          writeAccessToken(newToken);
+          if (getAccessToken() !== newToken) writeAccessToken(newToken);
           return request(method, url, { params, data, headers: extraHeaders, responseType }, true);
         }
       }

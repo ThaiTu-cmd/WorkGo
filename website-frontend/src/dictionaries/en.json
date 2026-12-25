@@ -178,7 +178,7 @@
       "unlock": "Unlock",
       "unlockSlide": "Slide fully right to unlock the account",
       "unlockSuccess": "Account unlocked",
-      "reauthError": "Your session is older than 5 minutes. Sign in again to confirm unlocking this account.",
+      "reauthError": "Your session is older than 5 minutes. Sign in again to confirm this action.",
       "close": "Close",
       "missing": "—",
       "editProfile": "Edit profile",
@@ -198,7 +198,8 @@
       "otherReasonPlaceholder": "Describe the reason…",
       "reasonRequired": "Select or enter a reason.",
       "validationError": "Check the highlighted fields.",
-      "rolesHint": "Changing or removing ADMIN requires a Super Admin session within 5 minutes.",
+      "rolesHint": "Role changes require a Super Admin session within 5 minutes. Admin can be granted or revoked freely; Provider can only be revoked or re-granted if the account already has a provider profile.",
+      "providerRequiresProfile": "This account does not have a provider profile yet and cannot be granted the Provider role.",
       "lockReasons": [
         "Suspected fraud or impersonation",
         "Possible account compromise",
@@ -261,9 +262,16 @@
       "docError": "Could not load document.",
       "expertise": "Expertise / Bio",
       "serviceArea": "Service area",
-      "decisionNotice": "Applies to both the provider profile and pending KYC in one transaction.",
-      "approveSuccess": "Provider & KYC approved",
-      "rejectSuccess": "Provider & KYC rejected"
+      "decisionNotice": "Applies to both the provider profile and pending CCCD/KYC in one transaction.",
+      "approveBoth": "Approve profile & ID",
+      "rejectBoth": "Reject profile & ID",
+      "providerType": "Provider type",
+      "typeIndividual": "Individual",
+      "typeCompany": "Business",
+      "documentNumber": "ID document",
+      "missingKycNotice": "This profile has no ID document attached yet and cannot be approved. You can reject it so the user resubmits with ID.",
+      "approveSuccess": "Provider profile & ID approved",
+      "rejectSuccess": "Provider profile & ID rejected"
     },
     "scoreReviews": {
       "retryApproval": "Result unconfirmed. Approve again to sync the original decision.",
@@ -7406,6 +7414,7 @@
     "bioPlaceholder": "Tell buyers what you do and why they should hire you.",
     "kycTitle": "ID verification",
     "kycOptional": "Optional now, but you need it to be approved. You can also add it later.",
+    "kycRequired": "Submitted together with your seller profile so admins review and approve both at once.",
     "documentType": "Document type",
     "docCccd": "Citizen ID (CCCD)",
     "docPassport": "Passport",
@@ -7423,15 +7432,17 @@
     "errBio": "Write at least {p0} characters about yourself.",
     "errId": "ID number must be 9 to 12 digits.",
     "errIdRequired": "Enter your ID number (9 to 12 digits).",
+    "errImagesCccd": "Please upload both the front and back images of your citizen ID.",
+    "errImagesPassport": "Please upload the photo page of your passport.",
     "errAgree": "You need to accept the provider terms.",
-    "created": "Seller profile created. We'll review it soon.",
+    "created": "Seller profile and ID submitted. WorkGo will review both together.",
     "createdKycFailed": "Profile created, but your ID files couldn't be sent. Add them below.",
     "createFailed": "Couldn't create your profile: {p0}",
     "unknownError": "Something went wrong",
     "howTitle": "How it works",
-    "how1": "Create your seller profile.",
-    "how2": "Add your ID so we can verify who you are.",
-    "how3": "After approval, sign in again and publish your first service.",
+    "how1": "Fill in your seller profile and upload your citizen ID or passport.",
+    "how2": "WorkGo reviews your seller profile and ID together.",
+    "how3": "Once approved, seller permissions activate automatically so you can publish services right away.",
     "status": {
       "PENDING": "In review",
       "VERIFIED": "Approved",
@@ -7439,9 +7450,9 @@
       "SUSPENDED": "Suspended"
     },
     "statusText": {
-      "PENDING": "Your profile is waiting for admin approval. You can't publish services until it's approved.",
-      "VERIFIED": "You're an approved seller. You can create and publish services.",
-      "REJECTED": "Your profile was rejected. Contact WorkGo support for help.",
+      "PENDING": "Your seller profile and ID verification are being reviewed together by our team.",
+      "VERIFIED": "Your seller profile and ID are approved. You can create and publish services right away.",
+      "REJECTED": "Your seller profile and ID were rejected. Submit updated ID details below to apply again.",
       "SUSPENDED": "Your seller account is temporarily suspended."
     },
     "viewProfile": "View my profile",
@@ -7467,7 +7478,7 @@
     "stepId": "ID submitted",
     "stepApproval": "Approved by WorkGo",
     "approvalNote": "Reviews usually take a short while. We'll notify you once it's done.",
-    "relogNote": "If you can't publish yet, sign out and back in to refresh your permissions."
+    "relogNote": "Seller permissions are refreshed automatically as soon as your application is approved."
   },
   "providerPage": {
     "notFoundTitle": "Seller not found",

@@ -41,7 +41,7 @@ export default function ProvidersView() {
   const listQuery = useQuery({
     queryKey: ["admin", sessionKey, "providers", status, queryText, page],
     queryFn: async () =>
-      (await adminApi.listProviders({ status: status || "PENDING", page, size: PAGE_SIZE, query: queryText.trim() }))?.result,
+      (await adminApi.listProviders({ status: status || "ALL", page, size: PAGE_SIZE, query: queryText.trim() }))?.result,
   });
 
   const rows = useMemo(() => {
@@ -83,7 +83,7 @@ export default function ProvidersView() {
             setPage(0);
           }}
           statusAriaLabel={t("users.status")}
-          allStatusesLabel={t("status.PENDING")}
+          allStatusesLabel={t("users.allStatuses")}
           statusOptions={[
             { value: "PENDING", label: t("status.PENDING") },
             { value: "VERIFIED", label: t("status.APPROVED") },
@@ -92,7 +92,7 @@ export default function ProvidersView() {
           ]}
           status={status}
           onStatusChange={(val) => {
-            setStatus(val || "PENDING");
+            setStatus(val);
             setPage(0);
           }}
           columnsLabel={t("common.columns")}

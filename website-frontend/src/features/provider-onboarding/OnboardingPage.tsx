@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
@@ -17,6 +17,7 @@ import { formatDateTime } from "@/lib/format";
 import { previewUrl } from "@/lib/previewUrl";
 import { localizedPagePath } from "@/lib/routes";
 import { useSession } from "@/lib/session";
+import { refreshSession } from "@/marketplace/api/axiosClient";
 import {
   ID_NUMBER,
   IMAGE_MAX_BYTES,
@@ -24,12 +25,10 @@ import {
   useMyProfile,
   useMyVerifications,
   useSubmitVerification,
-  useWithdrawVerification,
   type DocumentType,
   type MyProfile,
   type ProfileStatus,
   type ProviderType,
-  type Verification,
 } from "./api";
 import styles from "./OnboardingPage.module.css";
 
@@ -89,7 +88,7 @@ function CreateForm() {
   const [bio, setBio] = useState("");
   const [kyc, setKyc] = useState<KycDraft>(emptyKyc);
   const [agreed, setAgreed] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; bio?: string; id?: string; agreed?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; bio?: string; id?: string; images?: string; agreed?: string }>({});
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,15 +98,18 @@ function CreateForm() {
     const next: typeof errors = {};
     if (n.length < NAME_MIN || n.length > NAME_MAX) next.name = t("errName", { p0: NAME_MIN, p1: NAME_MAX });
     if (b.length < BIO_MIN) next.bio = t("errBio", { p0: BIO_MIN });
-    if (id && !ID_NUMBER.test(id)) next.id = t("errId");
+    if (!id) next.id = t("errIdRequired");
+    else if (!ID_NUMBER.test(id)) next.id = t("errId");
+    if (!kyc.front || (kyc.documentType === "CCCD" && !kyc.back)) {
+      next.images = kyc.documentType === "CCCD" ? t("errImagesCccd") : t("errImagesPassport");
+    }
     if (!agreed) next.agreed = t("errAgree");
     setErrors(next);
     if (Object.keys(next).length) return;
 
     const files = [kyc.front, kyc.back].filter((f): f is File => !!f);
-    const wantsKyc = !!id || files.length > 0;
     create.mutate(
-      { profile: { providerType: type, businessName: n, bio: b }, kyc: wantsKyc ? { documentType: kyc.documentType, idNumber: id, files } : null },
+      { profile: { providerType: type, businessName: n, bio: b }, kyc: { documentType: kyc.documentType, idNumber: id, files } },
       { onSuccess: ({ kycFailed }) => toast.show({ tone: kycFailed ? "warning" : "success", message: t(kycFailed ? "createdKycFailed" : "created") }) },
     );
   };
@@ -148,8 +150,8 @@ function CreateForm() {
         </Card>
 
         <Card as="section">
-          <CardHeader title={t("kycTitle")} description={t("kycOptional")} />
-          <KycFields value={kyc} onChange={setKyc} idError={errors.id} />
+          <CardHeader title={t("kycTitle")} description={t("kycRequired")} />
+          <KycFields value={kyc} onChange={setKyc} idError={errors.id} imagesError={errors.images} required />
         </Card>
 
         <div className={styles.agree}>
@@ -189,7 +191,7 @@ function TypeCard({ checked, onSelect, icon, title, text }: { checked: boolean; 
 
 // ===== Giay to dinh danh (dung ca luc dang ky va luc gui bo sung) =====
 
-function KycFields({ value, onChange, idError }: { value: KycDraft; onChange: (v: KycDraft) => void; idError?: string }) {
+function KycFields({ value, onChange, idError, imagesError, required }: { value: KycDraft; onChange: (v: KycDraft) => void; idError?: string; imagesError?: string; required?: boolean }) {
   const t = useTranslations("onboarding");
   const toast = useToast();
   const pick = (side: "front" | "back") => (file: File | null) => {
@@ -215,12 +217,14 @@ function KycFields({ value, onChange, idError }: { value: KycDraft; onChange: (v
           value={value.idNumber}
           onChange={(e) => onChange({ ...value, idNumber: e.target.value })}
           error={idError}
+          required={required}
         />
       </div>
       <div className={styles.row}>
         <ImageSlot label={t("front")} file={value.front} onPick={pick("front")} />
         <ImageSlot label={t("back")} file={value.back} onPick={pick("back")} />
       </div>
+      {imagesError && <p className={styles.error} role="alert">{imagesError}</p>}
     </div>
   );
 }
@@ -261,13 +265,24 @@ function StatusView({ profile }: { profile: MyProfile }) {
   const t = useTranslations("onboarding");
   const locale = useLocale();
   const toast = useToast();
+  const session = useSession();
   const verifications = useMyVerifications();
   const submitKyc = useSubmitVerification();
-  const withdraw = useWithdrawVerification();
   const [kyc, setKyc] = useState<KycDraft>(emptyKyc);
   const [idError, setIdError] = useState<string>();
+  const [imagesError, setImagesError] = useState<string>();
+  const refreshedOnce = useRef(false);
+
+  // Neu ho so da duoc duyet nhung access token chua co ROLE_PROVIDER thi tu refresh session ngay.
+  useEffect(() => {
+    if (profile.status === "VERIFIED" && !session.isProvider && !refreshedOnce.current) {
+      refreshedOnce.current = true;
+      void refreshSession().catch(() => {});
+    }
+  }, [profile.status, session.isProvider]);
 
   const list = verifications.data ?? [];
+  const activeVerif = list.find((v) => v.status === "PENDING") ?? list[0] ?? null;
   const hasPending = list.some((v) => v.status === "PENDING");
   const idVerified = profile.status === "VERIFIED" || list.some((v) => v.status === "VERIFIED");
   const canSubmitKyc = !hasPending && !idVerified;
@@ -281,8 +296,16 @@ function StatusView({ profile }: { profile: MyProfile }) {
   const sendKyc = (e: React.FormEvent) => {
     e.preventDefault();
     const id = clean(kyc.idNumber);
-    if (!ID_NUMBER.test(id)) return setIdError(t("errIdRequired"));
+    if (!ID_NUMBER.test(id)) {
+      setIdError(t("errIdRequired"));
+      return;
+    }
     setIdError(undefined);
+    if (!kyc.front || (kyc.documentType === "CCCD" && !kyc.back)) {
+      setImagesError(kyc.documentType === "CCCD" ? t("errImagesCccd") : t("errImagesPassport"));
+      return;
+    }
+    setImagesError(undefined);
     submitKyc.mutate(
       { documentType: kyc.documentType, idNumber: id, files: [kyc.front, kyc.back].filter((f): f is File => !!f) },
       {
@@ -294,12 +317,6 @@ function StatusView({ profile }: { profile: MyProfile }) {
       },
     );
   };
-
-  const doWithdraw = (v: Verification) =>
-    withdraw.mutate(v.id, {
-      onSuccess: () => toast.show({ tone: "success", message: t("withdrawn") }),
-      onError: (err) => toast.show({ tone: "danger", message: (err as Error)?.message || t("unknownError") }),
-    });
 
   return (
     <div className={styles.layout}>
@@ -313,43 +330,39 @@ function StatusView({ profile }: { profile: MyProfile }) {
             </div>
             <Badge tone={STATUS_TONE[profile.status]} dot>{t(`status.${profile.status}`)}</Badge>
           </div>
-          <div className={styles.actions}>
-            <Button variant="secondary" asChild><Link href={localizedPagePath(locale, "provider-profile")}>{t("viewProfile")}</Link></Button>
-            {profile.status === "VERIFIED" && <Button asChild><Link href={localizedPagePath(locale, "my-services")}>{t("goServices")}</Link></Button>}
-            <Button variant="ghost" asChild><Link href={localizedPagePath(locale, "verification-center")}>{t("openCenter")}</Link></Button>
-          </div>
-        </Card>
 
-        <Card as="section">
-          <CardHeader title={t("kycTitle")} description={idVerified ? t("kycDone") : hasPending ? t("kycPending") : t("kycNeeded")} />
           {verifications.isPending ? (
-            <Skeleton height={80} />
+            <Skeleton height={64} />
           ) : verifications.isError ? (
             <ApiErrorState size="inline" error={verifications.error} onRetry={() => verifications.refetch()} retrying={verifications.isFetching} />
           ) : (
-            list.length > 0 && (
-              <ul className={styles.verifs}>
-                {list.map((v) => (
-                  <li key={v.id} className={styles.verif}>
+            <>
+              {activeVerif && (
+                <ul className={styles.verifs}>
+                  <li className={styles.verif}>
                     <div className={styles.verifText}>
-                      <strong>{v.documentType || t("document")}</strong>
-                      {v.submittedAt && <small>{t("submittedAt", { p0: formatDateTime(v.submittedAt, locale) })}</small>}
+                      <strong>{activeVerif.documentType || t("document")}</strong>
+                      {activeVerif.submittedAt && <small>{t("submittedAt", { p0: formatDateTime(activeVerif.submittedAt, locale) })}</small>}
                     </div>
-                    <Badge size="sm" tone={v.status === "VERIFIED" ? "success" : v.status === "REJECTED" ? "danger" : "warning"} dot>{t(`verifStatus.${v.status}`)}</Badge>
-                    {v.status === "PENDING" && (
-                      <Button variant="ghost" size="sm" loading={withdraw.isPending && withdraw.variables === v.id} onClick={() => doWithdraw(v)}>{t("withdraw")}</Button>
-                    )}
+                    <Badge size="sm" tone={STATUS_TONE[profile.status]} dot>{t(`status.${profile.status}`)}</Badge>
                   </li>
-                ))}
-              </ul>
-            )
+                </ul>
+              )}
+              {canSubmitKyc && (
+                <form onSubmit={sendKyc} noValidate className={styles.kycForm}>
+                  <CardHeader title={t("kycTitle")} description={t("kycNeeded")} />
+                  <KycFields value={kyc} onChange={setKyc} idError={idError} imagesError={imagesError} required />
+                  <div><Button type="submit" loading={submitKyc.isPending}>{t("sendKyc")}</Button></div>
+                </form>
+              )}
+            </>
           )}
-          {canSubmitKyc && verifications.isSuccess && (
-            <form onSubmit={sendKyc} noValidate className={styles.kycForm}>
-              <KycFields value={kyc} onChange={setKyc} idError={idError} />
-              <div><Button type="submit" loading={submitKyc.isPending}>{t("sendKyc")}</Button></div>
-            </form>
-          )}
+
+          <div className={styles.actions}>
+            <Button variant="secondary" asChild><Link href={localizedPagePath(locale, "provider-profile")}>{t("viewProfile")}</Link></Button>
+            {profile.status === "VERIFIED" && <Button asChild><Link href={localizedPagePath(locale, "my-services")}>{t("goServices")}</Link></Button>}
+            {profile.status === "VERIFIED" && <Button variant="ghost" asChild><Link href={localizedPagePath(locale, "verification-center")}>{t("openCenter")}</Link></Button>}
+          </div>
         </Card>
       </div>
 

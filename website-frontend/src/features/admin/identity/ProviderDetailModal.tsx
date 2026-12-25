@@ -159,8 +159,12 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
         tone: "success",
         message: vars.decision === "APPROVE" ? t("providers.approveSuccess") : t("providers.rejectSuccess"),
       });
-      await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "providers"] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "stats"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "providers"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "provider-verifications"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", sessionKey, "queue"] }),
+      ]);
       setConfirmDecision(null);
       setReason("");
       setActionError(null);
@@ -179,8 +183,14 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
     onClose();
   };
 
-  const canDecide = Boolean(
+  const canApprove = Boolean(
     provider && !verificationsQuery.isPending && pendingVerification,
+  );
+  const canReject = Boolean(
+    provider && !verificationsQuery.isPending && (pendingVerification || provider.verificationStatus === "PENDING"),
+  );
+  const missingKycForPendingProfile = Boolean(
+    provider && !verificationsQuery.isPending && provider.verificationStatus === "PENDING" && !pendingVerification,
   );
 
   const isPdf = activeMime.toLowerCase().includes("pdf");
@@ -209,28 +219,32 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
           ) : ""
         }
         actions={
-          provider && canDecide ? (
+          provider && (canApprove || canReject) ? (
             <>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setActionError(null);
-                  setReason("");
-                  setConfirmDecision("REJECT");
-                }}
-              >
-                {t("common.reject")}
-              </Button>
-              <Button
-                variant="dark"
-                onClick={() => {
-                  setActionError(null);
-                  setReason("");
-                  setConfirmDecision("APPROVE");
-                }}
-              >
-                {t("common.approve")}
-              </Button>
+              {canReject && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setActionError(null);
+                    setReason("");
+                    setConfirmDecision("REJECT");
+                  }}
+                >
+                  {pendingVerification ? t("providers.rejectBoth") : t("common.reject")}
+                </Button>
+              )}
+              {canApprove && (
+                <Button
+                  variant="dark"
+                  onClick={() => {
+                    setActionError(null);
+                    setReason("");
+                    setConfirmDecision("APPROVE");
+                  }}
+                >
+                  {t("providers.approveBoth")}
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -245,6 +259,16 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
                   <AdminDetailPair
                     label={t("providers.user")}
                     value={provider.userId ? shortCode("US", provider.userId) : t("common.missing")}
+                  />
+                  <AdminDetailPair
+                    label={t("providers.providerType")}
+                    value={
+                      provider.providerType === "COMPANY"
+                        ? t("providers.typeCompany")
+                        : provider.providerType === "INDIVIDUAL"
+                          ? t("providers.typeIndividual")
+                          : t("common.missing")
+                    }
                   />
                   <AdminDetailPair
                     label={t("users.time")}
@@ -265,15 +289,24 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
                     }
                   />
                   <AdminDetailPair
+                    label={t("providers.documentNumber")}
+                    value={latestVerification?.documentType || t("common.missing")}
+                  />
+                  <AdminDetailPair
                     label={t("providers.serviceArea")}
                     value={provider.serviceArea || t("common.missing")}
                   />
                   <AdminDetailPair
                     label={t("providers.expertise")}
-                    value={provider.headline || provider.bio || t("common.missing")}
+                    value={
+                      [provider.headline, provider.bio].filter(Boolean).join(" — ") || t("common.missing")
+                    }
                   />
                 </div>
               </div>
+              {missingKycForPendingProfile && (
+                <p className={shared.notice}>{t("providers.missingKycNotice")}</p>
+              )}
             </div>
 
             <div className={shared.stack}>
@@ -378,7 +411,7 @@ export function ProviderDetailModal({ provider, onClose }: Props) {
             <Textarea
               label={t("common.note")}
               rows={3}
-              maxLength={1000}
+              maxLength={500}
               value={reason}
               placeholder={t("common.otherReasonPlaceholder")}
               onChange={(event) => setReason(event.target.value)}

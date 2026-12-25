@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { Bell, Briefcase, CheckCheck, ChevronRight, Layers, Package, Scale, ShieldAlert, Star, Wallet, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, Briefcase, CheckCheck, ChevronRight, Layers, Package, Scale, ShieldAlert, Star, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
@@ -27,7 +27,7 @@ import styles from "./Notifications.module.css";
 const ICONS: Record<string, LucideIcon> = {
   ORDER: Package, DELIVERY: Package, PAYMENT: Wallet, PAYOUT: Wallet,
   JOB: Briefcase, POST: Briefcase, APPLICATION: Briefcase, PROPOSAL: Briefcase,
-  SERVICE: Layers, REVIEW: Star, DISPUTE: Scale, REPORT: ShieldAlert, SANCTION: ShieldAlert,
+  SERVICE: Layers, REVIEW: Star, DISPUTE: Scale, REPORT: ShieldAlert, SANCTION: ShieldAlert, PROVIDER: BadgeCheck,
 };
 
 const VN_TZ = "Asia/Ho_Chi_Minh";

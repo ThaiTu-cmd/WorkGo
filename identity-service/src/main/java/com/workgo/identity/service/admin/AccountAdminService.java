@@ -13,9 +13,11 @@ import com.workgo.identity.entity.UserRole;
 import com.workgo.identity.enumeration.AdminActionType;
 import com.workgo.identity.enumeration.RoleName;
 import com.workgo.identity.enumeration.UserStatus;
+import com.workgo.identity.repository.ProviderProfileRepository;
 import com.workgo.identity.repository.RoleRepository;
 import com.workgo.identity.repository.UserRepository;
 import com.workgo.identity.repository.UserRoleRepository;
+import com.workgo.identity.service.RefreshSessionService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -40,7 +42,8 @@ import java.util.UUID;
 public class AccountAdminService {
 
     static Duration REAUTHENTICATION_WINDOW = Duration.ofMinutes(5);
-    static Set<RoleName> MANAGED_ROLES = EnumSet.of(RoleName.ADMIN, RoleName.SUPER_ADMIN);
+    static Set<RoleName> MANAGED_ROLES = EnumSet.of(RoleName.ADMIN, RoleName.PROVIDER, RoleName.SUPER_ADMIN);
+    static Set<RoleName> ASSIGNABLE_ROLES = EnumSet.complementOf(EnumSet.of(RoleName.CLIENT, RoleName.SUPER_ADMIN));
     static String DEFAULT_UNLOCK_REASON = "ACCOUNT_UNLOCK_CONFIRMED";
     static String DEFAULT_UPDATE_REASON = "ACCOUNT_UPDATED";
     static String DEFAULT_ROLE_REASON = "ACCOUNT_ROLES_UPDATED";
@@ -48,7 +51,9 @@ public class AccountAdminService {
     UserRepository userRepository;
     RoleRepository roleRepository;
     UserRoleRepository userRoleRepository;
+    ProviderProfileRepository providerProfileRepository;
     com.workgo.identity.repository.ProviderSanctionRepository sanctions;
+    RefreshSessionService refreshSessionService;
     UserMapper userMapper;
     AdminAuditService adminAuditService;
 
@@ -141,22 +146,34 @@ public class AccountAdminService {
             throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
         }
 
-        boolean wantAdmin = desiredRoles.contains(RoleName.ADMIN);
-        boolean hadAdmin = hasRole(user, RoleName.ADMIN);
         List<RoleName> beforeRoles = roleNames(user);
 
-        var requested = EnumSet.noneOf(RoleName.class);
+        var requestedFixed = EnumSet.noneOf(RoleName.class);
+        var desiredAssignable = EnumSet.noneOf(RoleName.class);
         for (var role : desiredRoles) {
             if (role == null) throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
-            if (role != RoleName.ADMIN) requested.add(role);
+            if (ASSIGNABLE_ROLES.contains(role)) desiredAssignable.add(role);
+            else requestedFixed.add(role);
         }
-        var current = EnumSet.noneOf(RoleName.class);
-        current.addAll(beforeRoles);
-        current.remove(RoleName.ADMIN);
-        if (!requested.equals(current)) throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
+        var currentFixed = EnumSet.noneOf(RoleName.class);
+        var currentAssignable = EnumSet.noneOf(RoleName.class);
+        for (var role : beforeRoles) {
+            if (ASSIGNABLE_ROLES.contains(role)) currentAssignable.add(role);
+            else currentFixed.add(role);
+        }
+        if (!requestedFixed.equals(currentFixed)) throw new AppException(ErrorCode.ROLE_NOT_GRANTABLE);
 
-        if (wantAdmin && !hadAdmin) {
-            Role role = roleRepository.getOrCreate(RoleName.ADMIN);
+        var toGrant = EnumSet.copyOf(desiredAssignable);
+        toGrant.removeAll(currentAssignable);
+        var toRevoke = EnumSet.copyOf(currentAssignable);
+        toRevoke.removeAll(desiredAssignable);
+
+        if (toGrant.contains(RoleName.PROVIDER) && !hasProviderProfile(user)) {
+            throw new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED);
+        }
+
+        for (var roleName : toGrant) {
+            Role role = roleRepository.getOrCreate(roleName);
             UserRole grant = userRoleRepository.save(UserRole.builder()
                     .grantedAt(Instant.now())
                     .userNameHost(currentJwt().getSubject())
@@ -164,16 +181,23 @@ public class AccountAdminService {
                     .role(role)
                     .build());
             user.getUserRoles().add(grant);
-            user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
-        } else if (!wantAdmin && hadAdmin) {
+        }
+        for (var roleName : toRevoke) {
             user.getUserRoles().stream()
-                    .filter(ur -> ur.getRole().getRoleName() == RoleName.ADMIN)
+                    .filter(ur -> ur.getRole().getRoleName() == roleName)
                     .findFirst()
                     .ifPresent(existing -> {
                         user.getUserRoles().remove(existing);
                         userRoleRepository.delete(existing);
                     });
-            user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+        }
+        if (!toGrant.isEmpty() || !toRevoke.isEmpty()) {
+            long previousVersion = user.getAuthorizationVersion();
+            long nextVersion = previousVersion + 1;
+            user.setAuthorizationVersion(nextVersion);
+            if (toRevoke.isEmpty() && toGrant.equals(EnumSet.of(RoleName.PROVIDER))) {
+                refreshSessionService.advanceAuthVersion(user.getUserId(), previousVersion, nextVersion);
+            }
         }
 
         User savedUser = userRepository.saveAndFlush(user);
@@ -246,6 +270,9 @@ public class AccountAdminService {
         assertNotSelf(user);
 
         if (hasRole(user, request.getRoleName())) throw new AppException(ErrorCode.ROLE_ALREADY_GRANTED);
+        if (request.getRoleName() == RoleName.PROVIDER && !hasProviderProfile(user)) {
+            throw new AppException(ErrorCode.PROVIDER_PROFILE_NOT_EXISTED);
+        }
 
         List<RoleName> beforeRoles = roleNames(user);
 
@@ -259,7 +286,12 @@ public class AccountAdminService {
                 .build());
 
         user.getUserRoles().add(userRole);
-        user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+        long previousVersion = user.getAuthorizationVersion();
+        long nextVersion = previousVersion + 1;
+        user.setAuthorizationVersion(nextVersion);
+        if (request.getRoleName() == RoleName.PROVIDER) {
+            refreshSessionService.advanceAuthVersion(user.getUserId(), previousVersion, nextVersion);
+        }
 
         User savedUser = userRepository.saveAndFlush(user);
 
@@ -314,6 +346,10 @@ public class AccountAdminService {
     }
 
     //=====================================
+
+    private boolean hasProviderProfile(User user) {
+        return user.getProviderProfile() != null || providerProfileRepository.existsByUser_UserId(user.getUserId());
+    }
 
     private User loadUser(UUID userId, Long version) {
         return loadUser(userId, version, true, true);

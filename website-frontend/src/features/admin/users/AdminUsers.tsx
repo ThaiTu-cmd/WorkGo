@@ -19,6 +19,7 @@ import {
 import { AdminDateCell } from "../components/AdminDateCell";
 import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminPagination } from "../components/AdminPagination";
+import { AdminRoleBadges } from "../components/AdminRoleBadges";
 import { AdminStatusBadge } from "../components/AdminStatusBadge";
 import { AdminTableToolbar } from "../components/AdminTableToolbar";
 import { UserDetailModal, type AdminUserRow } from "./UserDetailModal";
@@ -155,9 +156,6 @@ export default function AdminUsers() {
         >
           {rows.map((user) => {
             const name = fullName(user);
-            const roleText = (user.roles ?? [])
-              .map((item) => t(`roles.${item.roleName}` as "roles.CLIENT"))
-              .join(" · ");
             return (
               <tr
                 key={user.userId}
@@ -170,7 +168,9 @@ export default function AdminUsers() {
                     <small title={user.userId}>{shortCode("US", user.userId)}</small>
                   </div>
                 </td>
-                <td className={shared.wrapCell}>{roleText || t("users.missing")}</td>
+                <td className={shared.wrapCell}>
+                  <AdminRoleBadges roles={user.roles} />
+                </td>
                 <td>
                   <AdminStatusBadge status={user.status} />
                 </td>

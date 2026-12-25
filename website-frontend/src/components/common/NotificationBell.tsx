@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAuthToken, useMessages } from "@/components/shell/backend";
+import { decodeToken, useAuthToken, useMessages } from "@/components/shell/backend";
+import { useToast } from "@/components/ui/Toast";
 import { notificationApi, isUnread, notificationTarget, notificationText } from "@/marketplace/api/notificationApi";
 import { useSiteNav } from "@/components/layout/SiteNav";
 import { CHANGED_EVENT } from "@/features/notifications/api";
@@ -15,11 +16,13 @@ type NotificationBellProps = { className?: string; onViewAll?: () => void };
 
 export default function NotificationBell(props: NotificationBellProps) {
   const token = useAuthToken();
-  return token ? <Inbox key={token} {...props} /> : null;
+  const userId = decodeToken(token)?.userId ?? token;
+  return token ? <Inbox key={String(userId)} {...props} /> : null;
 }
 
 function Inbox({ className = "", onViewAll }: NotificationBellProps) {
   const t = useTranslations("notifications");
+  const toast = useToast();
   useMessages(); // Share the chat socket, including notification subscription.
   const { navigate } = useSiteNav();
   const [open, setOpen] = useState(false);
@@ -28,17 +31,19 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [toast, setToast] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const version = useRef(0);
   const reading = useRef(false);
+  const lastFocusRefresh = useRef(0);
+  const seenIds = useRef<Set<string>>(new Set());
   const load = useCallback(async () => {
     if (reading.current) return;
     const request = ++version.current;
     try {
       const inbox = await notificationApi.getInbox();
       if (!alive.current || request !== version.current) return;
+      seenIds.current = new Set(inbox.items.map((item: NotificationItem) => item.id));
       setItems(inbox.items); setUnreadCount(inbox.unreadCount); setError(false);
     } catch { if (alive.current && request === version.current) setError(true); }
     finally { if (alive.current && request === version.current) setLoading(false); }
@@ -47,28 +52,43 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
     alive.current = true;
     const refresh = (event?: Event) => {
       const item = (event as CustomEvent<NotificationItem> | undefined)?.detail;
-      if (item?.title && item?.id) setToast(notificationText(item, t).title);
+      if (item?.id) {
+        const isNew = !seenIds.current.has(item.id);
+        seenIds.current.add(item.id);
+        setItems((prev) => [item, ...prev.filter((row) => row.id !== item.id)].slice(0, 15));
+        if (isNew && isUnread(item)) setUnreadCount((count) => count + 1);
+        if (isNew && item.title) {
+          const text = notificationText(item, t);
+          toast.show({ tone: "info", title: text.title, message: text.content || text.title });
+        }
+      }
       void load();
     };
     // Doc o trang /notifications: tai lai so chua doc. Tu doc o day thi load() ben duoi lo.
     const changed = (event: Event) => {
       if ((event as CustomEvent<{ source?: string }>).detail?.source !== "bell") void load();
     };
+    const onActive = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastFocusRefresh.current < 2000) return;
+      lastFocusRefresh.current = now;
+      void load();
+    };
     queueMicrotask(refresh);
     const timer = setInterval(refresh, 30000);
     window.addEventListener("workgo-notification", refresh);
     window.addEventListener(CHANGED_EVENT, changed);
+    window.addEventListener("focus", onActive);
+    document.addEventListener("visibilitychange", onActive);
     return () => {
       alive.current = false; clearInterval(timer);
       window.removeEventListener("workgo-notification", refresh);
       window.removeEventListener(CHANGED_EVENT, changed);
+      window.removeEventListener("focus", onActive);
+      document.removeEventListener("visibilitychange", onActive);
     };
-  }, [load, t]);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(""), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  }, [load, t, toast]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
@@ -96,7 +116,6 @@ function Inbox({ className = "", onViewAll }: NotificationBellProps) {
   };
   return (
     <div className={`${styles.root} ${className}`} ref={root}>
-      {toast && <div role="status" className={styles.errorBox}>{toast}</div>}
       <button
         type="button"
         className={styles.bellBtn}

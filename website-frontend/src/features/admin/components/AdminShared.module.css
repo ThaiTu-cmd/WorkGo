@@ -395,9 +395,38 @@
   background: var(--primary-subtle);
 }
 
+.checkboxRowDisabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--bg-app);
+}
+
+.checkboxText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.checkboxHint {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
 .checkboxRow input {
   accent-color: var(--primary);
   flex-shrink: 0;
+}
+
+.badgeList,
+.badgeListEnd {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.badgeListEnd {
+  justify-content: flex-end;
 }
 
 .scrollPeople {

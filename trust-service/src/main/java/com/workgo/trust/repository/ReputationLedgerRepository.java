@@ -10,6 +10,13 @@ public interface ReputationLedgerRepository extends JpaRepository<ReputationLedg
     long penalties(UUID provider,UUID order);
     Page<ReputationLedgerEntry> findByProviderId(UUID provider,Pageable pageable);
     long countByProviderIdAndKind(UUID provider,String kind);
-    @Query("select coalesce(sum(e.requestedDelta),0) from ReputationLedgerEntry e where e.providerId=:provider and e.kind='REWARD' and (:client is null or e.clientId=:client) and e.createdAt>=:since")
-    long rewards(UUID provider,UUID client,java.time.Instant since);
+    @Query("select coalesce(sum(e.requestedDelta),0) from ReputationLedgerEntry e where e.providerId=:provider and e.kind='REWARD' and e.clientId=:client and e.createdAt>=:since")
+    long rewardsForPair(UUID provider, UUID client, java.time.Instant since);
+
+    @Query("select coalesce(sum(e.requestedDelta),0) from ReputationLedgerEntry e where e.providerId=:provider and e.kind='REWARD' and e.createdAt>=:since")
+    long rewardsForProvider(UUID provider, java.time.Instant since);
+
+    default long rewards(UUID provider, UUID client, java.time.Instant since) {
+        return client == null ? rewardsForProvider(provider, since) : rewardsForPair(provider, client, since);
+    }
 }

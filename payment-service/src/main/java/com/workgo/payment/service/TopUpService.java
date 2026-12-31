@@ -43,6 +43,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -108,6 +109,9 @@ public class TopUpService {
         if (gatewayClient == null) {
             throw new AppException(ErrorCode.PAYMENT_GATEWAY_NOT_SUPPORTED);
         }
+        if (!gatewayClient.isConfigured()) {
+            throw new AppException(ErrorCode.GATEWAY_UNAVAILABLE);
+        }
         String currency = request.getGateway() == PaymentGateway.MOCK ? "TEST_VND" : "VND";
         gatewayClient.validateCharge(amount, currency);
         boolean[] reserved = {false};
@@ -119,7 +123,8 @@ public class TopUpService {
                 return replay.get();
             }
             assertTopUpLimits(userId, amount);
-            Instant now = Instant.now();
+            //DB chi giu micro giay: cat truoc de vnp_CreateDate luc tao trung voi luc querydr
+            Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
             reserved[0] = true;
             return walletTopUpRepository.saveAndFlush(WalletTopUp.builder()
                     .topUpCode(paymentCodeGenerator.generateTopUp()).userId(userId).amount(amount)

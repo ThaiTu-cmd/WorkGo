@@ -38,6 +38,7 @@ public class AuthenticationService {
                 || !new BCryptPasswordEncoder(10).matches(request.getPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
+        if (user.isEmailVerificationRequired()) throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
         return response(refreshSessions.start(user));
     }
 

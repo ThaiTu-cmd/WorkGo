@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { localizedPagePath } from "@/lib/routes";
 import { completeGoogleLogin } from "@/marketplace/api/googleLogin";
+import { safeNext } from "./AuthPage";
 import styles from "./Auth.module.css";
 
-/** /auth/google/callback: doi ma Google tra ve lay phien dang nhap, roi vao danh sach dich vu. */
+/** /auth/google/callback: doi ma Google tra ve lay phien dang nhap, roi vao trang next (neu co) hoac danh sach dich vu. */
 export default function GoogleCallbackPage() {
   const t = useTranslations("authRecovery");
   const locale = useLocale();
@@ -25,7 +26,7 @@ export default function GoogleCallbackPage() {
     // Xoa ma khoi thanh dia chi ngay, tranh lo ra lich su trinh duyet.
     window.history.replaceState({}, "", window.location.pathname);
     completeGoogleLogin(search)
-      .then(() => router.replace(localizedPagePath(locale, "catalog")))
+      .then((next) => router.replace(safeNext(next, localizedPagePath(locale, "catalog"))))
       .catch((err: Error) => setError(err.message === "accountExists" ? "accountExists" : "googleRejected"));
   }, [router, locale]);
 

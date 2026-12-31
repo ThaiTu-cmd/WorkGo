@@ -32,6 +32,11 @@ public class MockGatewayClient implements PaymentGatewayClient {
     }
 
     @Override
+    public boolean isConfigured() {
+        return true;
+    }
+
+    @Override
     public GatewayCreateResult createPayment(GatewayCharge charge, String clientIp) {
 
         String path = charge.getCode().startsWith(PaymentCodeGenerator.TOP_UP_PREFIX) ? "/dev/payments/top-ups/" : "/dev/payments/";

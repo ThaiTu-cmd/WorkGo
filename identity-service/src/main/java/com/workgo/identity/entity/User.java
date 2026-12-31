@@ -53,6 +53,9 @@ public class User {
     String email;
     @Column(name = "email_verified_at")
     Instant emailVerifiedAt;
+    @Builder.Default
+    @Column(name = "email_verification_required", nullable = false, columnDefinition = "boolean default false")
+    boolean emailVerificationRequired = false;
     @Column(name="google_subject",length=255)
     String googleSubject;
 

@@ -9,12 +9,16 @@ import { authApi } from "@/marketplace/api/authApi";
 import { loginSchema } from "@/features/auth/authValidation";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
+import { EMAIL_NOT_VERIFIED, pendingFromLogin, savePendingVerification } from "./verification";
 import styles from "./Auth.module.css";
 
 interface LoginFormProps {
   onSuccess: () => void;
   onSwitch: () => void;
   onForgot: () => void;
+  /** Tai khoan chua xac nhan email: chuyen toi buoc nhap ma. */
+  onVerifyEmail: () => void;
+  next?: string;
   /** Dien san ten dang nhap, vd. vua dang ky xong. */
   initialIdentifier?: string;
   /** Dong thong bao phia tren form (vd. "Tao tai khoan xong, dang nhap de tiep tuc"). */
@@ -22,13 +26,14 @@ interface LoginFormProps {
   autoFocus?: boolean;
 }
 
-export function LoginForm({ onSuccess, onSwitch, onForgot, initialIdentifier = "", notice, autoFocus = true }: LoginFormProps) {
+export function LoginForm({ onSuccess, onSwitch, onForgot, onVerifyEmail, next, initialIdentifier = "", notice, autoFocus = true }: LoginFormProps) {
   const t = useTranslations("auth");
   const validation = useTranslations("authValidation");
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ identifier?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [unverified, setUnverified] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,12 +48,18 @@ export function LoginForm({ onSuccess, onSwitch, onForgot, initialIdentifier = "
       return;
     }
     setErrors({});
+    setUnverified(null);
     setBusy(true);
     try {
       await authApi.login(parsed.data.userName.trim(), parsed.data.password);
       onSuccess();
     } catch (err) {
-      const { kind } = classifyApiError(err);
+      const { kind, code } = classifyApiError(err);
+      if (code === EMAIL_NOT_VERIFIED) {
+        setUnverified(parsed.data.userName);
+        setBusy(false);
+        return;
+      }
       const message =
         kind === "unauthorized" || kind === "validation" || kind === "notFound" ? t("errWrong")
         : kind === "network" || kind === "server" ? t("errNetwork")
@@ -86,12 +97,20 @@ export function LoginForm({ onSuccess, onSwitch, onForgot, initialIdentifier = "
           <button type="button" className={styles.textLink} onClick={onForgot}>{t("forgot")}</button>
         </div>
         {errors.form && <p className={styles.formError} role="alert">{errors.form}</p>}
+        {unverified !== null && (
+          <>
+            <p className={styles.formError} role="alert">{t("errUnverified")}</p>
+            <Button variant="secondary" size="lg" fullWidth onClick={() => { savePendingVerification(pendingFromLogin(unverified)); onVerifyEmail(); }}>
+              {t("verifyNow")}
+            </Button>
+          </>
+        )}
         <Button type="submit" variant="dark" size="lg" fullWidth loading={busy}>
           {busy ? t("signingIn") : t("signIn")}
         </Button>
       </form>
       <div className={styles.divider}><span>{t("or")}</span></div>
-      <GoogleButton />
+      <GoogleButton next={next} />
       <p className={styles.swap}>
         {t("noAccount")}{" "}
         <button type="button" className={styles.textLink} onClick={onSwitch}>{t("join")}</button>

@@ -54,6 +54,7 @@ public class UserService {
     PasswordEncoder passwordEncoder;
     UserRoleRepository userRoleRepository;
     RoleMapper roleMapper;
+    EmailChallengeService emailChallenges;
 
     @org.springframework.transaction.annotation.Transactional
     public UserCreationResponse createUser(UserCreationRequest request) {
@@ -70,6 +71,10 @@ public class UserService {
         if(phone==null||!phone.matches("0[0-9]{9}"))throw new AppException(ErrorCode.PHONE_SIZE);
         if((firstName+lastName).length()<2||firstName.length()>100||lastName.length()>100)throw new AppException(ErrorCode.DISPLAYNAME_INVALID);
         email=email.toLowerCase(java.util.Locale.ROOT);
+        User pending = userRepository.findByIdentifierIgnoreCase(userName).orElse(null);
+        if (isOwnPendingRegistration(pending, userName, request.getPassword()))
+            return updatePendingRegistration(pending, email, phone, firstName, lastName);
+
         if (userRepository.existsByUserNameIgnoreCase(userName) || userRepository.existsByEmailIgnoreCase(email))
             throw new AppException(ErrorCode.USER_EXISTED);
 
@@ -86,6 +91,7 @@ public class UserService {
                 .phone(phone)
                 .email(email)
                 .status(UserStatus.ACTIVE)
+                .emailVerificationRequired(emailChallenges.available())
                 .build();
 
         userRepository.save(user);
@@ -107,13 +113,7 @@ public class UserService {
         user.setUserRoles(userRoles);
         userRepository.save(user);
 
-        return UserCreationResponse.builder()
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
-                .userName(user.getUserName())
-                .email(user.getEmail())
-                .phone(user.getPhone())
-                .build();
+        return toCreationResponse(user);
     }
 
     public UserResponse getMyInfo() {
@@ -216,8 +216,9 @@ public class UserService {
 
         if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
         if (request.getLastName() != null) user.setLastName(request.getLastName());
-        if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(user.getEmail())) {
-            user.setEmail(request.getEmail());
+        if (request.getEmail() != null && !request.getEmail().strip().equalsIgnoreCase(user.getEmail())) {
+            if (userRepository.existsByEmailIgnoreCase(request.getEmail().strip())) throw new AppException(ErrorCode.EMAIL_EXISTED);
+            user.setEmail(request.getEmail().strip());
             user.setEmailVerifiedAt(null);
         }
         if (request.getPhone() != null) user.setPhone(request.getPhone());
@@ -237,5 +238,36 @@ public class UserService {
         return new com.workgo.identity.dto.response.PublicUserProfileResponse(user.getUserId(), user.getUserName(),
                 user.getFirstName(), user.getLastName(), user.getAvatarUrl(), user.getCity(),
                 user.getLanguages(), user.getBio(), user.getCreatedAt());
+    }
+
+    //go nham email luc dang ky: dung ten + mat khau cu thi duoc sua, ma cu tu mat hieu luc
+    private boolean isOwnPendingRegistration(User user, String userName, String password) {
+        return user != null && user.isEmailVerificationRequired() && user.getStatus() == UserStatus.ACTIVE
+                && userName.equalsIgnoreCase(user.getUserName()) && passwordEncoder.matches(password, user.getPassword());
+    }
+
+    private UserCreationResponse updatePendingRegistration(User user, String email, String phone, String firstName, String lastName) {
+        if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email))
+            throw new AppException(ErrorCode.USER_EXISTED);
+        if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone))
+            throw new AppException(ErrorCode.PHONE_EXISTED);
+
+        user.setEmail(email);
+        user.setPhone(phone);
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        userRepository.save(user);
+        return toCreationResponse(user);
+    }
+
+    private UserCreationResponse toCreationResponse(User user) {
+        return UserCreationResponse.builder()
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .userName(user.getUserName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .emailVerificationRequired(user.isEmailVerificationRequired())
+                .build();
     }
 }

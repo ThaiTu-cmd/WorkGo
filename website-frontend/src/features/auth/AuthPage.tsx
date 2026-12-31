@@ -41,6 +41,8 @@ export default function AuthPage({ mode, next, registered }: AuthPageProps) {
 
   if (!session.ready || session.signedIn) return <LoadingState />;
 
+  const goVerify = () => router.push(withNext(localizedPagePath(locale, "register-verification")));
+
   const isLogin = mode === "login";
   return (
     <div className={styles.split}>
@@ -53,13 +55,16 @@ export default function AuthPage({ mode, next, registered }: AuthPageProps) {
           {isLogin ? (
             <LoginForm
               initialIdentifier={registered}
-              notice={registered ? t("registered") : undefined}
+              // registered="" : xac nhan xong nhung khong biet ten dang nhap.
+              notice={registered !== undefined ? t("registered") : undefined}
               onSuccess={() => router.replace(target)}
               onSwitch={() => router.push(withNext(localizedPagePath(locale, "register")))}
               onForgot={() => router.push(localizedPagePath(locale, "password-reset"))}
+              onVerifyEmail={goVerify}
             />
           ) : (
             <RegisterForm
+              onVerify={goVerify}
               onRegistered={(userName) => {
                 const q = new URLSearchParams({ registered: userName });
                 if (next) q.set("next", next);

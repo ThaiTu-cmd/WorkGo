@@ -22,6 +22,10 @@ spring:
           default:
             connect-timeout: 3000
             read-timeout: 5000
+          vnpay:
+            connect-timeout: 3000
+            read-timeout: 5000
+            follow-redirects: false
           trust-service:
             connect-timeout: 2000
             read-timeout: 5000

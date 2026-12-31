@@ -1,5 +1,8 @@
 package com.workgo.payment.service.gateway;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workgo.payment.configuration.VnPayProperties;
 import com.workgo.payment.dto.gateway.GatewayCallbackResult;
 import com.workgo.payment.dto.gateway.GatewayCharge;
@@ -10,10 +13,12 @@ import com.workgo.payment.entity.Refund;
 import com.workgo.payment.enumeration.PaymentGateway;
 import com.workgo.payment.exception.AppException;
 import com.workgo.payment.exception.ErrorCode;
+import com.workgo.payment.reppository.client.VnPayClient;
 import com.workgo.payment.utils.HmacUtils;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -21,13 +26,20 @@ import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
@@ -41,10 +53,17 @@ public class VnPayGatewayClient implements PaymentGatewayClient {
     static String SUCCESS_CODE = "00";
 
     VnPayProperties properties;
+    VnPayClient vnPayClient;
+    ObjectMapper objectMapper;
 
     @Override
     public PaymentGateway supports() {
         return PaymentGateway.VNPAY;
+    }
+
+    @Override
+    public boolean isConfigured() {
+        return !isBlank(properties.getTmnCode()) && !isBlank(properties.getHashSecret());
     }
 
     @Override
@@ -119,6 +138,24 @@ public class VnPayGatewayClient implements PaymentGatewayClient {
                 .build();
     }
 
+    //querydr: hoi thang vnpay khi IPN khong toi. Loi gi cung tra empty, khong ket luan that bai
+    @Override
+    public Optional<GatewayCallbackResult> queryPayment(GatewayCharge charge) {
+
+        if (!isConfigured()) {
+            return Optional.empty();
+        }
+
+        try {
+            String body = vnPayClient.transaction(buildQueryRequest(charge));
+            return readQueryResponse(charge, body);
+        } catch (Exception e) {
+            //khong log message: co the chua noi dung response
+            log.warn("VNPay querydr {} failed: {}", charge.getCode(), e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
     //PLANNED: goi api refund (vnp_Command=refund), tam thoi de FAILED cho admin hoan tay
     @Override
     public GatewayRefundResult refund(Payment payment, Refund refund) {
@@ -129,6 +166,79 @@ public class VnPayGatewayClient implements PaymentGatewayClient {
     }
 
     //=====================================
+
+    private Map<String, String> buildQueryRequest(GatewayCharge charge) {
+
+        Map<String, String> request = new LinkedHashMap<>();
+        request.put("vnp_RequestId", UUID.randomUUID().toString().replace("-", ""));
+        request.put("vnp_Version", "2.1.0");
+        request.put("vnp_Command", "querydr");
+        request.put("vnp_TmnCode", properties.getTmnCode());
+        request.put("vnp_TxnRef", charge.getCode());
+        request.put("vnp_OrderInfo", "Truy van " + charge.getCode());
+        //phai trung vnp_CreateDate luc tao lenh thanh toan
+        request.put("vnp_TransactionDate", VNPAY_DATE.format(charge.getCreatedAt()));
+        request.put("vnp_CreateDate", VNPAY_DATE.format(Instant.now()));
+        request.put("vnp_IpAddr", "127.0.0.1");
+        request.put("vnp_SecureHash", sign(joinFields(request::get, "vnp_RequestId", "vnp_Version", "vnp_Command",
+                "vnp_TmnCode", "vnp_TxnRef", "vnp_TransactionDate", "vnp_CreateDate", "vnp_IpAddr", "vnp_OrderInfo")));
+        return request;
+    }
+
+    private Optional<GatewayCallbackResult> readQueryResponse(GatewayCharge charge, String body) throws JsonProcessingException {
+
+        JsonNode response = objectMapper.readTree(body);
+        //field thieu = chuoi rong
+        Function<String, String> field = name -> response.path(name).asText("");
+
+        String secureHash = field.apply("vnp_SecureHash");
+        String expected = sign(joinFields(field, "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message",
+                "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo",
+                "vnp_TransactionType", "vnp_TransactionStatus", "vnp_OrderInfo", "vnp_PromotionCode",
+                "vnp_PromotionAmount"));
+
+        String responseCode = field.apply("vnp_ResponseCode");
+
+        if (!MessageDigest.isEqual(secureHash.toLowerCase().getBytes(StandardCharsets.UTF_8),
+                expected.getBytes(StandardCharsets.UTF_8))) {
+            log.warn("VNPay querydr {} rejected: bad or missing signature, response code {}",
+                    charge.getCode(), responseCode.replaceAll("[^0-9]", ""));
+            return Optional.empty();
+        }
+
+        if (!properties.getTmnCode().equals(field.apply("vnp_TmnCode"))
+                || !charge.getCode().equals(field.apply("vnp_TxnRef"))) {
+            log.warn("VNPay querydr {} rejected: TmnCode or TxnRef mismatch", charge.getCode());
+            return Optional.empty();
+        }
+
+        String status = field.apply("vnp_TransactionStatus");
+        String transactionNo = field.apply("vnp_TransactionNo");
+        boolean success = SUCCESS_CODE.equals(status) && "01".equals(field.apply("vnp_TransactionType"))
+                && !transactionNo.isBlank();
+        boolean failed = "02".equals(status);
+
+        if (!SUCCESS_CODE.equals(responseCode) || (!success && !failed)) {
+            log.info("VNPay querydr {} has no final result: response {}, status {}",
+                    charge.getCode(), responseCode, status);
+            return Optional.empty();
+        }
+
+        return Optional.of(GatewayCallbackResult.builder()
+                .verified(true).currency("VND").merchant(properties.getTmnCode())
+                .paymentCode(charge.getCode())
+                .success(success)
+                .amount(new BigDecimal(field.apply("vnp_Amount")).movePointLeft(2))
+                .gatewayTxnId(transactionNo)
+                .failureCode(success ? null : "VNPAY_TXN_" + status)
+                .failureMessage(success ? null : "VNPay transaction status " + status)
+                .rawResponse(body)
+                .build());
+    }
+
+    private String joinFields(Function<String, String> values, String... names) {
+        return Arrays.stream(names).map(values).collect(Collectors.joining("|"));
+    }
 
     //sort theo key, encode value US_ASCII (space -> +), bo field rong, noi bang &
     private String buildQuery(Map<String, String> params) {
@@ -157,7 +267,7 @@ public class VnPayGatewayClient implements PaymentGatewayClient {
     }
 
     private void assertConfigured() {
-        if (isBlank(properties.getTmnCode()) || isBlank(properties.getHashSecret())) {
+        if (!isConfigured()) {
             throw new IllegalStateException("VNPay is not configured (VNPAY_TMN_CODE, VNPAY_HASH_SECRET)");
         }
     }

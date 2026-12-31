@@ -1,5 +1,31 @@
-import type { EscrowStatus, OrderDto, PaymentDto, PaymentGateway, PaymentMethod } from '@/api/types';
+import { paymentApi } from '@/api/paymentApi';
+import type { EscrowStatus, OrderDto, PaymentDto, PaymentGateway, PaymentMethod, TopUpDto } from '@/api/types';
 import { translate } from '@/i18n';
+
+// Gateway sync (POST .../sync) is asked at most once in this window.
+export const TOP_UP_SYNC_INTERVAL_MS = 12_000;
+const KNOWN_GATEWAYS: PaymentGateway[] = ['VNPAY', 'MOMO', 'MOCK'];
+
+// Gateways the server has configured. If the request fails, only VNPAY is offered.
+export async function fetchTopUpGateways(): Promise<PaymentGateway[]> {
+  try {
+    const res = await paymentApi.getTopUpGateways();
+    return (res.result ?? []).filter((g): g is PaymentGateway => KNOWN_GATEWAYS.includes(g));
+  } catch {
+    return ['VNPAY'];
+  }
+}
+
+// Returns the synced top-up, or null when the sync is too recent or failed (caller then does a plain GET).
+export async function syncTopUpStatus(topUpId: string, state: { lastSyncAt: number }, now = Date.now()): Promise<TopUpDto | null> {
+  if (now - state.lastSyncAt < TOP_UP_SYNC_INTERVAL_MS) return null;
+  state.lastSyncAt = now;
+  try {
+    return (await paymentApi.syncTopUp(topUpId)).result ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // Mirrors order-service `order.payment-timeout-minutes`: an unpaid order is
 // cancelled (and its booking slot released) this long after it was placed.

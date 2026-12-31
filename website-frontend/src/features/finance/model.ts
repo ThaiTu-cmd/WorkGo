@@ -15,7 +15,9 @@ export type Payout = Transaction & Omit<Bank, "id"> & {
   verifiedBeneficiaryId: string;
 };
 export type Fee = Transaction & { feeAssessmentId: string; orderId: string; outstandingAmount: number };
-export type DepositAttempt = { key: string; gateway: string; amount: number; topUpId?: string };
+export const TOP_UP_METHODS = ["QR", "ATM_CARD", "INTL_CARD"] as const;
+export type TopUpMethod = (typeof TOP_UP_METHODS)[number];
+export type DepositAttempt = { key: string; gateway: string; amount: number; paymentMethod?: TopUpMethod; topUpId?: string };
 export type PayoutAttempt = { key: string; verifiedBeneficiaryId: string; amount: number };
 export type Escrow = {
   status: string;
@@ -74,8 +76,42 @@ export function readDeposit(key: string): DepositAttempt | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
     return value?.key && Number.isSafeInteger(value.amount) && ["VNPAY", "MOMO", "MOCK"].includes(value.gateway)
+      && (value.paymentMethod === undefined || TOP_UP_METHODS.includes(value.paymentMethod))
       && (!value.topUpId || typeof value.topUpId === "string") ? value : null;
   } catch { return null; }
+}
+
+// Lan gui truoc chua luu phuong thuc nghia la QR. Doi so tien / cong / phuong thuc thi phai dung khoa moi.
+export function reusableAttempt(previous: DepositAttempt | null, next: Omit<DepositAttempt, "key" | "topUpId">) {
+  return previous && previous.amount === next.amount && previous.gateway === next.gateway
+    && (previous.paymentMethod ?? "QR") === (next.paymentMethod ?? "QR") ? previous : null;
+}
+
+// Loi hoac du lieu la: quay ve VNPAY. Danh sach rong nghia la tam thoi khong nap duoc.
+export function topUpGateways(list: unknown, mockEnabled: boolean): string[] {
+  if (!Array.isArray(list)) return ["VNPAY"];
+  const known = mockEnabled ? ["VNPAY", "MOMO", "MOCK"] : ["VNPAY", "MOMO"];
+  return list.filter((value): value is string => known.includes(value));
+}
+
+export const TOP_UP_SYNC_INTERVAL_MS = 12_000;
+
+/**
+ * Doc trang thai lenh nap: lenh con cho thi hoi cong (sync) luc vua mo trang, sau do toi da moi 12 giay
+ * hoac khi bam kiem tra; con lai chi GET. Sync loi thi quay ve GET.
+ */
+export function topUpReader(get: () => Promise<TopUp>, sync: () => Promise<TopUp>, now: () => number = Date.now) {
+  let known: TopUp | undefined;
+  let syncedAt = -Infinity;
+  return async (force = false) => {
+    const current = known ?? await get();
+    if ((current.status === "PENDING" || current.status === "UNKNOWN")
+        && (force || now() - syncedAt >= TOP_UP_SYNC_INTERVAL_MS)) {
+      syncedAt = now();
+      try { return (known = await sync()); } catch { /* GET ben duoi */ }
+    }
+    return (known = known ? await get() : current);
+  };
 }
 
 export function readPayout(key: string): PayoutAttempt | null {

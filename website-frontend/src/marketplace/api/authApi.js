@@ -77,6 +77,9 @@ export const authApi = {
     axiosClient.get('/identity/users/myInfo/posting-eligibility', { params: { provider } }),
   requestEmailChallenge: (email, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
   confirmEmailChallenge: (challengeId, code, newPassword, verifyEmail = false) => axiosClient.post(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
+  // Cong khai: bo token cu de khong bi 401 oan.
+  requestRegistrationCode: (email) => axiosClient.post('/identity/auth/registration-verification/request', { email }, { skipAuth: true }),
+  confirmRegistrationCode: (challengeId, code) => axiosClient.post('/identity/auth/registration-verification/confirm', { challengeId, code }, { skipAuth: true }),
   changePassword: (currentPassword, newPassword) =>
     axiosClient.post('/identity/auth/password', { currentPassword, newPassword }),
 

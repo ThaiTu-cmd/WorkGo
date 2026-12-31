@@ -9,10 +9,18 @@ import com.workgo.payment.entity.Refund;
 import com.workgo.payment.enumeration.PaymentGateway;
 
 import java.util.Map;
+import java.util.Optional;
 
 public interface PaymentGatewayClient {
 
     PaymentGateway supports();
+
+    boolean isConfigured();
+
+    //hoi thang cong; empty = chua co ket qua cuoi cung
+    default Optional<GatewayCallbackResult> queryPayment(GatewayCharge charge) {
+        return Optional.empty();
+    }
 
     /** Reject invalid gateway bounds before reserving an UNKNOWN top-up row. */
     default void validateCharge(long amount, String currency) {}

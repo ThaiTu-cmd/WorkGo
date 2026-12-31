@@ -4490,7 +4490,13 @@
     "googleUnavailable": "Google sign-in is not configured or temporarily unavailable.",
     "googleRejected": "Google sign-in was cancelled, expired or invalid. Please start again.",
     "accountExists": "A WorkGo account already uses this email. Sign in with that account’s password.",
-    "verifyNeedsLogin": "Verifying your email needs you to be signed in. Sign in first, then come back here."
+    "verifyNeedsLogin": "Verifying your email needs you to be signed in. Sign in first, then come back here.",
+    "sentTo": "If {email} belongs to an account awaiting verification, a 6-digit code has been sent to it. Check your spam folder too.",
+    "invalidCode": "That code is wrong, expired or already used. Check it or request a new code.",
+    "network": "Can't reach the server. Check your connection and try again.",
+    "changeEmail": "Use a different email",
+    "wrongEmail": "Entered the wrong email? Register again with the same username and password to correct it.",
+    "backToRegister": "Back to sign up"
   },
   "bankVerification": {
     "title": "Verify bank account",
@@ -7588,7 +7594,9 @@
     "panelTitle": "Hire trusted experts, safely.",
     "panelEscrow": "Your payment is held in escrow until you approve the work.",
     "panelVerified": "Verified sellers and real reviews from real orders.",
-    "panelBoth": "Online and on-site services in one place."
+    "panelBoth": "Online and on-site services in one place.",
+    "errUnverified": "Your email is not verified yet. Enter the 6-digit code to activate your account.",
+    "verifyNow": "Enter verification code"
   },
   "jobs": {
     "title": "Jobs",
@@ -8044,6 +8052,12 @@
       "WAIVED": "Waived",
       "COLLECTED": "Collected",
       "OUTSTANDING": "Outstanding"
+    },
+    "topUpClosed": "Top-up is unavailable right now. Please try again later.",
+    "methods": {
+      "QR": "QR code",
+      "ATM_CARD": "Domestic ATM card",
+      "INTL_CARD": "International card"
     }
   },
   "orderTools": {

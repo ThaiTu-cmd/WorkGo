@@ -33,6 +33,8 @@ export type RegisterBody = {
   phone: string;
 };
 
+export type RegisterResult = UserDto & { emailVerificationRequired?: boolean };
+
 export type AuthTokens = { token: string; refreshToken: string; expiresAt: string; rotationPending?: boolean };
 type TokenResult = ApiResponse<Partial<AuthTokens> & { authenticated?: boolean }>;
 
@@ -55,7 +57,13 @@ export const authApi = {
   login: async (userName: string, password: string): Promise<AuthTokens> =>
     tokenOf(await http.post<TokenResult>('/identity/auth/token', { userName, password })),
 
-  register: (body: RegisterBody) => http.post<ApiResponse<UserDto>>('/identity/users/registration', body),
+  register: (body: RegisterBody) => http.post<ApiResponse<RegisterResult>>('/identity/users/registration', body),
+
+  // Registration email code (public). The backend does not send a code by itself: request it once after sign-up.
+  requestRegistrationVerification: (email: string) =>
+    http.post<ApiResponse<{ challengeId: string; expiresAt: string; resendAfterSeconds: number }>>('/identity/auth/registration-verification/request', { email }),
+  confirmRegistrationVerification: (challengeId: string, code: string) =>
+    http.post<ApiResponse<void>>('/identity/auth/registration-verification/confirm', { challengeId, code }),
 
   requestSecuritySupport: (body: { contact: string; description: string }) =>
     http.post<ApiResponse<{ id: string; status: string }>>('/identity/support/security-access', body),

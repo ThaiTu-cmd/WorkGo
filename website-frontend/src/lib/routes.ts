@@ -61,6 +61,7 @@ export type PageKey =
   | "verification-center"
   | "admin-console"
   | "register"
+  | "register-verification"
   | "login"
   | "profile-settings"
   | "security-settings"
@@ -133,6 +134,7 @@ const STATIC_PATHS: Record<string, string> = {
   "verification-center": "/settings/verification",
   login: "/login",
   register: "/register",
+  "register-verification": "/register/verify",
   "email-verification": "/verify-email",
   "password-reset": "/reset-password",
   "google-callback": "/auth/google/callback",
@@ -391,7 +393,7 @@ const RENOVATED_PAGES = new Set<string>([
   "home", "catalog", "detail", "saved-services", "checkout", "order-payment", "orders", "review-form", "dispute-center",
   "my-services", "service-setup", "service-form", "availability", "booking-slots", "provider-onboarding", "provider-profile",
   "job-list", "job-detail", "job-post", "submit-proposal", "proposal-review", "messages", "notifications", "notification-detail",
-  "login", "register", "password-reset", "email-verification", "google-callback",
+  "login", "register", "register-verification", "password-reset", "email-verification", "google-callback",
   "finance", "profile-settings", "security-settings", "address-book", "verification-center", "client-profile",
   ...PUBLIC_PAGE_SLUGS,
 ]);

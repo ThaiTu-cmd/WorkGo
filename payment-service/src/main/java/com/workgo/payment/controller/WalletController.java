@@ -11,10 +11,12 @@ import com.workgo.payment.dto.response.FeeAssessmentResponse;
 import com.workgo.payment.dto.response.PayoutResponse;
 import com.workgo.payment.dto.response.TopUpResponse;
 import com.workgo.payment.dto.response.WalletResponse;
+import com.workgo.payment.enumeration.PaymentGateway;
 import com.workgo.payment.exception.ErrorCode;
 import com.workgo.payment.service.FeeAssessmentService;
 import com.workgo.payment.service.PayoutService;
 import com.workgo.payment.service.TopUpService;
+import com.workgo.payment.service.TopUpSyncService;
 import com.workgo.payment.service.WalletOrderPaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
@@ -32,6 +34,7 @@ import java.util.UUID;
 public class WalletController {
 
     TopUpService topUpService;
+    TopUpSyncService topUpSyncService;
     WalletOrderPaymentService walletOrderPaymentService;
     FeeAssessmentService feeAssessmentService;
     PayoutService payoutService;
@@ -84,6 +87,25 @@ public class WalletController {
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
                 .result(topUpService.getMyTopUp(topUpId))
+                .build();
+    }
+
+    //hoi thang cong khi IPN chua toi
+    @PostMapping("/top-ups/{topUpId}/sync")
+    ApiResponse<TopUpResponse> syncMyTopUp(@PathVariable UUID topUpId){
+        return ApiResponse.<TopUpResponse>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(topUpSyncService.syncMyTopUp(topUpId))
+                .build();
+    }
+
+    @GetMapping("/top-up-gateways")
+    ApiResponse<List<PaymentGateway>> getTopUpGateways(){
+        return ApiResponse.<List<PaymentGateway>>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(topUpSyncService.getConfiguredGateways())
                 .build();
     }
 

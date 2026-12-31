@@ -21,7 +21,8 @@ import java.util.UUID;
         @UniqueConstraint(name = "uk_wallet_top_up_gateway_txn", columnNames = {"gateway", "gateway_txn_id"})
 }, indexes = {
         @Index(name = "idx_wallet_top_up_user", columnList = "user_id, created_at"),
-        @Index(name = "idx_wallet_top_up_status_expires", columnList = "status, expires_at")
+        @Index(name = "idx_wallet_top_up_status_expires", columnList = "status, expires_at"),
+        @Index(name = "idx_wallet_top_up_status_created", columnList = "status, created_at")
 })
 public class WalletTopUp {
 
@@ -82,6 +83,10 @@ public class WalletTopUp {
 
     @Column(name = "confirmed_at")
     Instant confirmedAt;
+
+    //chi doi bang claimForGatewayQuery, save entity cu khong de len
+    @Column(name = "last_queried_at", updatable = false)
+    Instant lastQueriedAt;
 
     @Version
     @Column(name = "version")

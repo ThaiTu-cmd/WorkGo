@@ -41,6 +41,10 @@ export async function handleAuth(request, action, fetcher = fetch) {
     });
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok) {
+      // Giao dien can ma 1095 de dua nguoi dung toi buoc nhap ma xac nhan.
+      if (action === 'login' && upstream.status === 403 && data?.code === 1095) {
+        return reply(403, { code: 1095, message: 'Email not verified' });
+      }
       const status = upstream.status === 401 || upstream.status === 403 || upstream.status === 400 ? upstream.status : 503;
       return reply(status, { message: status === 503 ? 'Authentication unavailable' : 'Authentication rejected' },
         action === 'logout' || action === 'refresh' && status === 401 ? serialize('', 0) : undefined);

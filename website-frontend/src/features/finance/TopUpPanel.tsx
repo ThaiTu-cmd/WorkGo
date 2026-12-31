@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { LoadingState } from "@/components/ui/States";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatVnd } from "@/lib/format";
@@ -15,8 +16,8 @@ import {
 } from "@/marketplace/api/paymentApi";
 import { refreshFunds, result, useFinanceId, useWallet } from "./api";
 import {
-  clearAttempt, paymentLink, readDeposit, saveAttempt, shouldClearTopUpAttempt, simulated,
-  type DepositAttempt, type TopUp,
+  clearAttempt, paymentLink, readDeposit, reusableAttempt, saveAttempt, shouldClearTopUpAttempt, simulated,
+  TOP_UP_METHODS, topUpGateways, topUpReader, type DepositAttempt, type TopUp,
 } from "./model";
 import { AmountField, Summary } from "./TransferFields";
 import styles from "./Finance.module.css";
@@ -29,7 +30,6 @@ type Props = {
   onTrackTopUp?: (id?: string) => void;
   onSuccess?: () => void;
 };
-const gateways = MOCK_PAYMENT_ENABLED ? ["VNPAY", "MOMO", "MOCK"] : ["VNPAY", "MOMO"];
 const terminal = (row?: TopUp) => row?.status === "SUCCEEDED" || row?.status === "FAILED";
 const gatewayLabel = (value: string) => value === "MOMO" ? "MoMo" : value;
 
@@ -51,11 +51,24 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
   const defaultAmount = embedded ? Math.max(TOP_UP_MINIMUM_VND, requiredAmount - (currentBalance ?? 0))
     : initialAmount && /^\d+$/.test(initialAmount) ? initialAmount : 500_000;
   const [amount, setAmount] = useState(String(saved?.amount ?? defaultAmount));
-  const [gateway, setGateway] = useState(saved?.gateway ?? "VNPAY");
+  const [choice, setGateway] = useState(saved?.gateway ?? "");
+  const [method, setMethod] = useState(saved?.paymentMethod ?? "QR");
   const [error, setError] = useState("");
   const [minimum, setMinimum] = useState(false);
   const [uncertain, setUncertain] = useState(!!saved && !saved.topUpId);
   const submitting = useRef(false);
+  const list = useQuery({
+    queryKey: ["payment", "top-up-gateways", userId],
+    queryFn: async () => result<string[]>(await paymentApi.getTopUpGateways()),
+    enabled: !!userId && !topUpId,
+    retry: false,
+    meta: { silent: true },
+  });
+  const loadingGateways = list.isPending && !list.isError;
+  const gateways = loadingGateways ? [] : topUpGateways(list.data, MOCK_PAYMENT_ENABLED);
+  // Lenh dang cho xac nhan giu nguyen cong cua no, ke ca khi cong khong con trong danh sach.
+  const gateway = uncertain || gateways.includes(choice) ? choice : gateways[0] ?? "";
+  const usable = uncertain ? gateway !== "MOCK" || MOCK_PAYMENT_ENABLED : gateways.includes(gateway);
 
   function track(next?: string) {
     setTopUpId(next);
@@ -71,7 +84,7 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
     retry: false,
     mutationFn: async (request: DepositAttempt) => {
       const row = result<TopUp>(await paymentApi.createTopUp({
-        amount: request.amount, gateway: request.gateway, paymentMethod: "QR",
+        amount: request.amount, gateway: request.gateway, paymentMethod: request.paymentMethod ?? "QR",
       }, request.key));
       if (!row.topUpId || row.gateway !== request.gateway || row.amount !== request.amount) throw new Error();
       return row;
@@ -80,12 +93,13 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (submitting.current || !gateways.includes(gateway) || !userId) return;
+    if (submitting.current || !usable || !userId) return;
     const value = Number(amount);
     if (!Number.isSafeInteger(value) || value < TOP_UP_MINIMUM_VND) return setMinimum(true);
-    const previous = attempt.current;
-    const request = previous && previous.amount === value && previous.gateway === gateway
-      ? previous : { key: newIdempotencyKey(), amount: value, gateway };
+    const next = { amount: value, gateway, paymentMethod: gateway === "VNPAY" ? method : "QR" as const };
+    const request = reusableAttempt(attempt.current, next) ?? { key: newIdempotencyKey(), ...next };
+    // Lenh vua gui phai giu nguyen cong tren man hinh neu ket qua chua ro.
+    setGateway(gateway);
     attempt.current = request;
     try { saveAttempt(storageKey, request); }
     catch { setError(t("storageError")); return; }
@@ -144,15 +158,27 @@ function Panel({ userId, initialAmount, initialTopUpId, requiredAmount, currentB
       <fieldset className={styles.gateways} disabled={create.isPending || uncertain}>
         <legend>{t("gateway")}</legend>
         <div className={styles.actions}>
-          {gateways.map(key => (
-            <Button key={key} variant="secondary" aria-pressed={gateway === key}
+          {loadingGateways && !uncertain ? <Skeleton width={96} height={40} /> : (uncertain ? [gateway] : gateways).map(key => (
+            <Button key={key} variant={gateway === key ? "dark" : "secondary"} aria-pressed={gateway === key}
               onClick={() => { setGateway(key); setError(""); }}>{gatewayLabel(key)}</Button>
           ))}
         </div>
       </fieldset>
+      {!uncertain && !loadingGateways && !gateways.length && <p className={styles.warning} role="status">{t("topUpClosed")}</p>}
+      {gateway === "VNPAY" && (
+        <fieldset className={styles.gateways} disabled={create.isPending || uncertain}>
+          <legend>{order("method")}</legend>
+          <div className={styles.actions}>
+            {TOP_UP_METHODS.map(key => (
+              <Button key={key} variant={method === key ? "dark" : "secondary"} aria-pressed={method === key}
+                onClick={() => { setMethod(key); setError(""); }}>{t("methods." + key)}</Button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {gateway === "MOCK" && <p className={styles.note}>{t("mockHint")}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <Button type="submit" variant="dark" loading={create.isPending} disabled={!gateways.includes(gateway) || !userId}>
+      <Button type="submit" variant="dark" loading={create.isPending} disabled={!usable || !userId}>
         {uncertain ? order("checkTopUp") : t("continue")}
       </Button>
     </form>
@@ -172,13 +198,25 @@ function TopUpStatus({ id, userId, storageKey, embedded, onReset, onSuccess }: S
   const locale = useLocale();
   const client = useQueryClient();
   const done = useRef(false);
+  const force = useRef(false);
+  const [read] = useState(() => {
+    const checked = (response: unknown) => {
+      const row = result<TopUp>(response);
+      if (row.topUpId !== id || !row.status) throw new Error();
+      return row;
+    };
+    return topUpReader(
+      async () => checked(await paymentApi.getTopUp(id)),
+      async () => checked(await paymentApi.syncTopUp(id)),
+    );
+  });
   const query = useQuery({
     queryKey: ["finance", userId, "topUp", id],
     queryFn: async () => {
       if (!/^[\w-]+$/.test(id)) throw new Error();
-      const row = result<TopUp>(await paymentApi.getTopUp(id));
-      if (row.topUpId !== id || !row.status) throw new Error();
-      return row;
+      const forced = force.current;
+      force.current = false;
+      return read(forced);
     },
     retry: false,
     staleTime: 0,
@@ -223,7 +261,7 @@ function TopUpStatus({ id, userId, storageKey, embedded, onReset, onSuccess }: S
           <Button variant="secondary" disabled={mock.isPending} onClick={() => mock.mutate(false)}>{t("mockFail")}</Button>
         </>}
         {!terminal(row) || query.isError ? (
-          <Button variant="secondary" loading={query.isFetching} onClick={() => query.refetch()}>{order("checkTopUp")}</Button>
+          <Button variant="secondary" loading={query.isFetching} onClick={() => { force.current = true; void query.refetch(); }}>{order("checkTopUp")}</Button>
         ) : (
           <Button variant="secondary" onClick={onReset}>{state === "success" ? order("topUpMore") : t("retry")}</Button>
         )}

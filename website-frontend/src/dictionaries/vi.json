@@ -4490,7 +4490,13 @@
     "googleUnavailable": "Google Login chưa được cấu hình hoặc tạm thời không khả dụng.",
     "googleRejected": "Đăng nhập Google đã bị hủy, hết hạn hoặc không hợp lệ. Vui lòng bắt đầu lại.",
     "accountExists": "Email này đã có tài khoản WorkGo. Hãy đăng nhập bằng mật khẩu của tài khoản đó.",
-    "verifyNeedsLogin": "Cần đăng nhập mới xác minh được email. Hãy đăng nhập rồi quay lại đây."
+    "verifyNeedsLogin": "Cần đăng nhập mới xác minh được email. Hãy đăng nhập rồi quay lại đây.",
+    "sentTo": "Nếu {email} thuộc tài khoản đang chờ xác nhận, mã 6 chữ số đã được gửi tới đó. Kiểm tra cả thư rác.",
+    "invalidCode": "Mã không đúng, đã hết hạn hoặc đã được sử dụng. Kiểm tra lại hoặc yêu cầu mã mới.",
+    "network": "Không kết nối được máy chủ. Kiểm tra mạng và thử lại.",
+    "changeEmail": "Dùng email khác",
+    "wrongEmail": "Nhập sai email? Đăng ký lại với đúng tên đăng nhập và mật khẩu cũ để sửa.",
+    "backToRegister": "Quay lại đăng ký"
   },
   "bankVerification": {
     "title": "Xác minh tài khoản ngân hàng",
@@ -7588,7 +7594,9 @@
     "panelTitle": "Thuê chuyên gia uy tín, an toàn.",
     "panelEscrow": "Tiền được giữ an toàn cho tới khi bạn duyệt kết quả.",
     "panelVerified": "Người bán đã xác minh, đánh giá thật từ đơn thật.",
-    "panelBoth": "Dịch vụ online và tại chỗ trong cùng một nơi."
+    "panelBoth": "Dịch vụ online và tại chỗ trong cùng một nơi.",
+    "errUnverified": "Email của bạn chưa được xác nhận. Nhập mã 6 chữ số để kích hoạt tài khoản.",
+    "verifyNow": "Nhập mã xác nhận"
   },
   "jobs": {
     "title": "Việc làm",
@@ -8044,6 +8052,12 @@
       "WAIVED": "Đã miễn",
       "COLLECTED": "Đã thu",
       "OUTSTANDING": "Chưa thu đủ"
+    },
+    "topUpClosed": "Hiện chưa thể nạp tiền. Vui lòng thử lại sau.",
+    "methods": {
+      "QR": "Mã QR",
+      "ATM_CARD": "Thẻ ATM nội địa",
+      "INTL_CARD": "Thẻ quốc tế"
     }
   },
   "orderTools": {

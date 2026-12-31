@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  heldAmount, payoutError, paymentLink, shouldClearPayoutAttempt, shouldClearTopUpAttempt,
+  heldAmount, payoutError, paymentLink, readDeposit, reusableAttempt, shouldClearPayoutAttempt, shouldClearTopUpAttempt,
+  topUpGateways, topUpReader,
 } from "../src/features/finance/model.ts";
 import { amendmentActions, amendmentBody, appointmentTime, googleLink, orderReceipt } from "../src/features/orders/workspace.ts";
 import { addressPage, uploadFilesWith, validFiles } from "../src/features/settings/rules.ts";
@@ -150,4 +151,52 @@ test("OrderPayPage passes cash flag to every OrderStatusBadge", () => {
   for (const tag of badges) {
     assert.match(tag, /cash=\{.*\.paymentMethod === "CASH"\}/);
   }
+});
+
+test("top-up gateway list follows the server and falls back to VNPAY", () => {
+  assert.deepEqual(topUpGateways(["VNPAY", "MOMO", "MOCK"], false), ["VNPAY", "MOMO"]);
+  assert.deepEqual(topUpGateways(["VNPAY", "MOCK"], true), ["VNPAY", "MOCK"]);
+  assert.deepEqual(topUpGateways(undefined, true), ["VNPAY"]);
+  assert.deepEqual(topUpGateways([], true), []);
+});
+
+test("payment method is part of the top-up idempotency identity", () => {
+  const old = { key: "k1", amount: 20_000, gateway: "VNPAY" };
+  const same = { amount: 20_000, gateway: "VNPAY", paymentMethod: "QR" };
+  assert.equal(reusableAttempt(old, same), old);
+  assert.equal(reusableAttempt(old, { ...same, paymentMethod: "ATM_CARD" }), null);
+  assert.equal(reusableAttempt({ ...old, paymentMethod: "INTL_CARD" }, same), null);
+  const data = new Map();
+  globalThis.sessionStorage = { getItem: (k) => data.get(k) ?? null };
+  try {
+    data.set("a", JSON.stringify(old));
+    data.set("b", JSON.stringify({ ...old, paymentMethod: "ATM_CARD" }));
+    data.set("c", JSON.stringify({ ...old, paymentMethod: "CRYPTO" }));
+    assert.deepEqual(readDeposit("a"), old);
+    assert.equal(readDeposit("b").paymentMethod, "ATM_CARD");
+    assert.equal(readDeposit("c"), null);
+  } finally { delete globalThis.sessionStorage; }
+});
+
+test("pending top-ups sync on arrival, then at most every 12 seconds, and fall back to GET", async () => {
+  let time = 0;
+  let status = "PENDING";
+  let failing = false;
+  const calls = [];
+  const read = topUpReader(
+    async () => { calls.push("get"); return { status }; },
+    async () => { calls.push("sync"); if (failing) throw new Error(); return { status }; },
+    () => time,
+  );
+  await read();
+  time = 2_500; await read();
+  time = 12_000; await read();
+  time = 13_000; await read(true);
+  assert.deepEqual(calls.splice(0), ["get", "sync", "get", "sync", "sync"]);
+  failing = true; time = 30_000;
+  assert.deepEqual(await read(), { status: "PENDING" });
+  assert.deepEqual(calls.splice(0), ["sync", "get"]);
+  status = "SUCCEEDED"; time = 32_000; await read();
+  time = 60_000; await read(true);
+  assert.deepEqual(calls, ["get", "get"]);
 });

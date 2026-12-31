@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -8,21 +8,31 @@ import { CheckCircle2, KeyRound, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { LoadingState } from "@/components/ui/States";
-import { classifyApiError } from "@/lib/api/errors";
 import { localizedPagePath } from "@/lib/routes";
 import { useSession } from "@/lib/session";
 import { authApi } from "@/marketplace/api/authApi";
 import { passwordSchema } from "@/features/auth/authValidation";
+import { safeNext } from "./AuthPage";
 import { PasswordField } from "./PasswordField";
+import {
+  clearPendingVerification, codeErrorKey, readPendingVerification, savePendingVerification, type CodeErrorKey,
+} from "./verification";
 import styles from "./Auth.module.css";
 
-const RATE_LIMITED = 1093;
+type Props = { mode: "reset" | "verify" | "register"; next?: string };
 
 /**
- * /reset-password (quen mat khau, khong can dang nhap) va /verify-email (xac minh email, can dang nhap):
- * gui ma 6 so qua email, nhap ma (+ mat khau moi khi dat lai).
+ * /reset-password (quen mat khau, khong can dang nhap), /verify-email (xac minh email, can dang nhap)
+ * va /register/verify (xac nhan email sau khi dang ky): gui ma 6 so qua email, nhap ma (+ mat khau moi khi dat lai).
  */
-export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
+export default function RecoveryPage(props: Props) {
+  const session = useSession();
+  // Buoc dang ky doc sessionStorage nen chi dung form sau khi da o trinh duyet.
+  if (props.mode === "register" && !session.ready) return <LoadingState />;
+  return <Recovery key={props.mode} {...props} />;
+}
+
+function Recovery({ mode, next }: Props) {
   const t = useTranslations("authRecovery");
   const ui = useTranslations("authUi");
   const validation = useTranslations("authValidation");
@@ -30,13 +40,20 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
   const router = useRouter();
   const session = useSession();
   const verify = mode === "verify";
+  const register = mode === "register";
+  const reset = mode === "reset";
 
-  const [email, setEmail] = useState("");
+  const [pending] = useState(() => (register ? readPendingVerification() : null));
+  const [email, setEmail] = useState(pending?.email ?? "");
+  // Email da biet tu buoc truoc thi chi hien thi, khong bat nhap lai.
+  const [editing, setEditing] = useState(!pending?.email);
+  const userName = useRef(pending?.userName);
+  const autoSend = !!(pending?.requestCode && pending.email);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [challenge, setChallenge] = useState<string | null>(null);
-  const [seconds, setSeconds] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(pending?.challengeId ?? null);
+  const [seconds, setSeconds] = useState(pending?.resendIn ?? 0);
+  const [busy, setBusy] = useState(autoSend);
   const [error, setError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [done, setDone] = useState(false);
@@ -47,28 +64,59 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
     return () => clearTimeout(timer);
   }, [seconds]);
 
+  const errorText = (key: CodeErrorKey) => t(key);
+
+  const send = () => {
+    const address = email.trim();
+    return (register ? authApi.requestRegistrationCode(address) : authApi.requestEmailChallenge(address, verify))
+      .then((res) => {
+        const id = res?.result?.challengeId;
+        if (!id) throw new Error("no challenge");
+        const wait = res.result.resendAfterSeconds ?? 60;
+        setChallenge(id);
+        setCode("");
+        setSeconds(wait);
+        if (register) {
+          savePendingVerification({ email: address, userName: userName.current, challengeId: id, resendAt: Date.now() + wait * 1000 });
+        }
+      })
+      .catch((err) => {
+        const key = codeErrorKey(err);
+        setError(errorText(key === "invalid" ? "unavailable" : key));
+      })
+      .finally(() => setBusy(false));
+  };
+
+  // Vua dang ky xong: tu gui ma 1 lan. Xoa co truoc khi gui vi strict mode chay effect 2 lan.
+  useEffect(() => {
+    const saved = register ? readPendingVerification() : null;
+    if (!saved?.requestCode || !saved.email) return;
+    savePendingVerification({ email: saved.email, userName: saved.userName });
+    void send();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const request = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (busy || seconds) return;
     setBusy(true);
     setError("");
-    try {
-      const res = await authApi.requestEmailChallenge(email.trim(), verify);
-      if (!res?.result?.challengeId) throw new Error("no challenge");
-      setChallenge(res.result.challengeId);
-      setCode("");
-      setSeconds(res.result.resendAfterSeconds ?? 60);
-    } catch (err) {
-      setError(classifyApiError(err).code === RATE_LIMITED ? t("rateLimited") : t("unavailable"));
-    } finally {
-      setBusy(false);
-    }
+    await send();
+  };
+
+  const changeEmail = () => {
+    userName.current = undefined;
+    setEditing(true);
+    setChallenge(null);
+    setSeconds(0);
+    setCode("");
+    setError("");
   };
 
   const confirm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || !challenge) return;
-    if (!verify) {
+    if (reset) {
       const parsed = passwordSchema.safeParse(password);
       if (!parsed.success) {
         setPasswordError(validation(parsed.error.issues[0]?.message ?? "passwordMin"));
@@ -79,21 +127,30 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
     setBusy(true);
     setError("");
     try {
+      if (register) {
+        await authApi.confirmRegistrationCode(challenge, code.trim());
+        clearPendingVerification();
+        const q = new URLSearchParams({ registered: userName.current ?? "" });
+        if (next) q.set("next", safeNext(next, localizedPagePath(locale, "catalog")));
+        router.replace(`${loginHref}?${q}`);
+        return;
+      }
       await authApi.confirmEmailChallenge(challenge, code.trim(), password, verify);
       // Doi mat khau xong thi dang xuat de dang nhap lai bang mat khau moi.
-      if (!verify) await authApi.logout();
+      if (reset) await authApi.logout();
       setDone(true);
       setPassword("");
       setCode("");
-    } catch {
-      setError(t("invalid"));
+    } catch (err) {
+      const key = codeErrorKey(err);
+      setError(register && key === "invalid" ? t("invalidCode") : errorText(key));
     } finally {
       setBusy(false);
     }
   };
 
   const loginHref = localizedPagePath(locale, "login");
-  const icon = verify ? <MailCheck size={24} aria-hidden="true" /> : <KeyRound size={24} aria-hidden="true" />;
+  const icon = !reset ? <MailCheck size={24} aria-hidden="true" /> : <KeyRound size={24} aria-hidden="true" />;
 
   const body = () => {
     if (verify && !session.ready) return <LoadingState size="inline" />;
@@ -121,7 +178,8 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
       <>
         <form onSubmit={request} className={styles.form} noValidate>
           <p className={styles.help}>{t("instructions")}</p>
-          {!verify && (
+          {register && !editing && <p className={styles.status}>{email}</p>}
+          {(reset || (register && editing)) && (
             <Input
               label={t("email")}
               type="email"
@@ -139,9 +197,14 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
             {seconds ? t("resendIn", { seconds }) : challenge ? t("resend") : t("send")}
           </Button>
         </form>
+        {!verify && (register ? !editing || !!challenge : !!challenge) && (
+          <p className={styles.help}>
+            <button type="button" className={styles.textLink} onClick={changeEmail} disabled={busy}>{t("changeEmail")}</button>
+          </p>
+        )}
         {challenge && (
           <form onSubmit={confirm} className={styles.form} noValidate>
-            <p className={styles.notice} role="status">{t("sent")}</p>
+            <p className={styles.notice} role="status">{register ? t("sentTo", { email: email.trim() }) : t("sent")}</p>
             <Input
               label={t("code")}
               className={styles.codeInput}
@@ -155,7 +218,7 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             />
-            {!verify && (
+            {reset && (
               <PasswordField
                 label={t("newPassword")}
                 size="lg"
@@ -173,7 +236,13 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
           </form>
         )}
         {error && <p className={styles.formError} role="alert">{error}</p>}
-        {!verify && (
+        {register && (
+          <p className={styles.help}>
+            {t("wrongEmail")}{" "}
+            <Link href={`${localizedPagePath(locale, "register")}${next ? `?next=${encodeURIComponent(next)}` : ""}`}>{t("backToRegister")}</Link>
+          </p>
+        )}
+        {reset && (
           <p className={styles.help}>
             <Link href={`/${locale}/security-support`}>{ui("securitySupportLink")}</Link>
           </p>
@@ -186,7 +255,7 @@ export default function RecoveryPage({ mode }: { mode: "reset" | "verify" }) {
     <div className={styles.center}>
       <section className={styles.card}>
         <span className={styles.cardIcon}>{icon}</span>
-        <h1 className={styles.title}>{t(verify ? "verifyTitle" : "resetTitle")}</h1>
+        <h1 className={styles.title}>{t(reset ? "resetTitle" : "verifyTitle")}</h1>
         {body()}
       </section>
     </div>

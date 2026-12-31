@@ -46,6 +46,12 @@ public class MoMoGatewayClient implements PaymentGatewayClient {
     }
 
     @Override
+    public boolean isConfigured() {
+        return !isBlank(properties.getPartnerCode()) && !isBlank(properties.getAccessKey())
+                && !isBlank(properties.getSecretKey());
+    }
+
+    @Override
     public void validateCharge(long amount, String currency) {
         if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
             throw new AppException(ErrorCode.PAYMENT_AMOUNT_OUT_OF_RANGE);
@@ -167,8 +173,7 @@ public class MoMoGatewayClient implements PaymentGatewayClient {
     }
 
     private void assertConfigured() {
-        if (isBlank(properties.getPartnerCode()) || isBlank(properties.getAccessKey())
-                || isBlank(properties.getSecretKey())) {
+        if (!isConfigured()) {
             throw new IllegalStateException("MoMo is not configured (MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY)");
         }
     }

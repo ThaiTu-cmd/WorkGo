@@ -18,7 +18,7 @@ function GoogleMark() {
 }
 
 /** "Tiep tuc voi Google": chuyen sang Google, quay ve /auth/google/callback. */
-export function GoogleButton() {
+export function GoogleButton({ next }: { next?: string }) {
   const t = useTranslations("auth");
   const recovery = useTranslations("authRecovery");
   const locale = useLocale();
@@ -30,7 +30,7 @@ export function GoogleButton() {
     setBusy(true);
     setError("");
     try {
-      await beginGoogleLogin(locale);
+      await beginGoogleLogin(locale, next ?? new URLSearchParams(window.location.search).get("next"));
     } catch {
       setError(recovery("googleUnavailable"));
       setBusy(false);

@@ -42,5 +42,7 @@ public class UserResponse {
 
     Set<RoleResponse> roles;
 
+    Boolean hasProviderProfile;
+
     Long version;
 }

@@ -147,18 +147,21 @@ public class ProviderVerificationService {
     public ProviderVerificationResponse reviewVerification(
             UUID verificationId, ProviderVerificationReviewRequest request) {
 
-        ProviderVerification verification = providerVerificationRepository.lockById(verificationId)
-                .filter(found -> found.getIsDeleted() == 0)
-                .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
-
         VerificationStatus target = request.getVerificationStatus();
         if (target == VerificationStatus.VERIFIED || target == VerificationStatus.REJECTED) {
-            UUID providerId = verification.getProviderProfile().getProviderProfileId();
+            ProviderVerification found = providerVerificationRepository.findById(verificationId)
+                    .filter(v -> v.getIsDeleted() == 0 && v.getProviderProfile() != null)
+                    .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
+            UUID providerId = found.getProviderProfile().getProviderProfileId();
             providerProfileService.decideApplication(providerId, target.name(), verificationId, "PROVIDER_VERIFICATION_REVIEWED");
             ProviderVerification updated = providerVerificationRepository.findById(verificationId)
                     .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
             return providerVerificationMapper.toProviderVerificationResponse(updated);
         }
+
+        ProviderVerification verification = providerVerificationRepository.lockById(verificationId)
+                .filter(found -> found.getIsDeleted() == 0)
+                .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
         User admin = attributeUtil.getCurrentUser();
         VerificationStatus beforeStatus = verification.getVerificationStatus();
@@ -190,6 +193,9 @@ public class ProviderVerificationService {
                 .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
         assertOwner(verification);
+        if (verification.getVerificationStatus() != VerificationStatus.PENDING) {
+            throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
 
         verification.setIsDeleted(attributeUtil.createDeletedMark());
         verification.setUpdatedAt(Instant.now());

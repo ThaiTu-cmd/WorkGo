@@ -4,11 +4,13 @@ import com.workgo.trust.entity.RewardQuote;
 import com.workgo.trust.repository.*;
 import com.workgo.trust.exception.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
+@Slf4j
 @Service @RequiredArgsConstructor
 public class RewardQuoteService {
     private final RewardQuoteRepository quotes;
@@ -35,7 +37,7 @@ public class RewardQuoteService {
             return new Quote(row.getId().toString(),input,row.getRuleVersion(),row.getExpiresAt(),row.getInputHash(),row.getPoints(),
                     Math.max(0,5-ledger.rewards(input.providerId(),input.clientId(),now.minusSeconds(30L*86400))),
                     Math.max(0,10-ledger.rewards(input.providerId(),null,now.minusSeconds(7L*86400))),row.isNeedsReview(),row.getModelVersion());
-        }catch(AppException e){throw e;}catch(Exception e){throw new AppException(ErrorCode.INVALID_REQUEST);}
+        }catch(AppException e){throw e;}catch(Exception e){log.warn("Reward quote generation failed: {}", e.getMessage(), e); throw new AppException(ErrorCode.INVALID_REQUEST);}
     }
     @Transactional(readOnly=true)
     public Quote get(UUID id){
@@ -44,6 +46,6 @@ public class RewardQuoteService {
             return new Quote(row.getId().toString(),input,row.getRuleVersion(),row.getExpiresAt(),row.getInputHash(),row.getPoints(),
                     Math.max(0,5-ledger.rewards(input.providerId(),input.clientId(),now.minusSeconds(30L*86400))),
                     Math.max(0,10-ledger.rewards(input.providerId(),null,now.minusSeconds(7L*86400))),row.isNeedsReview(),row.getModelVersion());
-        }catch(AppException e){throw e;}catch(Exception e){throw new AppException(ErrorCode.INVALID_REQUEST);}
+        }catch(AppException e){throw e;}catch(Exception e){log.warn("Reward quote lookup failed: {}", e.getMessage(), e); throw new AppException(ErrorCode.INVALID_REQUEST);}
     }
 }

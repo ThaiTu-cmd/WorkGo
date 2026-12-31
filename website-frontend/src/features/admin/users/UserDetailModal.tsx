@@ -14,6 +14,7 @@ import { shortCode } from "../adminFilter";
 import { formatAdminTimestamp } from "../components/AdminDateCell";
 import { AdminDetailPair } from "../components/AdminDetailPair";
 import { AdminModal } from "../components/AdminModal";
+import { AdminRoleBadges } from "../components/AdminRoleBadges";
 import { AdminStatusBadge } from "../components/AdminStatusBadge";
 import { CopyIdButton } from "../components/CopyIdButton";
 import {
@@ -34,8 +35,14 @@ export type AdminUserRow = {
   status: string;
   createdAt?: string | null;
   roles?: { roleName: string }[] | null;
+  hasProviderProfile?: boolean | null;
   version?: number | null;
 };
+
+const ASSIGNABLE_ROLES = ["ADMIN", "PROVIDER"] as const;
+type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+const isAssignableRole = (name: string): name is AssignableRole =>
+  (ASSIGNABLE_ROLES as readonly string[]).includes(name);
 
 type ConfirmOp = "edit" | "lock" | "roles" | null;
 type FieldErrors = Partial<Record<"firstName" | "lastName" | "email" | "phone", string>>;
@@ -71,7 +78,7 @@ export function UserDetailModal({ user, onClose }: Props) {
   const [phone, setPhone] = useState("");
   const [lockOption, setLockOption] = useState("");
   const [lockCustom, setLockCustom] = useState("");
-  const [grantAdmin, setGrantAdmin] = useState(false);
+  const [selectedRoles, setSelectedRoles] = useState<AssignableRole[]>([]);
 
   const resetAll = () => {
     setConfirmOp(null);
@@ -95,6 +102,7 @@ export function UserDetailModal({ user, onClose }: Props) {
   const mapError = (error: unknown) => {
     const info = classifyApiError(error);
     if (info.code === 1034) return t("users.reauthError");
+    if (info.code === 1024) return t("users.providerRequiresProfile");
     return apiErrorMessage(error, (key) => tErr(key));
   };
 
@@ -191,7 +199,7 @@ export function UserDetailModal({ user, onClose }: Props) {
       setLockCustom("");
     }
     if (op === "roles") {
-      setGrantAdmin(hadAdmin);
+      setSelectedRoles(roles.filter(isAssignableRole));
     }
     setConfirmOp(op);
   };
@@ -209,17 +217,26 @@ export function UserDetailModal({ user, onClose }: Props) {
   const lockReasonError =
     lockOption === OTHER_REASON && !lockCustom.trim() ? t("users.reasonRequired") : null;
 
-  const removingAdmin = hadAdmin && !grantAdmin;
-  const roleChanged = hadAdmin !== grantAdmin;
-  const nextRoles = (() => {
-    const base = roles.filter((item) => item !== "ADMIN" && item !== "SUPER_ADMIN");
-    return grantAdmin ? [...base, "ADMIN"] : base;
-  })();
+  const initialAssignable = roles.filter(isAssignableRole);
+  const canToggleProvider = Boolean(user?.hasProviderProfile) || initialAssignable.includes("PROVIDER");
+  const isRevokingRole = initialAssignable.some((item) => !selectedRoles.includes(item));
+  const roleChanged =
+    initialAssignable.length !== selectedRoles.length ||
+    initialAssignable.some((item) => !selectedRoles.includes(item));
+  const nextRoles = [
+    ...roles.filter((item) => !isAssignableRole(item)),
+    ...selectedRoles,
+  ];
+
+  const toggleRole = (roleName: AssignableRole, checked: boolean) => {
+    setSelectedRoles((prev) =>
+      checked
+        ? (prev.includes(roleName) ? prev : [...prev, roleName])
+        : prev.filter((item) => item !== roleName),
+    );
+  };
 
   const code = user ? shortCode("US", user.userId) : "";
-  const formattedRoles = roles.length > 0
-    ? roles.map((item) => t(`roles.${item}` as "roles.CLIENT")).join(" · ")
-    : t("users.missing");
 
   const summaryBlock = user ? (
     <div className={shared.summary}>
@@ -228,7 +245,7 @@ export function UserDetailModal({ user, onClose }: Props) {
       <div className={shared.pairs}>
         <AdminDetailPair label={t("users.email")} value={user.email || t("users.missing")} />
         <AdminDetailPair label={t("users.phone")} value={user.phone || t("users.missing")} />
-        <AdminDetailPair label={t("users.roles")} value={formattedRoles} />
+        <AdminDetailPair label={t("users.roles")} value={<AdminRoleBadges roles={roles} align="end" />} />
         <AdminDetailPair label={t("users.time")} value={formatAdminTimestamp(user.createdAt, locale)} />
       </div>
     </div>
@@ -341,7 +358,7 @@ export function UserDetailModal({ user, onClose }: Props) {
               )}
               {confirmOp === "roles" && (
                 <SlideConfirm
-                  tone={removingAdmin ? "danger" : "positive"}
+                  tone={isRevokingRole ? "danger" : "positive"}
                   buttonVariant="dark"
                   triggerLabel={t("common.confirm")}
                   sliderLabel={t("users.roleSlide")}
@@ -426,21 +443,32 @@ export function UserDetailModal({ user, onClose }: Props) {
         {confirmOp === "roles" && (
           <div className={shared.stack}>
             <p className={shared.notice}>{t("users.rolesHint")}</p>
-            <label className={shared.checkboxRow}>
-              <input
-                type="checkbox"
-                checked={grantAdmin}
-                onChange={(event) => setGrantAdmin(event.target.checked)}
-              />
-              <span>{t("roles.ADMIN")}</span>
-            </label>
+            {ASSIGNABLE_ROLES.map((roleName) => {
+              const checked = selectedRoles.includes(roleName);
+              const disabled = roleName === "PROVIDER" && !canToggleProvider;
+              return (
+                <label
+                  key={roleName}
+                  className={`${shared.checkboxRow} ${disabled ? shared.checkboxRowDisabled : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={disabled || busy}
+                    onChange={(event) => toggleRole(roleName, event.target.checked)}
+                  />
+                  <span className={shared.checkboxText}>
+                    <span>{t(`roles.${roleName}` as "roles.ADMIN")}</span>
+                    {disabled && (
+                      <small className={shared.checkboxHint}>{t("users.providerRequiresProfile")}</small>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
             <AdminDetailPair
               label={t("users.roles")}
-              value={
-                nextRoles.length > 0
-                  ? nextRoles.map((item) => t(`roles.${item}` as "roles.CLIENT")).join(" · ")
-                  : t("users.missing")
-              }
+              value={<AdminRoleBadges roles={nextRoles} align="end" />}
             />
           </div>
         )}

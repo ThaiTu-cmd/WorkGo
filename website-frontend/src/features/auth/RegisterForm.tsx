@@ -11,6 +11,7 @@ import { authApi, splitFullName } from "@/marketplace/api/authApi";
 import { registerSchema } from "@/features/auth/authValidation";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
+import { savePendingVerification } from "./verification";
 import styles from "./Auth.module.css";
 
 type Field = "name" | "userName" | "email" | "phone" | "password" | "confirmPassword";
@@ -18,10 +19,13 @@ type Field = "name" | "userName" | "email" | "phone" | "password" | "confirmPass
 interface RegisterFormProps {
   /** Dang ky xong: backend chua tu dang nhap, nen tra ten dang nhap de form dang nhap dien san. */
   onRegistered: (userName: string) => void;
+  /** Backend bat buoc nhap ma email truoc khi dang nhap. */
+  onVerify: () => void;
   onSwitch: () => void;
+  next?: string;
 }
 
-export function RegisterForm({ onRegistered, onSwitch }: RegisterFormProps) {
+export function RegisterForm({ onRegistered, onVerify, onSwitch, next }: RegisterFormProps) {
   const t = useTranslations("auth");
   const validation = useTranslations("authValidation");
   const locale = useLocale();
@@ -53,8 +57,13 @@ export function RegisterForm({ onRegistered, onSwitch }: RegisterFormProps) {
     setBusy(true);
     try {
       const d = parsed.data;
-      await authApi.register({ ...splitFullName(d.name), userName: d.userName, email: d.email, phone: d.phone, password: d.password });
-      onRegistered(d.userName);
+      const res = await authApi.register({ ...splitFullName(d.name), userName: d.userName, email: d.email, phone: d.phone, password: d.password });
+      if (res?.result?.emailVerificationRequired === true) {
+        savePendingVerification({ email: d.email, userName: d.userName, requestCode: true });
+        onVerify();
+      } else {
+        onRegistered(d.userName);
+      }
     } catch (err) {
       const { kind } = classifyApiError(err);
       setErrors({ form: kind === "network" || kind === "server" ? t("errNetwork") : (err as Error)?.message || t("errGeneric") });
@@ -64,7 +73,7 @@ export function RegisterForm({ onRegistered, onSwitch }: RegisterFormProps) {
 
   return (
     <div className={styles.formWrap}>
-      <GoogleButton />
+      <GoogleButton next={next} />
       <div className={styles.divider}><span>{t("or")}</span></div>
       <form onSubmit={submit} noValidate className={styles.form}>
         <Input label={t("fullName")} placeholder={t("fullNamePlaceholder")} autoFocus autoComplete="name" {...bind("name")} />

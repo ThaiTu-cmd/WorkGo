@@ -1,6 +1,7 @@
 package com.workgo.identity.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workgo.identity.Exception.*;
+import com.workgo.identity.util.AllowedUrls;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.stereotype.Component;
@@ -21,7 +22,7 @@ public class GoogleIdentityClient {
   var decoder=NimbusJwtDecoder.withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs").build();
   decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("https://accounts.google.com"));this.decoder=decoder;
  }
- public boolean available(){return !id.isBlank()&&!secret.isBlank()&&redirect.startsWith("https://");}
+ public boolean available(){return !id.isBlank()&&!secret.isBlank()&&AllowedUrls.redirectUri(redirect);}
  public String authorizationUrl(String state,String nonce,String verifier){return "https://accounts.google.com/o/oauth2/v2/auth?"+form(Map.of("client_id",id,"redirect_uri",redirect,"response_type","code","scope","openid email profile","state",state,"nonce",nonce,"code_challenge",GoogleLoginService.challenge(verifier),"code_challenge_method","S256","prompt","select_account"));}
  public record Identity(String subject,String email,String firstName,String lastName){}
  public Identity exchange(String code,String verifier,String nonce){

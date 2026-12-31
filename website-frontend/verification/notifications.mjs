@@ -6,6 +6,7 @@ import axiosClient from '../src/marketplace/api/axiosClient.js';
 test('notification destinations use valid shell pages and preserve reference ids', () => {
   assert.deepEqual(notificationTarget({ referenceType: 'ORDER', referenceId: 'o1' }), { page: 'orders', params: { orderId: 'o1' } });
   assert.deepEqual(notificationTarget({ referenceType: 'JOB', referenceId: 'j1' }), { page: 'job-detail', params: { jobId: 'j1' } });
+  assert.deepEqual(notificationTarget({ referenceType: 'PROVIDER', referenceId: 'p1' }), { page: 'provider-onboarding', params: {} });
   for(const type of ['PROPOSAL','REPORT','PAYOUT','SANCTION']) {
     assert.deepEqual(notificationTarget({ referenceType: type, referenceId: 'record-1' }), { page: 'notification-detail', params: { referenceType: type, referenceId: 'record-1' } });
   }

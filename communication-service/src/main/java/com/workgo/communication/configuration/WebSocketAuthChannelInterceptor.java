@@ -53,7 +53,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         accessor.setUser(authentication);
         if (command == StompCommand.SUBSCRIBE) {
             String destination = accessor.getDestination();
-            if (!"/user/queue/notifications".equals(destination)) {
+            if (!"/user/queue/notifications".equals(destination) && !"/user/queue/messages".equals(destination)) {
                 String prefix = "/topic/conversations/";
                 if (destination == null || !destination.startsWith(prefix)) throw new AccessDeniedException("Destination denied");
                 String value = destination.substring(prefix.length());

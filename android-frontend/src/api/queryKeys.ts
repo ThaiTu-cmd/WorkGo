@@ -33,6 +33,7 @@ export const qk = {
   wallet: () => ['wallet'] as const,
   walletLedger: (params?: { type?: string }) => ['wallet-ledger', params?.type ?? 'all'] as const,
   topUp: (id: string) => ['topup', id] as const,
+  topUpGateways: () => ['topup-gateways'] as const,
   payoutSettings: () => ['payout-settings'] as const,
   jobs: (filters?: Record<string, unknown>) => ['jobs', filters ?? {}] as const,
   myJobs: () => ['my-jobs'] as const,

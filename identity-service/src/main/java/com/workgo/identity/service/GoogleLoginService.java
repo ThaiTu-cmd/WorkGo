@@ -4,6 +4,7 @@ import com.workgo.identity.Exception.*;
 import com.workgo.identity.entity.*;
 import com.workgo.identity.enumeration.*;
 import com.workgo.identity.repository.*;
+import com.workgo.identity.util.AllowedUrls;
 import com.workgo.identity.dto.response.AuthenticationResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +32,7 @@ public class GoogleLoginService {
  private static final SecureRandom RANDOM=new SecureRandom();
  public record Start(UUID flowId,String authorizationUrl){}
  @Transactional public Start start(String clientChallenge,String channel,String locale){
-  if(!google.available()||webOrigin==null||!webOrigin.matches("https://[^/?#]+"))throw new AppException(ErrorCode.AUTH_INTEGRATION_UNAVAILABLE);
+  if(!google.available()||!AllowedUrls.webOrigin(webOrigin))throw new AppException(ErrorCode.AUTH_INTEGRATION_UNAVAILABLE);
   if(clientChallenge==null||!clientChallenge.matches("[A-Za-z0-9_-]{43}")||channel==null||locale==null||!Set.of("WEB","ANDROID").contains(channel)||!Set.of("vi","en").contains(locale))throw invalid();
   jdbc.execute("select pg_advisory_xact_lock(739214610)");if(flows.countByCreatedAtAfter(clock.instant().minusSeconds(3600))>=300)throw new AppException(ErrorCode.OTP_RATE_LIMITED);
   String state=random();var f=new GoogleLoginFlow();f.setId(UUID.randomUUID());f.setStateHash(hash(state));f.setNonce(random());f.setGoogleVerifier(random());

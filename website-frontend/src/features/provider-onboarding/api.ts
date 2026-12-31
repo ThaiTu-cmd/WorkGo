@@ -49,6 +49,8 @@ export function useMyProfile(enabled = true) {
     queryKey: onboardingKeys.profile,
     enabled,
     retry: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 10_000 : false),
     meta: { silent: true },
     queryFn: async (): Promise<MyProfile | null> => {
       try {
@@ -74,6 +76,8 @@ export function useMyVerifications(enabled = true) {
   return useQuery({
     queryKey: onboardingKeys.verifications,
     enabled,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.some((v) => v.status === "PENDING") ? 10_000 : false),
     meta: { silent: true },
     queryFn: async (): Promise<Verification[]> => {
       const res = (await verificationApi.getMy(0, 20)) as { result?: { data?: RawVerification[] } | RawVerification[] };
@@ -116,7 +120,10 @@ export function useSubmitVerification() {
   return useMutation({
     meta: { silent: true },
     mutationFn: submitKyc,
-    onSettled: () => qc.invalidateQueries({ queryKey: onboardingKeys.verifications }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: onboardingKeys.verifications });
+      qc.invalidateQueries({ queryKey: onboardingKeys.profile });
+    },
   });
 }
 

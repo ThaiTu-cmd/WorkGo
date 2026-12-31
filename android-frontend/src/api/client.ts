@@ -43,7 +43,8 @@ async function request<T>(
   const token = hooks.getToken();
   const session = hooks.getSessionVersion?.() ?? token;
   const authEndpoint = ['/identity/auth/token', '/identity/auth/introspect', '/identity/auth/logout', '/identity/auth/refresh',
-    '/identity/auth/password-reset/request', '/identity/auth/password-reset/confirm', '/identity/auth/google/start', '/identity/auth/google/exchange'].includes(path);
+    '/identity/auth/password-reset/request', '/identity/auth/password-reset/confirm', '/identity/auth/google/start', '/identity/auth/google/exchange',
+    '/identity/auth/registration-verification/request', '/identity/auth/registration-verification/confirm'].includes(path);
   if (token && !authEndpoint) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();

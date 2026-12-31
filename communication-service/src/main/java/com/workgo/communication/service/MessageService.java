@@ -101,10 +101,30 @@ public class MessageService {
         }
         var dto = mapper.toDto(saved);
         realtime.message(dto);
+        if (room.getParticipants() != null) {
+            for (var participant : room.getParticipants()) {
+                if (participant != null && participant.getUserId() != null) {
+                    realtime.messageToUser(participant.getUserId(), dto);
+                }
+            }
+        }
         return dto;
     }
 
-    public MessageDto markRead(UUID actorId, UUID messageId) { return mapper.toDto(operations.markMessageRead(actorId, messageId)); }
+    public MessageDto markRead(UUID actorId, UUID messageId) {
+        Message updated = operations.markMessageRead(actorId, messageId);
+        var dto = mapper.toDto(updated);
+        if (updated.getReadAt() != null) {
+            realtime.message(dto);
+            if (updated.getSenderId() != null) {
+                realtime.messageToUser(updated.getSenderId(), dto);
+            }
+            if (actorId != null && !actorId.equals(updated.getSenderId())) {
+                realtime.messageToUser(actorId, dto);
+            }
+        }
+        return dto;
+    }
 
     private MessageDto replay(Message message, String hash) {
         if (!hash.equals(message.getRequestHash())) throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);

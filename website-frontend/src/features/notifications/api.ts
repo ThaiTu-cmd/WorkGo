@@ -58,6 +58,8 @@ export function useNotificationList(unreadOnly: boolean, enabled: boolean) {
     queryKey: notificationKeys.list(unreadOnly),
     enabled,
     initialPageParam: 0,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
     queryFn: ({ pageParam }) => fetchPage(unreadOnly, pageParam, PAGE_SIZE),
     getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
   });
@@ -68,6 +70,8 @@ export function useUnreadCount(enabled: boolean) {
   return useQuery({
     queryKey: notificationKeys.unread,
     enabled,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => (await fetchPage(true, 0, 1)).totalElements,
   });
 }

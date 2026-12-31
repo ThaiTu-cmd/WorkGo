@@ -73,6 +73,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
         {auth && (
           <AuthModal
             initialMode={auth.mode}
+            next={auth.next}
             onClose={() => setAuth(null)}
             onLoginSuccess={() => {
               const next = auth.next;

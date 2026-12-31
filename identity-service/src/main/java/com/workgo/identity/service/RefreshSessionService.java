@@ -60,6 +60,15 @@ public class RefreshSessionService {
         sessions.revokeFamily(familyId);
     }
 
+    /**
+     * Advances active refresh sessions when a user gains non-privileged capability (e.g. CLIENT -> PROVIDER)
+     * so the old access JWT expires immediately on introspect and the client silently refreshes into the new role
+     * without being forced to sign in again.
+     */
+    public int advanceAuthVersion(UUID userId, long previousVersion, long nextVersion) {
+        return sessions.advanceAuthVersion(userId, previousVersion, nextVersion, clock.instant());
+    }
+
     @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
     public boolean active(UUID family, UUID user) {
         return sessions.existsByFamilyIdAndUserIdAndRevokedFalseAndExpiresAtAfter(family, user, clock.instant());

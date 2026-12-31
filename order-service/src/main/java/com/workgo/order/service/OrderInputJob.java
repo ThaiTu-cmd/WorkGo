@@ -23,6 +23,11 @@ public class OrderInputJob {
             for (var order:batch) try { support.assess(order.getOrderId()); }
                 catch (RuntimeException e) { log.warn("Input SLA assessment failed for {}",order.getOrderId(),e); }
         } while (batch.hasNext());
+        deliverNotices();
+    }
+
+    @Scheduled(fixedDelay=3000)
+    public void deliverNotices() {
         for (var notice:notices.findTop50ByAcknowledgedAtIsNullAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(clock.instant()))
             try { support.deliver(notice.getId()); }
             catch (RuntimeException e) { log.warn("Input reminder delivery failed for {}",notice.getId(),e); }

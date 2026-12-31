@@ -37,6 +37,8 @@ public class SecurityConfig {
             "/auth/google/start", "/auth/google/callback", "/auth/google/exchange",
             "/auth/password-reset/request",
             "/auth/password-reset/confirm",
+            "/auth/registration-verification/request",
+            "/auth/registration-verification/confirm",
             "/auth/introspect",
             "/auth/logout",
             "/auth/refresh"

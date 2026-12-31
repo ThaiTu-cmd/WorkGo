@@ -38,14 +38,23 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     long countByVerificationStatus(VerificationStatus status);
 
+    @org.springframework.data.jpa.repository.Query("""
+            select count(p) from ProviderProfile p join p.user u
+             where u.status = com.workgo.identity.enumeration.UserStatus.ACTIVE
+               and p.verificationStatus = :status
+            """)
+    long countActiveByVerificationStatus(@org.springframework.data.repository.query.Param("status") VerificationStatus status);
+
     @org.springframework.data.jpa.repository.Query(value = """
             SELECT COUNT(*) FROM (
                 SELECT p.user_id FROM provider_profiles p
-                 WHERE p.is_deleted = 0 AND p.verification_status = 'PENDING'
+                  JOIN users u ON u.user_id = p.user_id
+                 WHERE p.is_deleted = 0 AND u.status = 'ACTIVE' AND p.verification_status = 'PENDING'
                 UNION
                 SELECT p.user_id FROM provider_verification v
-                 JOIN provider_profiles p ON p.provider_profile_id = v.provider_profile_id
-                 WHERE v.is_deleted = 0 AND p.is_deleted = 0 AND v.verification_status = 'PENDING'
+                  JOIN provider_profiles p ON p.provider_profile_id = v.provider_profile_id
+                  JOIN users u ON u.user_id = p.user_id
+                 WHERE v.is_deleted = 0 AND p.is_deleted = 0 AND u.status = 'ACTIVE' AND v.verification_status = 'PENDING'
             ) pending_users
             """, nativeQuery = true)
     long countDistinctUsersAwaitingReview();
@@ -82,7 +91,12 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
     String ADMIN_FILTER = """
              from ProviderProfile p join p.user u
              where u.status = com.workgo.identity.enumeration.UserStatus.ACTIVE
-               and (cast(:status as string) is null or p.verificationStatus = :status)
+               and (cast(:status as string) is null
+                    or p.verificationStatus = :status
+                    or (cast(:status as string) = 'PENDING' and exists (
+                        select 1 from ProviderVerification v
+                         where v.providerProfile = p and v.isDeleted = 0
+                           and v.verificationStatus = com.workgo.identity.enumeration.VerificationStatus.PENDING)))
                and (:pattern = '%%' or lower(p.businessName) like :pattern escape '!'
                    or lower(p.bio) like :pattern escape '!'
                    or lower(u.userName) like :pattern escape '!'

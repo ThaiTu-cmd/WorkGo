@@ -15,7 +15,7 @@ public class NotificationOutboxWorker {
  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
  @Value("${app.services.communication:http://communication-service:8086/communication}") private String communication;
  @Value("${app.internal-key:}") private String key;
- @Scheduled(fixedDelay=10000,initialDelay=10000) public void deliver(){
+ @Scheduled(fixedDelay=3000,initialDelay=3000) public void deliver(){
   if(key.isBlank())return;
   for(UUID id:queue.pending()){
    var d=queue.claim(id);if(d==null)continue;

@@ -12,10 +12,12 @@ interface AuthModalProps {
   initialMode?: "login" | "register";
   onClose: () => void;
   onLoginSuccess?: () => void;
+  /** Trang can quay lai sau khi dang nhap (giu qua buoc xac nhan email va Google). */
+  next?: string;
 }
 
 /** Hop thoai dang nhap / dang ky mo tu header va tu cac trang can dang nhap. */
-export default function AuthModal({ initialMode = "login", onClose, onLoginSuccess }: AuthModalProps) {
+export default function AuthModal({ initialMode = "login", onClose, onLoginSuccess, next }: AuthModalProps) {
   const t = useTranslations("auth");
   const router = useRouter();
   const locale = useLocale();
@@ -25,6 +27,12 @@ export default function AuthModal({ initialMode = "login", onClose, onLoginSucce
   const goForgot = () => {
     onClose();
     router.push(localizedPagePath(locale, "password-reset"));
+  };
+
+  const goVerify = () => {
+    onClose();
+    const path = localizedPagePath(locale, "register-verification");
+    router.push(next ? `${path}?next=${encodeURIComponent(next)}` : path);
   };
 
   return (
@@ -43,9 +51,13 @@ export default function AuthModal({ initialMode = "login", onClose, onLoginSucce
           onSuccess={() => { onClose(); onLoginSuccess?.(); }}
           onSwitch={() => setMode("register")}
           onForgot={goForgot}
+          onVerifyEmail={goVerify}
+          next={next}
         />
       ) : (
         <RegisterForm
+          onVerify={goVerify}
+          next={next}
           onRegistered={(userName) => { setJustRegistered(userName); setMode("login"); }}
           onSwitch={() => setMode("login")}
         />

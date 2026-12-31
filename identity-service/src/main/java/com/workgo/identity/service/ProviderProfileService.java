@@ -46,6 +46,8 @@ public class ProviderProfileService {
     UserRoleRepository userRoleRepository;
     AttributeUtil attributeUtil;
     AdminAuditService adminAuditService;
+    RefreshSessionService refreshSessionService;
+    NotificationOutbox notificationOutbox;
 
 
     //Tao provider profile
@@ -251,7 +253,7 @@ public class ProviderProfileService {
                 : reason.trim();
         if (auditReason.length() > 500) throw new AppException(ErrorCode.REASON_REQUIRED);
 
-        com.workgo.identity.entity.ProviderVerification kyc;
+        com.workgo.identity.entity.ProviderVerification kyc = null;
         var pendingLocked = providerVerificationRepository.lockByProviderAndStatus(providerId, VerificationStatus.PENDING);
 
         if (expectedVerificationId != null) {
@@ -262,7 +264,9 @@ public class ProviderProfileService {
                     .orElseThrow(() -> new AppException(ErrorCode.PROVIDER_VERIFICATION_NOT_EXISTED));
 
             // Idempotent replay of an identical decision on the exact bound KYC submission.
-            if (kyc.getVerificationStatus() == target && profile.getVerificationStatus() == target) {
+            if (kyc.getVerificationStatus() == target
+                    && (profile.getVerificationStatus() == target
+                        || (profile.getVerificationStatus() == VerificationStatus.VERIFIED && target == VerificationStatus.REJECTED))) {
                 return new ApplicationDecisionResult(
                         providerId, kyc.getProviderVerificationId(),
                         profile.getVerificationStatus(), kyc.getVerificationStatus());
@@ -277,34 +281,38 @@ public class ProviderProfileService {
             if (hasOtherPending) {
                 throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
             }
-        } else {
-            if (pendingLocked.isEmpty() || pendingLocked.size() > 1) {
-                throw new AppException(ErrorCode.INVALID_CONDITION_PROVIDER);
-            }
+        } else if (pendingLocked.size() == 1) {
             kyc = pendingLocked.getFirst();
+        } else if (pendingLocked.size() > 1) {
+            throw new AppException(ErrorCode.INVALID_CONDITION_PROVIDER);
+        } else if (target == VerificationStatus.VERIFIED || profile.getVerificationStatus() != VerificationStatus.PENDING) {
+            // Approving always requires a pending KYC; rejecting an orphaned PENDING profile without KYC is allowed.
+            throw new AppException(ErrorCode.INVALID_CONDITION_PROVIDER);
         }
 
         VerificationStatus beforeProfileStatus = profile.getVerificationStatus();
-        VerificationStatus beforeKycStatus = kyc.getVerificationStatus();
+        VerificationStatus beforeKycStatus = kyc == null ? null : kyc.getVerificationStatus();
 
         if (beforeProfileStatus == VerificationStatus.PENDING) {
             profile.setVerificationStatus(beforeProfileStatus.transitionTo(target));
         } else if (beforeProfileStatus == VerificationStatus.REJECTED) {
             // Resubmitted KYC after prior rejection: allow moving directly to target decision.
             profile.setVerificationStatus(target);
-        } else if (beforeProfileStatus == target) {
-            // Profile already matches target (e.g. already VERIFIED provider submitting renewal KYC).
-            profile.setVerificationStatus(target);
+        } else if (beforeProfileStatus == VerificationStatus.VERIFIED) {
+            // Already-verified provider submitting renewal/additional KYC: keep profile VERIFIED.
+            profile.setVerificationStatus(VerificationStatus.VERIFIED);
         } else {
             throw new AppException(ErrorCode.INVALID_STATE_TRANSITION);
         }
 
         Instant now = Instant.now();
-        kyc.setVerificationStatus(beforeKycStatus.transitionTo(target));
-        kyc.setVerifiedAt(now);
-        kyc.setVerifiedBy(actor != null ? actor.getUserId() : null);
-        kyc.setUpdatedAt(now);
-        providerVerificationRepository.save(kyc);
+        if (kyc != null) {
+            kyc.setVerificationStatus(beforeKycStatus.transitionTo(target));
+            kyc.setVerifiedAt(now);
+            kyc.setVerifiedBy(actor != null ? actor.getUserId() : null);
+            kyc.setUpdatedAt(now);
+            providerVerificationRepository.save(kyc);
+        }
 
         if (target == VerificationStatus.VERIFIED && user != null) {
             grantProviderAccess(user, profile);
@@ -313,46 +321,84 @@ public class ProviderProfileService {
         profile.setUpdatedAt(now);
         ProviderProfile saved = providerProfileRepository.saveAndFlush(profile);
 
+        if (user != null) {
+            if (target == VerificationStatus.VERIFIED) {
+                notificationOutbox.enqueue(
+                        user.getUserId(),
+                        "PROVIDER_APPLICATION_APPROVED",
+                        "PROVIDER",
+                        providerId,
+                        "Hồ sơ nhà cung cấp đã được duyệt",
+                        "Hồ sơ nhà cung cấp và giấy tờ định danh của bạn đã được WorkGo duyệt. Quyền người bán đã được kích hoạt."
+                );
+            } else {
+                String rejectContent = (reason != null && !reason.isBlank())
+                        ? "Hồ sơ nhà cung cấp và giấy tờ định danh chưa được duyệt. Lý do: " + reason.trim()
+                        : "Hồ sơ nhà cung cấp và giấy tờ định danh chưa được duyệt. Vui lòng kiểm tra và nộp lại.";
+                notificationOutbox.enqueue(
+                        user.getUserId(),
+                        "PROVIDER_APPLICATION_REJECTED",
+                        "PROVIDER",
+                        providerId,
+                        "Hồ sơ nhà cung cấp chưa được duyệt",
+                        rejectContent
+                );
+            }
+        }
+
+        var beforeState = new java.util.LinkedHashMap<String, Object>();
+        beforeState.put("profileStatus", beforeProfileStatus);
+        if (kyc != null) {
+            beforeState.put("verificationStatus", beforeKycStatus);
+            beforeState.put("verificationId", kyc.getProviderVerificationId().toString());
+        }
+        var afterState = new java.util.LinkedHashMap<String, Object>();
+        afterState.put("profileStatus", saved.getVerificationStatus());
+        if (kyc != null) {
+            afterState.put("verificationStatus", kyc.getVerificationStatus());
+            afterState.put("verificationId", kyc.getProviderVerificationId().toString());
+        }
+
         adminAuditService.record(AdminAction.builder()
                 .action(AdminActionType.PROVIDER_APPLICATION_DECIDED)
                 .targetType("PROVIDER_APPLICATION")
                 .targetId(providerId)
                 .reason(auditReason)
-                .beforeState(Map.of(
-                        "profileStatus", beforeProfileStatus,
-                        "verificationStatus", beforeKycStatus,
-                        "verificationId", kyc.getProviderVerificationId().toString()))
-                .afterState(Map.of(
-                        "profileStatus", saved.getVerificationStatus(),
-                        "verificationStatus", kyc.getVerificationStatus(),
-                        "verificationId", kyc.getProviderVerificationId().toString()))
+                .beforeState(beforeState)
+                .afterState(afterState)
                 .build());
 
         return new ApplicationDecisionResult(
-                providerId, kyc.getProviderVerificationId(),
-                saved.getVerificationStatus(), kyc.getVerificationStatus());
+                providerId,
+                kyc == null ? null : kyc.getProviderVerificationId(),
+                saved.getVerificationStatus(),
+                kyc == null ? null : kyc.getVerificationStatus());
     }
 
     private void grantProviderAccess(User user, ProviderProfile profile) {
-        boolean hasProviderRole = user.getUserRoles().stream()
+        User lockedUser = userRepository.lockActiveById(user.getUserId()).orElse(user);
+        boolean hasProviderRole = lockedUser.getUserRoles().stream()
                 .anyMatch(ur -> ur.getRole().getRoleName() == RoleName.PROVIDER);
         if (!hasProviderRole) {
+            long previousVersion = lockedUser.getAuthorizationVersion();
+            long nextVersion = previousVersion + 1;
             Role role = roleRepository.getOrCreate(RoleName.PROVIDER);
             UserRole userRole = UserRole.builder()
                     .grantedAt(Instant.now())
                     .userNameHost("System")
-                    .user(user)
+                    .user(lockedUser)
                     .role(role)
                     .build();
             userRoleRepository.save(userRole);
-            user.getUserRoles().add(userRole);
-            user.setAuthorizationVersion(user.getAuthorizationVersion() + 1);
+            lockedUser.getUserRoles().add(userRole);
+            lockedUser.setAuthorizationVersion(nextVersion);
+            refreshSessionService.advanceAuthVersion(lockedUser.getUserId(), previousVersion, nextVersion);
         }
-        user.setProviderProfile(profile);
-        userRepository.save(user);
+        lockedUser.setProviderProfile(profile);
+        userRepository.save(lockedUser);
         UUID providerId = profile.getProviderProfileId();
         if (!providerTrustEvents.existsById(providerId)) {
-            providerTrustEvents.save(new com.workgo.identity.entity.ProviderTrustEvent(providerId, user.getUserId()));
+            providerTrustEvents.save(new com.workgo.identity.entity.ProviderTrustEvent(providerId, lockedUser.getUserId()));
         }
     }
 

@@ -21,6 +21,7 @@ public interface UserMapper {
     UserCreationResponse toUserCreationResponse(User user);
 
     @Mapping(target = "roles", source = "userRoles")
+    @Mapping(target = "hasProviderProfile", expression = "java(user.getProviderProfile() != null)")
     UserResponse toUserResponse(User user);
 
     @Mapping(target = "roleName", source = "role.roleName")

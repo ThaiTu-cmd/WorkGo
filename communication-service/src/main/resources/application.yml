@@ -37,7 +37,7 @@ app:
       window-millis: ${COMMUNICATION_SEND_WINDOW_MS:60000}
       max-users: ${COMMUNICATION_SEND_MAX_USERS:10000}
   websocket:
-    allowed-origins: ${COMMUNICATION_WS_ALLOWED_ORIGINS:http://localhost:5173}
+    allowed-origins: ${COMMUNICATION_WS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
     connect-timeout-ms: ${COMMUNICATION_WS_CONNECT_TIMEOUT_MS:10000}
     heartbeat-ms: ${COMMUNICATION_WS_HEARTBEAT_MS:10000}
     revalidate-interval-ms: ${COMMUNICATION_WS_REVALIDATE_INTERVAL_MS:45000}

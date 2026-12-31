@@ -50,6 +50,12 @@ export const paymentApi = {
   // Wallet & Top-up endpoints (FE-10 / Việc 20, 22, 30, 37)
   getWallet: () => axiosClient.get('/payment/wallet'),
 
+  // Chi cac cong server da cau hinh, vd. ["VNPAY"].
+  getTopUpGateways: () => axiosClient.get('/payment/wallet/top-up-gateways'),
+
+  // Server hoi thang cong thanh toan roi tra trang thai moi nhat (khi IPN chua ve).
+  syncTopUp: (topUpId) => axiosClient.post(`/payment/wallet/top-ups/${encodeURIComponent(topUpId)}/sync`),
+
   getTopUps: () => axiosClient.get('/payment/wallet/top-ups'),
   getFees: () => axiosClient.get('/payment/wallet/fees'),
 

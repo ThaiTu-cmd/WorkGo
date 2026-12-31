@@ -13,6 +13,7 @@ public enum ErrorCode {
     AUTH_INTEGRATION_UNAVAILABLE(1091,"Authentication integration is not configured or unavailable",HttpStatus.SERVICE_UNAVAILABLE),
     OTP_INVALID(1092,"Code is invalid, expired or already used",HttpStatus.BAD_REQUEST),
     OTP_RATE_LIMITED(1093,"Too many requests; try again later",HttpStatus.TOO_MANY_REQUESTS),
+    EMAIL_NOT_VERIFIED(1095,"Email is not verified",HttpStatus.FORBIDDEN),
     SECURITY_SUPPORT_RATE_LIMIT(1090,"Too many support requests; try again later",HttpStatus.TOO_MANY_REQUESTS),
     //=============SYSTEM====================
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorize Exception", HttpStatus.INTERNAL_SERVER_ERROR),

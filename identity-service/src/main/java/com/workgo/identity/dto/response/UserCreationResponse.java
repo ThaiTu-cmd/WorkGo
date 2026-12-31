@@ -24,4 +24,6 @@ public class UserCreationResponse {
 
     String phone;
 
+    boolean emailVerificationRequired;
+
 }

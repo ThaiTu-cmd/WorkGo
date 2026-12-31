@@ -45,6 +45,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             "/identity/auth/google/start", "/identity/auth/google/callback", "/identity/auth/google/exchange",
             "/identity/auth/password-reset/request",
             "/identity/auth/password-reset/confirm",
+            "/identity/auth/registration-verification/request",
+            "/identity/auth/registration-verification/confirm",
             "/identity/auth/introspect",
             "/identity/auth/logout",
             "/identity/auth/refresh"

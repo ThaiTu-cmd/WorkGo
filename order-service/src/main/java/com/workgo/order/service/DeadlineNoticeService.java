@@ -16,6 +16,7 @@ public class DeadlineNoticeService {
     private final ExecutionRepository executions;
     private final DeliveryReadinessService readiness;
     private final TrustDisputeGuard trust;
+    private final CancellationRequestRepository cancellations;
     private final Clock clock;
     @Transactional
     public void assess(UUID id){var o=orders.findByIdForUpdate(id).orElse(null);
@@ -26,8 +27,12 @@ public class DeadlineNoticeService {
         boolean ready=execution!=null&&readiness.ready(o,execution);
         if(!ready)policy.pauseForError(o,"EVIDENCE");
         var timer=timers.findById(id).orElse(null);
+        //don cu: yeu cau huy luc DELIVERED da dung dong ho ma khong ai mo lai
+        String cancelPause="DISPUTE:"+UUID.nameUUIDFromBytes(("cancel-case:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        boolean cancelClosed=cancellations.findByOrder_OrderId(id)
+                .map(c->c.getStatus()==com.workgo.order.enumeration.CancellationStatus.REJECTED).orElse(false);
         if(timer!=null)for(String key:java.util.List.copyOf(timer.getPauses().keySet())){
-            if(key.startsWith("TIMER_ERROR:")||ready&&key.startsWith("EVIDENCE:")){
+            if(key.startsWith("TIMER_ERROR:")||ready&&key.startsWith("EVIDENCE:")||cancelClosed&&key.equals(cancelPause)){
                 String[] parts=key.split(":",2);
                 UUID command=UUID.nameUUIDFromBytes(("recover:"+id+":"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 policy.resume(id,parts[0],UUID.fromString(parts[1]),command,false);

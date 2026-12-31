@@ -2,9 +2,17 @@ import axiosClient from './axiosClient.js';
 
 export const isUnread = (item) => !item.readAt;
 
+const LOCALIZED_TYPES = {
+  ORDER_PROVIDER_ACCEPTED: 'orderAccepted',
+  ORDER_CANCEL_REQUESTED: 'orderCancelRequested',
+  ORDER_CANCEL_REMINDER: 'orderCancelReminder',
+  ORDER_CANCEL_EXPIRED: 'orderCancelExpired',
+};
+
 export function notificationText(item, translate) {
-  return item.type === 'ORDER_PROVIDER_ACCEPTED'
-    ? { title: translate('orderAcceptedTitle'), content: translate('orderAcceptedContent') }
+  const key = LOCALIZED_TYPES[item.type];
+  return key
+    ? { title: translate(`${key}Title`), content: translate(`${key}Content`) }
     : { title: item.title, content: item.content };
 }
 export function notificationTarget(item) {

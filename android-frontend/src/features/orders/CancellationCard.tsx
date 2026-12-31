@@ -1,20 +1,23 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { Modal, ScrollView, Text, View } from 'react-native';
 
 import { cancellationErrorMessage } from '@/api/errors';
 import type { CancellationDto, OrderDto, OrderRole } from '@/api/types';
-import { formatDateTime, formatVnd } from '@/lib/format';
-import { paymentApi } from '@/api/paymentApi';
+import { formatDateTime } from '@/lib/format';
+import { orderApi } from '@/api/orderApi';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { PrivateAttachments } from '@/features/trust/PrivateAttachments';
 import { Badge, Button, Card, font, makeStyles, OptionRow, radius, spacing, TextField } from '@/ui';
 
 import {
   CANCEL_REASONS,
+  canConfirm,
   canRespond,
   cancellationTitle,
   cancelMode,
+  isRunning,
   NOTE_MAX,
   noteError,
   noteRequired,
@@ -45,18 +48,20 @@ export function CancellationCard({ order, role, cancellation }: Props) {
   const [open, setOpen] = React.useState(false);
   const request = cancellation.data ?? null;
   // Without the query result we can't tell whether a request already exists.
-  const mode = cancellation.isSuccess ? cancelMode(order, role, request) : null;
+  const lateness = useQuery({ queryKey: ['orderLateness', order.orderId],
+    enabled: role === 'CLIENT' && order.executionType === 'DIGITAL' && order.orderStatus === 'IN_PROGRESS',
+    queryFn: async () => (await orderApi.getLateness(order.orderId)).result });
+  const mode = cancellation.isSuccess ? cancelMode(order, role, request, lateness.data?.responsibleLateHours) : null;
 
-  if (request) return <RequestCard order={order} role={role} request={request} />;
-  if (!mode) return null;
   return (
     <>
-      <Button
-        title={mode === 'immediate' ? t('cancellationCard.huy_don') : t('cancellationCard.yeu_cau_huy')}
+      {request ? <RequestCard order={order} role={role} request={request} /> : null}
+      {mode ? <Button
+        title={mode === 'request' ? t('cancellationCard.yeu_cau_huy') : t('cancellationCard.huy_don')}
         variant="secondary"
         onPress={() => setOpen(true)}
-      />
-      {open ? <CancelSheet order={order} role={role} mode={mode} onClose={() => setOpen(false)} /> : null}
+      /> : null}
+      {open && mode ? <CancelSheet order={order} role={role} mode={mode} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -64,10 +69,17 @@ export function CancellationCard({ order, role, cancellation }: Props) {
 function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRole; request: CancellationDto }) {
   const t = useT();
   const styles = useStyles();
+  const router = useRouter();
   const respond = useRespondCancellation(order);
   const once = useSingleFlight();
   const [error, setError] = React.useState<string | null>(null);
   const [answer, setAnswer] = React.useState<boolean | null>(null);
+
+  const explain = request.status === 'AWAITING_ADMIN_DECISION' ? t('cancellationCard.awaitingConfirm')
+    : request.status === 'AUTO_APPROVED' && request.expiresAt ? t('cancellationCard.timeout')
+      : request.status === 'AUTO_APPROVED' && request.refundPercent ? t('cancellationCard.late')
+        : request.status === 'REJECTED' && !request.decisionId ? t(request.respondedBy ? 'cancellationCard.rejected' : 'cancellationCard.closedByDelivery')
+          : null;
 
   const send = (accept: boolean) => {
     setError(null);
@@ -86,8 +98,17 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
       <Line label={t('cancellationCard.ly_do')} value={reasonLabel(request.reasonCode)} />
       {request.note ? <Text style={styles.text}>{request.note}</Text> : null}
       <Line label={t('cancellationCard.thoi_gian')} value={formatDateTime(request.createdAt)} />
+      {request.status === 'PENDING' && request.expiresAt ? <Line label={t('cancellationCard.answerBy')} value={formatDateTime(request.expiresAt)} /> : null}
+      {explain ? <Text style={styles.muted}>{explain}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {canRespond(request, role) ? (
+      {canConfirm(request, order) ? (
+        <Button title={t('cancellationCard.confirmCancel')} variant="danger" loading={respond.isPending} onPress={() => send(true)} />
+      ) : null}
+      {request.status === 'REJECTED' && isRunning(order) ? (
+        <Button title={t('cancellationCard.openDispute')} variant="secondary"
+          onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: order.orderId } })} />
+      ) : null}
+      {canRespond(request, role) && isRunning(order) ? (
         <View style={styles.actions}>
           <Button
             title={t('cancellationCard.tu_choi_huy_don')}
@@ -121,11 +142,6 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
   const [reasonCode, setReasonCode] = React.useState('');
   const [note, setNote] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const fee = useQuery({ queryKey: ['currentFeePolicy'], enabled: role === 'CLIENT' && order.orderStatus === 'IN_PROGRESS', retry: false,
-    queryFn: async () => (await paymentApi.getCurrentFeePolicy()).result });
-  const amount = Number(order.totalAmount);
-  const estimatedFee = fee.data && Number.isFinite(amount) && Number.isFinite(fee.data.cancellationFeeRate) && Number.isFinite(fee.data.cancellationFeeCap)
-    ? Math.min(Math.round(amount * fee.data.cancellationFeeRate), fee.data.cancellationFeeCap) : null;
 
   const required = noteRequired(mode, reasonCode);
   const invalidNote = noteError(mode, reasonCode, note);
@@ -145,12 +161,11 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
       <View style={styles.backdrop}>
         <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>
-            {mode === 'immediate' ? t('cancellationCard.huy_don_hang') : t('cancellationCard.yeu_cau_huy_don_hang')}
+            {mode === 'request' ? t('cancellationCard.yeu_cau_huy_don_hang') : t('cancellationCard.huy_don_hang')}
           </Text>
           <Text style={styles.muted}>
-            {mode === 'immediate' ? t('cancellationCard.don_chua_thanh_toan_nen') : t('cancellationCard.don_da_thanh_toan_nen')}
+            {mode === 'immediate' ? t('cancellationCard.don_chua_thanh_toan_nen') : mode === 'late' ? t('cancellationCard.helpLate') : t('cancellationCard.don_da_thanh_toan_nen')}
           </Text>
-          {role === 'CLIENT' && order.orderStatus === 'IN_PROGRESS' ? <Text style={styles.muted}>{estimatedFee == null ? t('cashFlow.feeUnavailable') : t('cashFlow.estimatedFee', { p0: formatVnd(estimatedFee) })}</Text> : null}
           <Text style={styles.label}>{t('cancellationCard.ly_do')}</Text>
           <PrivateAttachments kind="cancellation" id={order.orderId} />
           {CANCEL_REASONS[role].map((r) => (
@@ -166,7 +181,7 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button
-            title={mode === 'immediate' ? t('cancellationCard.xac_nhan_huy_don') : t('cancellationCard.gui_yeu_cau_huy')}
+            title={mode === 'request' ? t('cancellationCard.gui_yeu_cau_huy') : t('cancellationCard.xac_nhan_huy_don')}
             variant="danger"
             loading={cancel.isPending}
             disabled={!reasonCode || invalidNote !== null}

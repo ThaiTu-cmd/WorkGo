@@ -78,6 +78,12 @@ const CANCELLATION_MESSAGES: Record<number, string> = {
   get 3019() {
     return translate('errors.vui_long_chon_dong_y');
   },
+  get 3068() {
+    return translate('errors.orderCancelDispute');
+  },
+  get 3069() {
+    return translate('errors.orderCancelTrustDown');
+  },
 };
 
 // payment-service codes. Its 3xxx range overlaps order-service's, so this map

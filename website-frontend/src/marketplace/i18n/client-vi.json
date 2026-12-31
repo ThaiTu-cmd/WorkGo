@@ -73,6 +73,8 @@
   "ccf95734f2c": "Khung giờ đã hết hạn giữ chỗ. Vui lòng đặt lại đơn mới.",
   "c86b0b239c3": "Vui lòng chọn lý do hủy.",
   "c1a55396618": "Đơn này đã có yêu cầu hủy.",
+  "orderCancelDispute": "Đơn đang có tranh chấp, hãy chờ kết quả xử lý.",
+  "orderCancelTrustDown": "Chưa kiểm tra được tình trạng tranh chấp. Vui lòng thử lại sau.",
   "c30998f6bf7": "Đơn này chưa có yêu cầu hủy.",
   "ce28100ae2b": "Yêu cầu hủy này đã được xử lý.",
   "c1449b66265": "Bạn không thể tự phản hồi yêu cầu hủy của mình.",

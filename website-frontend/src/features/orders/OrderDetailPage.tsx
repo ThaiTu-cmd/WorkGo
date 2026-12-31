@@ -150,7 +150,7 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
               activity: (
                 <div className={styles.stack}>
                   {dispute.data && <DisputeCard orderId={order.orderId} role={role} dispute={dispute.data} />}
-                  {cancellation.data && cancellation.data.status !== "AUTO_APPROVED" && (
+                  {cancellation.data && (cancellation.data.status !== "AUTO_APPROVED" || cancellation.data.expiresAt || !!cancellation.data.refundPercent) && (
                     <CancellationCard order={order} role={role} cancellation={cancellation.data} />
                   )}
                   {inputsPending && order.orderStatus !== "CANCELLED" && <RequirementsCard order={order} role={role} />}

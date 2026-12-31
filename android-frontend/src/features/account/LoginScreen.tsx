@@ -18,6 +18,13 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+// Error 1095 (HTTP 403): right password, email not verified yet. Returns the email to prefill
+// ('' when the login was a username), or null for any other error.
+export function unverifiedEmailOf(err: unknown, identifier: string): string | null {
+  if (!(err instanceof ApiError && err.status === 403 && err.code === 1095)) return null;
+  return identifier.includes('@') ? identifier.trim() : '';
+}
+
 export function LoginScreen() {
   const t = useT();
   const styles = useStyles();
@@ -25,6 +32,8 @@ export function LoginScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [formError, setFormError] = React.useState<string | null>(null);
+  // Set after 1095 (email not verified): the email to prefill on the verification screen ('' when the login was a username).
+  const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null);
   const {
     control,
     handleSubmit,
@@ -33,6 +42,7 @@ export function LoginScreen() {
 
   const onSubmit = handleSubmit(async ({ userName, password }) => {
     setFormError(null);
+    setUnverifiedEmail(null);
     try {
       await signIn(userName.trim(), password);
       // With a destination, login turns into it; otherwise return to whatever opened login.
@@ -41,6 +51,12 @@ export function LoginScreen() {
       else if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (err) {
+      const unverified = unverifiedEmailOf(err, userName);
+      if (unverified !== null) {
+        setUnverifiedEmail(unverified);
+        setFormError(t('loginScreen.email_chua_xac_minh'));
+        return;
+      }
       // Unknown user (404, code 1006) reads like a wrong password: don't reveal which usernames exist.
       const badCredentials = err instanceof ApiError && (err.status === 401 || (err.status === 404 && err.code === 1006));
       setFormError(badCredentials ? t('loginScreen.sai_ten_dang_nhap_hoac') : errorMessage(err));
@@ -51,6 +67,13 @@ export function LoginScreen() {
     <Screen>
       <Text style={styles.title}>{t('loginScreen.dang_nhap_workgo')}</Text>
       {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+      {unverifiedEmail !== null ? (
+        <Button
+          title={t('loginScreen.xac_minh_email')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/auth/verify-registration', params: { email: unverifiedEmail, ...(redirect ? { redirect } : {}) } })}
+        />
+      ) : null}
       <Controller
         control={control}
         name="userName"

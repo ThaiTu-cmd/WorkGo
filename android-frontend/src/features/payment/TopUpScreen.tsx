@@ -28,7 +28,7 @@ import {
   useColors,
 } from '@/ui';
 
-import { MOCK_PAYMENT_ENABLED, newIdempotencyKey } from './payment';
+import { fetchTopUpGateways, MOCK_PAYMENT_ENABLED, newIdempotencyKey, syncTopUpStatus } from './payment';
 
 const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000, 2000000];
 const MIN_TOP_UP_AMOUNT = 10000;
@@ -61,6 +61,7 @@ function TopUpSession() {
 
   const [activeTopUpId, setActiveTopUpId] = React.useState(params.topUpId || '');
   const attempt = React.useRef<{ amount: number; gateway: PaymentGateway; key: string } | null>(null);
+  const syncState = React.useRef({ lastSyncAt: 0 });
   const topUp = useQuery({
     queryKey: qk.topUp(activeTopUpId),
     enabled: signedIn && !!activeTopUpId,
@@ -71,6 +72,17 @@ function TopUpSession() {
     },
   });
   const topUpStatus = topUp.data?.status;
+  const gatewayList = useQuery({
+    queryKey: qk.topUpGateways(),
+    enabled: signedIn,
+    queryFn: fetchTopUpGateways,
+    staleTime: 5 * 60_000,
+  });
+  const availableGateways: PaymentGateway[] = (gatewayList.data ?? ['VNPAY']).filter((g) => g !== 'MOCK' || MOCK_PAYMENT_ENABLED);
+  // A restored attempt keeps its own gateway; otherwise pick one the server offers.
+  React.useEffect(() => {
+    if (!attempt.current && !availableGateways.includes(gateway)) setGateway(availableGateways[0] ?? 'VNPAY');
+  }, [availableGateways, gateway]);
   React.useEffect(()=>{let active=true;
     AsyncStorage.getItem(storageKey).then(raw=>{if(!active||!raw)return;const saved=JSON.parse(raw);
       if(saved?.key&&Number.isSafeInteger(saved.amount)&&['VNPAY','MOMO','MOCK'].includes(saved.gateway)){
@@ -88,6 +100,19 @@ function TopUpSession() {
     }
   }, [topUpStatus, queryClient, storageKey]);
 
+  // Status check: sync with the gateway while PENDING/UNKNOWN (throttled), else a plain GET.
+  const refreshTopUp = async (topUpId: string) => {
+    const status = queryClient.getQueryData<TopUpDto>(qk.topUp(topUpId))?.status;
+    if (status === 'PENDING' || status === 'UNKNOWN') {
+      const synced = await syncTopUpStatus(topUpId, syncState.current);
+      if (synced) {
+        queryClient.setQueryData(qk.topUp(topUpId), synced);
+        return;
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: qk.topUp(topUpId) });
+  };
+
   const openGateway = async (item: TopUpDto) => {
     if (!item.paymentUrl) return;
     try {
@@ -96,7 +121,7 @@ function TopUpSession() {
     } catch (err) {
       setError(paymentErrorMessage(err));
     } finally {
-      void queryClient.invalidateQueries({ queryKey: qk.topUp(item.topUpId) });
+      void refreshTopUp(item.topUpId);
     }
   };
 
@@ -180,7 +205,7 @@ function TopUpSession() {
                 {topUp.data?.gateway !== 'MOCK' && topUp.data?.paymentUrl ? (
                   <Button title={t('paymentScreen.mo_lai_trang_thanh_toan')} onPress={() => void once(() => openGateway(topUp.data))} />
                 ) : null}
-                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => void topUp.refetch()} />
+                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => activeTopUpId && void refreshTopUp(activeTopUpId)} />
                 {error && <Text accessibilityLiveRegion="polite">{error}</Text>}
                 {MOCK_PAYMENT_ENABLED && topUp.data?.gateway === 'MOCK' ? (
                   <View style={styles.mockActions}>
@@ -196,7 +221,7 @@ function TopUpSession() {
                   {uiCopy('ui.ceebbea2698')}</Text>
                 <Text style={styles.statusDesc}>
                   {uiCopy('ui.cc0ed9b11a9')}</Text>
-                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => void topUp.refetch()} />
+                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => activeTopUpId && void refreshTopUp(activeTopUpId)} />
                 <Button title={params.orderId ? t('paymentScreen.return_to_order_payment') : uiCopy('ui.c9c13a6eb10')} onPress={returnAfterTopUp} />
               </View>
             ) : topUpStatus === 'SUCCEEDED' ? (
@@ -225,7 +250,7 @@ function TopUpSession() {
             ) : (
               <View style={styles.centerBox}>
                 {topUp.isError ? <Text style={styles.statusDesc}>{paymentErrorMessage(topUp.error)}</Text> : <ActivityIndicator color={colors.primary} />}
-                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => void topUp.refetch()} />
+                <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => activeTopUpId && void refreshTopUp(activeTopUpId)} />
               </View>
             )}
           </Card>
@@ -234,23 +259,27 @@ function TopUpSession() {
             <Card style={styles.gatewaysCard}>
               <Text style={styles.cardTitle}>{uiCopy('ui.cb85dfe0683')}</Text>
               <View style={styles.gatewayRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.gatewayItem, gateway === 'VNPAY' && styles.gatewayItemActive]}
-                  onPress={() => setGateway('VNPAY')}
-                >
-                  <Text style={[styles.gatewayLabel, gateway === 'VNPAY' && styles.gatewayLabelActive]}>
-                    {uiCopy('ui.c9fd702bda7')}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.gatewayItem, gateway === 'MOMO' && styles.gatewayItemActive]}
-                  onPress={() => setGateway('MOMO')}
-                >
-                  <Text style={[styles.gatewayLabel, gateway === 'MOMO' && styles.gatewayLabelActive]}>
-                    {uiCopy('ui.c4a7667226c')}</Text>
-                </Pressable>
-                {MOCK_PAYMENT_ENABLED ? (
+                {availableGateways.includes('VNPAY') ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.gatewayItem, gateway === 'VNPAY' && styles.gatewayItemActive]}
+                    onPress={() => setGateway('VNPAY')}
+                  >
+                    <Text style={[styles.gatewayLabel, gateway === 'VNPAY' && styles.gatewayLabelActive]}>
+                      {uiCopy('ui.c9fd702bda7')}</Text>
+                  </Pressable>
+                ) : null}
+                {availableGateways.includes('MOMO') ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.gatewayItem, gateway === 'MOMO' && styles.gatewayItemActive]}
+                    onPress={() => setGateway('MOMO')}
+                  >
+                    <Text style={[styles.gatewayLabel, gateway === 'MOMO' && styles.gatewayLabelActive]}>
+                      {uiCopy('ui.c4a7667226c')}</Text>
+                  </Pressable>
+                ) : null}
+                {availableGateways.includes('MOCK') ? (
                   <Pressable
                     accessibilityRole="button"
                     style={[styles.gatewayItem, gateway === 'MOCK' && styles.gatewayItemActive]}

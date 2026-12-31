@@ -45,6 +45,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="auth/login" options={{ title: t('stack.dang_nhap') }} />
               <Stack.Screen name="auth/register" options={{ title: t('stack.dang_ky') }} />
+              <Stack.Screen name="auth/verify-registration" options={{ title: t('stack.xac_minh_email') }} />
               <Stack.Screen name="auth/security-support" options={{ title: t('securitySupport.title') }} />
               <Stack.Screen name="service/[id]" options={{ title: t('stack.chi_tiet_dich_vu') }} />
               <Stack.Screen name="checkout" options={{ title: t('stack.dat_dich_vu') }} />

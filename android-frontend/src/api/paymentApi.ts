@@ -10,6 +10,7 @@ import type {
   PayoutRequest,
   PayoutDto,
   CashReturnDto,
+  PaymentGateway,
 } from './types';
 
 // payment-service endpoints via gateway (/api/v1/payment/**).
@@ -57,6 +58,12 @@ export const paymentApi = {
     }),
 
   getTopUp: (topUpId: string) => http.get<ApiResponse<TopUpDto>>(`/payment/wallet/top-ups/${topUpId}`),
+
+  // Gateways configured on the server, e.g. ['VNPAY', 'MOMO'].
+  getTopUpGateways: () => http.get<ApiResponse<PaymentGateway[]>>('/payment/wallet/top-up-gateways'),
+
+  // Asks the gateway for the latest status. Too frequent calls return the current status.
+  syncTopUp: (topUpId: string) => http.post<ApiResponse<TopUpDto>>(`/payment/wallet/top-ups/${topUpId}/sync`),
 
   simulateMockTopUp: (topUpCode: string, success: boolean) =>
     http.post<ApiResponse<TopUpDto>>(`/payment/dev/payments/top-ups/${topUpCode}/${success ? 'success' : 'fail'}`),

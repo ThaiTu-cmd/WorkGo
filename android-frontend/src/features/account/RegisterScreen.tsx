@@ -27,6 +27,11 @@ const schema = z
   } });
 type Values = z.infer<typeof schema>;
 
+// True when the backend wants the email code before login (no sign-in right after sign-up).
+export function needsEmailVerification(result: { emailVerificationRequired?: boolean } | null | undefined): boolean {
+  return result?.emailVerificationRequired === true;
+}
+
 const FIELDS: { name: FieldPath<Values>; label: string; input?: TextInputProps }[] = [
   { name: 'fullName', get label() {
     return translate('registerScreen.ho_va_ten');
@@ -65,13 +70,19 @@ export function RegisterScreen() {
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await authApi.register({
+      const res = await authApi.register({
         ...splitFullName(v.fullName),
         userName: v.userName.trim(),
         email: v.email.trim(),
         phone: v.phone.trim(),
         password: v.password,
       });
+      if (needsEmailVerification(res.result)) {
+        // Not signed in yet: confirm the email code first, then log in. The password is not kept.
+        const target = safeRedirect(redirect);
+        router.replace({ pathname: '/auth/verify-registration', params: { email: v.email.trim(), ...(target ? { redirect: target } : {}) } });
+        return;
+      }
       await signIn(v.userName.trim(), v.password);
       // Close register (and the login screen under it, when it came from there).
       const target = safeRedirect(redirect);

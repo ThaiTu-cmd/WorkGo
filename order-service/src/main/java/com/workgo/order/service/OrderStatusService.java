@@ -186,8 +186,11 @@ public class OrderStatusService {
                 .filter(cancellation -> cancellation.getStatus() == CancellationStatus.PENDING)
                 .ifPresent(cancellation -> {
                     cancellation.setStatus(CancellationStatus.REJECTED);
+                    cancellation.setRespondedBy(null);
                     cancellation.setRespondedAt(now);
                     cancellation.setExpiresAt(null);
+                    cancellation.setCounterpartAgreed(false);
+                    cancellation.setExecutionStatus("NOT_APPLICABLE");
                     cancellationRequestRepository.save(cancellation);
                 });
     }

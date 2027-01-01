@@ -1,7 +1,7 @@
 ALTER TABLE cancellation_requests ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 
 -- Delivered orders can no longer be cancelled by request; the review timer resumes in DeadlineNoticeService.
-UPDATE cancellation_requests c SET status = 'REJECTED', responded_at = now()
+UPDATE cancellation_requests c SET status = 'REJECTED', responded_at = now(), expires_at = NULL
 FROM orders o
 WHERE o.order_id = c.order_id AND c.status = 'PENDING' AND o.order_status = 'DELIVERED';
 

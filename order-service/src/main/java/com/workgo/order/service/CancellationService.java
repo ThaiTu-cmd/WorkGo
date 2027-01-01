@@ -5,6 +5,7 @@ import com.workgo.order.dto.request.CancellationRespondRequest;
 import com.workgo.order.dto.request.SlotActionRequest;
 import com.workgo.order.dto.response.CancellationRequestResponse;
 import com.workgo.order.dto.response.client.TrustDisputeStatus;
+import com.workgo.order.entity.CancellationCommandReceipt;
 import com.workgo.order.entity.CancellationRequest;
 import com.workgo.order.entity.Execution;
 import com.workgo.order.entity.OnsiteExecution;
@@ -29,9 +30,12 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -43,16 +47,18 @@ import java.util.UUID;
 @Slf4j
 public class CancellationService {
 
-    static Set<OrderStatus> CANCELLABLE = Set.of(OrderStatus.CONFIRMED, OrderStatus.IN_PROGRESS);
-    static Duration RESPONSE_WINDOW = Duration.ofHours(48);
-    static Duration REMINDER_BEFORE = Duration.ofHours(24);
-    static Duration DIRECT_CANCEL_LATE = Duration.ofHours(24);
+    static final Set<OrderStatus> CANCELLABLE = Set.of(OrderStatus.CONFIRMED, OrderStatus.IN_PROGRESS);
+    static final Duration RESPONSE_WINDOW = Duration.ofHours(48);
+    static final Duration REMINDER_BEFORE = Duration.ofHours(24);
+    static final Duration DIRECT_CANCEL_LATE = Duration.ofHours(24);
 
     OrderRepository orderRepository;
     ExecutionRepository executionRepository;
     DigitalExecutionRepository digitalExecutionRepository;
     OnsiteExecutionRepository onsiteExecutionRepository;
+    DeliveryPackageRepository deliveryPackageRepository;
     CancellationRequestRepository cancellationRequestRepository;
+    CancellationCommandReceiptRepository cancellationCommandReceiptRepository;
     OrderDisputeDecisionRepository orderDisputeDecisionRepository;
     OrderInputNoticeRepository orderInputNoticeRepository;
     OrderStatusService orderStatusService;
@@ -65,6 +71,11 @@ public class CancellationService {
 
     @Transactional
     public CancellationRequestResponse cancel(UUID orderId, CancellationCreationRequest request) {
+        return cancel(orderId, request, null);
+    }
+
+    @Transactional
+    public CancellationRequestResponse cancel(UUID orderId, CancellationCreationRequest request, String idempotencyKey) {
 
         Order order = lockOrder(orderId);
         RoleName roleName = resolveRole(order);
@@ -73,8 +84,23 @@ public class CancellationService {
             throw new AppException(ErrorCode.ORDER_CANCEL_REASON_REQUIRED);
         }
 
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
         UUID actorId = resolveActorId(roleName);
+        String requestHash = normalizedKey == null ? null : requestHash(orderId, actorId, request);
         Instant now = currentInstant();
+
+        // 0. Replay an identical previous command before evaluating current order lateness or counterpart requests.
+        if (normalizedKey != null) {
+            CancellationCommandReceipt previous = cancellationCommandReceiptRepository
+                    .findByOrderIdAndActorIdAndIdempotencyKey(orderId, actorId, normalizedKey)
+                    .orElse(null);
+            if (previous != null) {
+                if (!Objects.equals(requestHash, previous.getRequestHash())) {
+                    throw new AppException(ErrorCode.ORDER_CANCELLATION_KEY_CONFLICT);
+                }
+                return toResponse(previous);
+            }
+        }
 
         // 1. Reuse existing effective abandonment/refund decision without creating a second refund.
         Optional<OrderDisputeDecision> appliedDecision = orderDisputeDecisionRepository.findByOrderId(orderId);
@@ -90,6 +116,8 @@ public class CancellationService {
                             .requestedByRole(roleName)
                             .reasonCode(request.getReasonCode().strip())
                             .note(request.getNote())
+                            .attemptId(UUID.randomUUID())
+                            .requestVersion(1)
                             .createdAt(now)
                             .build());
             linked.setCaseId(decision.getDisputeId());
@@ -101,7 +129,7 @@ public class CancellationService {
                 linked.setRespondedAt(decision.getEffectiveAt());
             }
             cancellationRequestRepository.save(linked);
-            return cancellationRequestMapper.toResponse(linked);
+            return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, linked);
         }
 
         CancellationRequest existing = cancellationRequestRepository.findByOrder_OrderId(orderId).orElse(null);
@@ -109,7 +137,7 @@ public class CancellationService {
             if (roleName != RoleName.CLIENT) {
                 throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
             }
-            return cancellationRequestMapper.toResponse(existing);
+            return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, existing);
         }
 
         OrderStatus orderStatus = order.getOrderStatus();
@@ -128,6 +156,8 @@ public class CancellationService {
                     .status(CancellationStatus.AUTO_APPROVED)
                     .refundPercent(0)
                     .respondedAt(now)
+                    .attemptId(UUID.randomUUID())
+                    .requestVersion(1)
                     .executionStatus("NOT_APPLICABLE")
                     .feeExemptBefore24h(true)
                     .projectedCancellationFee(0L)
@@ -135,11 +165,18 @@ public class CancellationService {
                     .build();
             cancellationRequestRepository.save(cancellation);
             cancelOrder(order, actorId, roleName);
-            return cancellationRequestMapper.toResponse(cancellation);
+            return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, cancellation);
         }
 
-        if (!CANCELLABLE.contains(orderStatus)) {
+        if (!CANCELLABLE.contains(orderStatus) || hasBeenDelivered(order)) {
             throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+        }
+
+        if (existing != null && existing.getStatus() == CancellationStatus.PENDING
+                && existing.getRequestedByRole() != roleName
+                && request.getExpectedAttemptId() != null
+                && !request.getExpectedAttemptId().equals(existing.getAttemptId())) {
+            throw new AppException(ErrorCode.ORDER_CANCELLATION_NOT_PENDING);
         }
 
         // 3. Late digital order: the client leaves without waiting for the provider.
@@ -147,7 +184,7 @@ public class CancellationService {
             assertNoActiveDispute(orderId);
             CancellationRequest cancellation = fillRequest(existing, order, actorId, roleName, request, now);
             approve(order, cancellation, CancellationStatus.AUTO_APPROVED, actorId, roleName, now);
-            return cancellationRequestMapper.toResponse(cancellation);
+            return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, cancellation);
         }
 
         if (existing != null && !mayRequestAgain(existing, roleName)) {
@@ -156,16 +193,25 @@ public class CancellationService {
             }
             if (existing.getRequestedByRole() == roleName) {
                 if (Objects.equals(existing.getReasonCode(), request.getReasonCode().strip())) {
-                    return cancellationRequestMapper.toResponse(existing);
+                    return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, existing);
                 }
                 throw new AppException(ErrorCode.ORDER_CANCELLATION_EXISTED);
             }
-            // Both sides asked to cancel, which is the same as consent.
+            if (existing.getStatus() == CancellationStatus.AWAITING_ADMIN_DECISION
+                    && !Boolean.TRUE.equals(existing.getCounterpartAgreed())) {
+                throw new AppException(ErrorCode.ORDER_CANCELLATION_EXISTED);
+            }
+            if (existing.getStatus() == CancellationStatus.PENDING
+                    && existing.getExpiresAt() != null
+                    && !now.isBefore(existing.getExpiresAt())) {
+                throw new AppException(ErrorCode.ORDER_CANCELLATION_NOT_PENDING);
+            }
+            // Both sides asked to cancel the same active request, which is the same as consent.
             assertNoActiveDispute(orderId);
             existing.setRespondedBy(actorId);
             existing.setCounterpartAgreed(true);
             approve(order, existing, CancellationStatus.ACCEPTED, actorId, roleName, now);
-            return cancellationRequestMapper.toResponse(existing);
+            return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, existing);
         }
 
         CancellationRequest cancellation = fillRequest(existing, order, actorId, roleName, request, now);
@@ -176,7 +222,7 @@ public class CancellationService {
 
         enqueueNotice(cancellation, "ORDER_CANCEL_REQUESTED", counterpartId(order, roleName), now);
 
-        return cancellationRequestMapper.toResponse(cancellation);
+        return recordReceipt(normalizedKey, requestHash, orderId, actorId, now, cancellation);
     }
 
     @Transactional
@@ -201,17 +247,29 @@ public class CancellationService {
             throw new AppException(ErrorCode.ORDER_CANCELLATION_NOT_PENDING);
         }
 
+        if (request.getExpectedAttemptId() != null
+                && !request.getExpectedAttemptId().equals(cancellation.getAttemptId())) {
+            throw new AppException(ErrorCode.ORDER_CANCELLATION_NOT_PENDING);
+        }
+
         if (!agreedBefore && cancellation.getRequestedByRole() == roleName) {
             throw new AppException(ErrorCode.ORDER_CANCELLATION_SELF_RESPOND);
         }
 
-        if (!CANCELLABLE.contains(order.getOrderStatus())
-                && !(agreedBefore && order.getOrderStatus() == OrderStatus.DELIVERED)) {
+        if (agreedBefore) {
+            if (!CANCELLABLE.contains(order.getOrderStatus()) && order.getOrderStatus() != OrderStatus.DELIVERED) {
+                throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+            }
+        } else if (!CANCELLABLE.contains(order.getOrderStatus()) || hasBeenDelivered(order)) {
             throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
         }
 
         UUID actorId = resolveActorId(roleName);
         Instant now = currentInstant();
+
+        if (!agreedBefore && cancellation.getExpiresAt() != null && !now.isBefore(cancellation.getExpiresAt())) {
+            throw new AppException(ErrorCode.ORDER_CANCELLATION_NOT_PENDING);
+        }
 
         if (request.getAccept()) {
             assertNoActiveDispute(orderId);
@@ -244,8 +302,22 @@ public class CancellationService {
         if (cancellation == null
                 || cancellation.getStatus() != CancellationStatus.PENDING
                 || cancellation.getExpiresAt() == null
-                || !CANCELLABLE.contains(order.getOrderStatus())
-                || now.isBefore(cancellation.getExpiresAt().minus(REMINDER_BEFORE))) {
+                || !CANCELLABLE.contains(order.getOrderStatus())) {
+            return;
+        }
+
+        if (hasBeenDelivered(order)) {
+            cancellation.setStatus(CancellationStatus.REJECTED);
+            cancellation.setRespondedBy(null);
+            cancellation.setRespondedAt(now);
+            cancellation.setExpiresAt(null);
+            cancellation.setCounterpartAgreed(false);
+            cancellation.setExecutionStatus("NOT_APPLICABLE");
+            cancellationRequestRepository.save(cancellation);
+            return;
+        }
+
+        if (now.isBefore(cancellation.getExpiresAt().minus(REMINDER_BEFORE))) {
             return;
         }
 
@@ -256,20 +328,10 @@ public class CancellationService {
             return;
         }
 
-        OrderInputNotice reminder = enqueueNotice(cancellation, "ORDER_CANCEL_REMINDER",
-                counterpartId(order, cancellation.getRequestedByRole()), now);
-        if (reminder.getAcknowledgedAt() == null) {
-            return;
-        }
-
-        //nhac den muon thi lui han, ben kia luon co it nhat 23 gio sau khi duoc nhac
-        if (reminder.getAcknowledgedAt().isAfter(cancellation.getExpiresAt().minus(REMINDER_BEFORE.minusHours(1)))) {
-            cancellation.setExpiresAt(reminder.getAcknowledgedAt().plus(REMINDER_BEFORE));
-            cancellationRequestRepository.save(cancellation);
-            return;
-        }
-
+        // Reminder is best-effort and never delays or extends the fixed 48h cancellation deadline.
         if (now.isBefore(cancellation.getExpiresAt())) {
+            enqueueNotice(cancellation, "ORDER_CANCEL_REMINDER",
+                    counterpartId(order, cancellation.getRequestedByRole()), now);
             return;
         }
 
@@ -325,6 +387,43 @@ public class CancellationService {
 
     //=====================================
 
+    boolean isCancelNoticeValid(Order order, OrderInputNotice notice, Instant now) {
+        CancellationRequest cancellation = cancellationRequestRepository.findByOrder_OrderId(order.getOrderId()).orElse(null);
+        if (cancellation == null) {
+            return false;
+        }
+        if (notice.getCancellationAttemptId() != null
+                && !notice.getCancellationAttemptId().equals(cancellation.getAttemptId())) {
+            return false;
+        }
+        return switch (notice.getType()) {
+            case "ORDER_CANCEL_REQUESTED", "ORDER_CANCEL_REMINDER" ->
+                    cancellation.getStatus() == CancellationStatus.PENDING
+                            && CANCELLABLE.contains(order.getOrderStatus())
+                            && !hasBeenDelivered(order)
+                            && (cancellation.getExpiresAt() == null || now.isBefore(cancellation.getExpiresAt()));
+            case "ORDER_CANCEL_EXPIRED" ->
+                    cancellation.getStatus() == CancellationStatus.AUTO_APPROVED
+                            && order.getOrderStatus() == OrderStatus.CANCELLED;
+            default -> true;
+        };
+    }
+
+    private boolean hasBeenDelivered(Order order) {
+        if (order.getDeliveredAt() != null) {
+            return true;
+        }
+        Execution execution = executionRepository.findByOrder_OrderId(order.getOrderId()).orElse(null);
+        if (execution == null) {
+            return false;
+        }
+        if (execution.getDeliveredAt() != null) {
+            return true;
+        }
+        return order.getExecutionType() == ExecutionType.DIGITAL
+                && deliveryPackageRepository.countByExecution_ExecutionId(execution.getExecutionId()) > 0;
+    }
+
     private boolean mayRequestAgain(CancellationRequest existing, RoleName roleName) {
         return existing.getStatus() == CancellationStatus.REJECTED
                 && (existing.getRespondedBy() == null || existing.getRequestedByRole() != roleName);
@@ -334,6 +433,8 @@ public class CancellationService {
                                             CancellationCreationRequest request, Instant now) {
         CancellationRequest cancellation = existing == null
                 ? CancellationRequest.builder().order(order).build() : existing;
+        int nextVersion = existing == null || existing.getRequestVersion() == null
+                ? 1 : existing.getRequestVersion() + 1;
         cancellation.setRequestedBy(actorId);
         cancellation.setRequestedByRole(roleName);
         cancellation.setReasonCode(request.getReasonCode().strip());
@@ -341,12 +442,99 @@ public class CancellationService {
         cancellation.setRespondedBy(null);
         cancellation.setRespondedAt(null);
         cancellation.setExpiresAt(null);
+        cancellation.setAttemptId(UUID.randomUUID());
+        cancellation.setRequestVersion(nextVersion);
         cancellation.setCounterpartAgreed(false);
         cancellation.setRefundPercent(null);
         cancellation.setFeeExemptBefore24h(true);
         cancellation.setProjectedCancellationFee(0L);
         cancellation.setCreatedAt(now);
         return cancellation;
+    }
+
+    private String normalizeIdempotencyKey(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw.isEmpty() || raw.length() > 128 || raw.chars().anyMatch(c -> c < 33 || c > 126)) {
+            throw new AppException(ErrorCode.ORDER_CANCELLATION_KEY_INVALID);
+        }
+        return raw;
+    }
+
+    private String requestHash(UUID orderId, UUID actorId, CancellationCreationRequest request) {
+        String canonical = orderId + "\n"
+                + actorId + "\n"
+                + request.getReasonCode().strip() + "\n"
+                + (request.getNote() == null ? "" : request.getNote()) + "\n"
+                + (request.getExpectedAttemptId() == null ? "" : request.getExpectedAttemptId());
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private CancellationRequestResponse recordReceipt(String idempotencyKey, String requestHash,
+                                                      UUID orderId, UUID actorId, Instant now,
+                                                      CancellationRequest cancellation) {
+        CancellationRequestResponse response = cancellationRequestMapper.toResponse(cancellation);
+        if (idempotencyKey == null) {
+            return response;
+        }
+        cancellationCommandReceiptRepository.save(CancellationCommandReceipt.builder()
+                .orderId(orderId)
+                .actorId(actorId)
+                .idempotencyKey(idempotencyKey)
+                .requestHash(requestHash)
+                .cancellationRequestId(cancellation.getCancellationRequestId())
+                .attemptId(cancellation.getAttemptId())
+                .requestVersion(cancellation.getRequestVersion())
+                .requestedBy(cancellation.getRequestedBy())
+                .requestedByRole(cancellation.getRequestedByRole())
+                .reasonCode(cancellation.getReasonCode())
+                .note(cancellation.getNote())
+                .refundPercent(cancellation.getRefundPercent())
+                .status(cancellation.getStatus())
+                .respondedBy(cancellation.getRespondedBy())
+                .respondedAt(cancellation.getRespondedAt())
+                .expiresAt(cancellation.getExpiresAt())
+                .caseId(cancellation.getCaseId())
+                .decisionId(cancellation.getDecisionId())
+                .executionStatus(cancellation.getExecutionStatus())
+                .counterpartAgreed(cancellation.getCounterpartAgreed())
+                .feeExemptBefore24h(cancellation.getFeeExemptBefore24h())
+                .projectedCancellationFee(cancellation.getProjectedCancellationFee())
+                .cancellationCreatedAt(cancellation.getCreatedAt())
+                .createdAt(now)
+                .build());
+        return response;
+    }
+
+    private CancellationRequestResponse toResponse(CancellationCommandReceipt receipt) {
+        return CancellationRequestResponse.builder()
+                .cancellationRequestId(receipt.getCancellationRequestId())
+                .orderId(receipt.getOrderId())
+                .requestedBy(receipt.getRequestedBy())
+                .requestedByRole(receipt.getRequestedByRole())
+                .reasonCode(receipt.getReasonCode())
+                .note(receipt.getNote())
+                .refundPercent(receipt.getRefundPercent())
+                .status(receipt.getStatus())
+                .respondedBy(receipt.getRespondedBy())
+                .respondedAt(receipt.getRespondedAt())
+                .expiresAt(receipt.getExpiresAt())
+                .attemptId(receipt.getAttemptId())
+                .requestVersion(receipt.getRequestVersion())
+                .caseId(receipt.getCaseId())
+                .decisionId(receipt.getDecisionId())
+                .executionStatus(receipt.getExecutionStatus())
+                .counterpartAgreed(receipt.getCounterpartAgreed())
+                .feeExemptBefore24h(receipt.getFeeExemptBefore24h())
+                .projectedCancellationFee(receipt.getProjectedCancellationFee())
+                .createdAt(receipt.getCancellationCreatedAt())
+                .build();
     }
 
     //huy don: OrderStatusService bao payment hoan 100% sau commit, loi thi PaymentSyncJob goi lai
@@ -394,7 +582,10 @@ public class CancellationService {
 
     private OrderInputNotice enqueueNotice(CancellationRequest cancellation, String type, UUID recipientId, Instant now) {
         UUID orderId = cancellation.getOrder().getOrderId();
-        UUID id = UUID.nameUUIDFromBytes((orderId + ":" + cancellation.getCreatedAt().getEpochSecond() + ":" + type
+        UUID attemptId = cancellation.getAttemptId() != null
+                ? cancellation.getAttemptId() : cancellation.getCancellationRequestId();
+        String attemptSeed = attemptId != null ? attemptId.toString() : String.valueOf(cancellation.getCreatedAt().getEpochSecond());
+        UUID id = UUID.nameUUIDFromBytes((orderId + ":" + attemptSeed + ":" + type
                 + ":" + recipientId).getBytes(StandardCharsets.UTF_8));
         return orderInputNoticeRepository.findById(id)
                 .orElseGet(() -> orderInputNoticeRepository.save(OrderInputNotice.builder()
@@ -402,6 +593,7 @@ public class CancellationService {
                         .orderId(orderId)
                         .recipientId(recipientId)
                         .type(type)
+                        .cancellationAttemptId(cancellation.getAttemptId())
                         .nextAttemptAt(now)
                         .build()));
     }

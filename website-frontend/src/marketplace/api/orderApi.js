@@ -1,7 +1,7 @@
 import { clientMessage } from '../i18n/clientMessages.js';
 import axiosClient from './axiosClient.js';
 
-const newIdempotencyKey = () => {
+export const newIdempotencyKey = () => {
   try {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   } catch {
@@ -124,8 +124,13 @@ export const orderApi = {
   acceptDigital: (orderId) => axiosClient.post(`/order/orders/digital/${orderId}/accept`),
 
   // Unpaid orders cancel at once (AUTO_APPROVED); paid ones wait for the other side.
-  // body: { reasonCode, note }
-  cancelOrder: (orderId, body) => axiosClient.post(`/order/orders/${orderId}/cancel`, body),
+  // body: { reasonCode, note, expectedAttemptId? }
+  cancelOrder: (orderId, body, idempotencyKey) =>
+    axiosClient.post(
+      `/order/orders/${orderId}/cancel`,
+      body,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
+    ),
 
   // body: { accept }
   respondCancellation: (orderId, body) => axiosClient.post(`/order/orders/${orderId}/cancel/respond`, body),
@@ -176,6 +181,8 @@ const ERROR_MESSAGES = {
   get 3024(){ return clientMessage('c1eb628e7ca'); },
   get 3068(){ return clientMessage('orderCancelDispute'); },
   get 3069(){ return clientMessage('orderCancelTrustDown'); },
+  get 3072(){ return clientMessage('orderCancelKeyInvalid'); },
+  get 3073(){ return clientMessage('orderCancelKeyConflict'); },
 };
 
 export const orderErrorMessage = (err) =>

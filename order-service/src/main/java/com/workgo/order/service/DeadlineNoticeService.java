@@ -17,6 +17,7 @@ public class DeadlineNoticeService {
     private final DeliveryReadinessService readiness;
     private final TrustDisputeGuard trust;
     private final CancellationRequestRepository cancellations;
+    private final OrderDisputeDecisionRepository disputeDecisions;
     private final Clock clock;
     @Transactional
     public void assess(UUID id){var o=orders.findByIdForUpdate(id).orElse(null);
@@ -27,12 +28,19 @@ public class DeadlineNoticeService {
         boolean ready=execution!=null&&readiness.ready(o,execution);
         if(!ready)policy.pauseForError(o,"EVIDENCE");
         var timer=timers.findById(id).orElse(null);
-        //don cu: yeu cau huy luc DELIVERED da dung dong ho ma khong ai mo lai
-        String cancelPause="DISPUTE:"+UUID.nameUUIDFromBytes(("cancel-case:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        boolean cancelClosed=cancellations.findByOrder_OrderId(id)
-                .map(c->c.getStatus()==com.workgo.order.enumeration.CancellationStatus.REJECTED).orElse(false);
+        //don cu: yeu cau huy luc DELIVERED da dung dong ho ma khong ai mo lai (bao gom caseId cu khac UUID mac dinh)
+        java.util.Set<String> cancelPauses=new java.util.HashSet<>();
+        var cancel=cancellations.findByOrder_OrderId(id).orElse(null);
+        if(cancel!=null&&cancel.getStatus()==com.workgo.order.enumeration.CancellationStatus.REJECTED
+                &&cancel.getDecisionId()==null){
+            cancelPauses.add("DISPUTE:"+UUID.nameUUIDFromBytes(("cancel-case:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            boolean hasDisputeDecision=disputeDecisions.findByOrderId(id).isPresent();
+            if(!hasDisputeDecision&&cancel.getCaseId()!=null){
+                cancelPauses.add("DISPUTE:"+cancel.getCaseId());
+            }
+        }
         if(timer!=null)for(String key:java.util.List.copyOf(timer.getPauses().keySet())){
-            if(key.startsWith("TIMER_ERROR:")||ready&&key.startsWith("EVIDENCE:")||cancelClosed&&key.equals(cancelPause)){
+            if(key.startsWith("TIMER_ERROR:")||ready&&key.startsWith("EVIDENCE:")||cancelPauses.contains(key)){
                 String[] parts=key.split(":",2);
                 UUID command=UUID.nameUUIDFromBytes(("recover:"+id+":"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 policy.resume(id,parts[0],UUID.fromString(parts[1]),command,false);

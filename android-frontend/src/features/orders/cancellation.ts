@@ -55,7 +55,9 @@ export function reasonLabel(code: string): string {
 
 // Mirrors order-service: unpaid orders cancel at once, a client leaves directly
 // when the delivery is over 24 hours late, other paid orders ask the other side.
+// Orders that have already been delivered (including during revision) cannot be cancelled.
 export function cancelMode(order: OrderDto, role: OrderRole, cancellation: CancellationDto | null, lateHours = 0): CancelMode | null {
+  if (order.deliveredAt) return null;
   if (order.orderStatus === 'IN_PROGRESS' && role === 'CLIENT' && lateHours >= LATE_CANCEL_HOURS) return 'late';
   if (cancellation && !canRequestAgain(cancellation, role)) return null;
   if (order.orderStatus === 'PENDING_PROVIDER') return 'immediate';
@@ -70,6 +72,10 @@ export function canRequestAgain(cancellation: CancellationDto, role: OrderRole):
 
 export function canConfirm(cancellation: CancellationDto, order: OrderDto): boolean {
   return cancellation.status === 'AWAITING_ADMIN_DECISION' && Boolean(cancellation.counterpartAgreed) && isRunning(order);
+}
+
+export function isBeforeDelivery(order: OrderDto): boolean {
+  return (order.orderStatus === 'CONFIRMED' || order.orderStatus === 'IN_PROGRESS') && !order.deliveredAt;
 }
 
 export function isRunning(order: OrderDto): boolean {

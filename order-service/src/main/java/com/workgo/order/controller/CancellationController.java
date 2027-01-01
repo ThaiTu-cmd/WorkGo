@@ -26,12 +26,13 @@ public class CancellationController {
     @PostMapping("/{orderId}/cancel")
     ApiResponse<CancellationRequestResponse> cancel(
             @PathVariable UUID orderId,
-            @RequestBody CancellationCreationRequest request) {
+            @RequestBody CancellationCreationRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
 
         return ApiResponse.<CancellationRequestResponse>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(cancellationService.cancel(orderId, request))
+                .result(cancellationService.cancel(orderId, request, idempotencyKey))
                 .build();
     }
 

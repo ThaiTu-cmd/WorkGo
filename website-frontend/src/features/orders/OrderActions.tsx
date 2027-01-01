@@ -62,7 +62,10 @@ export function actionsFor(order: Order, role: OrderRole, now: number, hasCancel
   return list;
 }
 
-export default function OrderActions({ order, role, now }: { order: Order; role: OrderRole; execution?: Execution | null; now: number }) {
+export default function OrderActions({ order, role, execution, now }: { order: Order; role: OrderRole; execution?: Execution | null; now: number }) {
+  const effectiveOrder = execution?.deliveredAt && !order.deliveredAt
+    ? { ...order, deliveredAt: execution.deliveredAt }
+    : order;
   const t = useTranslations("orders.action");
   const toast = useToast();
   const { navigate } = useSiteNav();
@@ -74,11 +77,11 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
   const dispute = useOrderDispute(order.orderId);
   const disputeOpen = dispute.data === undefined || (!!dispute.data && ACTIVE_DISPUTE.includes(dispute.data.status));
   const reviewStatus = useReviewStatus(order.orderId, order.orderStatus === "COMPLETED");
-  const lateness = useLateness(order, role === "CLIENT" && order.executionType === "DIGITAL" && order.orderStatus === "IN_PROGRESS");
+  const lateness = useLateness(order, role === "CLIENT" && order.executionType === "DIGITAL" && order.orderStatus === "IN_PROGRESS" && !effectiveOrder.deliveredAt);
   const lateHours = lateness.data?.responsibleLateHours ?? 0;
   const c = cancellation.data;
   const cancelUsed = c === undefined || (c !== null && !canRequestAgain(c, role));
-  const actions = actionsFor(order, role, now, cancelUsed, disputeOpen, !!reviewStatus.data?.myReviewSubmitted, lateHours);
+  const actions = actionsFor(effectiveOrder, role, now, cancelUsed, disputeOpen, !!reviewStatus.data?.myReviewSubmitted, lateHours);
 
   const run = useMutation({
     meta: { silent: true },
@@ -120,7 +123,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
       <DeliverDialog order={order} open={dialog === "deliver"} onOpenChange={(v) => setDialog(v ? "deliver" : null)} />
       <RevisionDialog order={order} open={dialog === "revision"} onOpenChange={(v) => setDialog(v ? "revision" : null)} />
       <CheckinDialog order={order} open={dialog === "checkin"} onOpenChange={(v) => setDialog(v ? "checkin" : null)} />
-      <CancelDialog order={order} role={role} lateHours={lateHours} open={dialog === "cancel"} onOpenChange={(v) => setDialog(v ? "cancel" : null)} />
+      <CancelDialog order={effectiveOrder} role={role} lateHours={lateHours} open={dialog === "cancel"} onOpenChange={(v) => setDialog(v ? "cancel" : null)} />
       <DisputeDialog order={order} role={role} open={dialog === "dispute"} onOpenChange={(v) => setDialog(v ? "dispute" : null)} />
       {confirming && (
         <ConfirmModal

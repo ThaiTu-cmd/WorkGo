@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import { Modal, ScrollView, Text, View } from 'react-native';
 
 import { cancellationErrorMessage } from '@/api/errors';
-import type { CancellationDto, OrderDto, OrderRole } from '@/api/types';
+import type { CancellationDto, ExecutionDto, OrderDto, OrderRole } from '@/api/types';
+import { newIdempotencyKey } from '@/features/payment/payment';
 import { formatDateTime } from '@/lib/format';
 import { orderApi } from '@/api/orderApi';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -17,6 +18,7 @@ import {
   canRespond,
   cancellationTitle,
   cancelMode,
+  isBeforeDelivery,
   isRunning,
   NOTE_MAX,
   noteError,
@@ -32,6 +34,7 @@ type Props = {
   role: OrderRole;
   // Only the fields used here, so callers pass the query result as it is.
   cancellation: { data?: CancellationDto | null; isSuccess: boolean };
+  execution?: ExecutionDto | null;
 };
 
 const SIDE_LABEL: Record<OrderRole, string> = {
@@ -43,25 +46,28 @@ const SIDE_LABEL: Record<OrderRole, string> = {
   },
 };
 
-export function CancellationCard({ order, role, cancellation }: Props) {
+export function CancellationCard({ order, role, cancellation, execution }: Props) {
+  const effectiveOrder = execution?.deliveredAt && !order.deliveredAt
+    ? { ...order, deliveredAt: execution.deliveredAt }
+    : order;
   const t = useT();
   const [open, setOpen] = React.useState(false);
   const request = cancellation.data ?? null;
   // Without the query result we can't tell whether a request already exists.
   const lateness = useQuery({ queryKey: ['orderLateness', order.orderId],
-    enabled: role === 'CLIENT' && order.executionType === 'DIGITAL' && order.orderStatus === 'IN_PROGRESS',
+    enabled: role === 'CLIENT' && order.executionType === 'DIGITAL' && order.orderStatus === 'IN_PROGRESS' && !effectiveOrder.deliveredAt,
     queryFn: async () => (await orderApi.getLateness(order.orderId)).result });
-  const mode = cancellation.isSuccess ? cancelMode(order, role, request, lateness.data?.responsibleLateHours) : null;
+  const mode = cancellation.isSuccess ? cancelMode(effectiveOrder, role, request, lateness.data?.responsibleLateHours) : null;
 
   return (
     <>
-      {request ? <RequestCard order={order} role={role} request={request} /> : null}
+      {request ? <RequestCard order={effectiveOrder} role={role} request={request} /> : null}
       {mode ? <Button
         title={mode === 'request' ? t('cancellationCard.yeu_cau_huy') : t('cancellationCard.huy_don')}
         variant="secondary"
         onPress={() => setOpen(true)}
       /> : null}
-      {open && mode ? <CancelSheet order={order} role={role} mode={mode} onClose={() => setOpen(false)} /> : null}
+      {open && mode ? <CancelSheet order={effectiveOrder} role={role} mode={mode} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -84,7 +90,10 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
   const send = (accept: boolean) => {
     setError(null);
     setAnswer(accept);
-    void once(() => respond.mutateAsync(accept).catch((err) => setError(cancellationErrorMessage(err))));
+    void once(() => respond.mutateAsync({
+      accept,
+      expectedAttemptId: request.attemptId ?? undefined,
+    }).catch((err) => setError(cancellationErrorMessage(err))));
   };
 
   return (
@@ -108,7 +117,7 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
         <Button title={t('cancellationCard.openDispute')} variant="secondary"
           onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: order.orderId } })} />
       ) : null}
-      {canRespond(request, role) && isRunning(order) ? (
+      {canRespond(request, role) && isBeforeDelivery(order) ? (
         <View style={styles.actions}>
           <Button
             title={t('cancellationCard.tu_choi_huy_don')}
@@ -142,15 +151,22 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
   const [reasonCode, setReasonCode] = React.useState('');
   const [note, setNote] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const attemptRef = React.useRef<{ sig: string; key: string } | null>(null);
 
   const required = noteRequired(mode, reasonCode);
   const invalidNote = noteError(mode, reasonCode, note);
 
   const submit = () => {
     setError(null);
+    const trimmedNote = note.trim() || undefined;
+    const sig = JSON.stringify({ orderId: order.orderId, reasonCode, note: trimmedNote ?? '' });
+    if (attemptRef.current?.sig !== sig) {
+      attemptRef.current = { sig, key: newIdempotencyKey() };
+    }
+    const idempotencyKey = attemptRef.current.key;
     void once(() =>
       cancel
-        .mutateAsync({ reasonCode, note: note.trim() || undefined })
+        .mutateAsync({ body: { reasonCode, note: trimmedNote }, idempotencyKey })
         .then(onClose)
         .catch((err) => setError(cancellationErrorMessage(err))),
     );

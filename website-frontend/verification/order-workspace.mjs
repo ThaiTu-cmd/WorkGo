@@ -102,3 +102,60 @@ test('request timeouts report a timeout error instead of backend unreachable', a
     globalThis.fetch = originalFetch;
   }
 });
+
+test('timeout while reading a JSON response body throws 408 instead of returning null', async () => {
+  const { default: axiosClient } = await import('../src/marketplace/api/axiosClient.js');
+  const originalFetch = globalThis.fetch;
+  let keepAlive;
+  globalThis.fetch = async (_url, options = {}) => {
+    const stream = new ReadableStream({
+      start(controller) {
+        if (options.signal?.aborted) {
+          controller.error(options.signal.reason);
+          return;
+        }
+        keepAlive = setTimeout(() => controller.error(new Error('timeout did not fire')), 2000);
+        options.signal?.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          controller.error(options.signal.reason);
+        }, { once: true });
+      },
+    });
+    return new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await assert.rejects(
+      axiosClient.get('/order/orders/order-1', { timeoutMs: 20 }),
+      (err) => {
+        assert.equal(err.status, 408);
+        assert.doesNotMatch(err.message, /Không kết nối được máy chủ/);
+        assert.match(err.message, /quá thời gian|timed out/i);
+        return true;
+      },
+    );
+  } finally {
+    clearTimeout(keepAlive);
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('cancelOrder forwards Idempotency-Key header when provided', async () => {
+  const originalFetch = globalThis.fetch;
+  let seenHeader;
+  let seenBody;
+  globalThis.fetch = async (_url, options = {}) => {
+    seenHeader = options.headers?.['Idempotency-Key'];
+    seenBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({ code: 1000, result: { status: 'PENDING' } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    await orderApi.cancelOrder('order-1', { reasonCode: 'LATE', note: 'Still waiting on provider' }, 'cancel-key-123');
+    assert.equal(seenHeader, 'cancel-key-123');
+    assert.deepEqual(seenBody, { reasonCode: 'LATE', note: 'Still waiting on provider' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

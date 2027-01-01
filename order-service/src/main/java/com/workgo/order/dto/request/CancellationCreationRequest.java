@@ -4,6 +4,8 @@ package com.workgo.order.dto.request;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.util.UUID;
+
 @Getter
 @Setter
 @Builder
@@ -15,5 +17,7 @@ public class CancellationCreationRequest {
     String reasonCode;
 
     String note;
+
+    UUID expectedAttemptId;
 
 }

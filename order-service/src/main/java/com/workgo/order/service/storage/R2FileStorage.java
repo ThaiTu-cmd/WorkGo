@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -23,8 +24,12 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 
 /** Private Cloudflare R2 storage adapter with AWS SigV4 signing for Order files. */
 @Component
@@ -80,8 +85,15 @@ public class R2FileStorage implements FileStorage {
             throw new AppException(ErrorCode.ORDER_FILE_EMPTY);
         }
         String objectPath = objectPath(key);
-        String payloadSha = sha256Hex(content);
-        HttpRequest request = signedRequest("PUT", objectPath, payloadSha, HttpRequest.BodyPublishers.ofByteArray(content), mime);
+        byte[] shaBytes = sha256Bytes(content);
+        String payloadSha = HexFormat.of().formatHex(shaBytes);
+        String payloadShaBase64 = Base64.getEncoder().encodeToString(shaBytes);
+        Map<String, String> extraHeaders = Map.of(
+                "x-amz-checksum-sha256", payloadShaBase64,
+                "x-amz-meta-sha256", payloadSha
+        );
+        HttpRequest request = signedRequest("PUT", objectPath, payloadSha,
+                HttpRequest.BodyPublishers.ofByteArray(content), mime, extraHeaders);
         try {
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -114,20 +126,34 @@ public class R2FileStorage implements FileStorage {
     }
 
     @Override
-    public boolean exists(String key) {
+    public Optional<StoredObjectMetadata> head(String key) {
         requireConfigured();
         HttpRequest request = signedRequest("HEAD", objectPath(key), EMPTY_SHA256, HttpRequest.BodyPublishers.noBody());
         try {
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
-            if (response.statusCode() == 404) return false;
+            if (response.statusCode() == 404) return Optional.empty();
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
             }
-            return true;
+            long contentLength = parseContentLength(response.headers());
+            String checksumSha256 = parseChecksumSha256Header(response.headers());
+            String metaSha256 = parseMetaSha256Header(response.headers());
+            String resolvedSha;
+            if (checksumSha256 != null && metaSha256 != null && !checksumSha256.equals(metaSha256)) {
+                resolvedSha = "";
+            } else {
+                resolvedSha = checksumSha256 != null ? checksumSha256 : metaSha256;
+            }
+            return Optional.of(new StoredObjectMetadata(contentLength, resolvedSha));
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
+    }
+
+    @Override
+    public boolean exists(String key) {
+        return head(key).map(meta -> meta.contentLength() > 0).orElse(false);
     }
 
     @Override
@@ -187,19 +213,38 @@ public class R2FileStorage implements FileStorage {
     }
 
     private HttpRequest signedRequest(String method, String canonicalUri, String payloadHash, HttpRequest.BodyPublisher body) {
-        return signedRequest(method, canonicalUri, payloadHash, body, null);
+        return signedRequest(method, canonicalUri, payloadHash, body, null, Map.of());
     }
 
-    private HttpRequest signedRequest(String method, String canonicalUri, String payloadHash, HttpRequest.BodyPublisher body, String mime) {
+    private HttpRequest signedRequest(String method, String canonicalUri, String payloadHash,
+                                      HttpRequest.BodyPublisher body, String mime, Map<String, String> extraHeaders) {
         ZonedDateTime now = ZonedDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         String amzDate = AMZ_DATE.format(now);
         String dateStamp = DATE_STAMP.format(now);
         String hostHeader = endpoint.getPort() > 0 ? endpoint.getHost() + ":" + endpoint.getPort() : endpoint.getHost();
 
-        String canonicalHeaders = "host:" + hostHeader + "\n"
-                + "x-amz-content-sha256:" + payloadHash + "\n"
-                + "x-amz-date:" + amzDate + "\n";
-        String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+        TreeMap<String, String> headersToSign = new TreeMap<>();
+        headersToSign.put("host", hostHeader);
+        headersToSign.put("x-amz-content-sha256", payloadHash);
+        headersToSign.put("x-amz-date", amzDate);
+        if (extraHeaders != null) {
+            extraHeaders.forEach((name, value) -> {
+                if (name != null && value != null && !value.isBlank()) {
+                    headersToSign.put(name.toLowerCase(Locale.ROOT), value.trim());
+                }
+            });
+        }
+
+        StringBuilder canonicalHeaders = new StringBuilder();
+        StringBuilder signedHeadersBuilder = new StringBuilder();
+        for (Map.Entry<String, String> entry : headersToSign.entrySet()) {
+            canonicalHeaders.append(entry.getKey()).append(':').append(entry.getValue()).append('\n');
+            if (signedHeadersBuilder.length() > 0) {
+                signedHeadersBuilder.append(';');
+            }
+            signedHeadersBuilder.append(entry.getKey());
+        }
+        String signedHeaders = signedHeadersBuilder.toString();
         String canonicalRequest = method + "\n" + canonicalUri + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
 
         String credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
@@ -216,22 +261,70 @@ public class R2FileStorage implements FileStorage {
                 .header("x-amz-content-sha256", payloadHash)
                 .header("x-amz-date", amzDate)
                 .header("Authorization", authorization);
+        if (extraHeaders != null) {
+            extraHeaders.forEach((name, value) -> {
+                if (name != null && value != null && !value.isBlank()) {
+                    request.header(name, value.trim());
+                }
+            });
+        }
         if (mime != null && mime.matches("[a-zA-Z0-9!#$&^_.+\\-]+/[a-zA-Z0-9!#$&^_.+\\-]+")) {
             request.header("Content-Type", mime);
         }
         return request.build();
     }
 
+    private static long parseContentLength(HttpHeaders headers) {
+        return headers.firstValue("content-length")
+                .map(String::trim)
+                .map(value -> {
+                    try {
+                        long parsed = Long.parseLong(value);
+                        return parsed >= 0 ? parsed : -1L;
+                    } catch (NumberFormatException ignored) {
+                        return -1L;
+                    }
+                })
+                .orElse(-1L);
+    }
+
+    private static String parseChecksumSha256Header(HttpHeaders headers) {
+        return headers.firstValue("x-amz-checksum-sha256")
+                .map(String::trim)
+                .filter(v -> !v.isBlank())
+                .map(value -> {
+                    try {
+                        byte[] decoded = Base64.getDecoder().decode(value);
+                        return decoded.length == 32 ? HexFormat.of().formatHex(decoded) : "";
+                    } catch (IllegalArgumentException ignored) {
+                        return "";
+                    }
+                })
+                .orElse(null);
+    }
+
+    private static String parseMetaSha256Header(HttpHeaders headers) {
+        return headers.firstValue("x-amz-meta-sha256")
+                .map(v -> v.trim().toLowerCase(Locale.ROOT))
+                .filter(v -> !v.isBlank())
+                .map(value -> value.matches("[0-9a-f]{64}") ? value : "")
+                .orElse(null);
+    }
+
     private static String encodeSegment(String segment) {
         return URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20").replace("*", "%2A").replace("%7E", "~");
     }
 
-    private static String sha256Hex(byte[] bytes) {
+    private static byte[] sha256Bytes(byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return MessageDigest.getInstance("SHA-256").digest(bytes);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String sha256Hex(byte[] bytes) {
+        return HexFormat.of().formatHex(sha256Bytes(bytes));
     }
 
     private static byte[] hmacSha256(byte[] key, String data) {

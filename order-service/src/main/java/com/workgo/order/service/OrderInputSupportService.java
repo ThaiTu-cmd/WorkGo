@@ -105,8 +105,21 @@ public class OrderInputSupportService {
     }
     @Transactional
     public void deliver(UUID id) {
+        var candidate=notices.findById(id).orElse(null);
+        if (candidate==null) return;
+        Order lockedOrder=null;
+        boolean isCancelNotice=candidate.getType().startsWith("ORDER_CANCEL_");
+        if (isCancelNotice) {
+            lockedOrder=orders.findByIdForUpdate(candidate.getOrderId()).orElse(null);
+        }
         var row=notices.lock(id).orElse(null);
-        if (row==null || row.getAcknowledgedAt()!=null || row.getNextAttemptAt().isAfter(clock.instant())) return;
+        Instant now=clock.instant();
+        if (row==null || row.isObsolete() || row.getAcknowledgedAt()!=null || row.getNextAttemptAt().isAfter(now)) return;
+        if (isCancelNotice && (lockedOrder==null || !cancellationService.isCancelNoticeValid(lockedOrder,row,now))) {
+            row.setObsolete(true);
+            notices.save(row);
+            return;
+        }
         row.setAttempts(row.getAttempts()+1);
         try {
             NoticeText text=noticeText(row.getType());

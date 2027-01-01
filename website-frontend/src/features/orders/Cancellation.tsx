@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/lib/format";
-import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
+import { newIdempotencyKey, orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { ACTIVE_DISPUTE, type Cancellation, type Order, type OrderRole, cancelMode, unwrap, useOrderDispute, useRefreshOrder } from "./api";
 import ConfirmModal from "./ConfirmModal";
 import { DisputeDialog } from "./Dispute";
@@ -51,14 +51,27 @@ function CancelDialogBody({ order, role, lateHours, onOpenChange }: DialogProps)
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
   const [agree, setAgree] = useState(false);
+  const attemptRef = useRef<{ sig: string; key: string } | null>(null);
   const noteRequired = mode === "request" || reason === "OTHER";
   const noteOk = !noteRequired || note.trim().length >= NOTE_MIN;
 
   const send = useMutation({
     meta: { silent: true },
-    mutationFn: async () => unwrap<Cancellation>(await orderApi.cancelOrder(order.orderId, { reasonCode: reason, note: note.trim() || undefined })),
+    mutationFn: async () => {
+      const trimmedNote = note.trim() || undefined;
+      const sig = JSON.stringify({ orderId: order.orderId, reasonCode: reason, note: trimmedNote ?? "" });
+      if (attemptRef.current?.sig !== sig) {
+        attemptRef.current = { sig, key: newIdempotencyKey() };
+      }
+      return unwrap<Cancellation>(
+        await orderApi.cancelOrder(order.orderId, { reasonCode: reason, note: trimmedNote }, attemptRef.current.key),
+      );
+    },
     onSuccess: async (res) => {
-      toast.show({ tone: "success", message: t(reject ? "doneRejected" : res?.status === "AUTO_APPROVED" ? "doneCancelled" : "doneRequested") });
+      toast.show({
+        tone: "success",
+        message: t(reject ? "doneRejected" : res?.status === "AUTO_APPROVED" || res?.status === "ACCEPTED" ? "doneCancelled" : "doneRequested"),
+      });
       onOpenChange(false);
       await refresh();
     },
@@ -136,8 +149,8 @@ export function CancellationCard({ order, role, cancellation: c }: { order: Orde
   const mine = c.requestedByRole === role;
   const dispute = useOrderDispute(order.orderId);
   const [disputing, setDisputing] = useState(false);
-  const beforeDelivery = order.orderStatus === "CONFIRMED" || order.orderStatus === "IN_PROGRESS";
-  const running = beforeDelivery || order.orderStatus === "DELIVERED";
+  const beforeDelivery = (order.orderStatus === "CONFIRMED" || order.orderStatus === "IN_PROGRESS") && !order.deliveredAt;
+  const running = order.orderStatus === "CONFIRMED" || order.orderStatus === "IN_PROGRESS" || order.orderStatus === "DELIVERED";
   const canAnswer = !mine && c.status === "PENDING" && beforeDelivery;
   const canConfirm = c.status === "AWAITING_ADMIN_DECISION" && !!c.counterpartAgreed && running;
   const canDispute = c.status === "REJECTED" && running && dispute.data !== undefined
@@ -145,7 +158,10 @@ export function CancellationCard({ order, role, cancellation: c }: { order: Orde
 
   const respond = useMutation({
     meta: { silent: true },
-    mutationFn: (accept: boolean) => orderApi.respondCancellation(order.orderId, { accept }),
+    mutationFn: (accept: boolean) => orderApi.respondCancellation(order.orderId, {
+      accept,
+      ...(c.attemptId ? { expectedAttemptId: c.attemptId } : {}),
+    }),
     onSuccess: async (_r, accept) => {
       setAnswer(null);
       toast.show({ tone: "success", message: t(accept ? "acceptedDone" : "declinedDone") });

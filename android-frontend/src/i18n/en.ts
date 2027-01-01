@@ -198,6 +198,8 @@ export const en: Record<MessageKey, string> = {
   'errors.vui_long_chon_dong_y': 'Please choose accept or decline.',
   'errors.orderCancelDispute': 'This order has an active dispute. Please wait for the outcome.',
   'errors.orderCancelTrustDown': 'We couldn\'t check for disputes. Please try again later.',
+  'errors.orderCancelKeyInvalid': 'Invalid cancellation request key. Please try again.',
+  'errors.orderCancelKeyConflict': 'This cancellation request key was already used with different details.',
   'errors.phien_dang_nhap_da_het': 'Your session has expired. Please sign in again.',
   'errors.ban_khong_co_quyen_thanh': 'You are not allowed to pay for this order.',
   'errors.khong_tim_thay_don_hang': 'The order to pay for was not found.',

@@ -416,6 +416,8 @@ export type Cancellation = {
   respondedBy?: string | null;
   respondedAt?: string | null;
   expiresAt?: string | null;
+  attemptId?: string | null;
+  requestVersion?: number | null;
   decisionId?: string | null;
   counterpartAgreed?: boolean | null;
   createdAt?: string | null;
@@ -440,7 +442,8 @@ export function useCancellation(orderId: string) {
 export const LATE_CANCEL_HOURS = 24;
 
 /** immediate = chua tra tien; late = nguoi ban tre qua 24 gio nen khach huy thang; request = phai hoi ben kia. */
-export function cancelMode(order: Pick<Order, "orderStatus">, role: OrderRole, lateHours = 0): "immediate" | "late" | "request" | null {
+export function cancelMode(order: Pick<Order, "orderStatus" | "deliveredAt">, role: OrderRole, lateHours = 0): "immediate" | "late" | "request" | null {
+  if (order.deliveredAt) return null;
   const s = order.orderStatus;
   if (s === "IN_PROGRESS" && role === "CLIENT" && lateHours >= LATE_CANCEL_HOURS) return "late";
   if (s === "PENDING_PROVIDER") return "immediate";

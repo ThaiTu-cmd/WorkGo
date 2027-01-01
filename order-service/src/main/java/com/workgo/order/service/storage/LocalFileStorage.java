@@ -10,9 +10,15 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.DigestInputStream;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Optional;
 
 //chi dung cho dev/QA, moi truong that thay bang Cloudflare R2 adapter (D10)
 @Component
@@ -48,6 +54,30 @@ public class LocalFileStorage implements FileStorage {
             return Files.readAllBytes(target);
         } catch (IOException e) {
             throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
+        }
+    }
+
+    @Override
+    public Optional<StoredObjectMetadata> head(String key) {
+        Path target = resolve(key);
+        try {
+            if (!Files.isRegularFile(target)) {
+                return Optional.empty();
+            }
+            long size = Files.size(target);
+            if (size <= 0) {
+                return Optional.of(new StoredObjectMetadata(size, null));
+            }
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = new DigestInputStream(Files.newInputStream(target), md)) {
+                byte[] buffer = new byte[8192];
+                while (in.read(buffer) >= 0) {
+                    // stream digest without allocating the entire file
+                }
+            }
+            return Optional.of(new StoredObjectMetadata(size, HexFormat.of().formatHex(md.digest())));
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
     }
 

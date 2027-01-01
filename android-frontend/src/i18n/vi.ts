@@ -197,6 +197,8 @@ export const vi = {
   'errors.vui_long_chon_dong_y': 'Vui lòng chọn đồng ý hoặc từ chối.',
   'errors.orderCancelDispute': 'Đơn đang có tranh chấp, hãy chờ kết quả xử lý.',
   'errors.orderCancelTrustDown': 'Chưa kiểm tra được tình trạng tranh chấp. Vui lòng thử lại sau.',
+  'errors.orderCancelKeyInvalid': 'Khoá yêu cầu huỷ đơn không hợp lệ. Vui lòng thử lại.',
+  'errors.orderCancelKeyConflict': 'Khoá yêu cầu huỷ đơn đã được dùng với nội dung khác.',
   'errors.phien_dang_nhap_da_het': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'errors.ban_khong_co_quyen_thanh': 'Bạn không có quyền thanh toán đơn này.',
   'errors.khong_tim_thay_don_hang': 'Không tìm thấy đơn hàng cần thanh toán.',

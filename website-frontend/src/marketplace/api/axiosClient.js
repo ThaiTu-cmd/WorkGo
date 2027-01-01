@@ -234,7 +234,12 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
       credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(effectiveTimeoutMs),
     });
     contentType = res.headers.get('content-type') || '';
-    body = binaryResponse && res.ok ? await res.blob() : await res.json().catch(() => null);
+    body = binaryResponse && res.ok
+      ? await res.blob()
+      : await res.json().catch((error) => {
+          if (isTimeoutError(error)) throw error;
+          return null;
+        });
   } catch (error) {
     if (isTimeoutError(error)) {
       throw new ApiError(408, { code: 'REQUEST_TIMEOUT', message: TIMEOUT_MESSAGE() });

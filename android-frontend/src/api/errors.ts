@@ -84,6 +84,12 @@ const CANCELLATION_MESSAGES: Record<number, string> = {
   get 3069() {
     return translate('errors.orderCancelTrustDown');
   },
+  get 3072() {
+    return translate('errors.orderCancelKeyInvalid');
+  },
+  get 3073() {
+    return translate('errors.orderCancelKeyConflict');
+  },
 };
 
 // payment-service codes. Its 3xxx range overlaps order-service's, so this map

@@ -39,6 +39,10 @@ public class CancellationRequestResponse {
 
     Instant expiresAt;
 
+    UUID attemptId;
+
+    Integer requestVersion;
+
     UUID caseId;
 
     UUID decisionId;

@@ -173,6 +173,21 @@ class CancellationServiceTest {
         });
         when(decisionRepo.findByOrderId(orderId)).thenReturn(Optional.empty());
         when(noticeRepo.findById(any(UUID.class))).thenAnswer(inv -> Optional.ofNullable(notices.get(inv.getArgument(0))));
+        when(noticeRepo.findFirstByOrderIdAndRecipientIdAndTypeAndCancellationAttemptIdAndObsoleteFalseOrderByNextAttemptAtAsc(
+                any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    UUID oId = inv.getArgument(0);
+                    UUID rId = inv.getArgument(1);
+                    String type = inv.getArgument(2);
+                    UUID aId = inv.getArgument(3);
+                    return notices.values().stream()
+                            .filter(n -> !n.isObsolete()
+                                    && Objects.equals(oId, n.getOrderId())
+                                    && Objects.equals(rId, n.getRecipientId())
+                                    && Objects.equals(type, n.getType())
+                                    && Objects.equals(aId, n.getCancellationAttemptId()))
+                            .min(Comparator.comparing(OrderInputNotice::getNextAttemptAt));
+                });
         when(noticeRepo.lock(any(UUID.class))).thenAnswer(inv -> Optional.ofNullable(notices.get(inv.getArgument(0))));
         when(noticeRepo.save(any(OrderInputNotice.class))).thenAnswer(inv -> {
             OrderInputNotice n = inv.getArgument(0);
@@ -705,5 +720,102 @@ class CancellationServiceTest {
                 T0.plus(CancellationService.REMINDER_BEFORE),
                 null,
                 PageRequest.of(0, 100));
+    }
+
+    @Test
+    void legacyBackfilledReminderIsReusedWithoutSendingDuplicate() {
+        CancellationRequestResponse created = service.cancel(orderId, req("NO_CONTACT", "Testing legacy reminder dedup"), "dedup-k1");
+        // Simulate a reminder inserted before upgrade with a legacy timestamp-based UUID, then backfilled by migration 005.
+        UUID legacyId = UUID.nameUUIDFromBytes((orderId + ":" + T0.getEpochSecond() + ":ORDER_CANCEL_REMINDER:" + providerId)
+                .getBytes(StandardCharsets.UTF_8));
+        OrderInputNotice legacyReminder = OrderInputNotice.builder()
+                .id(legacyId)
+                .orderId(orderId)
+                .recipientId(providerId)
+                .type("ORDER_CANCEL_REMINDER")
+                .cancellationAttemptId(created.getAttemptId())
+                .nextAttemptAt(T0.plus(Duration.ofHours(24)))
+                .acknowledgedAt(T0.plus(Duration.ofHours(24)))
+                .build();
+        notices.put(legacyId, legacyReminder);
+
+        currentTime.set(T0.plus(Duration.ofHours(25)));
+        service.expireIfDue(orderId);
+
+        long reminderCount = notices.values().stream()
+                .filter(n -> "ORDER_CANCEL_REMINDER".equals(n.getType()))
+                .count();
+        assertEquals(1L, reminderCount);
+        assertTrue(notices.containsKey(legacyId));
+    }
+
+    @Test
+    void legacyNoticeWithNullAttemptIdIsMarkedObsoleteAndSkipped() {
+        OrderNotificationClient notifClient = mock(OrderNotificationClient.class);
+        IdentityClient identityClient = mock(IdentityClient.class);
+        OrderInputSupportService support = new OrderInputSupportService(
+                orderRepo, mock(OrderInputChecklistRepository.class), noticeRepo, notifClient,
+                executionRepo, service, identityClient, mock(OrderAdminAuditService.class),
+                mock(TransactionTemplate.class), clock);
+
+        service.cancel(orderId, req("CHANGED_MIND", "Testing unbound legacy notice"), "unbound-k1");
+        OrderInputNotice legacyUnbound = OrderInputNotice.builder()
+                .id(UUID.randomUUID())
+                .orderId(orderId)
+                .recipientId(providerId)
+                .type("ORDER_CANCEL_REMINDER")
+                .cancellationAttemptId(null)
+                .nextAttemptAt(T0)
+                .build();
+        notices.put(legacyUnbound.getId(), legacyUnbound);
+
+        support.deliver(legacyUnbound.getId());
+        assertTrue(legacyUnbound.isObsolete());
+        verifyNoInteractions(notifClient);
+    }
+
+    @Test
+    void delayedReminderAndRequestedNoticesIncludeActualExpiresAt() {
+        OrderNotificationClient notifClient = mock(OrderNotificationClient.class);
+        IdentityClient identityClient = mock(IdentityClient.class);
+        when(identityClient.getProviderProfile(providerId))
+                .thenReturn(ProviderProfileResponse.builder().providerProfileId(providerId).userId(providerUserId).build());
+        OrderInputSupportService support = new OrderInputSupportService(
+                orderRepo, mock(OrderInputChecklistRepository.class), noticeRepo, notifClient,
+                executionRepo, service, identityClient, mock(OrderAdminAuditService.class),
+                mock(TransactionTemplate.class), clock);
+
+        List<OrderNotificationClient.Notice> sent = new ArrayList<>();
+        when(notifClient.send(any())).thenAnswer(inv -> {
+            OrderNotificationClient.Notice n = inv.getArgument(0);
+            sent.add(n);
+            return ApiResponse.<OrderNotificationClient.Ack>builder()
+                    .code(1000)
+                    .result(new OrderNotificationClient.Ack(UUID.fromString(n.eventId()), n.recipientId(), n.type(), "ORDER", orderId))
+                    .build();
+        });
+
+        CancellationRequestResponse created = service.cancel(orderId, req("NO_CONTACT", "Testing delayed notice copy"), "delayed-copy-k1");
+        assertEquals(T0.plus(Duration.ofHours(48)), created.getExpiresAt());
+
+        // Deliver ORDER_CANCEL_REQUESTED late at T+10h.
+        currentTime.set(T0.plus(Duration.ofHours(10)));
+        OrderInputNotice requested = notices.values().stream()
+                .filter(n -> "ORDER_CANCEL_REQUESTED".equals(n.getType())).findFirst().orElseThrow();
+        support.deliver(requested.getId());
+
+        // Enqueue reminder at T+24h and deliver it late at T+47h (only 1 hour left).
+        currentTime.set(T0.plus(Duration.ofHours(24)));
+        service.expireIfDue(orderId);
+        OrderInputNotice reminder = notices.values().stream()
+                .filter(n -> "ORDER_CANCEL_REMINDER".equals(n.getType())).findFirst().orElseThrow();
+        currentTime.set(T0.plus(Duration.ofHours(47)));
+        support.deliver(reminder.getId());
+
+        assertEquals(2, sent.size());
+        assertTrue(sent.get(0).content().contains("2027-01-03 00:00 UTC"));
+        assertFalse(sent.get(0).content().contains("48 hours"));
+        assertTrue(sent.get(1).content().contains("2027-01-03 00:00 UTC"));
+        assertFalse(sent.get(1).content().contains("24 hours"));
     }
 }

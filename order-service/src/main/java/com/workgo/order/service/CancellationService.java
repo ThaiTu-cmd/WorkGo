@@ -387,13 +387,19 @@ public class CancellationService {
 
     //=====================================
 
+    Instant cancellationExpiresAt(Order order) {
+        return cancellationRequestRepository.findByOrder_OrderId(order.getOrderId())
+                .map(CancellationRequest::getExpiresAt)
+                .orElse(null);
+    }
+
     boolean isCancelNoticeValid(Order order, OrderInputNotice notice, Instant now) {
         CancellationRequest cancellation = cancellationRequestRepository.findByOrder_OrderId(order.getOrderId()).orElse(null);
         if (cancellation == null) {
             return false;
         }
-        if (notice.getCancellationAttemptId() != null
-                && !notice.getCancellationAttemptId().equals(cancellation.getAttemptId())) {
+        if (notice.getCancellationAttemptId() == null
+                || !notice.getCancellationAttemptId().equals(cancellation.getAttemptId())) {
             return false;
         }
         return switch (notice.getType()) {
@@ -584,6 +590,14 @@ public class CancellationService {
         UUID orderId = cancellation.getOrder().getOrderId();
         UUID attemptId = cancellation.getAttemptId() != null
                 ? cancellation.getAttemptId() : cancellation.getCancellationRequestId();
+        if (attemptId != null) {
+            var existing = orderInputNoticeRepository
+                    .findFirstByOrderIdAndRecipientIdAndTypeAndCancellationAttemptIdAndObsoleteFalseOrderByNextAttemptAtAsc(
+                            orderId, recipientId, type, attemptId);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
         String attemptSeed = attemptId != null ? attemptId.toString() : String.valueOf(cancellation.getCreatedAt().getEpochSecond());
         UUID id = UUID.nameUUIDFromBytes((orderId + ":" + attemptSeed + ":" + type
                 + ":" + recipientId).getBytes(StandardCharsets.UTF_8));
@@ -593,7 +607,7 @@ public class CancellationService {
                         .orderId(orderId)
                         .recipientId(recipientId)
                         .type(type)
-                        .cancellationAttemptId(cancellation.getAttemptId())
+                        .cancellationAttemptId(attemptId)
                         .nextAttemptAt(now)
                         .build()));
     }

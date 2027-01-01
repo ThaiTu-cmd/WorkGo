@@ -61,6 +61,76 @@ CREATE TABLE IF NOT EXISTS cancellation_command_receipts (
 ALTER TABLE order_input_notices ADD COLUMN IF NOT EXISTS cancellation_attempt_id uuid;
 ALTER TABLE order_input_notices ADD COLUMN IF NOT EXISTS obsolete boolean NOT NULL DEFAULT false;
 
+-- Backfill valid legacy cancellation notices so upgraded jobs reuse them instead of sending duplicates.
+UPDATE order_input_notices n
+SET cancellation_attempt_id = c.attempt_id
+FROM cancellation_requests c
+JOIN orders o ON o.order_id = c.order_id
+WHERE n.order_id = c.order_id
+  AND n.cancellation_attempt_id IS NULL
+  AND (
+    (
+      n.type IN ('ORDER_CANCEL_REQUESTED', 'ORDER_CANCEL_REMINDER')
+      AND c.status = 'PENDING'
+      AND o.order_status IN ('CONFIRMED', 'IN_PROGRESS')
+      AND o.delivered_at IS NULL
+      AND (c.expires_at IS NULL OR c.expires_at > now())
+      AND NOT EXISTS (
+        SELECT 1
+        FROM executions e
+        WHERE e.order_id = o.order_id
+          AND (
+            e.delivered_at IS NOT NULL
+            OR EXISTS (SELECT 1 FROM delivery_packages dp WHERE dp.execution_id = e.execution_id)
+          )
+      )
+    )
+    OR (
+      n.type = 'ORDER_CANCEL_EXPIRED'
+      AND c.status = 'AUTO_APPROVED'
+      AND o.order_status = 'CANCELLED'
+    )
+  );
+
+-- Mark remaining legacy/stale cancellation notices obsolete so retries stop immediately.
+UPDATE order_input_notices n
+SET obsolete = true
+WHERE n.obsolete = false
+  AND n.type IN ('ORDER_CANCEL_REQUESTED', 'ORDER_CANCEL_REMINDER', 'ORDER_CANCEL_EXPIRED')
+  AND (
+    n.cancellation_attempt_id IS NULL
+    OR NOT EXISTS (
+      SELECT 1
+      FROM cancellation_requests c
+      JOIN orders o ON o.order_id = c.order_id
+      WHERE c.order_id = n.order_id
+        AND c.attempt_id = n.cancellation_attempt_id
+        AND (
+          (
+            n.type IN ('ORDER_CANCEL_REQUESTED', 'ORDER_CANCEL_REMINDER')
+            AND c.status = 'PENDING'
+            AND o.order_status IN ('CONFIRMED', 'IN_PROGRESS')
+            AND o.delivered_at IS NULL
+            AND (c.expires_at IS NULL OR c.expires_at > now())
+            AND NOT EXISTS (
+              SELECT 1
+              FROM executions e
+              WHERE e.order_id = o.order_id
+                AND (
+                  e.delivered_at IS NOT NULL
+                  OR EXISTS (SELECT 1 FROM delivery_packages dp WHERE dp.execution_id = e.execution_id)
+                )
+            )
+          )
+          OR (
+            n.type = 'ORDER_CANCEL_EXPIRED'
+            AND c.status = 'AUTO_APPROVED'
+            AND o.order_status = 'CANCELLED'
+          )
+        )
+    )
+  );
+
 DROP INDEX IF EXISTS idx_order_input_notice_pending;
 CREATE INDEX IF NOT EXISTS idx_order_input_notice_pending
     ON order_input_notices(next_attempt_at)

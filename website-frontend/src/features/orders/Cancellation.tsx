@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
@@ -14,6 +14,15 @@ import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/lib/format";
 import { newIdempotencyKey, orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { ACTIVE_DISPUTE, type Cancellation, type Order, type OrderRole, cancelMode, unwrap, useOrderDispute, useRefreshOrder } from "./api";
+import {
+  cancelAttemptSignature,
+  clearCancelAttempt,
+  getPendingCancelAttempt,
+  isUncertainCancelError,
+  markCancelAttemptUncertain,
+  prepareCancelAttempt,
+  reconcileCancelAttempt,
+} from "./cancelAttemptStore";
 import ConfirmModal from "./ConfirmModal";
 import { DisputeDialog } from "./Dispute";
 import styles from "./OrderFlow.module.css";
@@ -47,31 +56,59 @@ function CancelDialogBody({ order, role, lateHours, onOpenChange }: DialogProps)
   const refresh = useRefreshOrder(order.orderId);
   const mode = cancelMode(order, role, lateHours) ?? "request";
   const reject = role === "PROVIDER" && order.orderStatus === "PENDING_PROVIDER";
-  const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
+  const pending = getPendingCancelAttempt(order.orderId, role);
+  const [reason, setReason] = useState(pending?.reasonCode ?? "");
+  const [note, setNote] = useState(pending?.note ?? "");
   const [touched, setTouched] = useState(false);
   const [agree, setAgree] = useState(false);
-  const attemptRef = useRef<{ sig: string; key: string } | null>(null);
   const noteRequired = mode === "request" || reason === "OTHER";
   const noteOk = !noteRequired || note.trim().length >= NOTE_MIN;
+
+  useEffect(() => {
+    if (pending?.uncertain) {
+      void refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const send = useMutation({
     meta: { silent: true },
     mutationFn: async () => {
       const trimmedNote = note.trim() || undefined;
-      const sig = JSON.stringify({ orderId: order.orderId, reasonCode: reason, note: trimmedNote ?? "" });
-      if (attemptRef.current?.sig !== sig) {
-        attemptRef.current = { sig, key: newIdempotencyKey() };
-      }
-      return unwrap<Cancellation>(
-        await orderApi.cancelOrder(order.orderId, { reasonCode: reason, note: trimmedNote }, attemptRef.current.key),
+      const sig = cancelAttemptSignature(order.orderId, reason, trimmedNote);
+      const reconciliation = await reconcileCancelAttempt(
+        order.orderId,
+        role,
+        sig,
+        async () => unwrap<Cancellation>(await orderApi.getCancellation(order.orderId)),
       );
+      if (reconciliation.status === "reconciled-exists") {
+        return { reconciled: true as const, data: reconciliation.cancellation as Cancellation };
+      }
+      const attempt = prepareCancelAttempt(order.orderId, role, reason, trimmedNote, newIdempotencyKey);
+      try {
+        const res = unwrap<Cancellation>(
+          await orderApi.cancelOrder(order.orderId, { reasonCode: reason, note: trimmedNote }, attempt.key),
+        );
+        clearCancelAttempt(order.orderId, role, attempt.key);
+        return { reconciled: false as const, data: res };
+      } catch (err) {
+        if (isUncertainCancelError(err)) {
+          markCancelAttemptUncertain(order.orderId, role, attempt.key);
+          void refresh();
+        } else {
+          clearCancelAttempt(order.orderId, role, attempt.key);
+        }
+        throw err;
+      }
     },
-    onSuccess: async (res) => {
-      toast.show({
-        tone: "success",
-        message: t(reject ? "doneRejected" : res?.status === "AUTO_APPROVED" || res?.status === "ACCEPTED" ? "doneCancelled" : "doneRequested"),
-      });
+    onSuccess: async ({ reconciled, data: res }) => {
+      if (!reconciled) {
+        toast.show({
+          tone: "success",
+          message: t(reject ? "doneRejected" : res?.status === "AUTO_APPROVED" || res?.status === "ACCEPTED" ? "doneCancelled" : "doneRequested"),
+        });
+      }
       onOpenChange(false);
       await refresh();
     },

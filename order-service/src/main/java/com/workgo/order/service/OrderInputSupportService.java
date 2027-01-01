@@ -81,15 +81,23 @@ public class OrderInputSupportService {
         if (!notices.existsById(id)) notices.save(OrderInputNotice.builder().id(id).orderId(order.getOrderId())
                 .recipientId(order.getClientId()).type("ORDER_PROVIDER_ACCEPTED").nextAttemptAt(clock.instant()).build());
     }
+    private static final java.time.format.DateTimeFormatter NOTICE_DEADLINE_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+
     private record NoticeText(String title,String content) {}
-    private NoticeText noticeText(String type) {
+    private NoticeText noticeText(String type, Instant expiresAt) {
+        String deadlineText = expiresAt == null ? null : NOTICE_DEADLINE_FORMAT.format(expiresAt);
         return switch (type) {
             case "ORDER_PROVIDER_ACCEPTED" -> new NoticeText("Provider accepted your order",
                     "Your order is accepted. Complete payment in the app.");
             case "ORDER_CANCEL_REQUESTED" -> new NoticeText("Cancellation requested",
-                    "The other party asked to cancel this order. If you do not answer within 48 hours it is cancelled automatically.");
+                    deadlineText != null
+                            ? "The other party asked to cancel this order. Answer before " + deadlineText + " or it is cancelled automatically."
+                            : "The other party asked to cancel this order. Open the order details to check the response deadline.");
             case "ORDER_CANCEL_REMINDER" -> new NoticeText("Cancellation request is about to expire",
-                    "Agree or decline within 24 hours, otherwise the order is cancelled automatically.");
+                    deadlineText != null
+                            ? "Agree or decline before " + deadlineText + ", otherwise the order is cancelled automatically. Open the order details to respond."
+                            : "Open the order details to check the response deadline and agree or decline before it expires, otherwise the order is cancelled automatically.");
             case "ORDER_CANCEL_EXPIRED" -> new NoticeText("Order cancelled automatically",
                     "The cancellation request was not answered in time. Any amount held by WorkGo goes back to the client wallet in full.");
             default -> new NoticeText("Order inputs required",
@@ -122,7 +130,8 @@ public class OrderInputSupportService {
         }
         row.setAttempts(row.getAttempts()+1);
         try {
-            NoticeText text=noticeText(row.getType());
+            Instant expiresAt = isCancelNotice ? cancellationService.cancellationExpiresAt(lockedOrder) : null;
+            NoticeText text=noticeText(row.getType(), expiresAt);
             UUID recipientId=recipientUserId(row);
             var response=notifications.send(new OrderNotificationClient.Notice(row.getId().toString(),recipientId,row.getType(),
                     text.title(),text.content(),"ORDER",row.getOrderId()));

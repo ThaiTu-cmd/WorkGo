@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Modal, ScrollView, Text, View } from 'react-native';
 
@@ -26,6 +26,17 @@ import {
   reasonLabel,
   type CancelMode,
 } from './cancellation';
+import { qk } from '@/api/queryKeys';
+import {
+  cancelAttemptSignature,
+  clearCancelAttempt,
+  getPendingCancelAttempt,
+  isUncertainCancelError,
+  loadPendingCancelAttempt,
+  markCancelAttemptUncertain,
+  prepareCancelAttempt,
+  reconcileCancelAttempt,
+} from './cancelAttemptStore';
 import { useCancelOrder, useRespondCancellation } from './hooks';
 import { translate, useT } from '@/i18n';
 
@@ -146,12 +157,27 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
 function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: OrderRole; mode: CancelMode; onClose: () => void }) {
   const t = useT();
   const styles = useStyles();
+  const queryClient = useQueryClient();
   const cancel = useCancelOrder(order);
   const once = useSingleFlight();
-  const [reasonCode, setReasonCode] = React.useState('');
-  const [note, setNote] = React.useState('');
+  const initialPending = getPendingCancelAttempt(order.orderId, role);
+  const [reasonCode, setReasonCode] = React.useState(initialPending?.reasonCode ?? '');
+  const [note, setNote] = React.useState(initialPending?.note ?? '');
   const [error, setError] = React.useState<string | null>(null);
-  const attemptRef = React.useRef<{ sig: string; key: string } | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void loadPendingCancelAttempt(order.orderId, role).then((pending) => {
+      if (!active || !pending) return;
+      setReasonCode((prev) => prev || pending.reasonCode);
+      setNote((prev) => prev || pending.note);
+      if (pending.uncertain) {
+        void queryClient.invalidateQueries({ queryKey: qk.order(order.orderId) });
+        void queryClient.invalidateQueries({ queryKey: qk.orderCancellation(order.orderId) });
+      }
+    });
+    return () => { active = false; };
+  }, [order.orderId, queryClient, role]);
 
   const required = noteRequired(mode, reasonCode);
   const invalidNote = noteError(mode, reasonCode, note);
@@ -159,17 +185,42 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
   const submit = () => {
     setError(null);
     const trimmedNote = note.trim() || undefined;
-    const sig = JSON.stringify({ orderId: order.orderId, reasonCode, note: trimmedNote ?? '' });
-    if (attemptRef.current?.sig !== sig) {
-      attemptRef.current = { sig, key: newIdempotencyKey() };
-    }
-    const idempotencyKey = attemptRef.current.key;
-    void once(() =>
-      cancel
-        .mutateAsync({ body: { reasonCode, note: trimmedNote }, idempotencyKey })
-        .then(onClose)
-        .catch((err) => setError(cancellationErrorMessage(err))),
-    );
+    const sig = cancelAttemptSignature(order.orderId, reasonCode, trimmedNote);
+    void once(async () => {
+      try {
+        const reconciliation = await reconcileCancelAttempt(
+          order.orderId,
+          role,
+          sig,
+          async () => (await orderApi.getCancellation(order.orderId)).result,
+        );
+        if (reconciliation.status === 'reconciled-exists') {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: qk.order(order.orderId) }),
+            queryClient.invalidateQueries({ queryKey: qk.orderCancellation(order.orderId) }),
+          ]);
+          onClose();
+          return;
+        }
+        const attempt = await prepareCancelAttempt(order.orderId, role, reasonCode, trimmedNote, newIdempotencyKey);
+        try {
+          await cancel.mutateAsync({ body: { reasonCode, note: trimmedNote }, idempotencyKey: attempt.key });
+          await clearCancelAttempt(order.orderId, role, attempt.key);
+          onClose();
+        } catch (err) {
+          if (isUncertainCancelError(err)) {
+            await markCancelAttemptUncertain(order.orderId, role, attempt.key);
+            void queryClient.invalidateQueries({ queryKey: qk.order(order.orderId) });
+            void queryClient.invalidateQueries({ queryKey: qk.orderCancellation(order.orderId) });
+          } else {
+            await clearCancelAttempt(order.orderId, role, attempt.key);
+          }
+          setError(cancellationErrorMessage(err));
+        }
+      } catch (err) {
+        setError(cancellationErrorMessage(err));
+      }
+    });
   };
 
   return (

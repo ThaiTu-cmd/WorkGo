@@ -1732,9 +1732,9 @@
     "orderAcceptedTitle": "Provider accepted your order",
     "orderAcceptedContent": "Complete payment in the app to confirm the order.",
     "orderCancelRequestedTitle": "Cancellation requested",
-    "orderCancelRequestedContent": "The other side wants to cancel this order. Answer within 48 hours or it is cancelled automatically.",
+    "orderCancelRequestedContent": "The other side wants to cancel this order. Open the order details to check the response deadline.",
     "orderCancelReminderTitle": "Cancellation request about to expire",
-    "orderCancelReminderContent": "Agree or decline within the next 24 hours, or the order is cancelled automatically.",
+    "orderCancelReminderContent": "Open the order details to check the response deadline. If you don't answer in time, the order is cancelled automatically.",
     "orderCancelExpiredTitle": "Order cancelled automatically",
     "orderCancelExpiredContent": "The cancellation request wasn't answered in time. Any money held by WorkGo goes back to the buyer's wallet in full."
   },

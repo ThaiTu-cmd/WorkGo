@@ -1,0 +1,298 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android-frontend/**'
+      - '.github/workflows/android-apk.yml'
+    tags:
+      - 'android-v*'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Backend API base URL (HTTPS)'
+        required: false
+        type: string
+        default: 'https://workgo.site/api/v1'
+      publish_release:
+        description: 'Publish a GitHub Release with direct .apk download'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Signed Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      api_base_url: ${{ steps.validate.outputs.api_base_url }}
+      apk_name: ${{ steps.meta.outputs.apk_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate API URL and required signing secrets
+        id: validate
+        env:
+          INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          api_url="${INPUT_API_BASE_URL:-https://workgo.site/api/v1}"
+          api_url="${api_url#"${api_url%%[![:space:]]*}"}"
+          api_url="${api_url%"${api_url##*[![:space:]]}"}"
+          api_url="${api_url%/}"
+
+          if [[ ! "$api_url" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "ERROR: api_base_url must be a valid https:// URL without spaces (got '$api_url')." >&2
+            exit 1
+          fi
+
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "ERROR: Missing required GitHub Actions Secret: $name" >&2
+              exit 1
+            fi
+          done
+
+          echo "api_base_url=$api_url" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: android-frontend/package-lock.json
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-android-${{ hashFiles('android-frontend/package-lock.json', 'android-frontend/app.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-android-
+
+      - name: Verify Android SDK and accept licenses
+        run: |
+          set -euo pipefail
+          sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk_dir" || ! -d "$sdk_dir" ]]; then
+            echo "ERROR: Android SDK not found on runner (ANDROID_HOME='$sdk_dir')." >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk_dir" >> "$GITHUB_ENV"
+
+          sdkmanager="$sdk_dir/cmdline-tools/latest/bin/sdkmanager"
+          if [[ -x "$sdkmanager" ]]; then
+            set +o pipefail
+            yes | "$sdkmanager" --licenses > /dev/null
+            set -o pipefail
+          fi
+
+      - name: Install dependencies
+        working-directory: android-frontend
+        run: npm ci
+
+      - name: Compute Android version and metadata
+        id: meta
+        working-directory: android-frontend
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ steps.validate.outputs.api_base_url }}
+          WORKGO_ALLOW_HTTP: '0'
+          EXPO_PUBLIC_ENABLE_MOCK_PAYMENT: 'false'
+          EXPO_PUBLIC_ENABLE_FCM: 'false'
+          RUN_NUMBER: ${{ github.run_number }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_FULL: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'EOF'
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync } from 'node:fs';
+
+          const raw = execFileSync('npx', ['expo', 'config', '--json'], { encoding: 'utf8' });
+          const cfg = JSON.parse(raw);
+
+          const baseVersion = String(cfg.version ?? '1.0.0').replace(/[^0-9.]/g, '') || '1.0.0';
+          const baseCode = Number.parseInt(String(cfg.android?.versionCode ?? '1'), 10) || 1;
+          const runNumber = Number.parseInt(process.env.RUN_NUMBER ?? '1', 10) || 1;
+          const refFull = process.env.REF_FULL ?? '';
+          const refName = process.env.REF_NAME ?? '';
+
+          const [major = '1', minor = '0'] = baseVersion.split('.');
+          const isTagPush = refFull.startsWith('refs/tags/android-v');
+          const tagVersion = isTagPush
+            ? refName.replace(/^android-v/, '').replace(/-b\d+$/, '').replace(/[^A-Za-z0-9._-]/g, '-')
+            : '';
+
+          const version = tagVersion || `${major}.${minor}.${runNumber}`;
+          const versionCode = baseCode + runNumber;
+          const releaseTag = isTagPush
+            ? refName
+            : `android-v${version}-b${versionCode}`;
+          const apkName = `workgo-android-v${version}-b${versionCode}.apk`;
+
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `version_code=${versionCode}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `release_tag=${releaseTag}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `apk_name=${apkName}\n`);
+          console.log(`Resolved version=${version}, versionCode=${versionCode}, tag=${releaseTag}, apk=${apkName}`);
+          EOF
+
+      - name: Configure release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          keystore_path="$RUNNER_TEMP/workgo-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > "$keystore_path"
+          if [[ ! -s "$keystore_path" ]]; then
+            echo "ERROR: Decoded keystore is empty. Verify ANDROID_KEYSTORE_BASE64." >&2
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.gradle"
+          KEYSTORE_PATH="$keystore_path" node --input-type=module - <<'EOF'
+          import { writeFileSync } from 'node:fs';
+          import { homedir } from 'node:os';
+          import { join } from 'node:path';
+
+          const escapeProp = (value) => {
+            if (/[\r\n]/.test(value)) {
+              throw new Error('Signing property values must be single-line strings.');
+            }
+            return value.replace(/\\/g, '\\\\').replace(/^ /, '\\ ');
+          };
+
+          const lines = [
+            `WORKGO_UPLOAD_STORE_FILE=${escapeProp(process.env.KEYSTORE_PATH)}`,
+            `WORKGO_UPLOAD_STORE_PASSWORD=${escapeProp(process.env.ANDROID_KEYSTORE_PASSWORD)}`,
+            `WORKGO_UPLOAD_KEY_ALIAS=${escapeProp(process.env.ANDROID_KEY_ALIAS)}`,
+            `WORKGO_UPLOAD_KEY_PASSWORD=${escapeProp(process.env.ANDROID_KEY_PASSWORD)}`,
+          ];
+          writeFileSync(join(homedir(), '.gradle', 'gradle.properties'), `${lines.join('\n')}\n`, { mode: 0o600 });
+          EOF
+
+      - name: Build signed release APK
+        working-directory: android-frontend
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ steps.validate.outputs.api_base_url }}
+          WORKGO_ALLOW_HTTP: '0'
+          EXPO_PUBLIC_ENABLE_MOCK_PAYMENT: 'false'
+          EXPO_PUBLIC_ENABLE_FCM: 'false'
+          ANDROID_VERSION_NAME: ${{ steps.meta.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          EXPO_PUBLIC_ANDROID_RELEASES_REPO: ${{ github.repository }}
+        run: npm run build:apk
+
+      - name: Stage APK artifact
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          src="android-frontend/android/app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "$src" ]]; then
+            echo "ERROR: Built APK not found at $src" >&2
+            exit 1
+          fi
+          cp "$src" "$RUNNER_TEMP/$APK_NAME"
+          ls -lh "$RUNNER_TEMP/$APK_NAME"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: workgo-android-apk
+          path: ${{ runner.temp }}/${{ steps.meta.outputs.apk_name }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up signing credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/workgo-release.jks" "$HOME/.gradle/gradle.properties"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-apk
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/android-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: workgo-android-apk
+          path: dist-apk
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REF_FULL: ${{ github.ref }}
+          COMMIT_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ needs.build-apk.outputs.release_tag }}
+          VERSION: ${{ needs.build-apk.outputs.version }}
+          VERSION_CODE: ${{ needs.build-apk.outputs.version_code }}
+          API_BASE_URL: ${{ needs.build-apk.outputs.api_base_url }}
+          APK_NAME: ${{ needs.build-apk.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          apk_path="dist-apk/$APK_NAME"
+          if [[ ! -f "$apk_path" ]]; then
+            echo "ERROR: Expected APK not found at $apk_path" >&2
+            exit 1
+          fi
+
+          if [[ "$REF_FULL" == refs/tags/android-v* ]]; then
+            target_args=()
+          else
+            target_args=(--target "$COMMIT_SHA")
+          fi
+
+          notes=$(cat <<EOF
+          Signed release APK for WorkGo Android.
+
+          - Package: \`com.workgo.app\`
+          - Version: \`${VERSION}\`
+          - versionCode: \`${VERSION_CODE}\`
+          - API Base URL: \`${API_BASE_URL}\`
+          - Commit: \`${COMMIT_SHA}\`
+          EOF
+          )
+
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$apk_path" --repo "$REPO" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$apk_path" \
+              --repo "$REPO" \
+              "${target_args[@]}" \
+              --title "WorkGo Android v${VERSION} (#${VERSION_CODE})" \
+              --notes "$notes"
+          fi

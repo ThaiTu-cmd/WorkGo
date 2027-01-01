@@ -1897,6 +1897,13 @@ export const vi = {
 "api.invalidScoreHistory": "Lịch sử xét điểm không hợp lệ.",
 "api.invalidSanctions": "Dữ liệu chế tài không hợp lệ.",
 "api.storageUnavailable": "Trình duyệt không cho phép lưu phiên đăng nhập.",
+  'appUpdate.title': 'Đã có phiên bản WorkGo mới',
+  'appUpdate.message': 'Đã có bản {p0}. Bạn đang dùng bản {p1}. Vui lòng cập nhật để tiếp tục sử dụng các tính năng mới nhất.',
+  'appUpdate.hint': 'Chạm "Cập nhật ngay" để tải file APK và cài đè trực tiếp (không cần gỡ bản cũ).',
+  'appUpdate.updateNow': 'Cập nhật ngay',
+  'appUpdate.later': 'Để sau',
+  'appUpdate.viewRelease': 'Xem trang tải về',
+  'appUpdate.openFailed': 'Không mở được liên kết tải APK. Hãy thử bấm "Xem trang tải về".',
 } as const;
 
 export type MessageKey = keyof typeof vi;

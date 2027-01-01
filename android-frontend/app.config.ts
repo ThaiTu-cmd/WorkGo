@@ -1,12 +1,17 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const baseVersion = '1.0.0';
+const version = process.env.ANDROID_VERSION_NAME?.trim() || baseVersion;
+const parsedVersionCode = Number.parseInt(process.env.ANDROID_VERSION_CODE || '', 10);
+const versionCode = Number.isInteger(parsedVersionCode) && parsedVersionCode > 0 ? parsedVersionCode : 1;
+
 // WORKGO_ALLOW_HTTP=1 lets a release APK reach a plain-HTTP backend on the LAN.
 // Release builds for an HTTPS server must leave it unset.
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'WorkGo',
   slug: 'workgo',
-  version: '1.0.0',
+  version,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'workgo',
@@ -14,7 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.workgo.app',
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
-    versionCode: 1,
+    versionCode,
     adaptiveIcon: {
       backgroundColor: '#1dbf73',
       foregroundImage: './assets/images/android-icon-foreground.png',

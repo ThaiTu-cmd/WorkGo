@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { CommunicationProvider } from '@/features/chat/CommunicationProvider';
 import { PushRegistration } from '@/features/notifications/PushRegistration';
+import { AppUpdatePrompt } from '@/features/updates/AppUpdatePrompt';
 import { loadPreferences, useResolvedScheme } from '@/settings/preferences';
 import { OfflineBanner } from '@/ui';
 import { navigationTheme } from '@/ui/navigationTheme';
@@ -41,6 +42,7 @@ export default function RootLayout() {
           <ThemeProvider value={navigationTheme(scheme)}>
             <StatusBar style={isDark ? 'light' : 'dark'} />
             <OfflineBanner />
+            <AppUpdatePrompt />
             <Stack screenOptions={{ headerBackTitle: t('stack.quay_lai') }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="auth/login" options={{ title: t('stack.dang_nhap') }} />

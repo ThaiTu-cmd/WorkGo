@@ -1900,4 +1900,11 @@ export const en: Record<MessageKey, string> = {
 "api.invalidScoreHistory": "Invalid score review history.",
 "api.invalidSanctions": "Invalid sanctions data.",
 "api.storageUnavailable": "The browser does not allow session storage.",
+  'appUpdate.title': 'New WorkGo version available',
+  'appUpdate.message': 'Version {p0} is available. You are using {p1}. Please update to get the latest fixes and features.',
+  'appUpdate.hint': 'Tap "Update now" to download the APK and install it over the current version (no need to uninstall).',
+  'appUpdate.updateNow': 'Update now',
+  'appUpdate.later': 'Later',
+  'appUpdate.viewRelease': 'Open download page',
+  'appUpdate.openFailed': 'Could not open the APK download link. Try "Open download page".',
 };

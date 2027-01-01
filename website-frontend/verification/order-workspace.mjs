@@ -73,9 +73,19 @@ test('file uploads and binary downloads use a 300s transfer timeout while JSON c
 test('request timeouts report a timeout error instead of backend unreachable', async () => {
   const { default: axiosClient } = await import('../src/marketplace/api/axiosClient.js');
   const originalFetch = globalThis.fetch;
+  let keepAlive;
   globalThis.fetch = async (_url, options = {}) =>
     new Promise((_resolve, reject) => {
-      options.signal?.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+      if (options.signal?.aborted) {
+        reject(options.signal.reason);
+        return;
+      }
+      // Keep Node 22's event loop alive until the unref'd AbortSignal.timeout timer fires.
+      keepAlive = setTimeout(() => reject(new Error('timeout did not fire')), 2000);
+      options.signal?.addEventListener('abort', () => {
+        clearTimeout(keepAlive);
+        reject(options.signal.reason);
+      }, { once: true });
     });
   try {
     await assert.rejects(
@@ -88,6 +98,7 @@ test('request timeouts report a timeout error instead of backend unreachable', a
       },
     );
   } finally {
+    clearTimeout(keepAlive);
     globalThis.fetch = originalFetch;
   }
 });

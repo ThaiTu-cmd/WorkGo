@@ -6198,6 +6198,8 @@
     "categoriesEmpty": "No categories yet",
     "popularTitle": "Popular services",
     "seeAll": "See all services",
+    "railPrev": "Previous services",
+    "railNext": "Next services",
     "popularEmpty": "No services yet",
     "popularEmptyText": "Providers haven’t published any services. Check back soon.",
     "howTitle": "How WorkGo works",

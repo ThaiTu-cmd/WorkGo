@@ -64,9 +64,16 @@ export const NOT_PROVIDER_MESSAGE = () => clientMessage("notProvider");
 // Catalog provider endpoints answer 1007 until the account is a VERIFIED provider
 // and has signed in again (the PROVIDER role and providerId live in the token).
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+const FILE_TRANSFER_TIMEOUT_MS = 300_000;
+
 // No JSON body on a 5xx means the gateway / service never answered
 // (e.g. backend not running), not a business error from the API.
 const UNREACHABLE_MESSAGE = () => clientMessage('c7cf934da5c');
+const TIMEOUT_MESSAGE = () => clientMessage('requestTimeout');
+
+const isTimeoutError = (error) =>
+  error?.name === 'TimeoutError' || error?.name === 'AbortError';
 
 const API_NOT_FOUND_MESSAGE = () =>
   clientMessage('cb791b5e9ab') +
@@ -74,6 +81,7 @@ const API_NOT_FOUND_MESSAGE = () =>
 
 export function buildApiErrorMessage(status, body, contentType = '') {
   if (body?.message) return body.message;
+  if (status === 408) return TIMEOUT_MESSAGE();
   if (status === 0 || status >= 500) return UNREACHABLE_MESSAGE();
   if (status === 404 && !String(contentType).includes('application/json')) {
     return API_NOT_FOUND_MESSAGE();
@@ -190,7 +198,7 @@ const isAuthEndpoint = (url) =>
   url.startsWith('/identity/auth/refresh') ||
   url.startsWith('/identity/users/registration');
 
-async function request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth = false } = {}, isRetry = false) {
+async function request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth = false, timeoutMs } = {}, isRetry = false) {
   const token = skipAuth ? null : getAccessToken();
   const version = sessionVersion;
   const generation = getSessionGeneration();
@@ -203,10 +211,19 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
 
   const query = params ? `?${new URLSearchParams(params)}` : '';
   const multipart = data instanceof FormData;
+  const binaryResponse = responseType === 'blob' || responseType === 'audit-page';
+  const effectiveTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? timeoutMs
+      : multipart || binaryResponse
+        ? FILE_TRANSFER_TIMEOUT_MS
+        : DEFAULT_TIMEOUT_MS;
   const headers = multipart ? { ...extraHeaders } : { 'Content-Type': 'application/json', ...extraHeaders };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res;
+  let contentType = '';
+  let body = null;
   try {
     const authRoute = { '/identity/auth/token': 'login', '/identity/auth/google/exchange': 'google', '/identity/auth/refresh': 'refresh', '/identity/auth/logout': 'logout' }[url];
     if (authRoute) headers['X-WorkGo-Session'] = extraHeaders?.['X-WorkGo-Session'] || generation;
@@ -214,16 +231,19 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
       method,
       headers,
       body: authRoute === 'refresh' ? '{}' : multipart || data === undefined ? data : JSON.stringify(data),
-      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(effectiveTimeoutMs),
     });
-  } catch {
+    contentType = res.headers.get('content-type') || '';
+    body = binaryResponse && res.ok ? await res.blob() : await res.json().catch(() => null);
+  } catch (error) {
+    if (isTimeoutError(error)) {
+      throw new ApiError(408, { code: 'REQUEST_TIMEOUT', message: TIMEOUT_MESSAGE() });
+    }
     throw new ApiError(0, null);
   }
-  const contentType = res.headers.get('content-type') || '';
-  const body = (responseType === 'blob' || responseType === 'audit-page') && res.ok ? await res.blob() : await res.json().catch(() => null);
   if (version !== sessionVersion || generation !== getSessionGeneration()) {
     if (publicGet && !isRetry) {
-      return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken() }, true);
+      return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken(), timeoutMs }, true);
     }
     throw sessionChanged();
   }
@@ -236,24 +256,24 @@ async function request(method, url, { params, data, headers: extraHeaders, respo
           newToken = getAccessToken() !== token ? getAccessToken() : (await tryRefreshToken(token, version))?.token;
         } catch (refreshError) {
           if (publicGet) {
-            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true }, true);
+            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true, timeoutMs }, true);
           }
           throw refreshError;
         }
         if (version !== sessionVersion || generation !== getSessionGeneration()) {
           if (publicGet) {
-            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken() }, true);
+            return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: !getAccessToken(), timeoutMs }, true);
           }
           throw sessionChanged();
         }
         if (newToken) {
           if (getAccessToken() !== newToken) writeAccessToken(newToken);
-          return request(method, url, { params, data, headers: extraHeaders, responseType }, true);
+          return request(method, url, { params, data, headers: extraHeaders, responseType, timeoutMs }, true);
         }
       }
       if (token) setAccessToken(null);
       if (publicGet && !isRetry) {
-        return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true }, true);
+        return request(method, url, { params, data, headers: extraHeaders, responseType, skipAuth: true, timeoutMs }, true);
       }
       // Suppress unhandled 401 rejection only for GET background/guest reads to guarded identity endpoints
       if (method.toUpperCase() === 'GET' && isAuthGuarded(url)) {

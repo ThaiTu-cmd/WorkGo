@@ -21,7 +21,6 @@ import java.util.UUID;
 public class StoredFile {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "stored_file_id")
     UUID storedFileId;
 

@@ -120,7 +120,7 @@ public class OrderFileService {
                 orderId, context.name(), currentUserId, digest);
         if (existing != null && existing.isPresent()) {
             StoredFile prev = existing.get();
-            if ("READY".equals(prev.getStatus()) && fileStorage.exists(prev.getStorageKey())) {
+            if (isStoredObjectPresent(prev)) {
                 return storedFileMapper.toStoredFileResponse(prev);
             }
         }
@@ -137,8 +137,7 @@ public class OrderFileService {
         try {
             fileStorage.put(storageKey, content, mimeType);
             written = true;
-            byte[] verified = fileStorage.get(storageKey);
-            if (verified == null || !sha256(verified).equals(digest)) {
+            if (!verifyStoredObject(storageKey, content.length, digest)) {
                 fileStorage.delete(storageKey);
                 throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
             }
@@ -175,7 +174,7 @@ public class OrderFileService {
         StoredFile storedFile = storedFileRepository.findById(fileId)
                 .filter(file -> file.getOrderId().equals(orderId))
                 .filter(file -> "READY".equals(file.getStatus()))
-                .filter(file -> fileStorage.exists(file.getStorageKey()))
+                .filter(this::isStoredObjectDownloadable)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_FILE_NOT_FOUND));
 
         Instant expiresAt = Instant.now().plus(LINK_TTL);
@@ -215,7 +214,10 @@ public class OrderFileService {
             throw new AppException(ErrorCode.ORDER_FILE_NOT_FOUND);
         }
         byte[] content = fileStorage.get(storedFile.getStorageKey());
-        if (content == null || !sha256(content).equals(storedFile.getSha256())) {
+        if (content == null
+                || (storedFile.getSizeBytes() != null && content.length != storedFile.getSizeBytes())
+                || storedFile.getSha256() == null
+                || !sha256(content).equalsIgnoreCase(storedFile.getSha256())) {
             throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
         }
         return content;
@@ -232,16 +234,74 @@ public class OrderFileService {
                 .filter(file -> file.getOrderId().equals(orderId))
                 .filter(file -> file.getContext().equals(context.name()))
                 .filter(file -> file.getUploadedBy().equals(currentUserId))
-                .filter(file -> "READY".equals(file.getStatus()))
-                .filter(file -> {
-                    try {
-                        byte[] bytes = fileStorage.get(file.getStorageKey());
-                        return bytes != null && bytes.length > 0 && sha256(bytes).equals(file.getSha256());
-                    } catch (RuntimeException ex) {
-                        return false;
-                    }
-                })
+                .filter(this::isStoredObjectPresent)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_FILE_NOT_FOUND));
+    }
+
+    public boolean isStoredObjectPresent(StoredFile storedFile) {
+        if (storedFile == null
+                || !"READY".equals(storedFile.getStatus())
+                || storedFile.getStorageKey() == null
+                || storedFile.getStorageKey().isBlank()
+                || storedFile.getSizeBytes() == null
+                || storedFile.getSizeBytes() <= 0
+                || storedFile.getSha256() == null
+                || storedFile.getSha256().isBlank()) {
+            return false;
+        }
+        return verifyStoredObject(storedFile.getStorageKey(), storedFile.getSizeBytes(), storedFile.getSha256());
+    }
+
+    private boolean isStoredObjectDownloadable(StoredFile storedFile) {
+        if (storedFile == null
+                || !"READY".equals(storedFile.getStatus())
+                || storedFile.getStorageKey() == null
+                || storedFile.getStorageKey().isBlank()
+                || storedFile.getSizeBytes() == null
+                || storedFile.getSizeBytes() <= 0
+                || storedFile.getSha256() == null
+                || storedFile.getSha256().isBlank()) {
+            return false;
+        }
+        try {
+            var metaOpt = fileStorage.head(storedFile.getStorageKey());
+            if (metaOpt.isEmpty()) {
+                return false;
+            }
+            var meta = metaOpt.get();
+            if (meta.contentLength() <= 0 || meta.contentLength() != storedFile.getSizeBytes()) {
+                return false;
+            }
+            return meta.sha256Hex() == null || meta.sha256Hex().equalsIgnoreCase(storedFile.getSha256());
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private boolean verifyStoredObject(String storageKey, long expectedSizeBytes, String expectedSha256) {
+        if (expectedSizeBytes <= 0 || expectedSha256 == null || expectedSha256.isBlank()) {
+            return false;
+        }
+        try {
+            var metaOpt = fileStorage.head(storageKey);
+            if (metaOpt.isEmpty()) {
+                return false;
+            }
+            var meta = metaOpt.get();
+            if (meta.contentLength() <= 0 || meta.contentLength() != expectedSizeBytes) {
+                return false;
+            }
+            if (meta.sha256Hex() != null) {
+                return meta.sha256Hex().equalsIgnoreCase(expectedSha256);
+            }
+            // Legacy object without stored SHA-256 metadata: verify full bytes before accepting readiness.
+            byte[] content = fileStorage.get(storageKey);
+            return content != null
+                    && content.length == expectedSizeBytes
+                    && sha256(content).equalsIgnoreCase(expectedSha256);
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     public boolean canPurge(StoredFile file, Instant orderOrCaseEndedAt, Instant now) {

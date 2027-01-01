@@ -73,6 +73,10 @@
   "ccf95734f2c": "The slot reservation has expired. Please create a new order.",
   "c86b0b239c3": "Please select a cancellation reason.",
   "c1a55396618": "This order already has a cancellation request.",
+  "orderCancelDispute": "This order has an active dispute. Please wait for the outcome.",
+  "orderCancelTrustDown": "We couldn't check for disputes. Please try again later.",
+  "orderCancelKeyInvalid": "Invalid cancellation request key. Please try again.",
+  "orderCancelKeyConflict": "This cancellation request key was already used with different details.",
   "c30998f6bf7": "This order has no cancellation request.",
   "ce28100ae2b": "This cancellation request has already been processed.",
   "c1449b66265": "You cannot respond to your own cancellation request.",
@@ -136,5 +140,6 @@
   "c3dcbe8372d": "One-to-one tutoring",
   "c8c9e44ae17": "The image could not be read. Please select another image.",
   "cd2acc3e082": "Please select an image file.",
+  "requestTimeout": "The request timed out. Please check your connection and try again.",
   "notProvider": "Your account does not have the Provider role yet. Submit an application and wait for approval."
 }

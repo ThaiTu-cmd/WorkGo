@@ -15,21 +15,23 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(value = DataIntegrityViolationException.class)
     ResponseEntity<ApiResponse> handlingDataIntegrityViolationException(DataIntegrityViolationException exception){
+        String msg = exception.getMessage();
         return ResponseEntity
                 .status(ErrorCode.UNCATEGORIZED_EXCEPTION.getStatusCode())
                 .body(ApiResponse.builder()
                         .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                        .message(exception.getMessage())
+                        .message(msg == null || msg.isBlank() ? ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage() : msg)
                         .build());
     }
 
     @ExceptionHandler(value = RuntimeException.class)
     ResponseEntity<ApiResponse> handlingRunTimeException(RuntimeException exception){
+        String msg = exception.getMessage();
         return ResponseEntity
                 .status(ErrorCode.UNCATEGORIZED_EXCEPTION.getStatusCode())
                 .body(ApiResponse.builder()
                         .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                        .message(exception.getMessage())
+                        .message(msg == null || msg.isBlank() ? ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage() : msg)
                         .build());
     }
 

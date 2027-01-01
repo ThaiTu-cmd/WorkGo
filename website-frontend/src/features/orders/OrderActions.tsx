@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useSiteNav } from "@/components/layout/SiteNav";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
-import { type Execution, type Order, type OrderRole, cancelMode, ACTIVE_DISPUTE, useCancellation, useOrderDispute, useRefreshOrder, useReviewStatus } from "./api";
+import { type Execution, type Order, type OrderRole, canRequestAgain, cancelMode, ACTIVE_DISPUTE, useCancellation, useOrderDispute, useRefreshOrder, useReviewStatus } from "./api";
 import { DisputeDialog } from "./Dispute";
 import { CancelDialog } from "./Cancellation";
+import { useLateness } from "./DeadlineCards";
 import ConfirmModal from "./ConfirmModal";
 import { DeliverDialog, RevisionDialog } from "./DigitalDialogs";
 import { CheckinDialog } from "./OnsiteDialogs";
@@ -31,7 +32,7 @@ type Action = RunAction | GoAction | DialogAction;
 const DISPUTE_WINDOW_MS = 14 * 86_400_000;
 
 /** hasCancellation / hasDispute: da co thi khong hien nut tuong ung (moi don chi mot cai dang mo). */
-export function actionsFor(order: Order, role: OrderRole, now: number, hasCancellation = false, hasDispute = false, reviewed = false): Action[] {
+export function actionsFor(order: Order, role: OrderRole, now: number, hasCancellation = false, hasDispute = false, reviewed = false, lateHours = 0): Action[] {
   const review: GoAction = reviewed ? { kind: "go", id: "review", label: "seeReview" } : { kind: "go", id: "review", primary: true };
   const s = order.orderStatus;
   const digital = order.executionType === "DIGITAL";
@@ -53,15 +54,18 @@ export function actionsFor(order: Order, role: OrderRole, now: number, hasCancel
   }
   const recent = s !== "COMPLETED" || !order.completedAt || !now || now - Date.parse(order.completedAt) <= DISPUTE_WINDOW_MS;
   if ((s === "IN_PROGRESS" || s === "DELIVERED" || s === "COMPLETED") && recent && !hasDispute) list.push({ kind: "dialog", id: "dispute" });
-  const mode = cancelMode(order, role);
-  if (mode && !hasCancellation) {
+  const mode = cancelMode(order, role, lateHours);
+  if (mode && (!hasCancellation || mode === "late")) {
     const reject = role === "PROVIDER" && s === "PENDING_PROVIDER";
-    list.push({ kind: "dialog", id: "cancel", label: reject ? "rejectOrder" : mode === "immediate" ? "cancelNow" : "cancelRequest" });
+    list.push({ kind: "dialog", id: "cancel", label: reject ? "rejectOrder" : mode === "request" ? "cancelRequest" : "cancelNow" });
   }
   return list;
 }
 
-export default function OrderActions({ order, role, now }: { order: Order; role: OrderRole; execution?: Execution | null; now: number }) {
+export default function OrderActions({ order, role, execution, now }: { order: Order; role: OrderRole; execution?: Execution | null; now: number }) {
+  const effectiveOrder = execution?.deliveredAt && !order.deliveredAt
+    ? { ...order, deliveredAt: execution.deliveredAt }
+    : order;
   const t = useTranslations("orders.action");
   const toast = useToast();
   const { navigate } = useSiteNav();
@@ -73,7 +77,11 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
   const dispute = useOrderDispute(order.orderId);
   const disputeOpen = dispute.data === undefined || (!!dispute.data && ACTIVE_DISPUTE.includes(dispute.data.status));
   const reviewStatus = useReviewStatus(order.orderId, order.orderStatus === "COMPLETED");
-  const actions = actionsFor(order, role, now, cancellation.data !== null, disputeOpen, !!reviewStatus.data?.myReviewSubmitted);
+  const lateness = useLateness(order, role === "CLIENT" && order.executionType === "DIGITAL" && order.orderStatus === "IN_PROGRESS" && !effectiveOrder.deliveredAt);
+  const lateHours = lateness.data?.responsibleLateHours ?? 0;
+  const c = cancellation.data;
+  const cancelUsed = c === undefined || (c !== null && !canRequestAgain(c, role));
+  const actions = actionsFor(effectiveOrder, role, now, cancelUsed, disputeOpen, !!reviewStatus.data?.myReviewSubmitted, lateHours);
 
   const run = useMutation({
     meta: { silent: true },
@@ -115,7 +123,7 @@ export default function OrderActions({ order, role, now }: { order: Order; role:
       <DeliverDialog order={order} open={dialog === "deliver"} onOpenChange={(v) => setDialog(v ? "deliver" : null)} />
       <RevisionDialog order={order} open={dialog === "revision"} onOpenChange={(v) => setDialog(v ? "revision" : null)} />
       <CheckinDialog order={order} open={dialog === "checkin"} onOpenChange={(v) => setDialog(v ? "checkin" : null)} />
-      <CancelDialog order={order} role={role} open={dialog === "cancel"} onOpenChange={(v) => setDialog(v ? "cancel" : null)} />
+      <CancelDialog order={effectiveOrder} role={role} lateHours={lateHours} open={dialog === "cancel"} onOpenChange={(v) => setDialog(v ? "cancel" : null)} />
       <DisputeDialog order={order} role={role} open={dialog === "dispute"} onOpenChange={(v) => setDialog(v ? "dispute" : null)} />
       {confirming && (
         <ConfirmModal

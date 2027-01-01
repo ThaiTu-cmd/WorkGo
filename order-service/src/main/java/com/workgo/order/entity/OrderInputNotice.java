@@ -13,4 +13,6 @@ public class OrderInputNotice {
     @Column(nullable=false) private Instant nextAttemptAt;
     private Instant acknowledgedAt;
     private int attempts;
+    @Column(name="cancellation_attempt_id") private UUID cancellationAttemptId;
+    @Column(nullable=false) private boolean obsolete;
 }

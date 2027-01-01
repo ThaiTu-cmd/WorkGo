@@ -413,9 +413,13 @@ export type Cancellation = {
   note?: string | null;
   status: CancellationStatus;
   refundPercent?: number | null;
+  respondedBy?: string | null;
   respondedAt?: string | null;
+  expiresAt?: string | null;
+  attemptId?: string | null;
+  requestVersion?: number | null;
+  decisionId?: string | null;
   counterpartAgreed?: boolean | null;
-  projectedCancellationFee?: number | null;
   createdAt?: string | null;
 };
 
@@ -435,13 +439,22 @@ export function useCancellation(orderId: string) {
   });
 }
 
-/** Huy ngay (chua tra tien / nguoi ban chua nhan) hay phai gui yeu cau cho ben kia. */
-export function cancelMode(order: Pick<Order, "orderStatus">, role: OrderRole): "immediate" | "request" | null {
+export const LATE_CANCEL_HOURS = 24;
+
+/** immediate = chua tra tien; late = nguoi ban tre qua 24 gio nen khach huy thang; request = phai hoi ben kia. */
+export function cancelMode(order: Pick<Order, "orderStatus" | "deliveredAt">, role: OrderRole, lateHours = 0): "immediate" | "late" | "request" | null {
+  if (order.deliveredAt) return null;
   const s = order.orderStatus;
+  if (s === "IN_PROGRESS" && role === "CLIENT" && lateHours >= LATE_CANCEL_HOURS) return "late";
   if (s === "PENDING_PROVIDER") return "immediate";
   if (s === "PENDING_PAYMENT") return role === "CLIENT" ? "immediate" : null;
-  if (s === "CONFIRMED" || s === "IN_PROGRESS" || s === "DELIVERED") return "request";
+  if (s === "CONFIRMED" || s === "IN_PROGRESS") return "request";
   return null;
+}
+
+/** Gui lai duoc khi yeu cau cu khep vi da giao bai, hoac chinh minh la ben da tu choi. */
+export function canRequestAgain(c: Pick<Cancellation, "status" | "respondedBy" | "requestedByRole">, role: OrderRole) {
+  return c.status === "REJECTED" && (!c.respondedBy || c.requestedByRole !== role);
 }
 
 // ---------- Danh gia (trust-service, hai chieu, an cho toi khi ca hai gui hoac het han) ----------

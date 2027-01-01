@@ -4,6 +4,8 @@ import java.util.Optional;
 
 public interface FileStorage {
 
+    record StoredObjectMetadata(long contentLength, String sha256Hex) {}
+
     void put(String key, byte[] content);
 
     default void put(String key, byte[] content, String mime) { put(key, content); }
@@ -12,6 +14,13 @@ public interface FileStorage {
 
     default Optional<String> publicUrl(String key) {
         return Optional.empty();
+    }
+
+    default Optional<StoredObjectMetadata> head(String key) {
+        if (!exists(key)) {
+            return Optional.empty();
+        }
+        return Optional.of(new StoredObjectMetadata(-1L, null));
     }
 
     default boolean exists(String key) {

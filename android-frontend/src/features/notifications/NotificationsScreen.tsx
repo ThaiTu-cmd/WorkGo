@@ -7,8 +7,15 @@ import { pageItems } from '@/api/adapters';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { Button, Card, ErrorState, Screen, SkeletonList } from '@/ui';
-import { useT } from '@/i18n';
+import { type MessageKey, useT } from '@/i18n';
 import { useEffect, useRef } from 'react';
+
+const LOCALIZED_TYPES: Record<string, { title: MessageKey; content: MessageKey }> = {
+  ORDER_PROVIDER_ACCEPTED: { title: 'notifications.orderAcceptedTitle', content: 'notifications.orderAcceptedContent' },
+  ORDER_CANCEL_REQUESTED: { title: 'notifications.orderCancelRequestedTitle', content: 'notifications.orderCancelRequestedContent' },
+  ORDER_CANCEL_REMINDER: { title: 'notifications.orderCancelReminderTitle', content: 'notifications.orderCancelReminderContent' },
+  ORDER_CANCEL_EXPIRED: { title: 'notifications.orderCancelExpiredTitle', content: 'notifications.orderCancelExpiredContent' },
+};
 
 export function NotificationsScreen() {
   const { claims } = useAuth();
@@ -60,11 +67,11 @@ function Inbox({ userId }: { userId: string }) {
     {(list.isError || read.isError) && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => { read.reset(); void list.refetch(); }} />}
     {!list.isPending && !list.isError && !items.length && <Text>{t('notifications.empty')}</Text>}
     {items.map(item => {
-      const accepted = item.type === 'ORDER_PROVIDER_ACCEPTED';
+      const localized = LOCALIZED_TYPES[item.type ?? ''];
       return <Pressable key={item.id} accessibilityRole="button" disabled={read.isPending} onPress={() => read.mutate(item)}>
         <Card>
-          <Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{accepted ? t('notifications.orderAcceptedTitle') : item.title}</Text>
-          <Text>{accepted ? t('notifications.orderAcceptedContent') : item.content}</Text>
+          <Text style={{ fontWeight: item.readAt ? '400' : '700' }}>{localized ? t(localized.title) : item.title}</Text>
+          <Text>{localized ? t(localized.content) : item.content}</Text>
           <Text>{new Date(item.createdAt).toLocaleString()}</Text>
         </Card>
       </Pressable>;

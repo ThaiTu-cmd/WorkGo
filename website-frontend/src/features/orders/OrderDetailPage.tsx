@@ -150,8 +150,8 @@ function OrderDetailBody({ detail: original }: { detail: OrderDetail }) {
               activity: (
                 <div className={styles.stack}>
                   {dispute.data && <DisputeCard orderId={order.orderId} role={role} dispute={dispute.data} />}
-                  {cancellation.data && cancellation.data.status !== "AUTO_APPROVED" && (
-                    <CancellationCard order={order} role={role} cancellation={cancellation.data} />
+                  {cancellation.data && (cancellation.data.status !== "AUTO_APPROVED" || cancellation.data.expiresAt || !!cancellation.data.refundPercent) && (
+                    <CancellationCard order={execution?.deliveredAt && !order.deliveredAt ? { ...order, deliveredAt: execution.deliveredAt } : order} role={role} cancellation={cancellation.data} />
                   )}
                   {inputsPending && order.orderStatus !== "CANCELLED" && <RequirementsCard order={order} role={role} />}
                   {digital && working && <LateCard order={order} role={role} />}

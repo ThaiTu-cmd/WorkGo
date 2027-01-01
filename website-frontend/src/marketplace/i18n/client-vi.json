@@ -73,6 +73,10 @@
   "ccf95734f2c": "Khung giờ đã hết hạn giữ chỗ. Vui lòng đặt lại đơn mới.",
   "c86b0b239c3": "Vui lòng chọn lý do hủy.",
   "c1a55396618": "Đơn này đã có yêu cầu hủy.",
+  "orderCancelDispute": "Đơn đang có tranh chấp, hãy chờ kết quả xử lý.",
+  "orderCancelTrustDown": "Chưa kiểm tra được tình trạng tranh chấp. Vui lòng thử lại sau.",
+  "orderCancelKeyInvalid": "Khóa yêu cầu huỷ đơn không hợp lệ. Vui lòng thử lại.",
+  "orderCancelKeyConflict": "Khóa yêu cầu huỷ đơn đã được dùng với nội dung khác.",
   "c30998f6bf7": "Đơn này chưa có yêu cầu hủy.",
   "ce28100ae2b": "Yêu cầu hủy này đã được xử lý.",
   "c1449b66265": "Bạn không thể tự phản hồi yêu cầu hủy của mình.",
@@ -136,5 +140,6 @@
   "c3dcbe8372d": "Dạy kèm 1-1",
   "c8c9e44ae17": "Không đọc được ảnh. Vui lòng chọn file ảnh khác.",
   "cd2acc3e082": "Vui lòng chọn file ảnh.",
+  "requestTimeout": "Yêu cầu quá thời gian phản hồi. Kiểm tra kết nối mạng và thử lại.",
   "notProvider": "Tài khoản chưa có quyền Provider. Hãy gửi hồ sơ và chờ duyệt để kích hoạt quyền người bán."
 }

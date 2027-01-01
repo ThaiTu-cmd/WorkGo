@@ -172,7 +172,7 @@ export function OrderDetailScreen({
         <OrderReviewCard orderId={o.orderId} serviceId={o.serviceId} />
       ) : null}
 
-      <CancellationCard order={o} role={role} cancellation={cancellation} />
+      <CancellationCard order={o} role={role} cancellation={cancellation} execution={execution.data} />
 
       {!awaitingPayment && !cash && o.orderStatus !== 'PENDING_PROVIDER' ? <EscrowCard orderId={o.orderId} role={role} /> : null}
 

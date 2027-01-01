@@ -89,7 +89,8 @@ function useRefreshCancelledOrder({ orderId, serviceId }: OrderDto) {
 export function useCancelOrder(order: OrderDto) {
   const onSuccess = useRefreshCancelledOrder(order);
   return useMutation({
-    mutationFn: (body: CancellationBody) => orderApi.cancelOrder(order.orderId, body),
+    mutationFn: ({ body, idempotencyKey }: { body: CancellationBody; idempotencyKey?: string }) =>
+      orderApi.cancelOrder(order.orderId, body, idempotencyKey),
     onSuccess,
   });
 }
@@ -97,7 +98,11 @@ export function useCancelOrder(order: OrderDto) {
 export function useRespondCancellation(order: OrderDto) {
   const onSuccess = useRefreshCancelledOrder(order);
   return useMutation({
-    mutationFn: (accept: boolean) => orderApi.respondCancellation(order.orderId, { accept }),
+    mutationFn: ({ accept, expectedAttemptId }: { accept: boolean; expectedAttemptId?: string }) =>
+      orderApi.respondCancellation(order.orderId, {
+        accept,
+        ...(expectedAttemptId ? { expectedAttemptId } : {}),
+      }),
     onSuccess,
   });
 }

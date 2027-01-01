@@ -28,7 +28,7 @@ public class OrderInputJob {
 
     @Scheduled(fixedDelay=3000)
     public void deliverNotices() {
-        for (var notice:notices.findTop50ByAcknowledgedAtIsNullAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(clock.instant()))
+        for (var notice:notices.findTop50ByAcknowledgedAtIsNullAndObsoleteFalseAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(clock.instant()))
             try { support.deliver(notice.getId()); }
             catch (RuntimeException e) { log.warn("Input reminder delivery failed for {}",notice.getId(),e); }
     }

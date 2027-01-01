@@ -115,9 +115,13 @@ export const orderApi = {
   // order, PENDING for a paid one until the other side responds.
   getCancellation: (orderId: string) => http.get<ApiResponse<CancellationDto>>(`/order/orders/${orderId}/cancellation`),
 
-  cancelOrder: (orderId: string, body: CancellationBody) =>
-    http.post<ApiResponse<CancellationDto>>(`/order/orders/${orderId}/cancel`, body),
+  cancelOrder: (orderId: string, body: CancellationBody, idempotencyKey?: string) =>
+    http.post<ApiResponse<CancellationDto>>(
+      `/order/orders/${orderId}/cancel`,
+      body,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {},
+    ),
 
-  respondCancellation: (orderId: string, body: { accept: boolean }) =>
+  respondCancellation: (orderId: string, body: { accept: boolean; expectedAttemptId?: string }) =>
     http.post<ApiResponse<CancellationDto>>(`/order/orders/${orderId}/cancel/respond`, body),
 };

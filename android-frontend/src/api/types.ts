@@ -279,7 +279,7 @@ export type OrderHistoryDto = {
   createdAt: string;
 };
 
-export type CancellationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'AUTO_APPROVED';
+export type CancellationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'AUTO_APPROVED' | 'AWAITING_ADMIN_DECISION' | 'DECISION_LINKED';
 
 export type CancellationDto = {
   cancellationRequestId: string;
@@ -288,11 +288,18 @@ export type CancellationDto = {
   reasonCode: string;
   note?: string | null;
   status: CancellationStatus;
+  refundPercent?: number | null;
+  respondedBy?: string | null;
   respondedAt?: string | null;
+  expiresAt?: string | null;
+  attemptId?: string | null;
+  requestVersion?: number | null;
+  decisionId?: string | null;
+  counterpartAgreed?: boolean | null;
   createdAt: string;
 };
 
-export type CancellationBody = { reasonCode: string; note?: string };
+export type CancellationBody = { reasonCode: string; note?: string; expectedAttemptId?: string };
 
 export type EvidencePhase = 'BEFORE' | 'DURING' | 'AFTER' | 'ISSUE';
 

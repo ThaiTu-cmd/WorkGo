@@ -51,6 +51,15 @@ public class CancellationRequest {
     @Column(name = "responded_at")
     Instant respondedAt;
 
+    @Column(name = "expires_at")
+    Instant expiresAt;
+
+    @Column(name = "attempt_id")
+    UUID attemptId;
+
+    @Column(name = "request_version")
+    Integer requestVersion;
+
     @Column(name = "case_id")
     UUID caseId;
 

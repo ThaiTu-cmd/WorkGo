@@ -3,11 +3,13 @@ package com.workgo.order.service;
 import com.workgo.order.entity.Order;
 import com.workgo.order.entity.OrderStatusHistory;
 import com.workgo.order.entity.OrderCompletedOutbox;
+import com.workgo.order.enumeration.CancellationStatus;
 import com.workgo.order.enumeration.OrderStatus;
 import com.workgo.order.enumeration.PaymentStatus;
 import com.workgo.order.enumeration.RoleName;
 import com.workgo.order.exception.AppException;
 import com.workgo.order.exception.ErrorCode;
+import com.workgo.order.reppository.CancellationRequestRepository;
 import com.workgo.order.reppository.OrderRepository;
 import com.workgo.order.reppository.OrderStatusHistoryRepository;
 import com.workgo.order.reppository.OrderCompletedOutboxRepository;
@@ -35,6 +37,7 @@ public class OrderStatusService {
     OrderRepository orderRepository;
     PaymentSyncService paymentSyncService;
     OrderCompletedOutboxRepository orderCompletedOutboxRepository;
+    CancellationRequestRepository cancellationRequestRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     com.workgo.order.reppository.OrderSnapshotRepository rewardSnapshots;
@@ -78,6 +81,10 @@ public class OrderStatusService {
         if(toStatus == OrderStatus.CONFIRMED && rewardSnapshots != null && rewardCommits != null) {
             rewardSnapshots.findById(order.getOrderId()).map(com.workgo.order.entity.OrderSnapshot::getRewardQuoteRef)
                     .filter(ref -> !ref.isBlank()).ifPresent(ref -> rewardCommits.save(com.workgo.order.entity.RewardCommitOutbox.from(order,ref)));
+        }
+
+        if (toStatus == OrderStatus.DELIVERED) {
+            closePendingCancellation(order.getOrderId(), now);
         }
 
         if (toStatus == OrderStatus.COMPLETED) {
@@ -171,6 +178,18 @@ public class OrderStatusService {
                 }
             }
         });
+    }
+
+    //da giao thi khong huy nua: khep yeu cau dang cho, respondedBy = null de phan biet voi tu choi
+    private void closePendingCancellation(UUID orderId, Instant now) {
+        cancellationRequestRepository.findByOrder_OrderId(orderId)
+                .filter(cancellation -> cancellation.getStatus() == CancellationStatus.PENDING)
+                .ifPresent(cancellation -> {
+                    cancellation.setStatus(CancellationStatus.REJECTED);
+                    cancellation.setRespondedAt(now);
+                    cancellation.setExpiresAt(null);
+                    cancellationRequestRepository.save(cancellation);
+                });
     }
 
     private void saveHistory(Order order,

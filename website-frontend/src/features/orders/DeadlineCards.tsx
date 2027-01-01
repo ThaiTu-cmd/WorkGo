@@ -23,7 +23,7 @@ type Timer = {
   extensionReason?: string;
 };
 
-type Lateness = {
+export type Lateness = {
   orderId: string;
   late: boolean;
   responsibleLateHours: number;
@@ -88,18 +88,26 @@ export function DeadlineCard({ order, role, deadlineAt }: Props & { deadlineAt?:
   );
 }
 
+/** Muc do tre cua don online; the Tre han va nut Huy don dung chung mot cache. */
+export function useLateness(order: Order, enabled = true) {
+  const t = useTranslations("orderTimer");
+  const { orderId } = order;
+  return useQuery({
+    queryKey: orderKeys.sub(orderId, "lateness"),
+    enabled,
+    queryFn: async () => orderReceipt<Lateness>(await orderApi.getLateness(orderId), orderId, t("receiptMismatch")),
+    refetchInterval: order.orderStatus === "IN_PROGRESS" ? 60_000 : false,
+    meta: { silent: true },
+  });
+}
+
 export function LateCard({ order, role }: Props) {
   const t = useTranslations("orderTimer");
   const copy = useTranslations("orderTools");
   const locale = useLocale();
   const { orderId } = order;
   const now = useNow();
-  const query = useQuery({
-    queryKey: orderKeys.sub(orderId, "lateness"),
-    queryFn: async () => orderReceipt<Lateness>(await orderApi.getLateness(orderId), orderId, t("receiptMismatch")),
-    refetchInterval: order.orderStatus === "IN_PROGRESS" ? 60_000 : false,
-    meta: { silent: true },
-  });
+  const query = useLateness(order);
   const late = query.data;
   if (query.isError) return <ApiErrorState size="inline" error={query.error} retrying={query.isFetching} onRetry={() => query.refetch()} />;
   if (query.isPending) return <SkeletonText lines={2} />;

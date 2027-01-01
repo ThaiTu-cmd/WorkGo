@@ -174,6 +174,8 @@ const ERROR_MESSAGES = {
   get 3022(){ return clientMessage('cfc6313ce2b'); },
   get 3023(){ return clientMessage('cdb085d90e6'); },
   get 3024(){ return clientMessage('c1eb628e7ca'); },
+  get 3068(){ return clientMessage('orderCancelDispute'); },
+  get 3069(){ return clientMessage('orderCancelTrustDown'); },
 };
 
 export const orderErrorMessage = (err) =>

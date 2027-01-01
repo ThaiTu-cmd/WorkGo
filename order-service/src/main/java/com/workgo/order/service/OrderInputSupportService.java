@@ -81,19 +81,40 @@ public class OrderInputSupportService {
         if (!notices.existsById(id)) notices.save(OrderInputNotice.builder().id(id).orderId(order.getOrderId())
                 .recipientId(order.getClientId()).type("ORDER_PROVIDER_ACCEPTED").nextAttemptAt(clock.instant()).build());
     }
+    private record NoticeText(String title,String content) {}
+    private NoticeText noticeText(String type) {
+        return switch (type) {
+            case "ORDER_PROVIDER_ACCEPTED" -> new NoticeText("Provider accepted your order",
+                    "Your order is accepted. Complete payment in the app.");
+            case "ORDER_CANCEL_REQUESTED" -> new NoticeText("Cancellation requested",
+                    "The other party asked to cancel this order. If you do not answer within 48 hours it is cancelled automatically.");
+            case "ORDER_CANCEL_REMINDER" -> new NoticeText("Cancellation request is about to expire",
+                    "Agree or decline within 24 hours, otherwise the order is cancelled automatically.");
+            case "ORDER_CANCEL_EXPIRED" -> new NoticeText("Order cancelled automatically",
+                    "The cancellation request was not answered in time. Any amount held by WorkGo goes back to the client wallet in full.");
+            default -> new NoticeText("Order inputs required",
+                    "Please provide or confirm the agreed inputs. Contact support if you need help.");
+        };
+    }
+    //thong bao huy luu providerId, luc gui moi doi sang userId
+    private UUID recipientUserId(OrderInputNotice row) {
+        if (!row.getType().startsWith("ORDER_CANCEL_")) return row.getRecipientId();
+        Order order=orders.findById(row.getOrderId()).orElseThrow(()->new AppException(ErrorCode.ORDER_NOT_FOUND));
+        if (!row.getRecipientId().equals(order.getProviderId())) return row.getRecipientId();
+        return Objects.requireNonNull(identityClient.getProviderProfile(order.getProviderId()).getUserId());
+    }
     @Transactional
     public void deliver(UUID id) {
         var row=notices.lock(id).orElse(null);
         if (row==null || row.getAcknowledgedAt()!=null || row.getNextAttemptAt().isAfter(clock.instant())) return;
         row.setAttempts(row.getAttempts()+1);
         try {
-            boolean accepted="ORDER_PROVIDER_ACCEPTED".equals(row.getType());
-            var response=notifications.send(new OrderNotificationClient.Notice(row.getId().toString(),row.getRecipientId(),row.getType(),
-                    accepted ? "Provider accepted your order" : "Order inputs required",
-                    accepted ? "Your order is accepted. Complete payment in the app."
-                            : "Please provide or confirm the agreed inputs. Contact support if you need help.","ORDER",row.getOrderId()));
+            NoticeText text=noticeText(row.getType());
+            UUID recipientId=recipientUserId(row);
+            var response=notifications.send(new OrderNotificationClient.Notice(row.getId().toString(),recipientId,row.getType(),
+                    text.title(),text.content(),"ORDER",row.getOrderId()));
             var ack=response==null?null:response.getResult();
-            if (ack!=null && ack.id()!=null && row.getRecipientId().equals(ack.recipientId()) && row.getType().equals(ack.type())
+            if (ack!=null && ack.id()!=null && recipientId.equals(ack.recipientId()) && row.getType().equals(ack.type())
                     && "ORDER".equals(ack.referenceType()) && row.getOrderId().equals(ack.referenceId())) row.setAcknowledgedAt(clock.instant());
         } catch (RuntimeException ignored) { /* stable eventId makes retry after lost ACK safe */ }
         row.setNextAttemptAt(clock.instant().plusSeconds(Math.min(3600,60L*row.getAttempts())));

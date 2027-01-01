@@ -4,7 +4,9 @@ import { translate } from '@/i18n';
 export const NOTE_MIN = 20;
 export const NOTE_MAX = 500;
 
-export type CancelMode = 'immediate' | 'request';
+export const LATE_CANCEL_HOURS = 24;
+
+export type CancelMode = 'immediate' | 'late' | 'request';
 type Reason = { code: string; label: string };
 
 // Same codes as the website, so both clients show the same reason.
@@ -51,13 +53,27 @@ export function reasonLabel(code: string): string {
   return REASON_LABELS.get(code) ?? code;
 }
 
-// Mirrors order-service: unpaid orders cancel at once, paid ones wait for the
-// other side, and an order holds one request ever, rejected or not.
-export function cancelMode(order: OrderDto, role: OrderRole, cancellation: CancellationDto | null): CancelMode | null {
-  if (cancellation) return null;
+// Mirrors order-service: unpaid orders cancel at once, a client leaves directly
+// when the delivery is over 24 hours late, other paid orders ask the other side.
+export function cancelMode(order: OrderDto, role: OrderRole, cancellation: CancellationDto | null, lateHours = 0): CancelMode | null {
+  if (order.orderStatus === 'IN_PROGRESS' && role === 'CLIENT' && lateHours >= LATE_CANCEL_HOURS) return 'late';
+  if (cancellation && !canRequestAgain(cancellation, role)) return null;
   if (order.orderStatus === 'PENDING_PROVIDER') return 'immediate';
   if (order.orderStatus === 'PENDING_PAYMENT') return role === 'CLIENT' ? 'immediate' : null;
   return order.orderStatus === 'CONFIRMED' || order.orderStatus === 'IN_PROGRESS' ? 'request' : null;
+}
+
+// Closed by a delivery (nobody answered), or this side is the one that declined.
+export function canRequestAgain(cancellation: CancellationDto, role: OrderRole): boolean {
+  return cancellation.status === 'REJECTED' && (!cancellation.respondedBy || cancellation.requestedByRole !== role);
+}
+
+export function canConfirm(cancellation: CancellationDto, order: OrderDto): boolean {
+  return cancellation.status === 'AWAITING_ADMIN_DECISION' && Boolean(cancellation.counterpartAgreed) && isRunning(order);
+}
+
+export function isRunning(order: OrderDto): boolean {
+  return ['CONFIRMED', 'IN_PROGRESS', 'DELIVERED'].includes(order.orderStatus);
 }
 
 export function canRespond(cancellation: CancellationDto | null, role: OrderRole): boolean {
@@ -84,6 +100,12 @@ const TITLES: Record<CancellationStatus, string> = {
   },
   get REJECTED() {
     return translate('cancellation.yeu_cau_huy_da_bi');
+  },
+  get AWAITING_ADMIN_DECISION() {
+    return translate('cancellation.awaitingConfirm');
+  },
+  get DECISION_LINKED() {
+    return translate('cancellation.decided');
   },
 };
 

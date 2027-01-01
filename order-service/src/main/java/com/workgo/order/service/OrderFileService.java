@@ -137,8 +137,7 @@ public class OrderFileService {
         try {
             fileStorage.put(storageKey, content, mimeType);
             written = true;
-            byte[] verified = fileStorage.get(storageKey);
-            if (verified == null || !sha256(verified).equals(digest)) {
+            if (!safeExists(storageKey)) {
                 fileStorage.delete(storageKey);
                 throw new AppException(ErrorCode.ORDER_FILE_STORAGE_ERROR);
             }
@@ -232,16 +231,24 @@ public class OrderFileService {
                 .filter(file -> file.getOrderId().equals(orderId))
                 .filter(file -> file.getContext().equals(context.name()))
                 .filter(file -> file.getUploadedBy().equals(currentUserId))
-                .filter(file -> "READY".equals(file.getStatus()))
-                .filter(file -> {
-                    try {
-                        byte[] bytes = fileStorage.get(file.getStorageKey());
-                        return bytes != null && bytes.length > 0 && sha256(bytes).equals(file.getSha256());
-                    } catch (RuntimeException ex) {
-                        return false;
-                    }
-                })
+                .filter(this::isStoredObjectPresent)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_FILE_NOT_FOUND));
+    }
+
+    public boolean isStoredObjectPresent(StoredFile storedFile) {
+        return storedFile != null
+                && "READY".equals(storedFile.getStatus())
+                && storedFile.getStorageKey() != null
+                && !storedFile.getStorageKey().isBlank()
+                && safeExists(storedFile.getStorageKey());
+    }
+
+    private boolean safeExists(String storageKey) {
+        try {
+            return fileStorage.exists(storageKey);
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     public boolean canPurge(StoredFile file, Instant orderOrCaseEndedAt, Instant now) {

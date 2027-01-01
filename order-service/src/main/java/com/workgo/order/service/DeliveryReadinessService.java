@@ -23,7 +23,6 @@ public class DeliveryReadinessService {
         if(id==null)return false;
         var f=files.findById(id).orElse(null);
         if(f==null||!o.getOrderId().equals(f.getOrderId())||!"READY".equals(f.getStatus())||f.getSizeBytes()==null||f.getSizeBytes()<=0)return false;
-        try {byte[] bytes=fileService.readStoredContent(f);return bytes!=null&&bytes.length==f.getSizeBytes();}
-        catch(RuntimeException e){return false;}
+        return fileService.isStoredObjectPresent(f);
     }
 }

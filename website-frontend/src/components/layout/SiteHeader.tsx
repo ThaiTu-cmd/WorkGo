@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
 import { Menu, Search, X, LogOut } from "lucide-react";
@@ -57,6 +64,7 @@ export default function SiteHeader({ activePage = "home", onNavigate, onOpenAuth
   const heroSearchVisible = isHome && heroInView;
   const drawerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const catDrag = useRef({ startX: 0, startScroll: 0, dragging: false, moved: false });
   useFocusTrap(drawerRef, drawerOpen);
 
   // On the home page the big hero search is the main entry point; the header
@@ -115,6 +123,40 @@ export default function SiteHeader({ activePage = "home", onNavigate, onOpenAuth
     setDrawerOpen(false);
     if (onLogout) onLogout();
     else authApi.logout();
+  };
+
+  const onCatPointerDown = (e: ReactPointerEvent<HTMLUListElement>) => {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    catDrag.current = { startX: e.clientX, startScroll: e.currentTarget.scrollLeft, dragging: true, moved: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* Con trỏ tổng hợp có thể không còn tồn tại. */
+    }
+  };
+
+  const onCatPointerMove = (e: ReactPointerEvent<HTMLUListElement>) => {
+    const d = catDrag.current;
+    if (!d.dragging) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 6) {
+      d.moved = true;
+      e.currentTarget.dataset.dragging = "true";
+    }
+    if (d.moved) e.currentTarget.scrollLeft = d.startScroll - dx;
+  };
+
+  const endCatDrag = (e: ReactPointerEvent<HTMLUListElement>) => {
+    catDrag.current.dragging = false;
+    delete e.currentTarget.dataset.dragging;
+  };
+
+  const onCatClickCapture = (e: ReactMouseEvent<HTMLUListElement>) => {
+    if (catDrag.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      catDrag.current.moved = false;
+    }
   };
 
   const searchForm = (variant: "bar" | "drawer") => (
@@ -214,7 +256,14 @@ export default function SiteHeader({ activePage = "home", onNavigate, onOpenAuth
       </div>
 
       <nav className={styles.cats} aria-label={t("categoriesAria")}>
-        <ul className={clsx("wg-container", styles.catList)}>
+        <ul
+          className={clsx("wg-container", styles.catList)}
+          onPointerDown={onCatPointerDown}
+          onPointerMove={onCatPointerMove}
+          onPointerUp={endCatDrag}
+          onPointerCancel={endCatDrag}
+          onClickCapture={onCatClickCapture}
+        >
           {status === "loading" &&
             Array.from({ length: 7 }, (_, i) => (
               <li key={i} className={styles.catSkeleton}>

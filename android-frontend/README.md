@@ -72,7 +72,7 @@ Script Provider hỏi mật khẩu `SUPER_ADMIN` trong terminal (hoặc nhận t
 **Phụ thuộc backend còn mở:**
 
 - `GET /api/v1/catalog/services?keyword=` chưa tìm không dấu hoặc theo tên Provider/category như bộ lọc hiện tại trên web/Android. Giữ lọc phía client cho đến khi catalog-service có cùng ngữ nghĩa và test contract.
-- `DELETE /api/v1/identity/provider-verifications/{id}` hiện chỉ đánh dấu `isDeleted`, nhưng truy vấn danh sách và kiểm hồ sơ `PENDING` của identity-service chưa lọc bản ghi đã xóa. Sau khi rút, hồ sơ vẫn hiện và nộp lại trả lỗi `1027`. Android chỉ hiển thị lịch sử, chưa đưa nút rút hồ sơ; bổ sung khi backend sửa truy vấn và có test rút → tải lại → nộp lại qua Gateway.
+- `DELETE /api/v1/identity/provider-verifications/{id}`: backend hiện đã lọc `isDeleted = 0` trong `ProviderVerificationRepository` và `ProviderVerificationService`, và `OnboardingScreen` đã có nút rút hồ sơ `PENDING`. Vẫn cần kiểm thử end-to-end luồng rút → tải lại → nộp lại trên môi trường triển khai thật.
 - Thanh toán VNPay/MoMo thật cần IPN backend có URL công khai và cấu hình merchant; backend local chỉ kiểm được cổng `MOCK` khi profile dev bật.
 
 ## Build APK release

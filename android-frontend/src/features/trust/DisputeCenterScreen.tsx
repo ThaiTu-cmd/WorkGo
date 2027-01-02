@@ -6,7 +6,7 @@ import { Text, View } from 'react-native';
 import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { DisputeCreateReq, DisputeDto, DisputeKind, DisputeStatus, ReportReq, ReportTargetType } from '@/api/types';
-import { Badge, Button, Card, Chip, font, makeStyles, Screen, spacing, TextField } from '@/ui';
+import { Badge, Button, Card, Chip, EmptyState, font, fonts, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
 import { useT , useT as useUiCopy } from '@/i18n';
 
 type Props = {
@@ -218,13 +218,11 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
 
       <View style={styles.list}>
         {disputesQuery.isLoading ? (
-          <Text style={styles.muted}>{uiCopy('ui.c37fb2113f5')}</Text>
+          <SkeletonList count={3} height={96} />
         ) : disputesQuery.isError ? (
           <Button title={t('disputeCenter.reload_disputes')} onPress={() => void disputesQuery.refetch()} />
         ) : disputesList.length === 0 ? (
-          <Card>
-            <Text style={styles.emptyText}>{uiCopy('ui.ce4779933bf')}</Text>
-          </Card>
+          <EmptyState title={uiCopy('ui.ce4779933bf')} />
         ) : (
           disputesList.map((d) => (
             <Card
@@ -281,21 +279,20 @@ export function DisputeCenterScreen({ onSelectDispute, onOpenReputation }: Props
 
 const useStyles = makeStyles((colors) => ({
   header: { gap: spacing.xs },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: font.small, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
   topActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   formCard: { gap: spacing.md, backgroundColor: colors.card },
-  formTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  formTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
   kindSelector: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  label: { fontSize: font.small, fontWeight: '600', color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
   filtersRow: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   list: { gap: spacing.md },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  ticketId: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  orderText: { fontSize: font.small, color: colors.muted },
-  reasonText: { fontSize: font.body, color: colors.text },
-  dateText: { fontSize: font.small - 1, color: colors.muted },
-  emptyText: { fontSize: font.body, color: colors.muted, textAlign: 'center' },
-  errorText: { fontSize: font.small, color: colors.danger },
-  muted: { fontSize: font.small, color: colors.muted },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  ticketId: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text, fontVariant: ['tabular-nums'], flexShrink: 1 },
+  orderText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.muted, fontVariant: ['tabular-nums'] },
+  reasonText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
+  dateText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  errorText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
 }));

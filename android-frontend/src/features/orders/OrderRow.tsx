@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import type { OrderDto } from '@/api/types';
 import { formatDateTime, formatVnd } from '@/lib/format';
-import { Badge, Card, font, makeStyles, spacing } from '@/ui';
+import { Badge, Card, font, fonts, makeStyles, spacing } from '@/ui';
 
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from './orderStatus';
 
@@ -16,7 +16,7 @@ export function OrderRow({ order, onPress }: { order: OrderDto; onPress: () => v
           {order.orderNumber ?? order.orderId.slice(0, 8)}
         </Text>
         <View style={styles.badge}>
-          <Badge label={ORDER_STATUS_LABEL[order.orderStatus]} tone={ORDER_STATUS_TONE[order.orderStatus]} />
+          <Badge label={ORDER_STATUS_LABEL[order.orderStatus]} tone={ORDER_STATUS_TONE[order.orderStatus]} dot />
         </View>
       </View>
       <Text style={styles.title} numberOfLines={2}>
@@ -32,9 +32,9 @@ export function OrderRow({ order, onPress }: { order: OrderDto; onPress: () => v
 
 const useStyles = makeStyles((colors) => ({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  number: { flexShrink: 1, fontSize: font.small, color: colors.muted, fontWeight: '600' },
+  number: { flexShrink: 1, fontFamily: fonts.medium, fontSize: font.small, color: colors.muted },
   badge: { flexShrink: 0 },
-  title: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  muted: { fontSize: font.small, color: colors.muted },
-  amount: { fontSize: font.body, fontWeight: '700', color: colors.primaryDark },
+  title: { fontFamily: fonts.semibold, fontSize: font.body, color: colors.text, lineHeight: 21 },
+  muted: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
+  amount: { fontFamily: fonts.bold, fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },
 }));

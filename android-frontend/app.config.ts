@@ -21,7 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     versionCode,
     adaptiveIcon: {
-      backgroundColor: '#1dbf73',
+      backgroundColor: '#17804f',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -38,7 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#1dbf73',
+        backgroundColor: '#17804f',
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
       },

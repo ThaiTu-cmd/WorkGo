@@ -11,7 +11,7 @@ import { useRequireAuth } from '@/auth/useRequireAuth';
 import { useT } from '@/i18n';
 import { formatDateTime, formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Card, ErrorState, font, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
+import { Button, Card, ErrorState, font, fonts, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
 
 import { paymentDeadline } from './payment';
 
@@ -144,9 +144,9 @@ export function PaymentScreen() {
 
 const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  text: { fontSize: font.body, color: colors.text },
-  muted: { fontSize: font.small, color: colors.muted, flexShrink: 1 },
-  amount: { fontSize: font.title, fontWeight: '700', color: colors.primaryDark },
-  success: { fontSize: font.title, fontWeight: '700', color: colors.success },
-  error: { fontSize: font.body, color: colors.danger },
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  amount: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  success: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.success },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

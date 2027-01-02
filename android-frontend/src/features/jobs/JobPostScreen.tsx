@@ -7,15 +7,16 @@ import {useAuth} from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
 import {newIdempotencyKey} from '@/features/payment/payment';
 import {getDocumentAsync,type DocumentPickerAsset} from 'expo-document-picker';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text, View } from 'react-native';
 
 import { catalogApi } from '@/api/catalogApi';
 import { jobApi, type JobCreateRequest } from '@/api/jobApi';
+import { PostingRequirementsCard } from '@/features/account/PostingRequirementsCard';
+import { usePostingEligibility } from '@/features/account/usePostingEligibility';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { qk } from '@/api/queryKeys';
 import type { CategoryDto } from '@/api/types';
-import { Button, Card, Chip, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
+import { Badge, Button, Card, Chip, font, fonts, makeStyles, radius, Screen, spacing, TextField, useColors } from '@/ui';
 
 export const TITLE_MIN = 15;
 export const TITLE_MAX = 100;
@@ -43,6 +44,7 @@ function JobPostContent({
   const router = useRouter();
   const queryClient = useQueryClient();
   const {claims}=useAuth();const userId=claims?.userId??'';const storageKey='workgo.job.pending:'+userId;
+  const posting = usePostingEligibility(false);
   const pending=React.useRef<{key:string;identity:string;body:JobCreateRequest;files?:{name:string;size:number|null;type:string}[]}|null>(null);
   const [files,setFiles]=React.useState<DocumentPickerAsset[]>([]);
   const [fileNotice,setFileNotice]=React.useState('');
@@ -160,7 +162,7 @@ function JobPostContent({
   });
 
   const handleSubmit = (saveOnly = false) => {
-    if(flight.current||restoring||!userId)return;
+    if(flight.current||restoring||!userId||!posting.canCreate)return;
     if (!isAllValid) {
       Alert.alert(uiCopy('ui.cbdd33c14eb'), uiCopy('ui.c1c41804cc3'));
       return;
@@ -179,11 +181,11 @@ function JobPostContent({
   };
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+    <Screen edges={['bottom']} contentStyle={styles.scroll}>
           <Text style={styles.headerTitle}>{uiCopy('ui.cb969ddc0c8')}</Text>
           <Text style={styles.headerSub}>{uiCopy('ui.c4cecda0804')}</Text>
+
+          <PostingRequirementsCard posting={posting} />
 
           {/* Interactive Input Checklist Widget */}
           <Card style={styles.checklistCard}>
@@ -253,7 +255,10 @@ function JobPostContent({
             numberOfLines={4}
           />
 
-          <Card><Text style={styles.fieldLabel}>DIGITAL</Text><Text style={styles.headerSub}>{t('jobPost.digitalOnly')}</Text></Card>
+          <Card style={styles.modeCard}>
+            <Badge label="DIGITAL" tone="digital" />
+            <Text style={styles.modeText}>{t('jobPost.digitalOnly')}</Text>
+          </Card>
 
           {categories.length > 0 ? (
             <View style={styles.fieldSection}>
@@ -311,43 +316,48 @@ function JobPostContent({
               setFiles(selected);setFileNotice('');
             }catch(error){if(mounted.current)setFileNotice(error instanceof Error?error.message:uiCopy('ui.cb4b0e1c333'));}}}
           />
-          {fileNotice?<Text>{fileNotice}</Text>:null}
-          {files.map((f,index)=><Text key={f.uri+index}>{f.name}</Text>)}
-          {uploading?<Button title={uiCopy('ui.c568d2f8aba')} onPress={()=>{cancelled.current=true;uploadAbort.current?.abort();}}/>:null}
+          {fileNotice ? <Text style={styles.fileNotice}>{fileNotice}</Text> : null}
+          {files.map((f, index) => <Text key={f.uri + index} style={styles.fileItem}>{f.name}</Text>)}
+          {uploading ? <Button variant="secondary" title={uiCopy('ui.c568d2f8aba')} onPress={() => { cancelled.current = true; uploadAbort.current?.abort(); }} /> : null}
           <Button
             title={uiCopy('ui.c9a8c0d2f99')}
             loading={createMutation.isPending}
-            disabled={!isAllValid || createMutation.isPending || restoring || !userId}
+            disabled={!isAllValid || !posting.canCreate || createMutation.isPending || restoring || !userId}
             onPress={() => handleSubmit(false)}
           />
-          <Button title={t('jobLifecycle.saveDraft')} disabled={!isAllValid || createMutation.isPending || restoring || !userId}
-            onPress={() => handleSubmit(true)} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          <Button
+            variant="secondary"
+            title={t('jobLifecycle.saveDraft')}
+            disabled={!isAllValid || !posting.canCreate || createMutation.isPending || restoring || !userId}
+            onPress={() => handleSubmit(true)}
+          />
+    </Screen>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.md, gap: spacing.md },
-  headerTitle: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  headerSub: { fontSize: font.small, color: colors.muted, marginTop: -spacing.xs },
+  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 30, color: colors.text, letterSpacing: -0.3 },
+  headerSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, marginTop: -spacing.xs },
+  modeCard: { gap: spacing.xs, backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+  modeText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
   checklistCard: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
   },
-  checklistTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: 4 },
-  checklistTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  checklistTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: 2 },
+  checklistTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
   checkItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  checkText: { fontSize: font.small, color: colors.muted },
-  checkTextValid: { fontSize: font.small, color: colors.success, fontWeight: '600' },
+  checkText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  checkTextValid: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.success, fontVariant: ['tabular-nums'] },
   fieldSection: { gap: spacing.xs },
-  fieldLabel: { fontSize: font.small, fontWeight: '700', color: colors.text },
+  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
   chipRow: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   row: { flexDirection: 'row', gap: spacing.sm },
+  fileNotice: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.warning },
+  fileItem: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
 }));

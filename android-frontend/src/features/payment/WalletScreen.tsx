@@ -4,15 +4,15 @@ import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { paymentApi } from '@/api/paymentApi';
-import { orderApi } from '@/api/orderApi';
 import { pageItems } from '@/api/adapters';
+import { orderApi } from '@/api/orderApi';
+import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
 import type { EscrowDto, OrderDto, PayoutDto, WalletDto, WalletEntryDto, WalletEntryType } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
+import { useT, useT as useUiCopy } from '@/i18n';
 import { formatDateTime, formatVnd } from '@/lib/format';
-import { useT , useT as useUiCopy } from '@/i18n';
 import {
   Badge,
   Button,
@@ -21,6 +21,7 @@ import {
   EmptyState,
   ErrorState,
   font,
+  fonts,
   makeStyles,
   Screen,
   SkeletonList,
@@ -30,7 +31,7 @@ import {
 
 type FilterType = 'ALL' | WalletEntryType;
 
-const FILTERS: { key: FilterType; label: import("@/i18n").MessageKey }[] = [
+const FILTERS: { key: FilterType; label: import('@/i18n').MessageKey }[] = [
   { key: 'ALL', label: 'walletEntryTypes.ALL' },
   { key: 'TOPUP', label: 'walletEntryTypes.TOPUP' },
   { key: 'FEE_DEBT', label: 'walletEntryTypes.FEE_DEBT' },
@@ -39,7 +40,6 @@ const FILTERS: { key: FilterType; label: import("@/i18n").MessageKey }[] = [
 
 export function WalletScreen() {
   const uiCopy = useUiCopy();
-
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
@@ -49,17 +49,25 @@ export function WalletScreen() {
 
   const [filter, setFilter] = React.useState<FilterType>('ALL');
   const [payoutDetail, setPayoutDetail] = React.useState<PayoutDto | null>(null);
+
   const escrowQuery = useQuery({
-    queryKey: ['wallet-escrows'], enabled: signedIn,
+    queryKey: ['wallet-escrows'],
+    enabled: signedIn,
     queryFn: async () => {
-      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map(role => orderApi.getMyOrders(role as 'CLIENT' | 'PROVIDER', 0, 20)));
+      const orders = await Promise.allSettled(['CLIENT', 'PROVIDER'].map((role) => orderApi.getMyOrders(role as 'CLIENT' | 'PROVIDER', 0, 20)));
       const orderRoles = new Map<string, 'CLIENT' | 'PROVIDER'>();
       orders.forEach((result, index) => {
-        if (result.status === 'fulfilled') pageItems<OrderDto>(result.value).forEach(order => orderRoles.set(order.orderId, index === 0 ? 'CLIENT' : 'PROVIDER'));
+        if (result.status === 'fulfilled') {
+          pageItems<OrderDto>(result.value).forEach((order) => orderRoles.set(order.orderId, index === 0 ? 'CLIENT' : 'PROVIDER'));
+        }
       });
       const ids = [...orderRoles.keys()];
-      const rows = await Promise.allSettled(ids.map(id => paymentApi.getEscrow(id)));
-      return rows.flatMap((result, index) => result.status === 'fulfilled' && result.value?.result ? [{ escrow: result.value.result as EscrowDto, role: orderRoles.get(ids[index])! }] : []);
+      const rows = await Promise.allSettled(ids.map((id) => paymentApi.getEscrow(id)));
+      return rows.flatMap((result, index) =>
+        result.status === 'fulfilled' && result.value?.result
+          ? [{ escrow: result.value.result as EscrowDto, role: orderRoles.get(ids[index])! }]
+          : []
+      );
     },
   });
 
@@ -78,12 +86,31 @@ export function WalletScreen() {
     queryFn: async () => {
       const [topUps, payouts, fees] = await Promise.all([paymentApi.getTopUps(), paymentApi.getPayouts(), paymentApi.getFees()]);
       const entries: (WalletEntryDto & { topUpId?: string })[] = [
-        ...topUps.result.map((item) => ({ id: 'topup-' + item.topUpId, type: 'TOPUP' as const, amount: item.amount,
-          referenceId: item.topUpCode, status: item.status, createdAt: item.createdAt ?? undefined, topUpId: item.topUpId })),
-        ...payouts.result.map((item) => ({ id: 'payout-' + item.payoutId, type: 'PAYOUT' as const, amount: item.amount,
-          referenceId: item.payoutCode, status: item.status, createdAt: item.createdAt })),
-        ...fees.result.map((item) => ({ id: 'fee-' + item.feeAssessmentId, type: 'FEE_DEBT' as const, amount: item.amount,
-          referenceId: item.orderId, status: item.status, createdAt: item.createdAt })),
+        ...topUps.result.map((item) => ({
+          id: 'topup-' + item.topUpId,
+          type: 'TOPUP' as const,
+          amount: item.amount,
+          referenceId: item.topUpCode,
+          status: item.status,
+          createdAt: item.createdAt ?? undefined,
+          topUpId: item.topUpId,
+        })),
+        ...payouts.result.map((item) => ({
+          id: 'payout-' + item.payoutId,
+          type: 'PAYOUT' as const,
+          amount: item.amount,
+          referenceId: item.payoutCode,
+          status: item.status,
+          createdAt: item.createdAt,
+        })),
+        ...fees.result.map((item) => ({
+          id: 'fee-' + item.feeAssessmentId,
+          type: 'FEE_DEBT' as const,
+          amount: item.amount,
+          referenceId: item.orderId,
+          status: item.status,
+          createdAt: item.createdAt,
+        })),
       ];
       return entries.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
     },
@@ -98,11 +125,7 @@ export function WalletScreen() {
   };
 
   if (!signedIn) {
-    return (
-      <Screen>
-        <LoginRequired message={uiCopy('ui.ca3d9aec8c9')} />
-      </Screen>
-    );
+    return <LoginRequired message={uiCopy('ui.ca3d9aec8c9')} />;
   }
 
   const available = walletQuery.data?.balance;
@@ -129,7 +152,7 @@ export function WalletScreen() {
   };
 
   return (
-    <Screen>
+    <Screen edges={['bottom']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -139,38 +162,38 @@ export function WalletScreen() {
             onRefresh={onRefresh}
             tintColor={colors.primary}
           />
-        }
-      >
+        }>
         <View style={styles.header}>
           <Text style={styles.title}>{uiCopy('ui.c0c0079ccf5')}</Text>
           <Text style={styles.sub}>{t('wallet.history_scope')}</Text>
         </View>
 
-        {/* Debt warning banner if debt > 0 */}
         {debt > 0 ? (
           <Card style={styles.debtCard}>
             <View style={styles.debtRow}>
-              <Ionicons name="alert-circle" size={24} color={colors.danger} />
+              <Ionicons name="alert-circle" size={22} color={colors.danger} />
               <View style={styles.debtContent}>
-                <Text style={styles.debtTitle}>{uiCopy('ui.c2ffd0bf92f')}{" "}{formatVnd(debt)}</Text>
-                <Text style={styles.debtDesc}>
-                  {uiCopy('ui.cd29d102aae')}</Text>
+                <Text style={styles.debtTitle}>
+                  {uiCopy('ui.c2ffd0bf92f')} {formatVnd(debt)}
+                </Text>
+                <Text style={styles.debtDesc}>{uiCopy('ui.cd29d102aae')}</Text>
               </View>
             </View>
             <Button
-              title={uiCopy('ui.c71c1e6245f', { p0: (formatVnd(debt)) })}
+              title={uiCopy('ui.c71c1e6245f', { p0: formatVnd(debt) })}
               variant="danger"
               onPress={() => router.push(`/payment/topup?amount=${debt}`)}
             />
           </Card>
         ) : null}
 
-        {/* Balance cards */}
         <View style={styles.balanceGrid}>
           <Card style={[styles.balanceCard, styles.balanceCardPrimary]}>
-            <Text style={styles.balanceLabel}>{uiCopy('ui.cd85b3b945a')}</Text>
-            <Text style={[styles.balanceValue, { color: colors.primary }]}>{available === undefined ? '—' : formatVnd(available)}</Text>
-            <Text style={styles.balanceHint}>{uiCopy('ui.c57f33b4dbb')}</Text>
+            <Text style={styles.balanceLabelPrimary}>{uiCopy('ui.cd85b3b945a')}</Text>
+            <Text style={[styles.balanceValue, { color: colors.brand900 }]}>
+              {available === undefined ? '—' : formatVnd(available)}
+            </Text>
+            <Text style={styles.balanceHintPrimary}>{uiCopy('ui.c57f33b4dbb')}</Text>
           </Card>
 
           <Card style={[styles.balanceCard, debt > 0 ? styles.balanceCardDanger : null]}>
@@ -184,13 +207,8 @@ export function WalletScreen() {
           </Card>
         </View>
 
-        {/* Action buttons */}
         <View style={styles.actionsRow}>
-          <Button
-            title={uiCopy('ui.c2b52fb5d5d')}
-            style={styles.actionBtn}
-            onPress={() => router.push('/payment/topup')}
-          />
+          <Button title={uiCopy('ui.c2b52fb5d5d')} style={styles.actionBtn} onPress={() => router.push('/payment/topup')} />
           <Button
             title={uiCopy('ui.c7783feb65d')}
             variant="secondary"
@@ -199,14 +217,13 @@ export function WalletScreen() {
           />
         </View>
 
-        {/* Transaction Ledger Section */}
         <View style={styles.ledgerHeader}>
           <Text style={styles.sectionTitle}>{uiCopy('ui.c5ad2a36682')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersScroll}>
             {FILTERS.map((f) => (
               <Chip
                 key={f.key}
-                label={f.key === 'FEE_DEBT' ? t('wallet.fee') : f.label}
+                label={f.key === 'FEE_DEBT' ? t('wallet.fee') : t(f.label)}
                 selected={filter === f.key}
                 onPress={() => setFilter(f.key)}
               />
@@ -220,10 +237,7 @@ export function WalletScreen() {
           <ErrorState message={uiCopy('ui.c05cc9e0e68')} onRetry={() => void ledgerQuery.refetch()} />
         ) : entries.length === 0 ? (
           <Card>
-            <EmptyState
-              title={uiCopy('ui.c2cc4ebea38')}
-              hint={uiCopy('ui.cce84d76b51')}
-            />
+            <EmptyState icon="wallet-outline" title={uiCopy('ui.c2cc4ebea38')} hint={uiCopy('ui.cce84d76b51')} />
           </Card>
         ) : (
           <View style={styles.entryList}>
@@ -237,182 +251,118 @@ export function WalletScreen() {
                     <View style={styles.entryTitleCol}>
                       <Text style={styles.entryLabel}>{getTypeLabel(entryType)}</Text>
                       {item.referenceId ? (
-                        <Text style={styles.entryRef}>{uiCopy('ui.c17cee6e37a')}{" "}{item.referenceId}</Text>
+                        <Text style={styles.entryRef}>
+                          {uiCopy('ui.c17cee6e37a')} {item.referenceId}
+                        </Text>
                       ) : null}
                     </View>
-                    <Badge label={item.status ?? getTypeLabel(entryType)} tone={item.status === 'SUCCEEDED' || item.status === 'PAID' ? 'success' : item.status === 'OUTSTANDING' || item.status === 'FAILED' ? 'danger' : 'neutral'} />
+                    <Badge
+                      label={item.status ?? getTypeLabel(entryType)}
+                      tone={
+                        item.status === 'SUCCEEDED' || item.status === 'PAID'
+                          ? 'success'
+                          : item.status === 'OUTSTANDING' || item.status === 'FAILED'
+                          ? 'danger'
+                          : 'neutral'
+                      }
+                      dot
+                    />
                   </View>
 
                   <View style={styles.entryFooter}>
-                    <Text
-                      style={[
-                        styles.entryAmount,
-                      ]}
-                    >
-                      {formatVnd(amt)}
-                    </Text>
+                    <Text style={styles.entryAmount}>{formatVnd(amt)}</Text>
                     <Text style={styles.entryDate}>
                       {item.createdAt || item.at ? formatDateTime(item.createdAt ?? item.at ?? '') : ''}
                     </Text>
                   </View>
                   {item.topUpId && (item.status === 'INITIATED' || item.status === 'PENDING' || item.status === 'UNKNOWN') ? (
-                    <Button title={t('wallet.resume_top_up')} variant="secondary" onPress={() => router.push({ pathname: '/payment/topup', params: { topUpId: item.topUpId } })} />
+                    <Button
+                      title={t('wallet.resume_top_up')}
+                      variant="secondary"
+                      onPress={() => router.push({ pathname: '/payment/topup', params: { topUpId: item.topUpId } })}
+                    />
                   ) : null}
-                  {item.id.startsWith('payout-') && <Button title={t('wallet.payout_receipt')} variant="secondary" onPress={() => void paymentApi.getPayout(item.id.slice(7)).then(response => setPayoutDetail(response.result))} />}
+                  {item.id.startsWith('payout-') ? (
+                    <Button
+                      title={t('wallet.payout_receipt')}
+                      variant="secondary"
+                      onPress={() => void paymentApi.getPayout(item.id.slice(7)).then((response) => setPayoutDetail(response.result))}
+                    />
+                  ) : null}
                 </Card>
               );
             })}
           </View>
         )}
-        <Card>
-          <Text style={styles.title}>{t('wallet.escrow_orders')}</Text>
-          {escrowQuery.isPending && <SkeletonList count={2} />}
-          {escrowQuery.isError && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void escrowQuery.refetch()} />}
-          {escrowQuery.data?.map(({ escrow: row, role }) => <View key={row.orderId} style={{ paddingVertical: 8 }}>
-            <Button title={`${row.orderId} · ${row.status} · ${formatVnd(Number(row.heldAmount ?? 0))}`} variant="secondary" onPress={() => router.push({ pathname: '/orders/[id]', params: { id: row.orderId, role } })} />
-          </View>)}
-          {!escrowQuery.isPending && !escrowQuery.data?.length && <Text>{t('wallet.escrow_empty')}</Text>}
+
+        <Card style={styles.escrowSection}>
+          <Text style={styles.sectionTitle}>{t('wallet.escrow_orders')}</Text>
+          {escrowQuery.isPending ? <SkeletonList count={2} /> : null}
+          {escrowQuery.isError ? (
+            <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void escrowQuery.refetch()} />
+          ) : null}
+          {escrowQuery.data?.map(({ escrow: row, role }) => (
+            <Button
+              key={row.orderId}
+              title={`${row.orderId.slice(0, 8)} · ${row.status} · ${formatVnd(Number(row.heldAmount ?? 0))}`}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/orders/[id]', params: { id: row.orderId, role } })}
+            />
+          ))}
+          {!escrowQuery.isPending && !escrowQuery.data?.length ? (
+            <Text style={styles.sub}>{t('wallet.escrow_empty')}</Text>
+          ) : null}
         </Card>
-        {payoutDetail && <Card><Text style={styles.title}>{t('wallet.payout_receipt')}</Text>
-          <Text>{payoutDetail.payoutCode} · {payoutDetail.status} · {formatVnd(payoutDetail.amount)}</Text>
-          <Text>{payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}</Text>
-          <Button title={t('wallet.close')} onPress={() => setPayoutDetail(null)} />
-        </Card>}
+
+        {payoutDetail ? (
+          <Card>
+            <Text style={styles.sectionTitle}>{t('wallet.payout_receipt')}</Text>
+            <Text style={styles.entryLabel}>
+              {payoutDetail.payoutCode} · {payoutDetail.status} · {formatVnd(payoutDetail.amount)}
+            </Text>
+            <Text style={styles.sub}>
+              {payoutDetail.bankCode} · {payoutDetail.accountName} · {payoutDetail.accountNumber}
+            </Text>
+            <Button title={t('wallet.close')} variant="secondary" onPress={() => setPayoutDetail(null)} />
+          </Card>
+        ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  scrollContent: {
-    paddingBottom: spacing.xl,
-    gap: spacing.md,
-  },
-  header: {
-    gap: spacing.xs,
-  },
-  title: {
-    fontSize: font.hero,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  sub: {
-    fontSize: font.small,
-    color: colors.muted,
-  },
-  debtCard: {
-    backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    gap: spacing.sm,
-  },
-  debtRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'flex-start',
-  },
-  debtContent: {
-    flex: 1,
-    gap: 2,
-  },
-  debtTitle: {
-    fontSize: font.body,
-    fontWeight: '700',
-    color: colors.danger,
-  },
-  debtDesc: {
-    fontSize: font.small,
-    color: colors.danger,
-    lineHeight: 18,
-  },
-  balanceGrid: {
-    gap: spacing.sm,
-  },
-  balanceCard: {
-    padding: spacing.md,
-    gap: 4,
-  },
-  balanceCardPrimary: {
-    borderLeftWidth: 4,
-    borderLeftColor: colors.primary,
-  },
-  balanceCardDanger: {
-    borderLeftWidth: 4,
-    borderLeftColor: colors.danger,
-  },
-  balanceLabel: {
-    fontSize: font.small,
-    color: colors.muted,
-    fontWeight: '600',
-  },
-  balanceValue: {
-    fontSize: font.hero,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  balanceHint: {
-    fontSize: font.small,
-    color: colors.muted,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  actionBtn: {
-    flex: 1,
-  },
-  ledgerHeader: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: font.title,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  filtersScroll: {
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
-  },
-  entryList: {
-    gap: spacing.sm,
-  },
-  entryCard: {
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  entryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  entryTitleCol: {
-    flex: 1,
-    gap: 2,
-  },
-  entryLabel: {
-    fontSize: font.body,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  entryRef: {
-    fontSize: font.small,
-    color: colors.muted,
-  },
-  entryFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.xs,
-  },
-  entryAmount: {
-    fontSize: font.body,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  entryDate: {
-    fontSize: font.small,
-    color: colors.muted,
-  },
+  scrollContent: { paddingBottom: spacing.xl, gap: spacing.md },
+  header: { gap: spacing.xs },
+  title: { fontFamily: fonts.bold, fontSize: font.hero, letterSpacing: -0.4, color: colors.text },
+  sub: { fontFamily: fonts.regular, fontSize: font.small + 1, color: colors.muted },
+  debtCard: { backgroundColor: colors.dangerBg, borderColor: colors.danger, gap: spacing.sm },
+  debtRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  debtContent: { flex: 1, gap: 2 },
+  debtTitle: { fontFamily: fonts.bold, fontSize: font.body, color: colors.dangerHover },
+  debtDesc: { fontFamily: fonts.regular, fontSize: font.small + 1, color: colors.dangerHover, lineHeight: 18 },
+  balanceGrid: { gap: spacing.sm },
+  balanceCard: { padding: spacing.lg, gap: 4 },
+  balanceCardPrimary: { backgroundColor: colors.primaryLight, borderColor: colors.brand400 },
+  balanceCardDanger: { backgroundColor: colors.dangerBg, borderColor: colors.danger },
+  balanceLabelPrimary: { fontFamily: fonts.semibold, fontSize: font.small + 1, color: colors.brand800 },
+  balanceHintPrimary: { fontFamily: fonts.regular, fontSize: font.small, color: colors.brand700 },
+  balanceLabel: { fontFamily: fonts.semibold, fontSize: font.small + 1, color: colors.muted },
+  balanceValue: { fontFamily: fonts.bold, fontSize: font.hero + 2, color: colors.text, fontVariant: ['tabular-nums'] },
+  balanceHint: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
+  actionsRow: { flexDirection: 'row', gap: spacing.sm },
+  actionBtn: { flex: 1 },
+  ledgerHeader: { gap: spacing.sm, marginTop: spacing.xs },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: font.title, color: colors.text },
+  filtersScroll: { gap: spacing.sm, paddingVertical: spacing.xs },
+  entryList: { gap: spacing.sm },
+  entryCard: { padding: spacing.md, gap: spacing.xs },
+  entryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+  entryTitleCol: { flex: 1, gap: 2 },
+  entryLabel: { fontFamily: fonts.semibold, fontSize: font.body, color: colors.text },
+  entryRef: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
+  entryFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs },
+  entryAmount: { fontFamily: fonts.bold, fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },
+  entryDate: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
+  escrowSection: { gap: spacing.sm },
 }));

@@ -9,15 +9,16 @@ import { useAuth } from '@/auth/AuthProvider';
 import { hasRole } from '@/auth/jwt';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { Chip, EmptyState, ErrorState, font, makeStyles, SkeletonList, spacing } from '@/ui';
+import { EmptyState, ErrorState, font, fonts, makeStyles, SegmentedTabs, SkeletonList, spacing, useColors } from '@/ui';
+import { useT } from '@/i18n';
 
 import { useOrders } from './hooks';
 import { OrderRow } from './OrderRow';
-import { useT } from '@/i18n';
 
 export function OrdersScreen() {
   const t = useT();
   const styles = useStyles();
+  const colors = useColors();
   const signedIn = useRequireAuth({ prompt: false });
   const { claims } = useAuth();
   const router = useRouter();
@@ -50,10 +51,15 @@ export function OrdersScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>{t('ordersScreen.don_hang')}</Text>
         {isProvider ? (
-          <View style={styles.switch}>
-            <Chip label={t('ordersScreen.toi_dat')} selected={activeRole === 'CLIENT'} onPress={() => setRole('CLIENT')} />
-            <Chip label={t('ordersScreen.toi_nhan')} selected={activeRole === 'PROVIDER'} onPress={() => setRole('PROVIDER')} />
-          </View>
+          <SegmentedTabs
+            tone="surface"
+            value={activeRole}
+            onChange={(next) => setRole(next)}
+            items={[
+              { key: 'CLIENT', label: t('ordersScreen.toi_dat') },
+              { key: 'PROVIDER', label: t('ordersScreen.toi_nhan') },
+            ]}
+          />
         ) : null}
       </View>
 
@@ -68,11 +74,13 @@ export function OrdersScreen() {
           data={items}
           keyExtractor={(o) => o.orderId}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} />}
+          refreshControl={
+            <RefreshControl refreshing={orders.isRefetching} onRefresh={() => void orders.refetch()} tintColor={colors.primary} />
+          }
           onEndReached={() => {
             if (orders.hasNextPage && !orders.isFetchingNextPage) void orders.fetchNextPage();
           }}
-          ListFooterComponent={orders.isFetchingNextPage ? <ActivityIndicator /> : null}
+          ListFooterComponent={orders.isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : null}
           renderItem={({ item }) => (
             <OrderRow
               order={item}
@@ -81,6 +89,7 @@ export function OrdersScreen() {
           )}
           ListEmptyComponent={
             <EmptyState
+              icon="receipt-outline"
               title={t('ordersScreen.chua_co_don_hang')}
               hint={activeRole === 'CLIENT' ? t('ordersScreen.cac_dich_vu_ban_dat') : t('ordersScreen.don_khach_dat_dich_vu')}
             />
@@ -93,9 +102,14 @@ export function OrdersScreen() {
 
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
-  header: { padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
-  title: { fontSize: font.hero, fontWeight: '700', color: colors.text },
-  switch: { flexDirection: 'row', gap: spacing.sm },
+  header: {
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  title: { fontFamily: fonts.bold, fontSize: font.hero, letterSpacing: -0.4, color: colors.text },
   list: { padding: spacing.lg, gap: spacing.md },
   pad: { padding: spacing.lg },
 }));

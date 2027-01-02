@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { qk } from '@/api/queryKeys';
 import { trustApi, type PrivateEvidence } from '@/api/trustApi';
@@ -10,7 +11,13 @@ import { useAuth } from '@/auth/AuthProvider';
 import { errorMessage } from '@/api/errors';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { saveSignedFile } from '@/lib/signedFile';
-import { Badge, Button, Card, ErrorState, font, makeStyles, Screen, spacing, useColors } from '@/ui';
+import { Badge, Button, Card, ErrorState, font, fonts, makeStyles, radius, Screen, spacing, useColors } from '@/ui';
+
+const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
+const MAX_EVIDENCE_FILES = 10;
+const EVIDENCE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+type PickedEvidence = { uri: string; name: string; type: string };
 
 type Props = {
   disputeId: string;
@@ -36,7 +43,7 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   const [downloadError, setDownloadError] = React.useState<string | null>(null);
   const [savedFile, setSavedFile] = React.useState<string | null>(null);
 
-  const [evidenceFile,setEvidenceFile]=React.useState<{uri:string;name:string;type:string}|null>(null);
+  const [evidenceFiles, setEvidenceFiles] = React.useState<PickedEvidence[]>([]);
   const progressQuery=useQuery({queryKey:['decisionProgress',disputeId],queryFn:async()=>(await trustApi.getDecisionProgress(disputeId)).result,retry:false});
   const evidenceQuery = useQuery({ queryKey: ['privateEvidence', disputeId], queryFn: async () => (await trustApi.getEvidence(disputeId)).result });
   const [showSupplementForm, setShowSupplementForm] = React.useState(false);
@@ -59,17 +66,37 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   });
 
   const supplementMutation = useMutation({
-    mutationFn: async () => {
-      return (
-        await trustApi.supplementEvidence(disputeId, evidenceFile ?? (()=>{throw new Error('Select an evidence file');})())
-      ).result;
+    mutationFn: async (batch: PickedEvidence[]) => {
+      if (!batch.length) throw new Error('Select an evidence file');
+      let uploaded = 0;
+      const failed: PickedEvidence[] = [];
+      let lastError: unknown = null;
+      for (const file of batch) {
+        try {
+          await trustApi.supplementEvidence(disputeId, file);
+          uploaded++;
+        } catch (err) {
+          failed.push(file);
+          lastError = err;
+        }
+      }
+      return { total: batch.length, uploaded, failed, lastError };
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.dispute(disputeId) });
-      void queryClient.invalidateQueries({ queryKey: ['privateEvidence', disputeId] });
-      setShowSupplementForm(false);
-      setEvidenceFile(null);
-      setSupplementError(null);
+    onSuccess: ({ total, uploaded, failed, lastError }) => {
+      if (uploaded > 0) {
+        void queryClient.invalidateQueries({ queryKey: qk.dispute(disputeId) });
+        void queryClient.invalidateQueries({ queryKey: ['privateEvidence', disputeId] });
+      }
+      if (failed.length === 0) {
+        setShowSupplementForm(false);
+        setEvidenceFiles([]);
+        setSupplementError(null);
+      } else if (uploaded > 0) {
+        setEvidenceFiles(failed);
+        setSupplementError(t('dispute.evidence_partial', { p0: uploaded, p1: total }));
+      } else {
+        setSupplementError((lastError as Error)?.message || uiCopy('ui.c0c27538fa2'));
+      }
     },
     onError: (err: Error) => {
       setSupplementError(err.message || uiCopy('ui.c0c27538fa2'));
@@ -77,12 +104,42 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
   });
 
   const handleSupplementSubmit = () => {
-    if (!evidenceFile) {
+    if (!evidenceFiles.length) {
       setSupplementError(uiCopy('ui.c76303cd64f'));
       return;
     }
     setSupplementError(null);
-    supplementMutation.mutate();
+    supplementMutation.mutate(evidenceFiles);
+  };
+
+  const pickEvidenceFiles = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      copyToCacheDirectory: true,
+      multiple: true,
+      type: EVIDENCE_MIME_TYPES,
+    });
+    if (result.canceled) return;
+    const seen = new Set(evidenceFiles.map((item) => item.uri));
+    const added: PickedEvidence[] = [];
+    let badSize = false;
+    let overLimit = false;
+    for (const f of result.assets) {
+      if (!f.size || f.size <= 0 || f.size > MAX_EVIDENCE_BYTES) {
+        badSize = true;
+        continue;
+      }
+      if (seen.has(f.uri)) continue;
+      if (evidenceFiles.length + added.length >= MAX_EVIDENCE_FILES) {
+        overLimit = true;
+        break;
+      }
+      seen.add(f.uri);
+      added.push({ uri: f.uri, name: f.name, type: f.mimeType ?? 'application/octet-stream' });
+    }
+    setEvidenceFiles((prev) => [...prev, ...added]);
+    if (badSize) setSupplementError(t('dispute.evidence_size'));
+    else if (overLimit) setSupplementError(t('dispute.evidence_limit', { p0: MAX_EVIDENCE_FILES }));
+    else setSupplementError(null);
   };
 
   const downloadEvidence = (file: PrivateEvidence) => {
@@ -338,9 +395,37 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
 
       {showSupplementForm ? (
         <Card style={styles.formCard}>
-          <Text style={styles.cardTitle}>{uiCopy('ui.c0edfeda618')}</Text>
+          <View style={styles.row}>
+            <Text style={styles.cardTitle}>{uiCopy('ui.c0edfeda618')}</Text>
+            {evidenceFiles.length > 0 ? (
+              <Text style={styles.metaText}>{t('dispute.evidence_count', { p0: evidenceFiles.length, p1: MAX_EVIDENCE_FILES })}</Text>
+            ) : null}
+          </View>
 
-      <Button title={evidenceFile?.name??uiCopy('ui.ccbddf25db8')} onPress={async()=>{const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(!result.canceled){const f=result.assets[0];if(!f.size || f.size > 10 * 1024 * 1024){setSupplementError(t('dispute.evidence_size'));return;}setEvidenceFile({uri:f.uri,name:f.name,type:f.mimeType??'application/octet-stream'});setSupplementError(null);}}}/>
+          <Button
+            title={uiCopy('ui.ccbddf25db8')}
+            variant="secondary"
+            disabled={supplementMutation.isPending || evidenceFiles.length >= MAX_EVIDENCE_FILES}
+            onPress={() => void pickEvidenceFiles()}
+          />
+
+          {evidenceFiles.map((file) => (
+            <View key={file.uri} style={styles.pickedFileRow}>
+              <Ionicons name="attach-outline" size={16} color={colors.muted} />
+              <Text style={styles.pickedFileName} numberOfLines={1}>{file.name}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('dispute.evidence_remove', { p0: file.name })}
+                disabled={supplementMutation.isPending}
+                hitSlop={8}
+                onPress={() => {
+                  setEvidenceFiles((prev) => prev.filter((item) => item.uri !== file.uri));
+                  setSupplementError(null);
+                }}>
+                <Ionicons name="close-circle-outline" size={20} color={colors.muted} />
+              </Pressable>
+            </View>
+          ))}
 
           {supplementError ? <Text style={styles.errorText}>{supplementError}</Text> : null}
 
@@ -348,11 +433,13 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
             <Button
               title={uiCopy('ui.c9c5552ca9a')}
               loading={supplementMutation.isPending}
+              disabled={!evidenceFiles.length}
               onPress={handleSupplementSubmit}
             />
             <Button
               title={uiCopy('ui.c74fcd3522b')}
               variant="secondary"
+              disabled={supplementMutation.isPending}
               onPress={() => setShowSupplementForm(false)}
             />
           </View>
@@ -375,33 +462,35 @@ export function DisputeDetailScreen({ disputeId, initialDispute, onBack }: Props
 const useStyles = makeStyles((colors) => ({
   mainCard: { gap: spacing.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  cardTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  sectionHeader: { fontSize: font.small, fontWeight: '700', color: colors.muted, marginTop: spacing.xs },
-  label: { fontSize: font.body, fontWeight: '600', color: colors.text },
-  metaText: { fontSize: font.small - 1, color: colors.muted },
-  reasonText: { fontSize: font.body, fontWeight: '600', color: colors.text },
-  bodyText: { fontSize: font.body, color: colors.text },
-  linkText: { fontSize: font.small, color: colors.primary, textDecorationLine: 'underline' },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text, fontVariant: ['tabular-nums'], flexShrink: 1 },
+  cardTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  sectionHeader: { fontFamily: fonts.semibold, fontSize: font.small, lineHeight: 18, color: colors.muted, marginTop: spacing.xs },
+  label: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  metaText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  reasonText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: colors.text },
+  bodyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
+  linkText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.primary, textDecorationLine: 'underline' },
   timelineCard: { gap: spacing.md },
   timeline: { gap: spacing.md, paddingLeft: spacing.md, borderLeftWidth: 2, borderColor: colors.border },
   timelineStep: { gap: 2 },
-  stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.border, position: 'absolute', left: -spacing.md - 6, top: 4 },
+  stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.borderStrong, position: 'absolute', left: -spacing.md - 6, top: 4 },
   stepDotDone: { backgroundColor: colors.success },
   stepDotActive: { backgroundColor: colors.primary },
-  stepTitle: { fontSize: font.small, fontWeight: '700', color: colors.text },
-  stepDesc: { fontSize: font.small - 1, color: colors.muted },
+  stepTitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, color: colors.text },
+  stepDesc: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted },
   decisionCard: { gap: spacing.md },
   decisionGrid: { gap: spacing.sm },
-  decisionBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: spacing.sm, gap: 2, backgroundColor: colors.bg },
+  decisionBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm + 2, gap: 2, backgroundColor: colors.surfaceSubtle },
   decisionBoxSelected: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primaryLight },
-  decisionTitle: { fontSize: font.small, fontWeight: '700' },
-  decisionDesc: { fontSize: font.small - 1, color: colors.muted },
-  resolutionBox: { padding: spacing.sm, borderRadius: 8, backgroundColor: colors.bg, gap: spacing.xs },
-  resolutionTitle: { fontSize: font.small, fontWeight: '700', color: colors.text },
-  resolutionText: { fontSize: font.body, color: colors.text },
-  supplementItem: { paddingVertical: spacing.xs, borderBottomWidth: 1, borderColor: colors.border },
+  decisionTitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19 },
+  decisionDesc: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted },
+  resolutionBox: { padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.borderSubtle, gap: spacing.xs },
+  resolutionTitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, color: colors.text },
+  resolutionText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
+  supplementItem: { paddingVertical: spacing.xs, borderBottomWidth: 1, borderColor: colors.borderSubtle },
+  pickedFileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.borderSubtle },
+  pickedFileName: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.text },
   formCard: { gap: spacing.sm },
-  errorText: { fontSize: font.small, color: colors.danger },
-  muted: { fontSize: font.small, color: colors.muted },
+  errorText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
 }));

@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { Package } from '@/api/adapters';
 import { formatVnd } from '@/lib/format';
-import { font, makeStyles, radius, spacing } from '@/ui';
+import { font, fonts, makeStyles, radius, spacing } from '@/ui';
 import { translate, useT } from '@/i18n';
 
 const TIER_LABEL = {
@@ -64,12 +64,12 @@ export function PackagePicker({
 
 const useStyles = makeStyles((colors) => ({
   list: { gap: spacing.sm },
-  item: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 2, backgroundColor: colors.card },
-  selected: { borderColor: colors.primary, borderWidth: 2 },
-  head: { flexDirection: 'row', justifyContent: 'space-between' },
-  tier: { fontSize: font.small, fontWeight: '700', color: colors.muted, textTransform: 'uppercase' },
-  price: { fontSize: font.body, fontWeight: '700', color: colors.primaryDark },
-  name: { fontSize: font.body, fontWeight: '600', color: colors.text },
-  desc: { fontSize: font.small + 1, color: colors.muted },
-  meta: { fontSize: font.small, color: colors.muted },
+  item: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg, gap: 4, backgroundColor: colors.card },
+  selected: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primaryLight },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  tier: { fontFamily: fonts.bold, fontSize: font.small, lineHeight: 17, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  price: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  name: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 22, color: colors.text },
+  desc: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+  meta: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
 }));

@@ -18,7 +18,9 @@ import {
   Card,
   Chip,
   font,
+  fonts,
   makeStyles,
+  radius,
   Screen,
   spacing,
   TextField,
@@ -202,8 +204,8 @@ function PayoutSettingsSession() {
             {uiCopy('ui.c669f626e79')}</Text>
         </View>
 
-        {receipt&&<Text>{uiCopy('ui.cdad5a96923')}{" "}{receipt.payoutId}: {receipt.status}</Text>}
-        {restoreError&&<><Text>{restoreError}</Text><Button title={uiCopy('ui.c8ef486326e')} onPress={()=>setRestoreRetry(v=>v+1)}/></>}
+        {receipt && <Text style={styles.receiptText}>{uiCopy('ui.cdad5a96923')} {receipt.payoutId}: {receipt.status}</Text>}
+        {restoreError && <><Text style={styles.errorText}>{restoreError}</Text><Button title={uiCopy('ui.c8ef486326e')} variant="secondary" size="sm" onPress={() => setRestoreRetry(v => v + 1)} /></>}
         <BankVerificationCard onVerified={b=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);void verifiedQuery.refetch();}}/>
         <Card style={styles.formCard}>
           <Text style={styles.cardTitle}>{uiCopy('ui.c38bc07aca7')}</Text>
@@ -222,7 +224,7 @@ function PayoutSettingsSession() {
 
           <View style={styles.quickBanks}>
             {(verifiedQuery.data??[]).map(b=><Chip key={b.id} label={`${b.bankCode} · ${maskAccount(b.accountNumber)}`} selected={beneficiaryId===b.id} onPress={()=>{setBeneficiaryId(b.id);setBankName(b.bankCode);setAccountName(b.accountName);setAccountNumber(b.accountNumber);}}/>)}
-            {!verifiedQuery.data?.length&&<Text>{uiCopy('ui.c9ee8be8933')}</Text>}
+            {!verifiedQuery.data?.length && <Text style={styles.sub}>{uiCopy('ui.c9ee8be8933')}</Text>}
           </View>
 
           <TextField
@@ -292,8 +294,8 @@ function PayoutSettingsSession() {
           </Card>
           <Card style={styles.formCard}>
             <Text style={styles.cardTitle}>{t('payout.history')}</Text>
-            {payoutsQuery.data?.map(payout => <View key={payout.payoutId} style={styles.formCard}>
-              <Text>{payout.payoutCode} · {formatVnd(payout.amount)} · {payout.status}</Text>
+            {payoutsQuery.data?.map(payout => <View key={payout.payoutId} style={styles.payoutItem}>
+              <Text style={styles.payoutText}>{payout.payoutCode} · {formatVnd(payout.amount)} · {payout.status}</Text>
               {payout.status === 'REQUESTED' && <Button title={t('payout.cancel')} variant="secondary"
                 loading={cancelPayout.isPending && cancelPayout.variables === payout.payoutId}
                 onPress={() => void cancelPayout.mutateAsync(payout.payoutId).catch(() => undefined)} />}
@@ -313,38 +315,48 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.xs,
   },
   title: {
-    fontSize: font.hero,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: 22,
+    lineHeight: 30,
+    letterSpacing: -0.3,
     color: colors.text,
   },
   sub: {
-    fontSize: font.small,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.muted,
   },
-  savedCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  receiptText: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.success,
+    fontVariant: ['tabular-nums'],
+  },
+  errorText: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.danger,
+  },
+  payoutItem: {
     gap: spacing.sm,
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primary,
-    borderWidth: 1,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
   },
-  savedContent: {
-    flex: 1,
-    gap: 2,
-  },
-  savedTitle: {
-    fontSize: font.small,
-    color: colors.muted,
-  },
-  savedDesc: {
-    fontSize: font.body,
-    fontWeight: '700',
-    color: colors.primary,
+  payoutText: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   cardTitle: {
+    fontFamily: fonts.bold,
     fontSize: font.body,
-    fontWeight: '700',
+    lineHeight: 22,
     color: colors.text,
   },
   formCard: {
@@ -363,30 +375,39 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.sm,
-    backgroundColor: colors.card,
-    borderRadius: 8,
+    padding: spacing.md,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.md,
   },
   availLabel: {
-    fontSize: font.small,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.muted,
   },
   availVal: {
+    fontFamily: fonts.bold,
     fontSize: font.title,
-    fontWeight: '700',
-    color: colors.primary,
+    lineHeight: 26,
+    color: colors.primaryDark,
+    fontVariant: ['tabular-nums'],
   },
   debtAlert: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    padding: spacing.sm,
+    padding: spacing.sm + 2,
     backgroundColor: colors.dangerBg,
-    borderRadius: 8,
+    borderRadius: radius.md,
   },
   debtAlertText: {
     flex: 1,
-    fontSize: font.small,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.danger,
+    fontVariant: ['tabular-nums'],
   },
 }));

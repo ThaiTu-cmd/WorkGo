@@ -11,7 +11,7 @@ import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { EXECUTION_LABEL } from '@/features/catalog/ServiceCardView';
 import { formatVnd } from '@/lib/format';
-import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorState, fonts, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
 
 import { isForbidden, useDeleteService, useMyServices, useSetServiceStatus } from './hooks';
 import { NotProviderNotice } from './NotProviderNotice';
@@ -57,9 +57,9 @@ export function MyServicesScreen() {
 
   return (
     <Screen edges={['bottom']} onRefresh={() => void services.refetch()} refreshing={services.isRefetching}>
-      {(debt > 0 || wallet.data?.mayStartNewWork === false) && <Card>
-        <Text>{t('providerDebt.banner', { p0: formatVnd(debt) })}</Text>
-        <Button title={t('providerDebt.top_up')} variant="secondary" onPress={() => router.push({ pathname: '/payment/topup', params: debt > 0 ? { amount: String(debt) } : {} })} />
+      {(debt > 0 || wallet.data?.mayStartNewWork === false) && <Card style={styles.debtCard}>
+        <Text style={styles.debtText}>{t('providerDebt.banner', { p0: formatVnd(debt) })}</Text>
+        <Button title={t('providerDebt.top_up')} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/payment/topup', params: debt > 0 ? { amount: String(debt) } : {} })} />
       </Card>}
       <View style={styles.stats}>
         <Stat label={t('myServicesScreen.dich_vu')} value={services.data?.length ?? 0} />
@@ -155,13 +155,15 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 const useStyles = makeStyles((colors) => ({
+  debtCard: { backgroundColor: colors.dangerBg, borderColor: colors.danger },
+  debtText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger, fontVariant: ['tabular-nums'] },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: { flex: 1, alignItems: 'center', padding: spacing.md, gap: 2 },
-  statValue: { fontSize: font.hero, fontWeight: '700', color: colors.text },
+  statValue: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colors.text, fontVariant: ['tabular-nums'] },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
-  muted: { fontSize: font.small + 1, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
 }));

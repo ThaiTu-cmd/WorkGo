@@ -23,6 +23,7 @@ export const qk = {
   slots: (serviceId: string) => ['slots', serviceId] as const,
   addresses: () => ['addresses'] as const,
   me: () => ['me'] as const,
+  postingEligibility: (asProvider: boolean, userId?: string) => ['posting-eligibility', asProvider, userId ?? ''] as const,
   providerMe: () => ['provider-me'] as const,
   serviceReviews: (serviceId: string) => ['reviews', 'service', serviceId] as const,
   orderReviewStatus: (orderId: string) => ['reviews', 'order', orderId] as const,
@@ -41,6 +42,7 @@ export const qk = {
   jobProposals: (jobId: string) => ['job-proposals', jobId] as const,
   myApplications: () => ['my-applications'] as const,
   disputes: (status?: string) => ['disputes', status ?? 'all'] as const,
+  orderDisputes: (orderId: string) => ['disputes', 'order', orderId] as const,
   dispute: (id: string) => ['dispute', id] as const,
   reputation: (providerId: string) => ['reputation', providerId] as const,
 };

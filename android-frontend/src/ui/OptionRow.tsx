@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { font, radius, spacing, useColors } from './theme';
+import { fonts, radius, spacing, useColors } from './theme';
 
 type Props = {
   label: string;
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   texts: { flex: 1, gap: 2 },
-  label: { fontSize: font.body },
-  detail: { fontSize: font.small },
-  trailing: { fontSize: font.body, fontWeight: '600' },
+  label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  detail: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18 },
+  trailing: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] },
 });

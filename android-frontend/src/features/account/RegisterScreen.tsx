@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
-import { Text, type TextInputProps } from 'react-native';
+import { Text, View, type TextInputProps } from 'react-native';
 import { z } from 'zod';
 
 import { splitFullName } from '@/api/adapters';
@@ -10,8 +10,8 @@ import { authApi } from '@/api/authApi';
 import { errorMessage } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { safeRedirect } from '@/auth/useRequireAuth';
-import { Button, font, makeStyles, Screen, TextField } from '@/ui';
 import { translate, useT } from '@/i18n';
+import { BrandLogo, Button, font, fonts, makeStyles, radius, Screen, spacing, TextField } from '@/ui';
 
 const schema = z
   .object({
@@ -22,9 +22,12 @@ const schema = z
     password: z.string().min(8, { error: () => translate('registerScreen.mat_khau_toi_thieu_8') }),
     confirmPassword: z.string(),
   })
-  .refine((v) => v.password === v.confirmPassword, { path: ['confirmPassword'], get message() {
-    return translate('registerScreen.mat_khau_nhap_lai_khong');
-  } });
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ['confirmPassword'],
+    get message() {
+      return translate('registerScreen.mat_khau_nhap_lai_khong');
+    },
+  });
 type Values = z.infer<typeof schema>;
 
 // True when the backend wants the email code before login (no sign-in right after sign-up).
@@ -33,22 +36,42 @@ export function needsEmailVerification(result: { emailVerificationRequired?: boo
 }
 
 const FIELDS: { name: FieldPath<Values>; label: string; input?: TextInputProps }[] = [
-  { name: 'fullName', get label() {
-    return translate('registerScreen.ho_va_ten');
-  }, input: { autoComplete: 'name' } },
-  { name: 'userName', get label() {
-    return translate('registerScreen.ten_dang_nhap');
-  }, input: { autoCapitalize: 'none', autoComplete: 'username-new' } },
+  {
+    name: 'fullName',
+    get label() {
+      return translate('registerScreen.ho_va_ten');
+    },
+    input: { autoComplete: 'name' },
+  },
+  {
+    name: 'userName',
+    get label() {
+      return translate('registerScreen.ten_dang_nhap');
+    },
+    input: { autoCapitalize: 'none', autoComplete: 'username-new' },
+  },
   { name: 'email', label: 'Email', input: { autoCapitalize: 'none', keyboardType: 'email-address', autoComplete: 'email' } },
-  { name: 'phone', get label() {
-    return translate('registerScreen.so_dien_thoai');
-  }, input: { keyboardType: 'phone-pad', autoComplete: 'tel' } },
-  { name: 'password', get label() {
-    return translate('registerScreen.mat_khau');
-  }, input: { secureTextEntry: true, autoComplete: 'new-password' } },
-  { name: 'confirmPassword', get label() {
-    return translate('registerScreen.nhap_lai_mat_khau');
-  }, input: { secureTextEntry: true } },
+  {
+    name: 'phone',
+    get label() {
+      return translate('registerScreen.so_dien_thoai');
+    },
+    input: { keyboardType: 'phone-pad', autoComplete: 'tel' },
+  },
+  {
+    name: 'password',
+    get label() {
+      return translate('registerScreen.mat_khau');
+    },
+    input: { secureTextEntry: true, autoComplete: 'new-password' },
+  },
+  {
+    name: 'confirmPassword',
+    get label() {
+      return translate('registerScreen.nhap_lai_mat_khau');
+    },
+    input: { secureTextEntry: true },
+  },
 ];
 
 export function RegisterScreen() {
@@ -78,13 +101,11 @@ export function RegisterScreen() {
         password: v.password,
       });
       if (needsEmailVerification(res.result)) {
-        // Not signed in yet: confirm the email code first, then log in. The password is not kept.
         const target = safeRedirect(redirect);
         router.replace({ pathname: '/auth/verify-registration', params: { email: v.email.trim(), ...(target ? { redirect: target } : {}) } });
         return;
       }
       await signIn(v.userName.trim(), v.password);
-      // Close register (and the login screen under it, when it came from there).
       const target = safeRedirect(redirect);
       const opened = viaLogin === '1' ? 2 : 1;
       if (target) {
@@ -98,32 +119,49 @@ export function RegisterScreen() {
   });
 
   return (
-    <Screen>
-      <Text style={styles.title}>{t('registerScreen.tao_tai_khoan')}</Text>
-      {formError ? <Text style={styles.formError}>{formError}</Text> : null}
-      {FIELDS.map(({ name, label, input }) => (
-        <Controller
-          key={name}
-          control={control}
-          name={name}
-          render={({ field }) => (
-            <TextField
-              label={label}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={errors[name]?.message}
-              {...input}
-            />
-          )}
-        />
-      ))}
-      <Button title={t('registerScreen.dang_ky')} loading={isSubmitting} onPress={onSubmit} />
+    <Screen edges={['bottom']} contentStyle={styles.container}>
+      <BrandLogo size={26} />
+      <View style={styles.head}>
+        <Text style={styles.title}>{t('registerScreen.tao_tai_khoan')}</Text>
+        <Text style={styles.subtitle}>{t('auth.registerSubtitle')}</Text>
+      </View>
+      {formError ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.formError} accessibilityRole="alert">
+            {formError}
+          </Text>
+        </View>
+      ) : null}
+      <View style={styles.form}>
+        {FIELDS.map(({ name, label, input }) => (
+          <Controller
+            key={name}
+            control={control}
+            name={name}
+            render={({ field }) => (
+              <TextField
+                label={label}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={errors[name]?.message}
+                {...input}
+              />
+            )}
+          />
+        ))}
+        <Button title={t('registerScreen.dang_ky')} variant="dark" size="lg" loading={isSubmitting} onPress={onSubmit} />
+      </View>
     </Screen>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { fontSize: font.hero, fontWeight: '700', color: colors.text },
-  formError: { color: colors.danger, fontSize: font.body },
+  container: { padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.card, flexGrow: 1 },
+  head: { gap: spacing.xs },
+  title: { fontFamily: fonts.bold, fontSize: font.hero + 4, letterSpacing: -0.5, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: font.body, color: colors.textSecondary, lineHeight: 22 },
+  errorBox: { padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.dangerBg },
+  formError: { fontFamily: fonts.medium, color: colors.dangerHover, fontSize: font.small + 2 },
+  form: { gap: spacing.md },
 }));

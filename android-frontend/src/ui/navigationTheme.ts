@@ -16,6 +16,7 @@ export function navigationTheme(scheme: ColorSchemeName | null | undefined) {
       card: c.card,
       text: c.text,
       border: c.border,
+      notification: c.danger,
     },
   };
 }

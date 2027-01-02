@@ -24,6 +24,15 @@ export type UserDto = {
 export type PublicUserProfileDto = Pick<UserDto, 'userId' | 'userName' | 'firstName' | 'lastName' | 'avatarUrl' | 'bio' | 'city' | 'languages' | 'createdAt'>;
 export type ProfileMediaDto = { mediaId: string; url: string; context: string; status: string };
 
+export type PostingEligibilityDto = {
+  personal: { userId: string; profileComplete: boolean };
+  provider: { mayReceiveNewOrders: boolean; reasons?: string[] } | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  financiallyRestricted: boolean;
+};
+
 export type RegisterBody = {
   firstName: string;
   lastName: string;
@@ -80,6 +89,8 @@ export const authApi = {
     tokenOf(await http.post<TokenResult>('/identity/auth/refresh', { refreshToken, requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}` })),
 
   getMyInfo: () => http.get<ApiResponse<UserDto>>('/identity/users/myInfo'),
+  getPostingEligibility: (provider = false) =>
+    http.get<ApiResponse<PostingEligibilityDto>>('/identity/users/myInfo/posting-eligibility', { params: { provider } }),
   requestEmailChallenge: (email: string, verifyEmail = false) => http.post<ApiResponse<{ challengeId: string; expiresAt: string; resendAfterSeconds: number }>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/request`, { email }),
   confirmEmailChallenge: (challengeId: string, code: string, newPassword: string, verifyEmail = false) => http.post<ApiResponse<void>>(`/identity/auth/${verifyEmail ? 'email-verification' : 'password-reset'}/confirm`, { challengeId, code, newPassword }),
   changePassword: (currentPassword: string, newPassword: string) =>

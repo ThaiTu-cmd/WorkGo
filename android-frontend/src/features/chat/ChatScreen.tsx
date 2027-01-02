@@ -5,13 +5,12 @@ import * as React from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { communicationApi } from '@/api/communicationApi';
 import { trustApi } from '@/api/trustApi';
@@ -23,7 +22,7 @@ import { errorMessage } from '@/api/errors';
 import { formatDateTime } from '@/lib/format';
 import { saveSignedFile } from '@/lib/signedFile';
 import { forgetPendingChatMessage, reservePendingChatMessage } from '@/lib/pendingChatMessage';
-import { Button, ErrorState, font, makeStyles, radius, spacing, useColors } from '@/ui';
+import { Button, ErrorState, font, fonts, makeStyles, radius, spacing, useColors, useKeyboardInset } from '@/ui';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useT } from '@/i18n';
 
@@ -66,6 +65,9 @@ function ChatSession({
   const t = useT();
   const styles = useStyles();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const containerRef = React.useRef<View | null>(null);
+  const keyboardInset = useKeyboardInset(containerRef);
   const queryClient = useQueryClient();
   const { claims, token } = useAuth();
   const currentUserId = claims?.userId;
@@ -265,13 +267,13 @@ function ChatSession({
   }, [messages, messagesQuery.dataUpdatedAt, currentUserId, queryClient]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-      style={styles.container}>
+    <View
+      ref={containerRef}
+      collapsable={false}
+      style={[styles.container, { paddingBottom: keyboardInset > 0 ? keyboardInset : insets.bottom }]}>
       {openError && <ErrorState message={t('chat.khong_the_gui_tin_nhan')} onRetry={() => { setOpenError(false); setOpenAttempt(v => v + 1); }} />}
       {messagesQuery.isError && <ErrorState message={t('states.khong_tai_duoc_du_lieu')} onRetry={() => void messagesQuery.refetch()} />}
-      {sendMutation.isError && !(sendMutation.error instanceof PendingMessageChoice) && <Text accessibilityRole="alert">{t('chat.khong_the_gui_tin_nhan')}</Text>}
+      {sendMutation.isError && !(sendMutation.error instanceof PendingMessageChoice) && <Text accessibilityRole="alert" style={styles.errorBanner}>{t('chat.khong_the_gui_tin_nhan')}</Text>}
       {messagesQuery.hasNextPage && <Button title={t('chat.older')} disabled={messagesQuery.isFetchingNextPage} onPress={() => void messagesQuery.fetchNextPage()} />}
       {participantName ? (
         <View style={styles.headerBar}>
@@ -293,6 +295,8 @@ function ChatSession({
         <FlatList
           data={messages}
           keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={styles.messageList}
           renderItem={({ item }) => {
             const isMine = item.senderId === currentUserId;
@@ -326,15 +330,15 @@ function ChatSession({
         />
       )}
 
-      {fileError && <Text accessibilityRole="alert">{fileError}</Text>}
-      {reportStatus && <Text accessibilityRole="alert">{reportStatus}</Text>}
-      {savedFile && <Text>{t('chat.saved', { p0: savedFile })}</Text>}
-      {pendingChoice && <View>
-        <Text>{t('chat.pending_may_have_sent')}</Text>
+      {fileError && <Text accessibilityRole="alert" style={styles.errorBanner}>{fileError}</Text>}
+      {reportStatus && <Text accessibilityRole="alert" style={styles.statusBanner}>{reportStatus}</Text>}
+      {savedFile && <Text style={styles.statusBanner}>{t('chat.saved', { p0: savedFile })}</Text>}
+      {pendingChoice && <View style={styles.pendingBox}>
+        <Text style={styles.statusBanner}>{t('chat.pending_may_have_sent')}</Text>
         <Button title={t('chat.retry_send')} onPress={() => handleSend('retry')} />
-        <Button title={t('chat.send_as_new')} onPress={() => handleSend('new')} />
+        <Button title={t('chat.send_as_new')} variant="secondary" onPress={() => handleSend('new')} />
       </View>}
-      {selectedFile && <Pressable accessibilityRole="button" onPress={() => { setSelectedFile(null); uploaded.current = null; }}><Text>{selectedFile.name} ×</Text></Pressable>}
+      {selectedFile && <Pressable accessibilityRole="button" style={styles.fileChip} onPress={() => { setSelectedFile(null); uploaded.current = null; }}><Text style={styles.fileChipText}>{selectedFile.name} ×</Text></Pressable>}
 
       <View style={styles.inputBar}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach')} disabled={!activeConvId || sendMutation.isPending} onPress={() => void chooseFile()}>
@@ -366,26 +370,31 @@ function ChatSession({
           )}
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.bg },
   centerContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-  emptyText: { fontSize: font.body, color: colors.muted, textAlign: 'center' },
+  emptyText: { fontFamily: fonts.regular, fontSize: font.body, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  errorBanner: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.danger, backgroundColor: colors.dangerBg, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
+  statusBanner: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.textSecondary, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  pendingBox: { gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surfaceSubtle, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  fileChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, backgroundColor: colors.primaryLight, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  fileChipText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.primaryDark },
   headerBar: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
     backgroundColor: colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  headerTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  headerSubtitle: { fontSize: font.small, color: colors.muted },
+  headerTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  headerSubtitle: { fontFamily: fonts.medium, fontSize: font.small, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
   messageList: { padding: spacing.md, gap: spacing.sm },
   bubbleWrapper: { flexDirection: 'row', marginVertical: 2 },
   myBubbleWrapper: { justifyContent: 'flex-end' },
@@ -393,19 +402,27 @@ const useStyles = makeStyles((colors) => ({
   bubble: {
     maxWidth: '80%',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 1,
     borderRadius: radius.lg,
   },
-  myBubble: { backgroundColor: colors.primary, borderBottomRightRadius: 2 },
-  theirBubble: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 2 },
-  bubbleText: { fontSize: font.body, lineHeight: 22 },
-  myBubbleText: { color: colors.white },
+  myBubble: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
+  theirBubble: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 4 },
+  bubbleText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
+  myBubbleText: { color: colors.primaryInk },
   theirBubbleText: { color: colors.text },
   reportForm: { gap: spacing.xs, marginTop: spacing.sm },
-  reportInput: { minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
-    padding: spacing.sm, color: colors.text },
-  timeText: { fontSize: font.small - 2, marginTop: 2, alignSelf: 'flex-end' },
-  myTimeText: { color: colors.white, opacity: 0.8 },
+  reportInput: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    color: colors.text,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+  },
+  timeText: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, marginTop: 4, alignSelf: 'flex-end', fontVariant: ['tabular-nums'] },
+  myTimeText: { color: colors.primaryInk, opacity: 0.85 },
   theirTimeText: { color: colors.muted },
   inputBar: {
     flexDirection: 'row',
@@ -420,14 +437,16 @@ const useStyles = makeStyles((colors) => ({
     flex: 1,
     minHeight: 44,
     maxHeight: 100,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surfaceSubtle,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     color: colors.text,
-    fontSize: font.body,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
   },
   sendButton: {
     minWidth: 44,
@@ -438,6 +457,6 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  sendButtonDisabled: { opacity: 0.5 },
-  pressed: { opacity: 0.8 },
+  sendButtonDisabled: { opacity: 0.45 },
+  pressed: { opacity: 0.85 },
 }));

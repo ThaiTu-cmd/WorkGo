@@ -13,7 +13,7 @@ const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 const LANGUAGES: Language[] = ['vi', 'en'];
 
 const listeners = new Set<() => void>();
-let theme: ThemePreference = 'system';
+let theme: ThemePreference = 'light';
 let snapshot: Preferences = { theme, language: getLanguage() };
 
 function emit() {
@@ -87,6 +87,6 @@ export async function setLanguagePreference(next: Language) {
 // Applies the saved choices; anything unknown falls back to the defaults.
 export async function loadPreferences() {
   const [savedTheme, savedLanguage] = await Promise.all([read(THEME_KEY), read(LANGUAGE_KEY)]);
-  applyTheme(THEMES.includes(savedTheme as ThemePreference) ? (savedTheme as ThemePreference) : 'system');
+  applyTheme(THEMES.includes(savedTheme as ThemePreference) ? (savedTheme as ThemePreference) : 'light');
   setLanguage(LANGUAGES.includes(savedLanguage as Language) ? (savedLanguage as Language) : 'vi');
 }

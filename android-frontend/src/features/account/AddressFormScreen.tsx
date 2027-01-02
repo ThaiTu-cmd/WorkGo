@@ -7,7 +7,7 @@ import { Text, type TextInputProps } from 'react-native';
 import { errorMessage } from '@/api/errors';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { Button, font, makeStyles, Screen, SkeletonList, TextField } from '@/ui';
+import { Button, font, fonts, makeStyles, Screen, SkeletonList, TextField } from '@/ui';
 
 import { addressSchema, type AddressFormValues } from './addressSchema';
 import { useAddresses, useSaveAddress } from './hooks';
@@ -104,5 +104,5 @@ function AddressForm({ id, initial }: { id: string | null; initial: AddressFormV
 }
 
 const useStyles = makeStyles((colors) => ({
-  error: { color: colors.danger, fontSize: font.body },
+  error: { color: colors.danger, fontFamily: fonts.medium, fontSize: font.small + 1, lineHeight: 20 },
 }));

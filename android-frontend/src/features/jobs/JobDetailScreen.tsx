@@ -2,8 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text, View } from 'react-native';
 
 import { jobApi, type JobDetailDto } from '@/api/jobApi';
 import { qk } from '@/api/queryKeys';
@@ -12,7 +11,7 @@ import { formatDate, formatVnd } from '@/lib/format';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { saveSignedFile } from '@/lib/signedFile';
 import { ReportTargetCard } from '@/features/trust/ReportTargetCard';
-import { Badge, Button, Card, EmptyState, ErrorState, TextField, font, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Screen, TextField, font, fonts, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
 
 export function JobDetailScreen({
   jobId: propJobId,
@@ -117,14 +116,14 @@ export function JobDetailScreen({
 
   if (!activeJobId) {
     return (
-      <SafeAreaView edges={['top']} style={styles.safe}>
+      <Screen edges={['bottom']}>
         <EmptyState title={uiCopy('ui.cc74c667ccf')} hint={uiCopy('ui.cc5f4b0e78a')} />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
+    <Screen edges={['bottom']} scroll={!jobQuery.isPending && !jobQuery.isError && Boolean(job)} contentStyle={styles.scroll}>
       {jobQuery.isPending ? (
         <View style={styles.content}>
           <SkeletonList count={4} />
@@ -135,7 +134,7 @@ export function JobDetailScreen({
           onRetry={() => void jobQuery.refetch()}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <>
           <Card style={styles.mainCard}>
             <View style={styles.metaRow}>
               <Badge
@@ -229,34 +228,33 @@ export function JobDetailScreen({
             )}
           </View>
           <ReportTargetCard targetType="JOB" targetId={job.jobId} />
-        </ScrollView>
+        </>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.md },
-  scroll: { padding: spacing.md, gap: spacing.md },
-  mainCard: { gap: spacing.md, borderRadius: radius.md },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dateText: { fontSize: font.small, color: colors.muted },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
+  content: { padding: spacing.lg },
+  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
+  mainCard: { gap: spacing.md, borderRadius: radius.lg },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  dateText: { fontFamily: fonts.regular, fontSize: font.small, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, color: colors.text, letterSpacing: -0.2 },
   budgetBox: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.md,
     padding: spacing.md,
     gap: 4,
   },
-  budgetLabel: { fontSize: font.small, color: colors.muted },
-  budgetValue: { fontSize: font.title, fontWeight: '800', color: colors.primary },
+  budgetLabel: { fontFamily: fonts.medium, fontSize: font.small, lineHeight: 18, color: colors.muted },
+  budgetValue: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
   section: { gap: spacing.xs },
-  sectionHeading: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  descText: { fontSize: font.body, color: colors.text, lineHeight: 22 },
+  sectionHeading: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  descText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.textSecondary },
   inlineInfo: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  infoText: { fontSize: font.body, color: colors.text },
+  infoText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
   actionSection: { gap: spacing.sm, marginTop: spacing.xs },
 }));

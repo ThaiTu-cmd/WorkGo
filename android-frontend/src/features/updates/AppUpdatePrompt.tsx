@@ -2,7 +2,7 @@ import * as React from 'react';
 import { AppState, Linking, Modal, Pressable, Text, View } from 'react-native';
 
 import { useT } from '@/i18n';
-import { Button, font, makeStyles, radius, spacing } from '@/ui';
+import { Button, font, fonts, makeStyles, radius, spacing } from '@/ui';
 import {
   type AndroidAppUpdate,
   dismissUpdate,
@@ -96,13 +96,13 @@ export function AppUpdatePrompt() {
 const useStyles = makeStyles((colors) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     padding: spacing.lg,
   },
   sheet: {
     backgroundColor: colors.card,
-    borderRadius: radius.lg,
+    borderRadius: radius.modal,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.xl,
@@ -110,22 +110,27 @@ const useStyles = makeStyles((colors) => ({
   },
   title: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: font.title,
-    fontWeight: '700',
+    lineHeight: 26,
   },
   body: {
-    color: colors.text,
-    fontSize: font.body,
-    lineHeight: 22,
+    color: colors.textSecondary,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 21,
   },
   hint: {
     color: colors.muted,
-    fontSize: font.small,
+    fontFamily: fonts.regular,
+    fontSize: 12,
     lineHeight: 18,
   },
   error: {
     color: colors.danger,
-    fontSize: font.small,
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    lineHeight: 18,
   },
   actions: {
     marginTop: spacing.sm,
@@ -137,8 +142,9 @@ const useStyles = makeStyles((colors) => ({
   },
   link: {
     color: colors.primaryDark,
-    fontSize: font.small,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    lineHeight: 19,
   },
   pressed: {
     opacity: 0.7,

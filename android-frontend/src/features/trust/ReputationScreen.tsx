@@ -7,7 +7,7 @@ import { providerApi } from '@/api/providerApi';
 import { qk } from '@/api/queryKeys';
 import { trustApi } from '@/api/trustApi';
 import type { AppealReq, ReputationLedgerEntry } from '@/api/types';
-import { Badge, Button, Card, font, makeStyles, Screen, spacing, TextField, useColors } from '@/ui';
+import { Badge, Button, Card, font, fonts, makeStyles, Screen, spacing, TextField, useColors } from '@/ui';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { PrivateAttachments } from './PrivateAttachments';
 
@@ -107,7 +107,7 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
         <Button title={uiCopy('ui.cb742a87b01')} variant="secondary" onPress={onBack} />
       ) : null}
 
-      {(repQuery.error||profile.error||ledgerQuery.error)&&<Text accessibilityRole="alert">{(repQuery.error??profile.error??ledgerQuery.error)?.message}</Text>}
+      {(repQuery.error||profile.error||ledgerQuery.error)&&<Text accessibilityRole="alert" style={styles.errorText}>{(repQuery.error??profile.error??ledgerQuery.error)?.message}</Text>}
       {/* Score Overview Card */}
       <Card style={styles.scoreCard}>
         <Text style={styles.title}>{uiCopy('ui.c78e9245ee5')}</Text>
@@ -128,11 +128,11 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
         <Text style={styles.sectionTitle}>{uiCopy('ui.c56f8c92999')}</Text>
         <View style={styles.rulesGrid}>
-          <Text style={styles.ruleItem}>{uiCopy('ui.c42029460be')}{" "}<Text style={{ color: colors.success, fontWeight: '700' }}>{uiCopy('ui.cc15eeecc12')}</Text></Text>
-          <Text style={styles.ruleItem}>{uiCopy('ui.c5ddc48e7c5')}{" "}<Text style={{ color: colors.success, fontWeight: '700' }}>{uiCopy('ui.caead33851d')}</Text></Text>
-          <Text style={styles.ruleItem}>{uiCopy('ui.c95e66171e8')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.cdd2a106a8a')}</Text></Text>
-          <Text style={styles.ruleItem}>{uiCopy('ui.c4ba102b2b6')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.c608448c9d0')}</Text></Text>
-          <Text style={styles.ruleItem}>{uiCopy('ui.c67824d8aca')}{" "}<Text style={{ color: colors.danger, fontWeight: '700' }}>{uiCopy('ui.c9bafa1bc90')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c42029460be')}{" "}<Text style={styles.rulePos}>{uiCopy('ui.cc15eeecc12')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c5ddc48e7c5')}{" "}<Text style={styles.rulePos}>{uiCopy('ui.caead33851d')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c95e66171e8')}{" "}<Text style={styles.ruleNeg}>{uiCopy('ui.cdd2a106a8a')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c4ba102b2b6')}{" "}<Text style={styles.ruleNeg}>{uiCopy('ui.c608448c9d0')}</Text></Text>
+          <Text style={styles.ruleItem}>{uiCopy('ui.c67824d8aca')}{" "}<Text style={styles.ruleNeg}>{uiCopy('ui.c9bafa1bc90')}</Text></Text>
         </View>
       </Card>
 
@@ -165,15 +165,15 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
       {isOwner && <Card style={styles.ledgerCard}>
         <Text style={styles.cardTitle}>{uiCopy('ui.c5ed9c712e2')}</Text>
-        {scoreReviews.isPending ? <Text>{uiCopy('ui.ced9a09cf4d')}</Text> : scoreReviews.error ? <Text accessibilityRole="alert">{scoreReviews.error.message}</Text> : <>
-          {!scoreReviews.data?.length && <Text>{uiCopy('ui.c2d15904799')}</Text>}
-          {scoreReviews.data?.map(row => <View key={row.reviewId}>
-            <Text>{row.outcome === 'BAN_PROVIDER' ? uiCopy('ui.ce2e5d491ed') : row.outcome === 'RECOVERY_APPROVED' ? uiCopy('ui.scoreRecoveryApproved') : row.outcome === 'RECOVERY_REJECTED' ? uiCopy('ui.scoreRecoveryRejected') : uiCopy('ui.c391476939f')}</Text>
-            <Text>{uiCopy('ui.c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('ui.c9a0c5e4e53')}{" "}{row.sourceVersion} · {row.reviewedAt}</Text>
-            <Text>{row.reason} {" "}{uiCopy('ui.cf1296a6eb9')}{" "}{row.reference}</Text>
-            {row.sanctionId && <Text>{uiCopy('ui.c6650823176')}{" "}{row.sanctionId}</Text>}
+        {scoreReviews.isPending ? <Text style={styles.muted}>{uiCopy('ui.ced9a09cf4d')}</Text> : scoreReviews.error ? <Text accessibilityRole="alert" style={styles.errorText}>{scoreReviews.error.message}</Text> : <>
+          {!scoreReviews.data?.length && <Text style={styles.muted}>{uiCopy('ui.c2d15904799')}</Text>}
+          {scoreReviews.data?.map(row => <View key={row.reviewId} style={styles.ledgerItem}>
+            <Text style={styles.ledgerEvent}>{row.outcome === 'BAN_PROVIDER' ? uiCopy('ui.ce2e5d491ed') : row.outcome === 'RECOVERY_APPROVED' ? uiCopy('ui.scoreRecoveryApproved') : row.outcome === 'RECOVERY_REJECTED' ? uiCopy('ui.scoreRecoveryRejected') : uiCopy('ui.c391476939f')}</Text>
+            <Text style={styles.metaText}>{uiCopy('ui.c19a81d3f2a')}{" "}{row.score} {" "}{uiCopy('ui.c9a0c5e4e53')}{" "}{row.sourceVersion} · {row.reviewedAt}</Text>
+            <Text style={styles.bodyText}>{row.reason} {" "}{uiCopy('ui.cf1296a6eb9')}{" "}{row.reference}</Text>
+            {row.sanctionId && <Text style={styles.metaText}>{uiCopy('ui.c6650823176')}{" "}{row.sanctionId}</Text>}
           </View>)}
-          <Text>{uiCopy('ui.cdb2827e823')}</Text>
+          <Text style={styles.muted}>{uiCopy('ui.cdb2827e823')}</Text>
         </>}
       </Card>}
 
@@ -182,21 +182,21 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
           <Text style={styles.cardTitle}>{uiCopy('ui.cacba141942')}</Text>
           <Badge label={sanctionQuery.isPending || sanctionQuery.error ? uiCopy('ui.c7234bfeeb1') : activeSanctions.length ? uiCopy('ui.cbd525632f3') : uiCopy('ui.c3bfaff334b')} tone={sanctionQuery.isPending || sanctionQuery.error ? 'neutral' : activeSanctions.length ? 'danger' : 'success'} />
         </View>
-        {sanctionQuery.error && <Text accessibilityRole="alert">{sanctionQuery.error.message}</Text>}
+        {sanctionQuery.error && <Text accessibilityRole="alert" style={styles.errorText}>{sanctionQuery.error.message}</Text>}
         <Text style={styles.sectionTitle}>{t('reputation.my_appeals')}</Text>
         {appeals.isError ? <Button title={t('reputation.reload_appeals')} onPress={() => void appeals.refetch()} /> : null}
-        {appeals.data?.map((appeal) => <View key={appeal.id}>
-          <Text>{appeal.sanctionId} · {appeal.status}</Text>
-          {appeal.decisionReason ? <Text>{appeal.decisionReason}</Text> : null}
+        {appeals.data?.map((appeal) => <View key={appeal.id} style={styles.ledgerItem}>
+          <Text style={styles.metaText}>{appeal.sanctionId} · {appeal.status}</Text>
+          {appeal.decisionReason ? <Text style={styles.bodyText}>{appeal.decisionReason}</Text> : null}
         </View>)}
-        {sanctionQuery.data?.map(row => <View key={row.id}>
-          <Text>{row.scope} · {row.reason}</Text><Text>{uiCopy('ui.c275a15b381')}{" "}{row.reference} {" "}{uiCopy('ui.c90e615cd60')}{" "}{row.effectiveAt}</Text>
-          <Text>{row.revokedAt ? uiCopy('ui.c7ace163b1b', { p0: (row.revokedAt) }) : row.expiresAt ? uiCopy('ui.c382554360b', { p0: (row.expiresAt) }) : uiCopy('ui.c8c4cabe2de')}</Text>
-          {!row.revokedAt && now >= Date.parse(row.effectiveAt) && now <= Date.parse(row.effectiveAt) + 7 * 86400000 && <Button title={uiCopy('ui.cd7262c4560')} variant="secondary" onPress={() => { setAppealRefId(row.id); setShowAppeal(true); setAppealError(null); setAppealSuccess(false); }} />}
+        {sanctionQuery.data?.map(row => <View key={row.id} style={styles.ledgerItem}>
+          <Text style={styles.ledgerEvent}>{row.scope} · {row.reason}</Text><Text style={styles.metaText}>{uiCopy('ui.c275a15b381')}{" "}{row.reference} {" "}{uiCopy('ui.c90e615cd60')}{" "}{row.effectiveAt}</Text>
+          <Text style={styles.metaText}>{row.revokedAt ? uiCopy('ui.c7ace163b1b', { p0: (row.revokedAt) }) : row.expiresAt ? uiCopy('ui.c382554360b', { p0: (row.expiresAt) }) : uiCopy('ui.c8c4cabe2de')}</Text>
+          {!row.revokedAt && now >= Date.parse(row.effectiveAt) && now <= Date.parse(row.effectiveAt) + 7 * 86400000 && <Button title={uiCopy('ui.cd7262c4560')} variant="secondary" size="sm" onPress={() => { setAppealRefId(row.id); setShowAppeal(true); setAppealError(null); setAppealSuccess(false); }} />}
         </View>)}
 
         {appealSuccess ? (
-          <Text style={[styles.bodyText, { color: colors.success, fontWeight: '700' }]}>
+          <Text style={[styles.bodyText, { color: colors.success, fontFamily: fonts.bold }]}>
             {uiCopy('ui.cf7855928f6')}</Text>
         ) : null}
 
@@ -205,7 +205,7 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
           <View style={styles.appealForm}>
             <Text style={styles.sectionTitle}>{uiCopy('ui.c6f07a3f6f5')}</Text>
 
-            <Text>{uiCopy('ui.c6650823176')}{" "}{appealRefId}</Text>
+            <Text style={styles.metaText}>{uiCopy('ui.c6650823176')}{" "}{appealRefId}</Text>
             {/^[0-9a-f-]{36}$/i.test(appealRefId) ? <PrivateAttachments kind="sanction" id={appealRefId} /> : null}
 
             <TextField
@@ -248,8 +248,8 @@ export function ReputationScreen({ providerId: requestedProviderId, onBack }: Pr
 
 const useStyles = makeStyles((colors) => ({
   scoreCard: { gap: spacing.md },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: font.small, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.sm },
   scoreCircle: {
     width: 90,
@@ -260,26 +260,28 @@ const useStyles = makeStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scoreNumber: { fontSize: 32, fontWeight: '800', color: colors.text, lineHeight: 36 },
-  scoreMax: { fontSize: font.small - 1, color: colors.muted },
+  scoreNumber: { fontFamily: fonts.extrabold, fontSize: 32, color: colors.text, lineHeight: 38, fontVariant: ['tabular-nums'] },
+  scoreMax: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, color: colors.muted, fontVariant: ['tabular-nums'] },
   tierInfo: { gap: spacing.xs, flex: 1 },
-  tierLimit: { fontSize: font.small, color: colors.muted, fontWeight: '600' },
-  sectionTitle: { fontSize: font.body, fontWeight: '700', color: colors.text, marginTop: spacing.xs },
+  tierLimit: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.muted, fontVariant: ['tabular-nums'] },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text, marginTop: spacing.xs },
   rulesGrid: { gap: 4, paddingLeft: spacing.xs },
-  ruleItem: { fontSize: font.small, color: colors.text },
+  ruleItem: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+  rulePos: { fontFamily: fonts.bold, color: colors.success, fontVariant: ['tabular-nums'] },
+  ruleNeg: { fontFamily: fonts.bold, color: colors.danger, fontVariant: ['tabular-nums'] },
   ledgerCard: { gap: spacing.sm },
-  cardTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  cardTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
   ledgerList: { gap: spacing.sm, marginTop: spacing.xs },
-  ledgerItem: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.border, gap: 2 },
+  ledgerItem: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.borderSubtle, gap: 2 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  ledgerEvent: { fontSize: font.body, fontWeight: '600', color: colors.text, flex: 1 },
-  deltaPos: { fontSize: font.body, fontWeight: '700', color: colors.success },
-  deltaNeg: { fontSize: font.body, fontWeight: '700', color: colors.danger },
-  metaText: { fontSize: font.small - 1, color: colors.muted },
-  noteText: { fontSize: font.small - 1, color: colors.muted, fontStyle: 'italic' },
+  ledgerEvent: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.text, flex: 1 },
+  deltaPos: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.success, fontVariant: ['tabular-nums'] },
+  deltaNeg: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.danger, fontVariant: ['tabular-nums'] },
+  metaText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  noteText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontStyle: 'italic' },
   sanctionCard: { gap: spacing.md },
-  bodyText: { fontSize: font.body, color: colors.text },
+  bodyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
   appealForm: { gap: spacing.sm, marginTop: spacing.xs },
-  errorText: { fontSize: font.small, color: colors.danger },
-  muted: { fontSize: font.small, color: colors.muted },
+  errorText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
 }));

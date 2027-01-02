@@ -4,7 +4,7 @@ import { Alert, Text, View } from 'react-native';
 import { errorMessage } from '@/api/errors';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { Button, Card, EmptyState, ErrorState, font, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
+import { Button, Card, EmptyState, ErrorState, font, fonts, makeStyles, Screen, SkeletonList, spacing } from '@/ui';
 
 import { useAddresses, useDeleteAddress } from './hooks';
 import { useT } from '@/i18n';
@@ -58,9 +58,9 @@ export function AddressesScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.text },
-  muted: { fontSize: font.small + 1, color: colors.muted },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  text: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex: { flex: 1 },
 }));

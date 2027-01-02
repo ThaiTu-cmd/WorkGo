@@ -8,7 +8,7 @@ import sharp from 'sharp';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = (name) => join(root, 'assets', 'images', name);
-const GREEN = '#1dbf73';
+const GREEN = '#17804f';
 
 const svg = await readFile(join(root, 'assets', 'brand', 'workgo-mark.svg'), 'utf8');
 // The "W" alone, for layers that bring their own background.

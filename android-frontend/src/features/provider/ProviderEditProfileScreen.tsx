@@ -13,7 +13,7 @@ import { useRequireAuth } from '@/auth/useRequireAuth';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { pickImage } from '@/lib/image';
 import { resolveMediaUrl } from '@/lib/env';
-import { Button, Card, ErrorState, Screen, SkeletonList, TextField } from '@/ui';
+import { Button, Card, ErrorState, font, fonts, makeStyles, radius, Screen, SkeletonList, spacing, TextField } from '@/ui';
 
 type Draft = {
   businessName: string; bio: string; headline: string; serviceArea: string;
@@ -46,6 +46,7 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
   const uiCopy = useUiCopy();
 
   const t = useT();
+  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [draft, setDraft] = React.useState(() => initialDraft(profile));
@@ -131,8 +132,8 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
     }) },
   ]);
   return <Screen>
-    {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-    {notice ? <Text>{notice}</Text> : null}
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     <Card>
       <TextField label={t('providerEdit.name')} value={draft.businessName} onChangeText={(v) => set('businessName', v)} />
       <TextField label={t('providerEdit.headline')} value={draft.headline} onChangeText={(v) => set('headline', v)} />
@@ -143,23 +144,23 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
       <TextField label={t('providerEdit.hours')} value={draft.workingHours} onChangeText={(v) => set('workingHours', v)} />
       <TextField label={t('providerEdit.certifications')} value={draft.certifications} onChangeText={(v) => set('certifications', v)} multiline />
       <Button title={t('providerEdit.cover')} variant="secondary" disabled={busy} onPress={() => void choose('cover')} />
-      {coverUri || draft.coverUrl ? <Image source={{ uri: resolveMediaUrl(coverUri ?? draft.coverUrl) }} style={{ width: '100%', height: 140 }} /> : null}
+      {coverUri || draft.coverUrl ? <Image source={{ uri: resolveMediaUrl(coverUri ?? draft.coverUrl) }} style={styles.coverPreview} contentFit="cover" /> : null}
       <Button title={draft.accepting ? t('providerEdit.accepting') : t('providerEdit.paused')}
         variant="secondary" disabled={busy} onPress={() => set('accepting', !draft.accepting)} />
       <Button title={t('providerEdit.saveProfile')} loading={busy} onPress={saveProfile} />
     </Card>
-    <Card><Text>{t('providerEdit.skills')}</Text>
+    <Card><Text style={styles.sectionTitle}>{t('providerEdit.skills')}</Text>
       {skills.isError || mySkills.isError ? <ErrorState message={errorMessage(skills.error ?? mySkills.error)} onRetry={() => { void skills.refetch(); void mySkills.refetch(); }} /> : null}
       {(skills.data ?? []).map((skill) => <Button key={skill.skillId} title={`${selectedSkills.includes(skill.skillId) ? '✓ ' : ''}${skill.name}`}
-        variant="secondary" disabled={busy} onPress={() => setSelectedSkillIds((old) => (old ?? selectedSkills).includes(skill.skillId)
+        variant="secondary" size="sm" disabled={busy} onPress={() => setSelectedSkillIds((old) => (old ?? selectedSkills).includes(skill.skillId)
           ? (old ?? selectedSkills).filter((id) => id !== skill.skillId) : (old ?? selectedSkills).length < 15 ? [...(old ?? selectedSkills), skill.skillId] : (old ?? selectedSkills))} />)}
       <Button title={t('providerEdit.saveSkills')} loading={busy} onPress={saveSkills} />
     </Card>
-    <Card><Text>{t('providerEdit.portfolio')}</Text>
+    <Card><Text style={styles.sectionTitle}>{t('providerEdit.portfolio')}</Text>
       {portfolio.isError ? <ErrorState message={errorMessage(portfolio.error)} onRetry={() => void portfolio.refetch()} /> : null}
-      {(portfolio.data ?? []).map((item) => <View key={item.portfolioItemId}>
-        <Text>{item.title}</Text>
-        <Button title={t('providerEdit.edit')} variant="secondary" onPress={() => {
+      {(portfolio.data ?? []).map((item) => <View key={item.portfolioItemId} style={styles.portfolioRow}>
+        <Text style={styles.itemTitle}>{item.title}</Text>
+        <Button title={t('providerEdit.edit')} variant="secondary" size="sm" onPress={() => {
           setEditingItem(item); setPortfolioTitle(item.title); setPortfolioDescription(item.description ?? ''); setPortfolioImage(null);
           setProjectUrl(item.projectUrl ?? ''); setCompletedDate(item.completedDate ?? ''); setPortfolioStatus(item.status);
           setPortfolioMediaUris([]);
@@ -167,7 +168,7 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
             setPortfolioMediaUrls(Array.isArray(parsed) ? parsed.filter((url): url is string => typeof url === 'string') : []);
           } catch { setPortfolioMediaUrls([]); }
         }} />
-        <Button title={t('providerEdit.delete')} variant="danger" onPress={() => deletePortfolio(item)} />
+        <Button title={t('providerEdit.delete')} variant="danger" size="sm" onPress={() => deletePortfolio(item)} />
       </View>)}
       <TextField label={t('providerEdit.portfolioTitle')} value={portfolioTitle} onChangeText={setPortfolioTitle} />
       <TextField label={t('providerEdit.portfolioDescription')} value={portfolioDescription} onChangeText={setPortfolioDescription} multiline />
@@ -176,15 +177,15 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
       <Button title={portfolioStatus === 'PUBLISHED' ? t('providerEdit.published') : t('providerEdit.draft')}
         variant="secondary" onPress={() => setPortfolioStatus((old) => old === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED')} />
       <Button title={t('providerEdit.portfolioImage')} variant="secondary" disabled={busy} onPress={() => void choose('portfolio')} />
-      {portfolioImage || editingItem?.coverUrl ? <Image source={{ uri: resolveMediaUrl(portfolioImage ?? editingItem?.coverUrl) }} style={{ width: 110, height: 110 }} /> : null}
+      {portfolioImage || editingItem?.coverUrl ? <Image source={{ uri: resolveMediaUrl(portfolioImage ?? editingItem?.coverUrl) }} style={styles.thumbLg} contentFit="cover" /> : null}
       <Button title={t('providerEdit.addMedia')} variant="secondary" disabled={busy || portfolioMediaUrls.length + portfolioMediaUris.length >= 8}
         onPress={() => void choose('portfolioMedia')} />
-      <Text>{t('providerEdit.mediaCount', { p0: String(portfolioMediaUrls.length + portfolioMediaUris.length) })}</Text>
-      {portfolioMediaUrls.map((url) => <View key={url}><Image source={{ uri: resolveMediaUrl(url) }} style={{ width: 96, height: 96 }} />
-        <Button title={t('providerEdit.removeMedia')} variant="secondary"
+      <Text style={styles.muted}>{t('providerEdit.mediaCount', { p0: String(portfolioMediaUrls.length + portfolioMediaUris.length) })}</Text>
+      {portfolioMediaUrls.map((url) => <View key={url} style={styles.mediaRow}><Image source={{ uri: resolveMediaUrl(url) }} style={styles.thumbSm} contentFit="cover" />
+        <Button title={t('providerEdit.removeMedia')} variant="secondary" size="sm"
           onPress={() => setPortfolioMediaUrls((old) => old.filter((item) => item !== url))} /></View>)}
-      {portfolioMediaUris.map((uri) => <View key={uri}><Image source={{ uri }} style={{ width: 96, height: 96 }} />
-        <Button title={t('providerEdit.removeSelected')} variant="secondary"
+      {portfolioMediaUris.map((uri) => <View key={uri} style={styles.mediaRow}><Image source={{ uri }} style={styles.thumbSm} contentFit="cover" />
+        <Button title={t('providerEdit.removeSelected')} variant="secondary" size="sm"
           onPress={() => setPortfolioMediaUris((old) => old.filter((item) => item !== uri))} /></View>)}
       <Button title={editingItem ? t('providerEdit.saveItem') : t('providerEdit.addItem')} loading={busy}
         disabled={!editingItem && (portfolio.data?.length ?? 0) >= 12} onPress={savePortfolio} />
@@ -192,3 +193,16 @@ function Editor({ profile }: { profile: ProviderProfileDto }) {
     <Button title={t('providerEdit.viewPublic')} variant="secondary" onPress={() => router.push({ pathname: '/provider/[id]', params: { id: profile.providerProfileId } })} />
   </Screen>;
 }
+
+const useStyles = makeStyles((colors) => ({
+  sectionTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  itemTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  notice: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.success },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  coverPreview: { width: '100%', height: 140, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle },
+  portfolioRow: { gap: spacing.xs, paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  mediaRow: { gap: spacing.xs, alignItems: 'flex-start' },
+  thumbLg: { width: 110, height: 110, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle },
+  thumbSm: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle },
+}));

@@ -35,6 +35,7 @@ export type Provider = {
   providerId: string | null;
   userId: string | null;
   name: string;
+  avatar: string | null;
   isVerified: boolean;
   bio: string;
   providerType: string | null;
@@ -50,6 +51,7 @@ export type ServiceCard = {
   categoryName: string;
   title: string;
   executionType: ServiceDto['executionType'];
+  coverImage: string | null;
   provider: Provider;
   avgRating: number;
   reviewCount: number;
@@ -111,6 +113,7 @@ export function toProvider(profile: ProviderProfileDto | null | undefined): Prov
     providerId: profile?.providerProfileId ?? null,
     userId: profile?.userId ?? null,
     name: profile?.businessName || translate('adapters.nha_cung_cap'),
+    avatar: profile?.avatarUrl ? resolveMediaUrl(profile.avatarUrl) : null,
     isVerified: profile?.verificationStatus === 'VERIFIED',
     bio: profile?.bio || '',
     providerType: profile?.providerType ?? null,
@@ -119,9 +122,11 @@ export function toProvider(profile: ProviderProfileDto | null | undefined): Prov
   };
 }
 
-type Related = { category?: CategoryDto | null; provider?: ProviderProfileDto | null };
+type Related = { category?: CategoryDto | null; provider?: ProviderProfileDto | null; medias?: MediaDto[] | null };
 
-export function toServiceCard(dto: ServiceDto, { category = null, provider = null }: Related = {}): ServiceCard {
+export function toServiceCard(dto: ServiceDto, { category = null, provider = null, medias = null }: Related = {}): ServiceCard {
+  const mediaList = toMediaList(medias ?? []);
+  const coverImage = mediaList.find((m) => m.mediaType === 'IMAGE')?.url ?? null;
   return {
     serviceId: dto.serviceId,
     providerId: dto.providerId,
@@ -130,6 +135,7 @@ export function toServiceCard(dto: ServiceDto, { category = null, provider = nul
     categoryName: category?.name ?? '',
     title: dto.title,
     executionType: dto.executionType,
+    coverImage,
     provider: toProvider(provider),
     avgRating: toNumber(dto.avgRating),
     reviewCount: toNumber(dto.reviewCount),

@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { formatDateTime } from '@/lib/format';
-import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, fonts, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
 
 import { isForbidden, useDeleteRule, useRules, useSaveRule, useSlots } from './hooks';
 import { NotProviderNotice } from './NotProviderNotice';
@@ -182,13 +182,13 @@ export function AvailabilityScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  section: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  title: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.text },
-  muted: { fontSize: font.body, color: colors.muted },
+  section: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  text: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flex: { flex: 1 },
-  slot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs },
-  error: { fontSize: font.body, color: colors.danger },
+  slot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs, gap: spacing.sm },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

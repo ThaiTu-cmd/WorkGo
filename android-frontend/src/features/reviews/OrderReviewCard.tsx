@@ -7,7 +7,7 @@ import { reviewApi } from '@/api/reviewApi';
 import { qk } from '@/api/queryKeys';
 import type { OrderReviewStatusDto } from '@/api/types';
 import { errorMessage } from '@/api/errors';
-import { Badge, Button, Card, font, makeStyles, spacing, TextField, useColors } from '@/ui';
+import { Badge, Button, Card, font, fonts, makeStyles, spacing, TextField, useColors } from '@/ui';
 import { useT , useT as useUiCopy } from '@/i18n';
 
 export function OrderReviewCard({ orderId, serviceId }: { orderId: string; serviceId?: string }) {
@@ -126,11 +126,11 @@ export function OrderReviewCard({ orderId, serviceId }: { orderId: string; servi
 const useStyles = makeStyles((colors) => ({
   card: { gap: spacing.sm },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  instruction: { fontSize: font.small, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  instruction: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
   interactiveStarRow: { flexDirection: 'row', gap: spacing.md, marginVertical: spacing.xs },
   starTouch: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   starRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ratingLabel: { fontSize: font.small + 1, fontWeight: '700', color: colors.text, marginLeft: spacing.xs },
-  commentDisplay: { fontSize: font.body, color: colors.text, marginTop: spacing.xs, fontStyle: 'italic' },
+  ratingLabel: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.text, marginLeft: spacing.xs, fontVariant: ['tabular-nums'] },
+  commentDisplay: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs, fontStyle: 'italic' },
 }));

@@ -4,11 +4,13 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { createCommunicationRealtime } from '@/api/communicationRealtime';
+import { fonts, radius, shadow, useColors } from '@/ui';
 
 const CommunicationContext = React.createContext<ReturnType<typeof createCommunicationRealtime> | null>(null);
 
 export function CommunicationProvider({ children }: { children: React.ReactNode }) {
   const { token, claims } = useAuth();
+  const colors = useColors();
   const queries = useQueryClient();
   const { isConnected } = useNetInfo();
   const [appState, setAppState] = React.useState(AppState.currentState);
@@ -33,7 +35,7 @@ export function CommunicationProvider({ children }: { children: React.ReactNode 
   }, [connection]);
   return <CommunicationContext.Provider value={connection}>
     {children}
-    {notification && notification.userId === userId && <Pressable accessibilityRole="button" accessibilityLabel={notification.title} onPress={() => setNotification(null)} style={{ position: 'absolute', top: 48, left: 16, right: 16, backgroundColor: '#123e34', padding: 14, borderRadius: 10, zIndex: 100 }}><Text style={{ color: 'white', fontWeight: '700' }}>{notification.title}</Text><Text style={{ color: 'white' }}>{notification.content}</Text></Pressable>}
+    {notification && notification.userId === userId && <Pressable accessibilityRole="button" accessibilityLabel={notification.title} onPress={() => setNotification(null)} style={{ position: 'absolute', top: 48, left: 16, right: 16, backgroundColor: colors.brand900, padding: 14, borderRadius: radius.md, zIndex: 100, ...shadow.md }}><Text style={{ color: colors.white, fontFamily: fonts.bold}}>{notification.title}</Text><Text style={{ color: colors.white, fontFamily: fonts.regular, marginTop: 2 }}>{notification.content}</Text></Pressable>}
   </CommunicationContext.Provider>;
 }
 

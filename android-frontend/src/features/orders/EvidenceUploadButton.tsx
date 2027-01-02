@@ -9,7 +9,7 @@ import { qk } from '@/api/queryKeys';
 import type { EvidencePhase } from '@/api/types';
 import { pickImage, type PickedImage } from '@/lib/image';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Chip, font, makeStyles, radius, spacing } from '@/ui';
+import { Button, Chip, font, fonts, makeStyles, radius, spacing } from '@/ui';
 
 import { buildEvidenceBody, getLocationOrNull } from './evidence';
 import { useT } from '@/i18n';
@@ -94,12 +94,12 @@ function EvidenceUploadSheet({ orderId, onClose }: { orderId: string; onClose: (
 }
 
 const useStyles = makeStyles((colors) => ({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.xl, gap: spacing.md },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  label: { fontSize: font.small, fontWeight: '600', color: colors.text },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.modal, borderTopRightRadius: radius.modal, padding: spacing.xl, gap: spacing.md },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   flex: { flex: 1 },
-  preview: { width: '100%', height: 200, borderRadius: radius.md, backgroundColor: colors.border },
-  error: { fontSize: font.body, color: colors.danger },
+  preview: { width: '100%', height: 200, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

@@ -18,7 +18,7 @@ import { upcomingAvailableSlots } from '@/features/orders/orderStatus';
 import { newIdempotencyKey } from '@/features/payment/payment';
 import { formatDateTime, formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Card, ErrorState, font, makeStyles, OptionRow, Screen, SkeletonList, spacing } from '@/ui';
+import { Button, Card, ErrorState, font, fonts, makeStyles, OptionRow, Screen, SkeletonList, spacing } from '@/ui';
 
 import { estimateTotal, validateCheckout } from './checkout';
 import { useT , useT as useUiCopy } from '@/i18n';
@@ -184,7 +184,7 @@ export function CheckoutScreen() {
           : t('checkoutScreen.policyUnavailable')}</Text>
       </Card>
 
-      <Card><Text style={styles.section}>{uiCopy('ui.c7ce5c0f3ef')}</Text>{quote.data?<Text>{quote.data.points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{quote.data.remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{quote.data.remainingProviderCap} {" "}{uiCopy('ui.c326356ed95')}{" "}{quote.data.modelVersion}{uiCopy('ui.c1c679ce97d')}</Text>:<Text>{quote.error?.message??uiCopy('ui.cd04f69265c')}</Text>}<Button title={uiCopy('ui.cd4a9b96fba')} variant="secondary" onPress={()=>void quote.refetch()}/></Card>
+      <Card style={styles.quoteCard}><Text style={styles.quoteTitle}>{uiCopy('ui.c7ce5c0f3ef')}</Text>{quote.data?<Text style={styles.note}>{quote.data.points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{quote.data.remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{quote.data.remainingProviderCap} {" "}{uiCopy('ui.c326356ed95')}{" "}{quote.data.modelVersion}{uiCopy('ui.c1c679ce97d')}</Text>:<Text style={styles.note}>{quote.error?.message??uiCopy('ui.cd04f69265c')}</Text>}<Button title={uiCopy('ui.cd4a9b96fba')} variant="secondary" size="sm" onPress={()=>void quote.refetch()}/></Card>
       {!check.ok ? <Text style={styles.error}>{check.error}</Text> : null}
       {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
       <Button
@@ -203,11 +203,13 @@ export function CheckoutScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { fontSize: font.hero, fontWeight: '700', color: colors.text },
-  section: { fontSize: font.title, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
+  title: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 30, color: colors.text, letterSpacing: -0.3 },
+  section: { fontFamily: fonts.bold, fontSize: font.body + 1, lineHeight: 24, color: colors.text, marginTop: spacing.xs },
+  quoteCard: { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, padding: spacing.md },
+  quoteTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.text },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { fontSize: font.body, color: colors.muted },
-  total: { fontSize: font.title, fontWeight: '700', color: colors.primaryDark },
-  note: { fontSize: font.small, color: colors.muted },
-  error: { fontSize: font.body, color: colors.danger },
+  totalLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.muted },
+  total: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

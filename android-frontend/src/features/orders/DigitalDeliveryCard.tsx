@@ -14,7 +14,7 @@ import { useT , useT as useUiCopy } from '@/i18n';
 import { API_BASE_URL } from '@/lib/env';
 import { formatDateTime } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Card, ErrorState, Skeleton, TextField, font, makeStyles } from '@/ui';
+import { Button, Card, ErrorState, Skeleton, TextField, font, fonts, makeStyles, spacing } from '@/ui';
 
 const maxFileBytes = 50 * 1024 * 1024;
 const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4'];
@@ -230,8 +230,8 @@ export function DigitalDeliveryCard({ order, role, execution }: {
         <ErrorState message={orderErrorMessage(deliveries.error)} onRetry={() => void deliveries.refetch()} />
       ) : deliveries.data.length === 0 ? <Text style={styles.text}>{t('digitalDelivery.empty')}</Text> : (
         deliveries.data.map((item) => (
-          <Card key={item.deliveryPackageId}>
-            <Text style={styles.title}>{t('digitalDelivery.version', { p0: item.versionNo })} · {formatDateTime(item.deliveredAt)}</Text>
+          <Card key={item.deliveryPackageId} style={styles.nestedCard}>
+            <Text style={styles.versionTitle}>{t('digitalDelivery.version', { p0: item.versionNo })} · {formatDateTime(item.deliveredAt)}</Text>
             {item.message && <Text style={styles.text}>{item.message}</Text>}
             {item.files.map((asset) => (
               asset.storedFileId || (asset.fileUrl && deliveryUrlRe.test(asset.fileUrl)) ? (
@@ -249,8 +249,8 @@ export function DigitalDeliveryCard({ order, role, execution }: {
             onPress={() => runResponse(() => orderApi.acceptDelivery(orderId))} />
           {revisionAvailable ? (
             <>
-              <Text>{t('digitalDelivery.revision_scope_rule')}</Text>
-              <Text>{uiCopy('ui.c05e9153951')}{" "}{latest?.versionNo} {" "}{uiCopy('ui.cb6ea372a6d')}{" "}{agreement.data?.versionNo}</Text>
+              <Text style={styles.muted}>{t('digitalDelivery.revision_scope_rule')}</Text>
+              <Text style={styles.meta}>{uiCopy('ui.c05e9153951')}{" "}{latest?.versionNo} {" "}{uiCopy('ui.cb6ea372a6d')}{" "}{agreement.data?.versionNo}</Text>
               {agreement.isError && <ErrorState message={orderErrorMessage(agreement.error)} onRetry={() => void agreement.refetch()} />}
               {agreement.data?.scope && <Button title={uiCopy('ui.cc61deb8250', { p0: (agreement.data.scope) })} variant={criterion === 'scope' ? 'primary' : 'secondary'} onPress={() => setCriterion('scope')} />}
               {agreement.data?.acceptanceCriteria && <Button title={uiCopy('ui.c7481f61f04', { p0: (agreement.data.acceptanceCriteria) })} variant={criterion === 'acceptanceCriteria' ? 'primary' : 'secondary'} onPress={() => setCriterion('acceptanceCriteria')} />}
@@ -264,17 +264,17 @@ export function DigitalDeliveryCard({ order, role, execution }: {
       )}
       {revisions.isError && <ErrorState message={orderErrorMessage(revisions.error)} onRetry={() => void revisions.refetch()} />}
       {(revisions.data ?? []).map((revision) => (
-        <Card key={revision.revisionRequestId}>
-          <Text style={styles.title}>{uiCopy('ui.c45c1958086')}{" "}{revision.deliveryVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.status}</Text>
-          <Text>{uiCopy('ui.c546f5d7421')}{" "}{revision.agreementVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.criterionRefs?.join(', ')}</Text>
-          <Text>{revision.scopeSnapshot}</Text><Text>{revision.criteriaSnapshot}</Text>
-          {revision.responseDueAt && <Text>{uiCopy('ui.cf1cbe15270')}{" "}{formatDateTime(revision.responseDueAt)}</Text>}
-          {revision.deadlineAgreementDueAt && <Text>{uiCopy('ui.c4b1e40c3d7')}{" "}{formatDateTime(revision.deadlineAgreementDueAt)}</Text>}
-          {revision.adminSuggested && <Text>{t('digitalDelivery.revision_admin_suggested')}</Text>}
-          {revision.supportRequired && <Text>{t('digitalDelivery.revision_support_required')}</Text>}
-          {revision.providerResponse && <Text>{uiCopy('ui.c672f1efd8b')}{" "}{revision.providerResponse}</Text>}
-          {revision.proposedRepairDeadline && <Text>{uiCopy('ui.cb7d97b217c')}{" "}{formatDateTime(revision.proposedRepairDeadline)}</Text>}
-          {revision.agreedRepairDeadline && <Text>{uiCopy('ui.cc308423d06')}{" "}{formatDateTime(revision.agreedRepairDeadline)}</Text>}
+        <Card key={revision.revisionRequestId} style={styles.nestedCard}>
+          <Text style={styles.versionTitle}>{uiCopy('ui.c45c1958086')}{" "}{revision.deliveryVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.status}</Text>
+          <Text style={styles.meta}>{uiCopy('ui.c546f5d7421')}{" "}{revision.agreementVersion ?? uiCopy('ui.c077f96ca1d')} · {revision.criterionRefs?.join(', ')}</Text>
+          <Text style={styles.text}>{revision.scopeSnapshot}</Text><Text style={styles.text}>{revision.criteriaSnapshot}</Text>
+          {revision.responseDueAt && <Text style={styles.meta}>{uiCopy('ui.cf1cbe15270')}{" "}{formatDateTime(revision.responseDueAt)}</Text>}
+          {revision.deadlineAgreementDueAt && <Text style={styles.meta}>{uiCopy('ui.c4b1e40c3d7')}{" "}{formatDateTime(revision.deadlineAgreementDueAt)}</Text>}
+          {revision.adminSuggested && <Text style={styles.muted}>{t('digitalDelivery.revision_admin_suggested')}</Text>}
+          {revision.supportRequired && <Text style={styles.warning}>{t('digitalDelivery.revision_support_required')}</Text>}
+          {revision.providerResponse && <Text style={styles.text}>{uiCopy('ui.c672f1efd8b')}{" "}{revision.providerResponse}</Text>}
+          {revision.proposedRepairDeadline && <Text style={styles.meta}>{uiCopy('ui.cb7d97b217c')}{" "}{formatDateTime(revision.proposedRepairDeadline)}</Text>}
+          {revision.agreedRepairDeadline && <Text style={styles.meta}>{uiCopy('ui.cc308423d06')}{" "}{formatDateTime(revision.agreedRepairDeadline)}</Text>}
           {order.orderStatus === 'IN_PROGRESS' && role === 'PROVIDER' && ['OPEN', 'RESPONDED'].includes(revision.status) && <>
             <TextField label={uiCopy('ui.c445f31fed3')} multiline value={repairResponse} onChangeText={setRepairResponse} />
             <TextField label={uiCopy('ui.cd2f1ee30fa')} value={repairDeadline} onChangeText={setRepairDeadline} />
@@ -309,7 +309,12 @@ export function DigitalDeliveryCard({ order, role, execution }: {
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { color: colors.text, fontSize: font.body, fontWeight: '700' },
-  text: { color: colors.text, fontSize: font.body },
-  error: { color: colors.danger, fontSize: font.body },
+  nestedCard: { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, padding: spacing.md },
+  title: { color: colors.text, fontSize: font.body, lineHeight: 22, fontFamily: fonts.bold },
+  versionTitle: { color: colors.text, fontSize: 14, lineHeight: 21, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  text: { color: colors.textSecondary, fontSize: 14, lineHeight: 21, fontFamily: fonts.regular },
+  meta: { color: colors.muted, fontSize: 13, lineHeight: 20, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 20, fontFamily: fonts.regular },
+  warning: { color: colors.warning, fontSize: 13, lineHeight: 20, fontFamily: fonts.medium },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 20, fontFamily: fonts.medium },
 }));

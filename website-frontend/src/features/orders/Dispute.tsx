@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { Download, Paperclip, ShieldAlert, Upload } from "lucide-react";
+import { Download, Paperclip, ShieldAlert, Upload, X } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,6 +26,10 @@ const TOPICS: Record<OrderRole, string[]> = {
 const DESC_MIN = 20;
 const DESC_MAX = 2000;
 const FILE_MAX = 10 * 1024 * 1024;
+const MAX_FILES = 10;
+const ACCEPT_EVIDENCE = "image/jpeg,image/png,image/webp,application/pdf";
+const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
+const ALLOWED_EXT = /\.(jpe?g|png|webp|pdf)$/i;
 const TRUST_ERRORS = [5012, 5013, 5020];
 
 const TONE: Record<string, BadgeTone> = {
@@ -39,6 +43,45 @@ const TONE: Record<string, BadgeTone> = {
   CLOSED: "neutral",
 };
 
+function isAllowedEvidenceFile(file: File): boolean {
+  const mime = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (mime) return ALLOWED_MIME.has(mime);
+  return ALLOWED_EXT.test(file.name);
+}
+
+function fileKey(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+function collectEvidenceFiles(existing: File[], incoming: File[], limit = MAX_FILES) {
+  const seen = new Set(existing.map(fileKey));
+  const accepted: File[] = [];
+  let badSize = false;
+  let badType = false;
+  let overLimit = false;
+
+  for (const file of incoming) {
+    if (file.size <= 0 || file.size > FILE_MAX) {
+      badSize = true;
+      continue;
+    }
+    if (!isAllowedEvidenceFile(file)) {
+      badType = true;
+      continue;
+    }
+    const key = fileKey(file);
+    if (seen.has(key)) continue;
+    if (existing.length + accepted.length >= limit) {
+      overLimit = true;
+      break;
+    }
+    seen.add(key);
+    accepted.push(file);
+  }
+
+  return { next: [...existing, ...accepted], added: accepted, badSize, badType, overLimit };
+}
+
 function useTrustError() {
   const t = useTranslations("orders.dispute");
   return (err: unknown) => {
@@ -47,7 +90,7 @@ function useTrustError() {
   };
 }
 
-/** Mo tranh chap cho don: chu de + mo ta + (tuy chon) mot file bang chung. */
+/** Mo tranh chap cho don: chu de + mo ta + (tuy chon) nhieu file bang chung. */
 export function DisputeDialog({ order, role, open, onOpenChange }: { order: Order; role: OrderRole; open: boolean; onOpenChange: (v: boolean) => void }) {
   return open ? <DisputeDialogBody order={order} role={role} onOpenChange={onOpenChange} /> : null;
 }
@@ -59,7 +102,7 @@ function DisputeDialogBody({ order, role, onOpenChange }: { order: Order; role: 
   const refresh = useRefreshOrder(order.orderId);
   const [topic, setTopic] = useState("");
   const [desc, setDesc] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const [touched, setTouched] = useState(false);
   const descOk = desc.trim().length >= DESC_MIN;
@@ -69,18 +112,41 @@ function DisputeDialogBody({ order, role, onOpenChange }: { order: Order; role: 
     mutationFn: async () => {
       // reason la chu de doc duoc cho admin; chi tiet nam trong description.
       const d = unwrap<Dispute>(await trustApi.createDispute({ orderId: order.orderId, reason: t(`topics.${topic}`), description: desc.trim() }));
-      let evidenceFailed = false;
-      if (file && d?.disputeId) {
-        try { await trustApi.supplementEvidence(d.disputeId, file); } catch { evidenceFailed = true; }
+      let uploaded = 0;
+      if (files.length && d?.disputeId) {
+        for (const f of files) {
+          try {
+            await trustApi.supplementEvidence(d.disputeId, f);
+            uploaded++;
+          } catch {
+            // Keep opening the dispute even if one or more evidence files fail to upload.
+          }
+        }
       }
-      return evidenceFailed;
+      return { total: files.length, uploaded };
     },
-    onSuccess: async (evidenceFailed) => {
-      toast.show({ tone: evidenceFailed ? "warning" : "success", message: t(evidenceFailed ? "openedNoFile" : "opened") });
+    onSuccess: async ({ total, uploaded }) => {
+      if (total === 0 || uploaded === total) {
+        toast.show({ tone: "success", message: t("opened") });
+      } else if (uploaded === 0) {
+        toast.show({ tone: "warning", message: t("openedNoFile") });
+      } else {
+        toast.show({ tone: "warning", message: t("openedPartialFiles", { p0: uploaded, p1: total }) });
+      }
       onOpenChange(false);
       await refresh();
     },
   });
+
+  const handlePickFiles = (incoming: File[]) => {
+    const result = collectEvidenceFiles(files, incoming);
+    setFiles(result.next);
+    const messages: string[] = [];
+    if (result.badSize) messages.push(t("fileTooBig"));
+    if (result.badType) messages.push(t("fileBadType"));
+    if (result.overLimit) messages.push(t("tooManyFiles", { p0: MAX_FILES }));
+    setFileError(messages.join(" "));
+  };
 
   return (
     <Modal
@@ -121,23 +187,51 @@ function DisputeDialogBody({ order, role, onOpenChange }: { order: Order; role: 
           error={touched && !descOk ? t("descTooShort", { p0: DESC_MIN }) : undefined}
         />
         <div className={styles.fieldset}>
-          <span className={styles.fieldLabel}>{t("file")}</span>
+          <div className={styles.choiceHeader}>
+            <span className={styles.fieldLabel}>{t("file")}</span>
+            {files.length > 0 && <span className={styles.choiceHint}>{t("fileCount", { p0: files.length, p1: MAX_FILES })}</span>}
+          </div>
           <label className={styles.filePick}>
             <Paperclip size={16} aria-hidden="true" />
-            <span>{file ? file.name : t("fileHint")}</span>
+            <span>{t("fileHint")}</span>
             <input
               type="file"
+              multiple
+              accept={ACCEPT_EVIDENCE}
               className={styles.hiddenInput}
-              disabled={send.isPending}
+              disabled={send.isPending || files.length >= MAX_FILES}
               onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
+                const incoming = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                if (f && f.size > FILE_MAX) { setFileError(t("fileTooBig")); setFile(null); return; }
-                setFileError("");
-                setFile(f);
+                if (incoming.length) handlePickFiles(incoming);
               }}
             />
           </label>
+          {files.length > 0 && (
+            <ul className={styles.fileList}>
+              {files.map((f) => {
+                const key = fileKey(f);
+                return (
+                  <li key={key} className={styles.fileRow}>
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span className={styles.fileName}>{f.name}</span>
+                    <button
+                      type="button"
+                      className={styles.iconBtn}
+                      disabled={send.isPending}
+                      aria-label={t("removeFile", { p0: f.name })}
+                      onClick={() => {
+                        setFiles((prev) => prev.filter((item) => fileKey(item) !== key));
+                        setFileError("");
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {fileError && <p className={styles.error} role="alert">{fileError}</p>}
         </div>
         <p className={styles.warn}>{t("note")}</p>
@@ -176,7 +270,7 @@ function EvidenceRow({ ev }: { ev: DisputeEvidence }) {
   );
 }
 
-/** Thong tin tranh chap cua don; gui them bang chung khi dang xu ly, nguoi mo duoc rut khi con OPEN. */
+/** Thong tin tranh chap cua don; gui them nhieu bang chung khi dang xu ly, nguoi mo duoc rut khi con OPEN. */
 export function DisputeCard({ orderId, role, dispute: d, title }: { orderId: string; role: OrderRole; dispute: Dispute; title?: React.ReactNode }) {
   const t = useTranslations("orders.dispute");
   const locale = useLocale();
@@ -191,10 +285,31 @@ export function DisputeCard({ orderId, role, dispute: d, title }: { orderId: str
 
   const upload = useMutation({
     meta: { silent: true },
-    mutationFn: (file: File) => trustApi.supplementEvidence(d.disputeId, file),
-    onSuccess: async () => {
-      toast.show({ tone: "success", message: t("fileAdded") });
-      await evidence.refetch();
+    mutationFn: async (batch: File[]) => {
+      let uploaded = 0;
+      let lastError: unknown = null;
+      for (const file of batch) {
+        try {
+          await trustApi.supplementEvidence(d.disputeId, file);
+          uploaded++;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      return { total: batch.length, uploaded, lastError };
+    },
+    onSuccess: async ({ total, uploaded, lastError }) => {
+      if (uploaded > 0) await evidence.refetch();
+      if (uploaded === total) {
+        toast.show({
+          tone: "success",
+          message: total === 1 ? t("fileAdded") : t("filesAdded", { p0: uploaded }),
+        });
+      } else if (uploaded === 0) {
+        toast.show({ tone: "danger", message: errorText(lastError) });
+      } else {
+        toast.show({ tone: "warning", message: t("filesPartial", { p0: uploaded, p1: total }) });
+      }
     },
     onError: (err) => toast.show({ tone: "danger", message: errorText(err) }),
   });
@@ -247,13 +362,18 @@ export function DisputeCard({ orderId, role, dispute: d, title }: { orderId: str
           <input
             ref={input}
             type="file"
+            multiple
+            accept={ACCEPT_EVIDENCE}
             className={styles.hiddenInput}
             onChange={(e) => {
-              const f = e.target.files?.[0];
+              const incoming = Array.from(e.target.files ?? []);
               e.target.value = "";
-              if (!f) return;
-              if (f.size > FILE_MAX) { toast.show({ tone: "danger", message: t("fileTooBig") }); return; }
-              upload.mutate(f);
+              if (!incoming.length) return;
+              const result = collectEvidenceFiles([], incoming);
+              if (result.badSize) toast.show({ tone: "danger", message: t("fileTooBig") });
+              if (result.badType) toast.show({ tone: "danger", message: t("fileBadType") });
+              if (result.overLimit) toast.show({ tone: "warning", message: t("tooManyFiles", { p0: MAX_FILES }) });
+              if (result.added.length) upload.mutate(result.added);
             }}
           />
         </div>

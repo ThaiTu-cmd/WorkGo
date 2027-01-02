@@ -6,11 +6,12 @@ import { orderApi } from '@/api/orderApi';
 import { qk } from '@/api/queryKeys';
 import type { OrderDto, OrderRole } from '@/api/types';
 import { useT } from '@/i18n';
-import { Button, Card, TextField } from '@/ui';
+import { Button, Card, font, fonts, makeStyles, TextField } from '@/ui';
 import { orderInputText } from './orderInputText';
 
 export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRole }) {
   const t = useT();
+  const styles = useStyles();
   const queries = useQueryClient();
   const [requirements, setRequirements] = useState('');
   const [none, setNone] = useState(false);
@@ -37,15 +38,15 @@ export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRo
   });
   const run = (send: () => Promise<unknown>) => { if (!mutation.isPending) mutation.mutate(send); };
   return <Card>
-    <Text accessibilityRole="header">{t('orderInputs.title')}</Text>
-    {(error || inputs.error || agreement.error) ? <Text accessibilityLiveRegion="polite">{error || orderErrorMessage(inputs.error ?? agreement.error)}</Text> : null}
-    <Button title={t('orderInputs.retry')} variant="secondary" disabled={mutation.isPending} onPress={() => { void inputs.refetch(); void agreement.refetch(); }} />
+    <Text accessibilityRole="header" style={styles.title}>{t('orderInputs.title')}</Text>
+    {(error || inputs.error || agreement.error) ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error || orderErrorMessage(inputs.error ?? agreement.error)}</Text> : null}
+    <Button title={t('orderInputs.retry')} variant="secondary" size="sm" disabled={mutation.isPending} onPress={() => { void inputs.refetch(); void agreement.refetch(); }} />
     {row ? <>
-      <Text selectable>{row.requirements === '[]' ? t('orderInputs.none') : stored?.requirements}</Text>
-      {row.submittedValues ? <><Text>{t('orderInputs.stored')}</Text><Text selectable>{stored?.submittedValues}</Text></> : null}
-      {row.missingReason ? <Text>{row.missingReason}</Text> : null}
-      {row.acceptedAt ? <Text>{t('orderInputs.accepted')}</Text> : row.responseDueAt ? <Text>{t('orderInputs.waiting')} {new Date(row.responseDueAt).toLocaleString()}</Text> : null}
-    </> : <Text>{t('orderInputs.pending')}</Text>}
+      <Text selectable style={styles.text}>{row.requirements === '[]' ? t('orderInputs.none') : stored?.requirements}</Text>
+      {row.submittedValues ? <><Text style={styles.label}>{t('orderInputs.stored')}</Text><Text selectable style={styles.text}>{stored?.submittedValues}</Text></> : null}
+      {row.missingReason ? <Text style={styles.warning}>{row.missingReason}</Text> : null}
+      {row.acceptedAt ? <Text style={styles.success}>{t('orderInputs.accepted')}</Text> : row.responseDueAt ? <Text style={styles.muted}>{t('orderInputs.waiting')} {new Date(row.responseDueAt).toLocaleString()}</Text> : null}
+    </> : <Text style={styles.muted}>{t('orderInputs.pending')}</Text>}
     {editable && current && inputs.isSuccess && !row?.clientConfirmedAt && role === 'PROVIDER' ? <>
       <TextField label={t('orderInputs.proposal')} value={requirements} onChangeText={setRequirements} multiline editable={!mutation.isPending && !none} />
       <Button title={`${none ? '✓ ' : ''}${t('orderInputs.none')}`} variant="secondary" onPress={() => setNone(v => !v)} disabled={mutation.isPending} />
@@ -64,3 +65,13 @@ export function OrderInputCard({ order, role }: { order: OrderDto; role: OrderRo
     </> : null}
   </Card>;
 }
+
+const useStyles = makeStyles((colors) => ({
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  success: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.success },
+  warning: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.warning },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+}));

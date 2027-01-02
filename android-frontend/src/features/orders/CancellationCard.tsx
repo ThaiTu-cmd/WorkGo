@@ -10,7 +10,7 @@ import { formatDateTime } from '@/lib/format';
 import { orderApi } from '@/api/orderApi';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { PrivateAttachments } from '@/features/trust/PrivateAttachments';
-import { Badge, Button, Card, font, makeStyles, OptionRow, radius, spacing, TextField } from '@/ui';
+import { Badge, Button, Card, font, fonts, makeStyles, OptionRow, radius, spacing, TextField, useKeyboardInset } from '@/ui';
 
 import {
   CANCEL_REASONS,
@@ -157,6 +157,8 @@ function RequestCard({ order, role, request }: { order: OrderDto; role: OrderRol
 function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: OrderRole; mode: CancelMode; onClose: () => void }) {
   const t = useT();
   const styles = useStyles();
+  const backdropRef = React.useRef<View | null>(null);
+  const keyboardInset = useKeyboardInset(backdropRef);
   const queryClient = useQueryClient();
   const cancel = useCancelOrder(order);
   const once = useSingleFlight();
@@ -225,8 +227,8 @@ function CancelSheet({ order, role, mode, onClose }: { order: OrderDto; role: Or
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+      <View ref={backdropRef} collapsable={false} style={[styles.backdrop, keyboardInset > 0 && { paddingBottom: keyboardInset }]}>
+        <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <Text style={styles.title}>
             {mode === 'request' ? t('cancellationCard.yeu_cau_huy_don_hang') : t('cancellationCard.huy_don_hang')}
           </Text>
@@ -276,13 +278,13 @@ const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
-  section: { fontSize: font.body, fontWeight: '700', color: colors.text, flexShrink: 1 },
-  text: { fontSize: font.body, color: colors.text, flexShrink: 1 },
-  muted: { fontSize: font.small + 1, color: colors.muted, flexShrink: 1 },
-  error: { fontSize: font.body, color: colors.danger },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { flexGrow: 0, maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  section: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text, flexShrink: 1 },
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, flexShrink: 1 },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  sheet: { flexGrow: 0, maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: radius.modal, borderTopRightRadius: radius.modal },
   sheetBody: { padding: spacing.xl, gap: spacing.md },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  label: { fontSize: font.small, fontWeight: '600', color: colors.text },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
 }));

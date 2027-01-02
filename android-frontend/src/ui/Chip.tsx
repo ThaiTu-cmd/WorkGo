@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { font, radius, spacing, useColors } from './theme';
+import { font, fonts, radius, spacing, useColors } from './theme';
 
 export function Chip({ label, selected = false, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
   const c = useColors();
@@ -9,24 +9,38 @@ export function Chip({ label, selected = false, onPress }: { label: string; sele
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      hitSlop={8}
+      hitSlop={6}
       onPress={onPress}
-      style={[styles.chip, { borderColor: c.border, backgroundColor: selected ? c.primary : c.card }, selected && styles.selected]}>
-      <Text style={[styles.text, { color: selected ? c.white : c.text }, selected && styles.textSelected]}>{label}</Text>
+      style={({ pressed }) => [
+        styles.chip,
+        {
+          borderColor: selected ? c.primary : c.borderStrong,
+          backgroundColor: selected ? c.primaryLight : c.card,
+        },
+        pressed && styles.pressed,
+      ]}>
+      <Text
+        style={[
+          styles.text,
+          { color: selected ? c.primaryDark : c.text },
+          selected && styles.textSelected,
+        ]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    minHeight: 44,
+    minHeight: 40,
     justifyContent: 'center',
   },
-  selected: {},
-  text: { fontSize: font.small + 1 },
-  textSelected: { fontWeight: '600' },
+  pressed: { opacity: 0.85 },
+  text: { fontFamily: fonts.medium, fontSize: font.small + 1},
+  textSelected: { fontFamily: fonts.semibold},
 });

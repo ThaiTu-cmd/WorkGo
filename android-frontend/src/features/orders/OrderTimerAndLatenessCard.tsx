@@ -6,7 +6,7 @@ import { orderApi, type OrderTimerDto } from '@/api/orderApi';
 import { orderErrorMessage } from '@/api/errors';
 import type { OrderDto, OrderRole } from '@/api/types';
 import { useT , useT as useUiCopy } from '@/i18n';
-import { Button, Card, TextField } from '@/ui';
+import { Button, Card, font, fonts, makeStyles, TextField } from '@/ui';
 
 export function timerSeconds(timer: OrderTimerDto | undefined, now: number): number | null {
   if (!timer) return null;
@@ -19,6 +19,7 @@ export function OrderTimerAndLatenessCard({ order, role }: { order: OrderDto; ro
   const uiCopy = useUiCopy();
 
   const t = useT();
+  const styles = useStyles();
   const client = useQueryClient();
   const id = order.orderId;
   const [now, setNow] = React.useState(0);
@@ -64,25 +65,24 @@ export function OrderTimerAndLatenessCard({ order, role }: { order: OrderDto; ro
   const timeLabel = seconds === null ? '—' : `${Math.floor(seconds / 3600)}h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}m`;
 
   return <Card>
-    <Text>{t('orderTimer.title')}</Text>
-    {timer.isPending ? <Text>{t('orderTimer.loading')}</Text> : null}
-    {timer.isError ? <Text accessibilityRole="alert">{orderErrorMessage(timer.error)}</Text> : null}
+    <Text style={styles.title}>{t('orderTimer.title')}</Text>
+    {timer.isPending ? <Text style={styles.muted}>{t('orderTimer.loading')}</Text> : null}
+    {timer.isError ? <Text accessibilityRole="alert" style={styles.error}>{orderErrorMessage(timer.error)}</Text> : null}
     {timer.data ? <>
-      <Text>{t(timer.data.paused ? 'orderTimer.paused' : timer.data.requiresNewDelivery ? 'orderTimer.newDelivery' : 'orderTimer.remaining')}: {timeLabel}</Text>
-      {timer.data.extensionUsed ? <Text>{t('orderTimer.extended')}{timer.data.extensionReason ? `: ${timer.data.extensionReason}` : ''}</Text> : null}
+      <Text style={styles.timerValue}>{t(timer.data.paused ? 'orderTimer.paused' : timer.data.requiresNewDelivery ? 'orderTimer.newDelivery' : 'orderTimer.remaining')}: {timeLabel}</Text>
+      {timer.data.extensionUsed ? <Text style={styles.muted}>{t('orderTimer.extended')}{timer.data.extensionReason ? `: ${timer.data.extensionReason}` : ''}</Text> : null}
     </> : null}
     {canExtend ? <>
       <TextField label={t('orderTimer.reason')} value={reason} onChangeText={setReason} multiline maxLength={1000} />
       <Button title={t('orderTimer.extend')} disabled={!reason.trim()} loading={extend.isPending}
         onPress={() => void extend.mutateAsync().catch(() => undefined)} />
     </> : null}
-    {extend.error ? <Text accessibilityRole="alert">{orderErrorMessage(extend.error)}</Text> : null}
-    {late.data?.late ? <Text>{t('orderTimer.lateHours', { p0: String(late.data.responsibleLateHours) })} ·
-      {t('orderTimer.projectedPoints', { p0: String(late.data.projectedPenaltyPoints) })}</Text> : null}
-    {late.isError ? <Text accessibilityRole="alert">{orderErrorMessage(late.error)}</Text> : null}
-    {late.data?.officialProgressResponded ? <Text>{t('orderTimer.progressRecorded')}</Text> : null}
+    {extend.error ? <Text accessibilityRole="alert" style={styles.error}>{orderErrorMessage(extend.error)}</Text> : null}
+    {late.data?.late ? <Text style={styles.warning}>{t('orderTimer.lateHours', { p0: String(late.data.responsibleLateHours) })} · {t('orderTimer.projectedPoints', { p0: String(late.data.projectedPenaltyPoints) })}</Text> : null}
+    {late.isError ? <Text accessibilityRole="alert" style={styles.error}>{orderErrorMessage(late.error)}</Text> : null}
+    {late.data?.officialProgressResponded ? <Text style={styles.success}>{t('orderTimer.progressRecorded')}</Text> : null}
     {canProgress ? <>
-      <Text>{t('orderTimer.progressDue', { p0: new Date(progressDue).toLocaleString() })}</Text>
+      <Text style={styles.muted}>{t('orderTimer.progressDue', { p0: new Date(progressDue).toLocaleString() })}</Text>
       <TextField label={t('orderTimer.progress')} value={progress} onChangeText={setProgress} multiline />
       <TextField label={t('orderTimer.evidence')} value={evidence} onChangeText={setEvidence} />
       <TextField label={t('orderTimer.remedy')} value={remedy} onChangeText={setRemedy} multiline />
@@ -91,15 +91,24 @@ export function OrderTimerAndLatenessCard({ order, role }: { order: OrderDto; ro
         disabled={progress.trim().length < 10 || !evidence.trim() || remedy.trim().length < 10 || !Number.isFinite(remedyTime) || remedyTime <= now}
         onPress={() => void sendProgress.mutateAsync().catch(() => undefined)} />
     </> : null}
-    {sendProgress.error ? <Text accessibilityRole="alert">{orderErrorMessage(sendProgress.error)}</Text> : null}
-    {late.data?.explanationSubmitted ? <Text>{t('orderTimer.explanationRecorded')}</Text> : null}
+    {sendProgress.error ? <Text accessibilityRole="alert" style={styles.error}>{orderErrorMessage(sendProgress.error)}</Text> : null}
+    {late.data?.explanationSubmitted ? <Text style={styles.success}>{t('orderTimer.explanationRecorded')}</Text> : null}
     {canExplain ? <>
-      {explanationDue ? <Text>{t('orderTimer.explanationDue', { p0: new Date(explanationDue).toLocaleString() })}</Text> : null}
+      {explanationDue ? <Text style={styles.muted}>{t('orderTimer.explanationDue', { p0: new Date(explanationDue).toLocaleString() })}</Text> : null}
       <TextField label={t('orderTimer.explanation')} value={explanation} onChangeText={setExplanation} multiline />
       <TextField label={t('orderTimer.evidenceOptional')} value={explanationEvidence} onChangeText={setExplanationEvidence} />
       <Button title={t('orderTimer.sendExplanation')} loading={sendExplanation.isPending} disabled={explanation.trim().length < 10}
         onPress={() => void sendExplanation.mutateAsync().catch(() => undefined)} />
     </> : null}
-    {sendExplanation.error ? <Text accessibilityRole="alert">{orderErrorMessage(sendExplanation.error)}</Text> : null}
+    {sendExplanation.error ? <Text accessibilityRole="alert" style={styles.error}>{orderErrorMessage(sendExplanation.error)}</Text> : null}
   </Card>;
 }
+
+const useStyles = makeStyles((colors) => ({
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  timerValue: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 22, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  warning: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.warning, fontVariant: ['tabular-nums'] },
+  success: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.success },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+}));

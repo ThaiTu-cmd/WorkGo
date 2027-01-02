@@ -4,8 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { OrderDto } from '@/api/types';
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/features/orders/orderStatus';
-import { Badge, font, makeStyles, radius, spacing, useColors } from '@/ui';
 import { useT } from '@/i18n';
+import { Badge, font, fonts, makeStyles, radius, shadow, spacing, useColors } from '@/ui';
 
 export function ActiveOrderCard({ order }: { order: OrderDto }) {
   const t = useT();
@@ -17,7 +17,7 @@ export function ActiveOrderCard({ order }: { order: OrderDto }) {
       accessibilityRole="button"
       accessibilityLabel={t('activeOrderCard.don_dang_xu_ly', { p0: order.title })}
       onPress={() => router.push({ pathname: '/orders/[id]', params: { id: order.orderId, role: 'CLIENT' } })}
-      style={styles.card}>
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.icon}>
         <Ionicons name="receipt-outline" size={20} color={colors.warning} />
       </View>
@@ -26,7 +26,7 @@ export function ActiveOrderCard({ order }: { order: OrderDto }) {
         <Text style={styles.title} numberOfLines={1}>
           {order.title}
         </Text>
-        <Badge label={ORDER_STATUS_LABEL[order.orderStatus]} tone={ORDER_STATUS_TONE[order.orderStatus]} />
+        <Badge label={ORDER_STATUS_LABEL[order.orderStatus]} tone={ORDER_STATUS_TONE[order.orderStatus]} dot />
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
@@ -43,9 +43,18 @@ const useStyles = makeStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
+    ...shadow.sm,
   },
-  icon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.warningBg, alignItems: 'center', justifyContent: 'center' },
-  flex: { flex: 1, gap: 2 },
-  caption: { fontSize: font.small, color: colors.muted },
-  title: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  pressed: { opacity: 0.9 },
+  icon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md + 2,
+    backgroundColor: colors.warningBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flex: { flex: 1, gap: 4 },
+  caption: { fontFamily: fonts.medium, fontSize: font.small, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: font.body, color: colors.text },
 }));

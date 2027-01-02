@@ -6,7 +6,7 @@ import { paymentApi } from '@/api/paymentApi';
 import { qk } from '@/api/queryKeys';
 import type { OrderRole } from '@/api/types';
 import { formatVnd } from '@/lib/format';
-import { Badge, Card, font, makeStyles, spacing, type Tone } from '@/ui';
+import { Badge, Card, font, fonts, makeStyles, spacing, type Tone } from '@/ui';
 
 import { ESCROW_STATUS_LABEL } from './payment';
 import { useT } from '@/i18n';
@@ -70,7 +70,7 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  section: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.text },
-  muted: { fontSize: font.small + 1, color: colors.muted, flexShrink: 1 },
+  section: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  text: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, flexShrink: 1 },
 }));

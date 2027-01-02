@@ -86,6 +86,9 @@ export const trustApi = {
   getDispute: (disputeId: string) =>
     http.get<ApiResponse<DisputeDto>>(`/trust/disputes/${disputeId}`),
 
+  getOrderDisputes: (orderId: string) =>
+    http.get<ApiResponse<DisputeDto[]>>(`/trust/disputes/orders/${encodeURIComponent(orderId)}`),
+
   getMyDisputes: (status?: string, page = 0, size = 20) =>
     http.get<ApiResponse<PageResponse<DisputeDto>>>('/trust/disputes/my-disputes', {
       params: { ...(status && status !== 'ALL' && { status }), page, size },

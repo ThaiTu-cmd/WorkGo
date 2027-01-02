@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { hasRole } from '@/auth/jwt';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { Badge, Button, Card, Chip, ErrorState, font, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
+import { Badge, Button, Card, Chip, ErrorState, fonts, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
 
 import { useCreateProviderProfile, useMyProviderProfile } from './hooks';
 import { verificationApi, type VerificationDocumentDto, type VerificationSubmitBody } from '@/api/verificationApi';
@@ -239,11 +239,11 @@ function OnboardingContent() {
         </Card>
         <Card>
           <Text style={styles.title}>{t('onboardingScreen.verification_history')}</Text>
-          {verifications.isPending ? <Text>{t('onboardingScreen.loading_verifications')}</Text> : null}
+          {verifications.isPending ? <Text style={styles.muted}>{t('onboardingScreen.loading_verifications')}</Text> : null}
           {verifications.isError ? <Button title={t('onboardingScreen.retry_verifications')} onPress={() => void verifications.refetch()} /> : null}
           {records.map((row) => (
             <View key={row.providerVerificationId} style={styles.record}>
-              <Text>{row.documentType?.split(':')[0] || 'CCCD'} · {STATUS_TEXT[row.verificationStatus]?.label ?? row.verificationStatus}</Text>
+              <Text style={styles.recordTitle}>{row.documentType?.split(':')[0] || 'CCCD'} · {STATUS_TEXT[row.verificationStatus]?.label ?? row.verificationStatus}</Text>
               {row.submittedAt ? <Text style={styles.muted}>{row.submittedAt.slice(0, 10)}</Text> : null}
               <Text style={styles.muted}>{t('kyc.submitted_files')}</Text>
               {(documentsById[row.providerVerificationId] ?? []).map(doc => (
@@ -326,10 +326,11 @@ function OnboardingContent() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { fontSize: font.title + 2, fontWeight: '700', color: colors.text },
-  muted: { fontSize: font.body, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   multiline: { minHeight: 100, textAlignVertical: 'top', paddingTop: spacing.sm },
-  record: { gap: spacing.xs, paddingVertical: spacing.sm },
-  error: { fontSize: font.body, color: colors.danger },
+  record: { gap: spacing.xs, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  recordTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

@@ -7,7 +7,7 @@ import { reviewApi } from '@/api/reviewApi';
 import { qk } from '@/api/queryKeys';
 import type { ReviewDto } from '@/api/types';
 import { formatDateTime } from '@/lib/format';
-import { Avatar, Button, Card, font, makeStyles, spacing, useColors } from '@/ui';
+import { Avatar, Button, Card, font, fonts, makeStyles, spacing, useColors } from '@/ui';
 import { useT } from '@/i18n';
 
 export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
@@ -69,7 +69,7 @@ export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
           </View>
         ))
       )}
-      {(summary?.reviews?.totalPages ?? 0) > 1 ? <View style={styles.headerRow}><Button title={t('reviews.previousPage')} variant="secondary" disabled={page === 0} onPress={() => setPage(p => p - 1)} /><Text>{page + 1}/{summary?.reviews?.totalPages}</Text><Button title={t('reviews.nextPage')} variant="secondary" disabled={page + 1 >= (summary?.reviews?.totalPages ?? 0)} onPress={() => setPage(p => p + 1)} /></View> : null}
+      {(summary?.reviews?.totalPages ?? 0) > 1 ? <View style={styles.headerRow}><Button title={t('reviews.previousPage')} variant="secondary" size="sm" disabled={page === 0} onPress={() => setPage(p => p - 1)} /><Text style={styles.pageText}>{page + 1}/{summary?.reviews?.totalPages}</Text><Button title={t('reviews.nextPage')} variant="secondary" size="sm" disabled={page + 1 >= (summary?.reviews?.totalPages ?? 0)} onPress={() => setPage(p => p + 1)} /></View> : null}
     </Card>
   );
 }
@@ -77,14 +77,15 @@ export function ServiceReviewsSection({ serviceId }: { serviceId: string }) {
 const useStyles = makeStyles((colors) => ({
   container: { gap: spacing.md, marginTop: spacing.sm },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ratingText: { fontSize: font.small + 1, fontWeight: '700', color: colors.text },
-  mutedText: { fontSize: font.small + 1, color: colors.muted, fontStyle: 'italic' },
-  reviewItem: { gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  ratingText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, color: colors.text, fontVariant: ['tabular-nums'] },
+  pageText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.muted, fontVariant: ['tabular-nums'] },
+  mutedText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, fontStyle: 'italic' },
+  reviewItem: { gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing.sm },
   reviewerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   reviewerInfo: { flex: 1, gap: 2 },
   starRow: { flexDirection: 'row', gap: 2 },
-  dateText: { fontSize: font.small - 1, color: colors.muted },
-  commentText: { fontSize: font.body - 1, color: colors.text, lineHeight: 20 },
+  dateText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  commentText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
 }));

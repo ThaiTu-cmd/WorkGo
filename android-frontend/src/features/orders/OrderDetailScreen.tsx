@@ -8,13 +8,14 @@ import { orderApi } from '@/api/orderApi';
 import { paymentApi } from '@/api/paymentApi';
 import { providerApi } from '@/api/providerApi';
 import { qk } from '@/api/queryKeys';
-import type { ExecutionDto, OrderRole } from '@/api/types';
+import { trustApi } from '@/api/trustApi';
+import type { DisputeStatus, ExecutionDto, OrderRole } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
 import { EscrowCard } from '@/features/payment/EscrowCard';
 import { formatDateTime, formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Badge, Button, Card, ErrorState, font, makeStyles, Screen, SkeletonList, spacing, TextField } from '@/ui';
+import { Badge, Button, Card, ErrorState, font, fonts, makeStyles, Screen, SkeletonList, spacing, TextField, type Tone } from '@/ui';
 
 import { CancellationCard } from './CancellationCard';
 import { DigitalDeliveryCard } from './DigitalDeliveryCard';
@@ -31,6 +32,25 @@ import { useT } from '@/i18n';
 import { ReportTargetCard } from '@/features/trust/ReportTargetCard';
 
 const money = (v: unknown) => formatVnd(Number(v ?? 0));
+
+const ACTIVE_DISPUTE_STATUSES: DisputeStatus[] = ['OPEN', 'UNDER_REVIEW'];
+
+function disputeTone(status: DisputeStatus): Tone {
+  if (status === 'OPEN') return 'warning';
+  if (status === 'UNDER_REVIEW') return 'info';
+  if (status.startsWith('RESOLVED')) return 'success';
+  if (status === 'REJECTED') return 'danger';
+  return 'neutral';
+}
+
+function disputeLabelKey(status: DisputeStatus) {
+  if (status === 'OPEN') return 'orderDispute.statusOpen' as const;
+  if (status === 'UNDER_REVIEW') return 'orderDispute.statusUnderReview' as const;
+  if (status.startsWith('RESOLVED')) return 'orderDispute.statusResolved' as const;
+  if (status === 'REJECTED') return 'orderDispute.statusRejected' as const;
+  if (status === 'CANCELLED') return 'orderDispute.statusCancelled' as const;
+  return 'orderDispute.statusClosed' as const;
+}
 
 // `evidenceFooter` lets the provider task add its upload button without
 // this screen knowing about uploads.
@@ -59,6 +79,15 @@ export function OrderDetailScreen({
   const [code, setCode] = useState('');
   const [cashAmount,setCashAmount]=useState('');
   const cashReturn=useQuery({queryKey:['cashReturn',id],enabled:signedIn&&order.data?.paymentMethod==='CASH',retry:false,queryFn:()=>paymentApi.getCashReturn(id)});
+  const orderDisputes = useQuery({
+    queryKey: qk.orderDisputes(id),
+    enabled: signedIn && Boolean(id),
+    retry: false,
+    queryFn: async () => {
+      const list = (await trustApi.getOrderDisputes(id)).result ?? [];
+      return [...list].sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''));
+    },
+  });
   const returnMutation=useMutation({mutationFn:async()=>{const receipt=cashReturn.data;if(!receipt)throw new Error('Missing cash return receipt');const ack=await paymentApi.confirmCashReturn(receipt.decisionId,receipt.cashReturnDue);if(ack.decisionId!==receipt.decisionId||ack.orderId!==receipt.orderId||ack.cashReturnDue!==receipt.cashReturnDue||ack.status!=='COMPLETED')throw new Error('Missing cash return acknowledgement');return ack;},onSuccess:ack=>{queryClient.setQueryData(['cashReturn',id],ack);void order.refetch();}});
   const checkin = useQuery({
     queryKey: [...qk.order(id), 'checkin-code'],
@@ -112,11 +141,14 @@ export function OrderDetailScreen({
     (o.orderStatus === 'IN_PROGRESS' || o.orderStatus === 'DELIVERED'||o.orderStatus==='COMPLETED'&&o.paymentStatus==='CASH_ON_SITE');
   const canClaimCash=cash&&role==='CLIENT'&&!onsite?.clientCashPaidAt&&['IN_PROGRESS','DELIVERED','COMPLETED'].includes(o.orderStatus);
   const cashAmountValid=/^\d+$/.test(cashAmount.trim())&&Number.isSafeInteger(Number(cashAmount))&&Number(cashAmount)>=0&&Number(cashAmount)<=Number(o.totalAmount);
+  const latestDispute = orderDisputes.data?.[0] ?? null;
+  const hasActiveDispute = Boolean(latestDispute && ACTIVE_DISPUTE_STATUSES.includes(latestDispute.status));
   const refresh = () => {
     void order.refetch();
     void history.refetch();
     void execution.refetch();
     void cancellation.refetch();
+    void orderDisputes.refetch();
   };
 
   return (
@@ -222,7 +254,7 @@ export function OrderDetailScreen({
               ? t('orderDetailScreen.cash_received_at', { p0: formatDateTime(onsite.cashReceivedAt) })
               : t('orderDetailScreen.cash_not_confirmed')}</Text>
           )}
-          {cash&&<><Text>{t('cashFlow.status', { p0: onsite.clientAcceptedAt?t('cashFlow.accepted'):t('cashFlow.pending'), p1: onsite.clientCashPaidAmount!=null?t('cashFlow.recorded'):t('cashFlow.unrecorded'), p2: o.paymentStatus==='CASH_SETTLED'?t('cashFlow.recorded'):t('cashFlow.pending') })}</Text><Text>{t('cashFlow.amounts', { p0: onsite.clientCashPaidAmount!=null?money(onsite.clientCashPaidAmount):t('cashFlow.unrecorded'), p1: onsite.actualReceivedAmount!=null?money(onsite.actualReceivedAmount):t('cashFlow.unrecorded') })}</Text></>}
+          {cash && <><Text style={styles.text}>{t('cashFlow.status', { p0: onsite.clientAcceptedAt ? t('cashFlow.accepted') : t('cashFlow.pending'), p1: onsite.clientCashPaidAmount != null ? t('cashFlow.recorded') : t('cashFlow.unrecorded'), p2: o.paymentStatus === 'CASH_SETTLED' ? t('cashFlow.recorded') : t('cashFlow.pending') })}</Text><Text style={styles.valueText}>{t('cashFlow.amounts', { p0: onsite.clientCashPaidAmount != null ? money(onsite.clientCashPaidAmount) : t('cashFlow.unrecorded'), p1: onsite.actualReceivedAmount != null ? money(onsite.actualReceivedAmount) : t('cashFlow.unrecorded') })}</Text></>}
           {(canConfirmCash||canClaimCash)&&<TextField label={t(role==='PROVIDER'?'cashFlow.receivedAmount':'cashFlow.paidAmount')} keyboardType="number-pad" value={cashAmount} onChangeText={setCashAmount}/>}
           {canClaimCash&&<Button title={t('cashFlow.recordPaid')} disabled={!cashAmountValid} loading={onsiteAction.isPending} onPress={()=>runAction(()=>orderApi.recordCashPaid(id,Number(cashAmount)))}/>}
           {canConfirmCash && (
@@ -237,10 +269,39 @@ export function OrderDetailScreen({
         </Card>
       ) : null}
 
-      {cashReturn.data&&<Card><Text>{t('cashFlow.returnSummary', { p0: money(cashReturn.data.feeAmount), p1: money(cashReturn.data.cashReturnDue), p2: cashReturn.data.status })}</Text>{role==='CLIENT'&&cashReturn.data.status==='AWAITING_CASH_RETURN'&&<Button title={t('cashFlow.confirmReturn')} loading={returnMutation.isPending} onPress={()=>void once(()=>returnMutation.mutateAsync().catch(()=>undefined))}/>}</Card>}
+      {cashReturn.data ? <Card><Text style={styles.valueText}>{t('cashFlow.returnSummary', { p0: money(cashReturn.data.feeAmount), p1: money(cashReturn.data.cashReturnDue), p2: cashReturn.data.status })}</Text>{role==='CLIENT'&&cashReturn.data.status==='AWAITING_CASH_RETURN'&&<Button title={t('cashFlow.confirmReturn')} loading={returnMutation.isPending} onPress={()=>void once(()=>returnMutation.mutateAsync().catch(()=>undefined))}/>}</Card> : null}
       {cashReturn.error&&(cashReturn.error as {status?:number}).status!==404&&<Text style={styles.error}>{orderErrorMessage(cashReturn.error)}</Text>}
       {returnMutation.error&&<Text style={styles.error}>{orderErrorMessage(returnMutation.error)}</Text>}
-      <Card><Button title={t('orderActions.dispute')} variant="secondary" onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: id } })} /></Card>
+      <Card>
+        {latestDispute ? (
+          <>
+            <View style={styles.row}>
+              <Text style={styles.section}>{t('orderDispute.title')}</Text>
+              <Badge label={t(disputeLabelKey(latestDispute.status))} tone={disputeTone(latestDispute.status)} dot />
+            </View>
+            <Text style={styles.muted} numberOfLines={2}>{latestDispute.reason}</Text>
+            <Button
+              title={t('orderDispute.viewDetail')}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/trust/disputes/[id]', params: { id: latestDispute.disputeId } })}
+            />
+            {!hasActiveDispute ? (
+              <Button
+                title={t('orderDispute.openNew')}
+                variant="ghost"
+                size="sm"
+                onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: id } })}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Button
+            title={t('orderActions.dispute')}
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/trust/disputes', params: { orderId: id } })}
+          />
+        )}
+      </Card>
       <ReportTargetCard targetType="ORDER" targetId={id} />
       <Card>
         <Text style={styles.section}>{t('orderDetailScreen.lich_su')}</Text>
@@ -268,19 +329,20 @@ function Line({ label, value, strong = false }: { label: string; value: string; 
   return (
     <View style={styles.row}>
       <Text style={styles.muted}>{label}</Text>
-      <Text style={[styles.text, strong && styles.strong]}>{value}</Text>
+      <Text style={[styles.valueText, strong && styles.strong]}>{value}</Text>
     </View>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  section: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.text },
-  strong: { fontWeight: '700', color: colors.primaryDark },
-  muted: { fontSize: font.small + 1, color: colors.muted, flexShrink: 1 },
-  error: { fontSize: font.body, color: colors.danger },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  section: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
+  valueText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
+  strong: { fontFamily: fonts.bold, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, flexShrink: 1 },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flexBtn: { flex: 1 },
 }));

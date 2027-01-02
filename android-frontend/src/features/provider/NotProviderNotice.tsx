@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 
 import { notProviderMessage } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, Card, font, makeStyles } from '@/ui';
+import { Button, Card, font, fonts, makeStyles } from '@/ui';
 import { useT } from '@/i18n';
 
 // Shown when a provider endpoint answers 403 (account not a verified provider,
@@ -36,6 +36,6 @@ export function NotProviderNotice({ onRefreshed }: { onRefreshed?: () => void })
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.muted },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
 }));

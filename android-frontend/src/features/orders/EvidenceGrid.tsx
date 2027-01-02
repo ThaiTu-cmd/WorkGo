@@ -11,7 +11,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { API_BASE_URL } from '@/lib/env';
 import { formatDateTime } from '@/lib/format';
 import { Lightbox } from '@/ui/Lightbox';
-import { font, makeStyles, radius, Skeleton, spacing } from '@/ui';
+import { font, fonts, makeStyles, radius, Skeleton, spacing } from '@/ui';
 
 import { useEvidence } from './hooks';
 import { useT } from '@/i18n';
@@ -87,19 +87,22 @@ function EvidenceThumbnail({ orderId, item, token }: { orderId: string; item: Ev
 
 const useStyles = makeStyles((colors) => ({
   wrap: { gap: spacing.sm },
-  section: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  muted: { fontSize: font.body, color: colors.muted },
+  section: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { width: '31%', aspectRatio: 1, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.border },
+  tile: { width: '31%', aspectRatio: 1, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surfaceSubtle },
   img: { width: '100%', height: '100%' },
   phase: {
     position: 'absolute',
     left: 4,
     bottom: 4,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(17,24,20,0.72)',
     color: colors.white,
-    fontSize: font.small - 1,
+    fontFamily: fonts.semibold,
+    fontSize: 11,
+    lineHeight: 15,
     paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: radius.sm,
   },
 }));

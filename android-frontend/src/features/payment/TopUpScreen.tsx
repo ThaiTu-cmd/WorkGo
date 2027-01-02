@@ -21,7 +21,9 @@ import {
   Card,
   Chip,
   font,
+  fonts,
   makeStyles,
+  radius,
   Screen,
   spacing,
   TextField,
@@ -185,7 +187,7 @@ function TopUpSession() {
 
   return (
     <Screen>
-      {topUp.data?.gateway==='MOCK'&&<Text>{uiCopy('ui.ce12de652e1')}</Text>}
+      {topUp.data?.gateway==='MOCK'&&<Text style={styles.mockNotice}>{uiCopy('ui.ce12de652e1')}</Text>}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>{uiCopy('ui.c2b52fb5d5d')}</Text>
@@ -206,7 +208,7 @@ function TopUpSession() {
                   <Button title={t('paymentScreen.mo_lai_trang_thanh_toan')} onPress={() => void once(() => openGateway(topUp.data))} />
                 ) : null}
                 <Button title={t('paymentScreen.kiem_tra_lai')} loading={topUp.isFetching} onPress={() => activeTopUpId && void refreshTopUp(activeTopUpId)} />
-                {error && <Text accessibilityLiveRegion="polite">{error}</Text>}
+                {error && <Text accessibilityLiveRegion="polite" style={styles.errorText}>{error}</Text>}
                 {MOCK_PAYMENT_ENABLED && topUp.data?.gateway === 'MOCK' ? (
                   <View style={styles.mockActions}>
                     <Button title={uiCopy('ui.c750b389b5b')} loading={simulate.isPending} onPress={() => topUp.data && simulate.mutate({ item: topUp.data, success: true })} />
@@ -345,17 +347,34 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.xs,
   },
   title: {
-    fontSize: font.hero,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: 22,
+    lineHeight: 30,
+    letterSpacing: -0.3,
     color: colors.text,
   },
   sub: {
-    fontSize: font.small,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.muted,
   },
+  mockNotice: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.warning,
+  },
+  errorText: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.danger,
+  },
   cardTitle: {
+    fontFamily: fonts.bold,
     fontSize: font.body,
-    fontWeight: '700',
+    lineHeight: 22,
     color: colors.text,
   },
   gatewaysCard: {
@@ -367,11 +386,12 @@ const useStyles = makeStyles((colors) => ({
   },
   gatewayItem: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xs,
-    borderRadius: 8,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -380,12 +400,13 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.primaryLight,
   },
   gatewayLabel: {
-    fontSize: font.small,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    lineHeight: 19,
     color: colors.text,
   },
   gatewayLabelActive: {
-    color: colors.primary,
+    color: colors.primaryDark,
   },
   amountCard: {
     gap: spacing.md,
@@ -402,20 +423,22 @@ const useStyles = makeStyles((colors) => ({
   },
   centerBox: {
     alignItems: 'center',
-    textAlign: 'center',
     gap: spacing.sm,
   },
   statusTitle: {
+    fontFamily: fonts.bold,
     fontSize: font.title,
-    fontWeight: '700',
+    lineHeight: 26,
     color: colors.text,
     textAlign: 'center',
   },
   statusDesc: {
-    fontSize: font.body,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 21,
     color: colors.muted,
     textAlign: 'center',
-    lineHeight: 20,
+    fontVariant: ['tabular-nums'],
   },
   mockActions: {
     gap: spacing.xs,

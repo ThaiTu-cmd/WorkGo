@@ -2,8 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text, View } from 'react-native';
 
 import { jobApi, type ProposalSubmitRequest } from '@/api/jobApi';
 import { paymentApi } from '@/api/paymentApi';
@@ -14,7 +13,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { formatVnd } from '@/lib/format';
 import { useT , useT as useUiCopy } from '@/i18n';
-import { Button, Card, font, makeStyles, radius, spacing, TextField, useColors } from '@/ui';
+import { Button, Card, font, fonts, makeStyles, radius, Screen, spacing, TextField, useColors } from '@/ui';
 
 export function SubmitProposalScreen({
   jobId: propJobId,
@@ -188,9 +187,7 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
   };
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+    <Screen edges={['bottom']} contentStyle={styles.scroll}>
           <Text style={styles.headerTitle}>{uiCopy('ui.cb3cef7c282')}</Text>
           <Text style={styles.headerSub}>{uiCopy('ui.cb6fbf8532f')}</Text>
           {jobQuery.data?.clientId ? <Button title={t('clientProfile.view')} variant="secondary"
@@ -262,22 +259,19 @@ function SubmitProposalContent({ jobId: propJobId, onSuccess }: { jobId?: string
             disabled={!isFormValid || submitMutation.isPending}
             onPress={handleSubmit}
           />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.md, gap: spacing.md },
-  headerTitle: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  headerSub: { fontSize: font.small, color: colors.muted, marginTop: -spacing.xs },
+  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 30, letterSpacing: -0.3, color: colors.text },
+  headerSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted, marginTop: -spacing.xs },
   debtBanner: {
     backgroundColor: colors.dangerBg,
     borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.xs,
   },
@@ -285,12 +279,12 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.dangerBg,
     borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.xs,
   },
   bannerHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  debtTitle: { fontSize: font.body, fontWeight: '700', color: colors.danger },
-  sanctionTitle: { fontSize: font.body, fontWeight: '700', color: colors.danger },
-  bannerDesc: { fontSize: font.small, color: colors.text, lineHeight: 18 },
+  debtTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.danger, fontVariant: ['tabular-nums'] },
+  sanctionTitle: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.danger },
+  bannerDesc: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.text },
 }));

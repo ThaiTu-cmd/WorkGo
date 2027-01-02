@@ -3,7 +3,7 @@ import { PushSettingsCard } from '@/features/notifications/PushRegistration';
 
 import { useT, type Language, type MessageKey } from '@/i18n';
 import { setLanguagePreference, setThemePreference, usePreferences, type ThemePreference } from '@/settings/preferences';
-import { Card, font, makeStyles, OptionRow, Screen } from '@/ui';
+import { Card, font, fonts, makeStyles, OptionRow, Screen } from '@/ui';
 
 const THEMES: { value: ThemePreference; label: MessageKey }[] = [
   { value: 'system', label: 'settings.theme_system' },
@@ -53,5 +53,5 @@ export function SettingsScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  section: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  section: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
 }));

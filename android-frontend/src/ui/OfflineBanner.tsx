@@ -2,7 +2,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { font, spacing, useColors } from './theme';
+import { font, fonts, spacing, useColors } from './theme';
 import { useT } from '@/i18n';
 
 export function OfflineBanner() {
@@ -20,5 +20,5 @@ export function OfflineBanner() {
 
 const styles = StyleSheet.create({
   banner: { paddingBottom: spacing.xs, alignItems: 'center' },
-  text: { fontSize: font.small, fontWeight: '600' },
+  text: { fontFamily: fonts.semibold, fontSize: font.small, lineHeight: 18 },
 });

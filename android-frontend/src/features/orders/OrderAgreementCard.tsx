@@ -12,7 +12,7 @@ import type { OrderAmendment, OrderDto, OrderRole } from '@/api/types';
 import { useT } from '@/i18n';
 import { formatVnd } from '@/lib/format';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Card, makeStyles, TextField, font } from '@/ui';
+import { Button, Card, makeStyles, TextField, font, fonts, spacing } from '@/ui';
 
 const statuses = {
   PENDING: 'agreement.pending',
@@ -95,7 +95,7 @@ export function OrderAgreementCard({ order, role }: { order: OrderDto; role: Ord
     <Card>
       <RewardQuoteCard orderId={orderId} revision={current?.rewardQuoteRef}/>
       <Text style={styles.title}>{t('agreement.title')}</Text>
-      {agreement.isPending || amendments.isPending ? <Text>{t('agreement.loading')}</Text> : null}
+      {agreement.isPending || amendments.isPending ? <Text style={styles.muted}>{t('agreement.loading')}</Text> : null}
       {(agreement.error || amendments.error) ? (
         <>
           <Text style={styles.error}>{orderErrorMessage(agreement.error ?? amendments.error)}</Text>
@@ -104,15 +104,15 @@ export function OrderAgreementCard({ order, role }: { order: OrderDto; role: Ord
         </>
       ) : null}
       {(agreement.data ?? []).map((version) => (
-        <Card key={version.agreementVersionId}>
-          <Text style={styles.title}>{t('agreement.version', { p0: version.versionNo })} · {formatVnd(Number(version.price))}</Text>
+        <Card key={version.agreementVersionId} style={styles.nestedCard}>
+          <Text style={styles.versionTitle}>{t('agreement.version', { p0: version.versionNo })} · {formatVnd(Number(version.price))}</Text>
           {version.scope ? <Text style={styles.text}>{version.scope}</Text> : null}
           {version.acceptanceCriteria ? <Text style={styles.text}>{version.acceptanceCriteria}</Text> : null}
-          {version.inputRequirements != null ? <Text selectable>{version.inputRequirements}</Text> : null}
-          {version.address ? <Text>{version.address}</Text> : null}
-          {version.scheduleStart ? <Text>{new Date(version.scheduleStart).toLocaleString()} — {version.scheduleEnd ? new Date(version.scheduleEnd).toLocaleString() : ''}</Text> : null}
-          {version.paymentMethod ? <Text>{version.paymentMethod} · {version.policyVersion}</Text> : null}
-          {version.durationDays ? <Text style={styles.text}>{t('agreement.days', { p0: version.durationDays })}</Text> : null}
+          {version.inputRequirements != null ? <Text selectable style={styles.text}>{version.inputRequirements}</Text> : null}
+          {version.address ? <Text style={styles.muted}>{version.address}</Text> : null}
+          {version.scheduleStart ? <Text style={styles.meta}>{new Date(version.scheduleStart).toLocaleString()} — {version.scheduleEnd ? new Date(version.scheduleEnd).toLocaleString() : ''}</Text> : null}
+          {version.paymentMethod ? <Text style={styles.meta}>{version.paymentMethod} · {version.policyVersion}</Text> : null}
+          {version.durationDays ? <Text style={styles.meta}>{t('agreement.days', { p0: version.durationDays })}</Text> : null}
         </Card>
       ))}
       {rows.map((item) => {
@@ -120,16 +120,16 @@ export function OrderAgreementCard({ order, role }: { order: OrderDto; role: Ord
         const canSettle = item.status === 'AWAITING_PAYMENT' && !closed && !!current &&
           (role === 'CLIENT' || Number(item.newPrice) <= Number(current.price));
         return (
-          <Card key={item.amendmentId}>
+          <Card key={item.amendmentId} style={styles.nestedCard}>
             <RewardQuoteCard orderId={orderId} amendmentId={item.amendmentId}/>
             <Text style={styles.title}>{t(statuses[item.status])}</Text>
             {item.reason ? <Text style={styles.text}>{item.reason}</Text> : null}
-            {item.oldScope && item.newScope ? <Text selectable>{item.oldScope} → {item.newScope}</Text> : null}
-            {item.oldPrice != null && item.newPrice != null ? <Text>{formatVnd(Number(item.oldPrice))} → {formatVnd(Number(item.newPrice))}</Text> : null}
-            {item.oldDurationDays != null && item.newDurationDays != null ? <Text>{t('agreement.days', { p0: item.oldDurationDays })} → {t('agreement.days', { p0: item.newDurationDays })}</Text> : null}
+            {item.oldScope && item.newScope ? <Text selectable style={styles.text}>{item.oldScope} → {item.newScope}</Text> : null}
+            {item.oldPrice != null && item.newPrice != null ? <Text style={styles.meta}>{formatVnd(Number(item.oldPrice))} → {formatVnd(Number(item.newPrice))}</Text> : null}
+            {item.oldDurationDays != null && item.newDurationDays != null ? <Text style={styles.meta}>{t('agreement.days', { p0: item.oldDurationDays })} → {t('agreement.days', { p0: item.newDurationDays })}</Text> : null}
             {item.newScope ? <Text style={styles.text}>{item.newScope}</Text> : null}
-            {item.newPrice != null ? <Text style={styles.text}>{t('agreement.new_price', { p0: formatVnd(Number(item.newPrice)) })}</Text> : null}
-            {item.newDurationDays ? <Text style={styles.text}>{t('agreement.days', { p0: item.newDurationDays })}</Text> : null}
+            {item.newPrice != null ? <Text style={styles.meta}>{t('agreement.new_price', { p0: formatVnd(Number(item.newPrice)) })}</Text> : null}
+            {item.newDurationDays ? <Text style={styles.meta}>{t('agreement.days', { p0: item.newDurationDays })}</Text> : null}
             {canRespond ? (
               <>
                 <Button title={t('agreement.accept')} loading={change.isPending}
@@ -173,7 +173,11 @@ export function OrderAgreementCard({ order, role }: { order: OrderDto; role: Ord
 }
 
 const useStyles = makeStyles((colors) => ({
-  title: { color: colors.text, fontWeight: '700', fontSize: font.body },
-  text: { color: colors.text, fontSize: font.body },
-  error: { color: colors.danger, fontSize: font.body },
+  nestedCard: { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, padding: spacing.md },
+  title: { color: colors.text, fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22 },
+  versionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 14, lineHeight: 21, fontVariant: ['tabular-nums'] },
+  text: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
+  meta: { color: colors.muted, fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  muted: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 20 },
+  error: { color: colors.danger, fontFamily: fonts.medium, fontSize: 13, lineHeight: 20 },
 }));

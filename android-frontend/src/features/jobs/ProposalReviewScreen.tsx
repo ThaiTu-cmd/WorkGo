@@ -12,7 +12,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { formatDate, formatVnd } from '@/lib/format';
-import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorState, font, fonts, makeStyles, radius, SkeletonList, spacing, useColors } from '@/ui';
 
 export function ProposalReviewScreen({
   jobId: propJobId,
@@ -212,7 +212,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
         : <ScrollView contentContainerStyle={styles.list}>
           {(applicationsQuery.data ?? []).length ? (applicationsQuery.data ?? []).map(application => <Card key={application.applicationId} style={styles.proposalCard}>
             <Text style={styles.providerName}>{application.provider?.displayName || application.providerId}</Text>
-            <Text style={styles.messageText}>{application.message}</Text><Text>{application.status}</Text>
+            <Text style={styles.messageText}>{application.message}</Text><Text style={styles.dateText}>{application.status}</Text>
           </Card>) : <EmptyState title={t('jobLifecycle.noApplications')} />}
         </ScrollView> : proposalsQuery.isPending ? (
         <View style={styles.content}>
@@ -326,7 +326,7 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
                 {item.status === 'PENDING' && !hasAccepted ? (
                   <View style={styles.actionsRow}>
                     <View style={{ flex: 1 }}>
-                      {rewardQuotes[item.proposalId]&&<Text>{uiCopy('ui.c7ce5c0f3ef')}{" "}{rewardQuotes[item.proposalId].points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{rewardQuotes[item.proposalId].remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{rewardQuotes[item.proposalId].remainingProviderCap}.</Text>}
+                      {rewardQuotes[item.proposalId]&&<Text style={styles.quoteText}>{uiCopy('ui.c7ce5c0f3ef')}{" "}{rewardQuotes[item.proposalId].points} {" "}{uiCopy('ui.cc3fc305666')}{" "}{rewardQuotes[item.proposalId].remainingPairCap}{uiCopy('ui.c0c82c667fe')}{" "}{rewardQuotes[item.proposalId].remainingProviderCap}.</Text>}
                       <Button
                         title={rewardQuotes[item.proposalId]?uiCopy('ui.cf516c46885'):uiCopy('ui.c6143fea77c')}
                         variant="primary"
@@ -357,43 +357,43 @@ function ProposalReviewContent({ jobId: propJobId, onNavigateToOrder }: { jobId?
 
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
-  header: { padding: spacing.md, gap: 4, borderBottomWidth: 1, borderBottomColor: colors.border },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  subTitle: { fontSize: font.small, color: colors.muted },
-  content: { padding: spacing.md },
-  list: { padding: spacing.md, gap: spacing.md },
-  proposalCard: { gap: spacing.sm, borderRadius: radius.md },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  providerName: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  dateText: { fontSize: font.small, color: colors.muted },
+  header: { padding: spacing.lg, gap: spacing.xs, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
+  title: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.text },
+  subTitle: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
+  content: { padding: spacing.lg },
+  list: { padding: spacing.lg, gap: spacing.md },
+  proposalCard: { gap: spacing.sm, borderRadius: radius.lg },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+  providerName: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  dateText: { fontFamily: fonts.regular, fontSize: font.small, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
   bidRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  priceText: { fontSize: font.title, fontWeight: '800', color: colors.primary },
-  durationText: { fontSize: font.small, color: colors.muted },
-  messageText: { fontSize: font.body, color: colors.text, lineHeight: 20 },
+  priceText: { fontFamily: fonts.bold, fontSize: font.title, lineHeight: 26, color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  durationText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.muted, fontVariant: ['tabular-nums'] },
+  messageText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
   termsBox: {
-    backgroundColor: colors.card,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
-    padding: spacing.sm,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    padding: spacing.md,
+    borderRadius: radius.md,
     gap: 2,
   },
-  termsLabel: { fontSize: font.small, fontWeight: '700', color: colors.text },
-  termsText: { fontSize: font.small, color: colors.muted },
+  termsLabel: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.text },
+  termsText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   syncBanner: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.md,
+    padding: spacing.sm + 2,
     marginTop: spacing.xs,
   },
   syncSuccessRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
-  syncSuccessText: { fontSize: font.small, color: colors.success, fontWeight: '600', flex: 1 },
+  syncSuccessText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.success, flex: 1 },
   syncFailedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
-  syncFailedText: { fontSize: font.small, color: colors.danger, fontWeight: '600', flex: 1 },
+  syncFailedText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.danger, flex: 1 },
   syncPendingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  syncPendingText: { fontSize: font.small, color: colors.primary },
-  quoteText: { fontSize: font.small, color: colors.muted },
+  syncPendingText: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.primaryDark },
+  quoteText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
 }));

@@ -12,11 +12,13 @@ import { qk } from '@/api/queryKeys';
 import type { AddonDto } from '@/api/types';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
+import { PostingRequirementsCard } from '@/features/account/PostingRequirementsCard';
+import { usePostingEligibility, type PostingEligibilityState } from '@/features/account/usePostingEligibility';
 import { useCategories, useServiceDetail } from '@/features/catalog/hooks';
 import { CatalogFaqEditor } from '@/features/catalog/CatalogExtras';
 import { pickImage } from '@/lib/image';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Chip, ErrorState, font, makeStyles, radius, Screen, SkeletonList, spacing, TextField } from '@/ui';
+import { Button, Chip, ErrorState, font, fonts, makeStyles, radius, Screen, SkeletonList, spacing, TextField } from '@/ui';
 
 import { newSaveProgress, useMyProviderProfile, useSaveService, type SaveProgress } from './hooks';
 import { NotProviderNotice } from './NotProviderNotice';
@@ -51,6 +53,7 @@ export function ServiceFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useServiceDetail(id);
   const profile = useMyProviderProfile(signedIn && !id);
+  const posting = usePostingEligibility(true);
 
   if (!signedIn) return <LoginRequired edges={['bottom']} />;
 
@@ -85,9 +88,11 @@ export function ServiceFormScreen() {
     );
   }
   const d = existing.data;
+  const isLive = d?.status === 'PUBLISHED' || d?.status === 'PAUSED';
   return (
     <ServiceForm
       serviceId={id ?? null}
+      posting={!id || !isLive ? posting : null}
       currentSlug={d?.slug}
       initialInfo={{
         title: d?.title ?? '',
@@ -115,12 +120,14 @@ export function ServiceFormScreen() {
 
 function ServiceForm({
   serviceId,
+  posting,
   currentSlug,
   initialInfo,
   initialPackages,
   existingImages,
 }: {
   serviceId: string | null;
+  posting: PostingEligibilityState | null;
   currentSlug?: string;
   initialInfo: ServiceInfo;
   initialPackages: PackageDraft[];
@@ -194,7 +201,10 @@ function ServiceForm({
     } catch (err) { setError(errorMessage(err)); }
   };
 
+  const canSubmitNew = !posting || Boolean(serviceId) || (publish ? posting.canPublish : posting.data?.personal.profileComplete === true);
+
   const submit = () => {
+    if (!canSubmitNew) return;
     setError(null);
     void once(() =>
       save
@@ -224,6 +234,9 @@ function ServiceForm({
 
   return (
     <Screen edges={['bottom']}>
+      {posting && (!posting.canPublish || posting.status !== 'ready') ? (
+        <PostingRequirementsCard posting={posting} asProvider />
+      ) : null}
       <View style={styles.stepper}>
         {stepLabels().map((label, i) => (
           <View key={label} style={[styles.step, i <= step && styles.stepActive]}>
@@ -287,7 +300,7 @@ function ServiceForm({
           <Text style={styles.muted}>{t('serviceFormScreen.toi_da_anh_moi_anh', { p0: MAX_SERVICE_IMAGES })}</Text>
           <View style={styles.wrap}>
             {savedImages.map((media) => <View key={media.id} style={styles.imageCell}>
-              {media.mediaType === 'VIDEO' ? <Text>{t('serviceFormScreen.video')}</Text> : <Image source={{ uri: media.url }} style={styles.thumb} contentFit="cover" />}
+              {media.mediaType === 'VIDEO' ? <Text style={styles.muted}>{t('serviceFormScreen.video')}</Text> : <Image source={{ uri: media.url }} style={styles.thumb} contentFit="cover" />}
               <Button title={t(media.mediaType === 'VIDEO' ? 'serviceFormScreen.delete_video' : 'serviceFormScreen.delete_image')} variant="secondary" onPress={() => setDeletingMediaId(media.id)} />
               {deletingMediaId === media.id ? <Button title={t('serviceFormScreen.confirm_delete_image')} loading={removeMedia.isPending} onPress={() => void removeMedia.mutateAsync(media.id).catch(() => undefined)} /> : null}
             </View>)}
@@ -316,7 +329,13 @@ function ServiceForm({
         {step < stepLabels().length - 1 ? (
           <Button title={t('serviceFormScreen.tiep')} style={styles.flex} onPress={next} />
         ) : (
-          <Button title={serviceId ? t('serviceFormScreen.luu_thay_doi') : t(publish ? 'serviceFormScreen.dang_dich_vu' : 'serviceFormScreen.save_draft')} style={styles.flex} loading={save.isPending} onPress={submit} />
+          <Button
+            title={serviceId ? t('serviceFormScreen.luu_thay_doi') : t(publish ? 'serviceFormScreen.dang_dich_vu' : 'serviceFormScreen.save_draft')}
+            style={styles.flex}
+            disabled={!canSubmitNew}
+            loading={save.isPending}
+            onPress={submit}
+          />
         )}
       </View>
     </Screen>
@@ -367,7 +386,7 @@ function ServiceAddonEditor({ serviceId }: { serviceId: string }) {
     <Text style={styles.label}>{t('serviceFormScreen.addons')}</Text>
     {addons.isError ? <ErrorState message={catalogErrorMessage(addons.error)} onRetry={() => void addons.refetch()} /> : null}
     {(addons.data?.pages.flatMap((page) => pageItems<AddonDto>(page)) ?? []).map((addon) => <View key={addon.addOnId ?? addon.name} style={styles.pkg}>
-      <Text>{addon.name} · {addon.price} VND</Text>
+      <Text style={styles.addonText}>{addon.name} · {addon.price.toLocaleString('vi-VN')} VND</Text>
       {addon.addOnId ? <View style={styles.row}>
         <Button title={t('serviceFormScreen.edit_addon', { p0: addon.name })} variant="secondary" onPress={() => { setEditingId(addon.addOnId); setName(addon.name); setDescription(addon.description ?? ''); setPrice(String(addon.price)); setError(null); }} />
         <Button title={t('serviceFormScreen.delete_addon', { p0: addon.name })} variant="secondary" onPress={() => setDeletingId(addon.addOnId)} />
@@ -385,18 +404,19 @@ function ServiceAddonEditor({ serviceId }: { serviceId: string }) {
 
 const useStyles = makeStyles((colors) => ({
   stepper: { flexDirection: 'row', gap: spacing.xs },
-  step: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.border, alignItems: 'center' },
-  stepActive: { backgroundColor: colors.primary },
-  stepText: { fontSize: font.small, color: colors.muted, fontWeight: '600' },
-  stepTextActive: { color: colors.white },
-  label: { fontSize: font.small, fontWeight: '600', color: colors.text },
-  muted: { fontSize: font.body, color: colors.muted },
+  step: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.borderSubtle, alignItems: 'center' },
+  stepActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  stepText: { fontFamily: fonts.semibold, fontSize: font.small, lineHeight: 18, color: colors.muted, fontVariant: ['tabular-nums'] },
+  stepTextActive: { color: colors.primaryInk },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
+  addonText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 21, color: colors.text, fontVariant: ['tabular-nums'] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   multiline: { minHeight: 120, textAlignVertical: 'top', paddingTop: spacing.sm },
-  pkg: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.card },
+  pkg: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.card },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
-  thumb: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.border },
+  thumb: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.surfaceSubtle },
   imageCell: { gap: spacing.xs },
-  error: { fontSize: font.body, color: colors.danger },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
 }));

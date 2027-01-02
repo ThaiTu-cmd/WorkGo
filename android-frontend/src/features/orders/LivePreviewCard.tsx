@@ -7,7 +7,7 @@ import type { OrderDto } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT , useT as useUiCopy } from '@/i18n';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Button, Card, TextField } from '@/ui';
+import { Button, Card, font, fonts, makeStyles, spacing, TextField } from '@/ui';
 
 const requestKey = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
@@ -19,6 +19,7 @@ export function LivePreviewCard({ order }: { order: OrderDto }) {
   const uiCopy = useUiCopy();
 
   const t = useT();
+  const styles = useStyles();
   const { claims } = useAuth();
   const userId = claims?.userId;
   const client = useQueryClient();
@@ -82,16 +83,16 @@ export function LivePreviewCard({ order }: { order: OrderDto }) {
   const canNoShow = active?.status === 'CONFIRMED' && now >= Date.parse(active.scheduledAt) + 900_000 && events.some(event => event.type === 'CONTACT');
   const host = !!active && active.hostUserId === userId;
   return <Card>
-    <Text>{t('livePreview.title')}</Text>
-    <Text>{t('livePreview.timerPaused', { p0: active?.pauseActive ? t('livePreview.yes') : t('livePreview.no') })}</Text>
-    {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+    <Text style={styles.title}>{t('livePreview.title')}</Text>
+    <Text style={styles.muted}>{t('livePreview.timerPaused', { p0: active?.pauseActive ? t('livePreview.yes') : t('livePreview.no') })}</Text>
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {previews.isError ? <Button title={t('livePreview.reload')} onPress={() => void refresh()} /> : null}
     {!active && order.orderStatus === 'DELIVERED' ? <>
       <TextField label={t('livePreview.schedule')} placeholder={uiCopy('ui.c49a71031e0')} value={schedule} onChangeText={setSchedule} />
       <Button title={t('livePreview.request')} disabled={busy || !schedule} onPress={request} />
     </> : null}
-    {active ? <View style={{ gap: 8 }}>
-      <Text>{active.status} · {active.scheduledAt}</Text><Text>{active.roomStatus}{active.lastError ? ` · ${active.lastError}` : ''}</Text>
+    {active ? <View style={styles.stack}>
+      <Text style={styles.meta}>{active.status} · {active.scheduledAt}</Text><Text style={styles.muted}>{active.roomStatus}{active.lastError ? ` · ${active.lastError}` : ''}</Text>
       {active.meetingUri ? <Button title={t('livePreview.join')} onPress={() => void Linking.openURL(active.meetingUri!)} /> : null}
       <TextField label={t('livePreview.note')} value={note} onChangeText={setNote} multiline />
       {canConfirm ? <Button title={t('livePreview.confirm')} disabled={busy} onPress={() => command('CONFIRM')} /> : null}
@@ -125,3 +126,11 @@ export function LivePreviewCard({ order }: { order: OrderDto }) {
     </View> : null}
   </Card>;
 }
+
+const useStyles = makeStyles((colors) => ({
+  title: { fontFamily: fonts.bold, fontSize: font.body, lineHeight: 22, color: colors.text },
+  meta: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 20, color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.muted },
+  error: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.danger },
+  stack: { gap: spacing.sm },
+}));

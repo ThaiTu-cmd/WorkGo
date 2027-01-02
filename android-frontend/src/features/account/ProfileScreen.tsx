@@ -10,7 +10,7 @@ import { authApi } from '@/api/authApi';
 import { errorMessage } from '@/api/errors';
 import { LoginRequired } from '@/auth/LoginRequired';
 import { useRequireAuth } from '@/auth/useRequireAuth';
-import { Avatar, Button, ErrorState, font, makeStyles, Screen, SkeletonList, TextField } from '@/ui';
+import { Avatar, Button, ErrorState, font, fonts, makeStyles, Screen, SkeletonList, TextField } from '@/ui';
 import { pickImage } from '@/lib/image';
 
 import { phoneMessage } from './addressSchema';
@@ -131,5 +131,5 @@ function ProfileForm({ initial, avatarUrl, userName }: { initial: Values; avatar
 }
 
 const useStyles = makeStyles((colors) => ({
-  error: { color: colors.danger, fontSize: font.body },
+  error: { color: colors.danger, fontFamily: fonts.medium, fontSize: font.small + 1, lineHeight: 20 },
 }));

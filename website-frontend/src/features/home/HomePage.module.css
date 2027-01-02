@@ -74,7 +74,7 @@
 
 .heroTitle {
   margin: 0 0 var(--space-5);
-  font-family: var(--font-fiverr-display), Georgia, "Times New Roman", serif;
+  font-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
   font-size: clamp(38px, 4.4vw, 56px);
   line-height: 1.12;
   font-weight: 600;
@@ -739,6 +739,8 @@
 @media (max-width: 1023px) {
   .heroPanel { padding: var(--space-12) var(--space-8) var(--space-8); }
   .heroContent { max-width: 620px; }
+  /* Preview widens the title at tablet widths so it wraps on fewer lines. */
+  .heroTitle { max-width: 16ch; }
   .railItem { flex-basis: 46%; }
 }
 

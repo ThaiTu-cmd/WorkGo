@@ -13,6 +13,7 @@ import { getAccessToken, NOT_PROVIDER_MESSAGE } from "@/marketplace/api/axiosCli
 import { hasRole } from "@/marketplace/utils/jwt";
 import type { CatalogFilterParams, PageKey } from "@/lib/routes";
 import { checkRouteAccess, localizedPagePath, matchPath, normalizePage, stripLocale, type RouteParams } from "@/lib/routes";
+import { ChatBubbleProvider } from "@/features/chat-bubble/ChatBubble";
 import { SiteNavProvider, markHomeIntent, type AuthMode, type SiteNav } from "./SiteNav";
 import styles from "./SiteChrome.module.css";
 
@@ -65,24 +66,26 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <SiteNavProvider value={nav}>
-      <div className={styles.root}>
-        <ScrollEnhancements />
-        <SiteHeader activePage={activePage} onNavigate={onHeaderNavigate} onLogout={logout} onOpenAuth={(mode) => openAuth(mode)} />
-        <main className={styles.main} id="main-content">{children}</main>
-        <SiteFooter onNavigate={onHeaderNavigate} />
-        {auth && (
-          <AuthModal
-            initialMode={auth.mode}
-            next={auth.next}
-            onClose={() => setAuth(null)}
-            onLoginSuccess={() => {
-              const next = auth.next;
-              setAuth(null);
-              if (next) router.push(next);
-            }}
-          />
-        )}
-      </div>
+      <ChatBubbleProvider>
+        <div className={styles.root}>
+          <ScrollEnhancements />
+          <SiteHeader activePage={activePage} onNavigate={onHeaderNavigate} onLogout={logout} onOpenAuth={(mode) => openAuth(mode)} />
+          <main className={styles.main} id="main-content">{children}</main>
+          <SiteFooter onNavigate={onHeaderNavigate} />
+          {auth && (
+            <AuthModal
+              initialMode={auth.mode}
+              next={auth.next}
+              onClose={() => setAuth(null)}
+              onLoginSuccess={() => {
+                const next = auth.next;
+                setAuth(null);
+                if (next) router.push(next);
+              }}
+            />
+          )}
+        </div>
+      </ChatBubbleProvider>
     </SiteNavProvider>
   );
 }

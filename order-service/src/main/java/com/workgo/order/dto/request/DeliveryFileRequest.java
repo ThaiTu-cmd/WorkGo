@@ -16,4 +16,7 @@ public class DeliveryFileRequest {
 
     UUID fileId;
 
+    // External link delivery (e.g. Drive/GitHub). Either fileId or fileUrl is required.
+    String fileUrl;
+
 }

@@ -228,7 +228,7 @@ input[type="submit"]:not(:disabled):active {
 }
 
 .fiverr-display {
-  font-family: var(--font-fiverr-display), Georgia, "Times New Roman", serif;
+  font-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
 }
 
 /* Scroll reveal primitives */

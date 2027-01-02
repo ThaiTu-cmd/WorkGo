@@ -28,6 +28,13 @@ const springPage = async (request) => {
   } };
 };
 
+const downloadTrustEvidence = async (id) => {
+  const { result } = await axiosClient.get(`/trust/evidence/${id}/download-url`);
+  const prefix = `/api/v1/trust/evidence/${id}/content?`;
+  if (typeof result?.url !== 'string' || !result.url.startsWith(prefix)) throw new Error('Invalid evidence link');
+  return axiosClient.get(result.url.slice('/api/v1'.length), { responseType: 'blob' });
+};
+
 // Admin-only endpoints. Each service enforces the role required by the operation.
 // List endpoints answer ApiResponse<PageResponse{ data, totalElements, totalPages, currentPage }>.
 /** @typedef {{reason: string, version: number}} AccountChange */
@@ -77,18 +84,16 @@ export const adminApi = {
   moderateReview: (id, body) => axiosClient.put(`/trust/admin/reviews/${id}/moderation`, body),
   listModerationReports: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/reports', { params: { ...params, page } })),
   getModerationReport: (id) => axiosClient.get(`/trust/admin/reports/${id}`),
+  getModerationMessage: (id) => axiosClient.get(`/communication/admin/messages/${encodeURIComponent(id)}`),
+  listReportEvidence: (id) => axiosClient.get(`/trust/reports/${encodeURIComponent(id)}/evidence`),
+  downloadReportEvidence: downloadTrustEvidence,
   updateReport: (id, body) => axiosClient.put(`/trust/admin/reports/${id}/status`, body),
   listModerationDisputes: (page = 0, params = {}) => springPage(axiosClient.get('/trust/admin/disputes', { params: { ...params, page } })),
   getModerationDispute: (id) => axiosClient.get(`/trust/admin/disputes/${id}`),
   getDisputeDecision: (id) => axiosClient.get(`/trust/admin/disputes/${id}/decision`),
   listDisputeEvidence: (id) => axiosClient.get(`/trust/disputes/${id}/evidence`),
   listOnsiteIncidents: (params = {}) => springPage(axiosClient.get('/trust/admin/onsite-incidents', { params })),
-  downloadDisputeEvidence: async (id) => {
-    const { result } = await axiosClient.get(`/trust/evidence/${id}/download-url`);
-    const prefix = `/api/v1/trust/evidence/${id}/content?`;
-    if (typeof result?.url !== 'string' || !result.url.startsWith(prefix)) throw new Error('Invalid evidence link');
-    return axiosClient.get(result.url.slice('/api/v1'.length), { responseType: 'blob' });
-  },
+  downloadDisputeEvidence: downloadTrustEvidence,
   takeOverDispute: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/take-over`, body),
   requestDisputeEvidence: (id, body) => axiosClient.post(`/trust/admin/disputes/${id}/evidence-request`, body),
   extendDisputeEvidence: (id, body) => axiosClient.post(`/trust/admin/disputes/${encodeURIComponent(id)}/evidence-extension`, body),

@@ -15,6 +15,8 @@ export type ChatMessage = {
   createdAt: string;
   read: boolean;
   seen?: boolean;
+  editedAt?: string | null;
+  recalledAt?: string | null;
   pending?: boolean;
   failed?: boolean;
   clientMessageId?: string;

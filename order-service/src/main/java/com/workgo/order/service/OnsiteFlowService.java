@@ -45,6 +45,7 @@ public class OnsiteFlowService {
     PasswordEncoder passwordEncoder;
     TextEncryptor checkinCodeEncryptor;
     OrderInputService orderInputService;
+    OrderNotificationEnqueuer orderNotificationEnqueuer;
     java.time.Clock clock;
 
     @Transactional
@@ -149,6 +150,8 @@ public class OnsiteFlowService {
         if (replacement) {
             order.setDeliveredAt(now);
             orderRepository.save(order);
+            // Replacement completion bypasses transition(); notify the client here.
+            orderNotificationEnqueuer.enqueueToClient(order, "ORDER_DELIVERED", "ONSITE");
         } else orderStatusService.transition(order, OrderStatus.DELIVERED,
                 tokenUtils.getCurrentProviderId(), RoleName.PROVIDER);
 

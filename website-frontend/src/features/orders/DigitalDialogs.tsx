@@ -3,37 +3,49 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { FileUp, Paperclip, Trash2 } from "lucide-react";
+import { FileUp, Link2, Paperclip, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Select, Textarea } from "@/components/ui/Field";
+import { Input, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { orderApi, orderErrorMessage } from "@/marketplace/api/orderApi";
 import { type Order, formatBytes, unwrap, useAgreement, useDeliveries, useRefreshOrder } from "./api";
 import styles from "./OrderFlow.module.css";
 
+const DELIVERY_URL_RE = /^https?:\/\/[^\s/?#]\S*$/i;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const FILE_TYPES = "image/jpeg,image/png,image/webp,application/pdf,application/zip,video/mp4,.zip";
 
 type DialogProps = { order: Order; open: boolean; onOpenChange: (open: boolean) => void };
 
-/** Nguoi ban giao bai: loi nhan + file (bat buoc it nhat 1 file). */
+/** Nguoi ban giao bai: link URL hoac file (bat buoc 1 trong 2), loi nhan tuy chon. */
 export function DeliverDialog({ order, open, onOpenChange }: DialogProps) {
   const t = useTranslations("orders.deliver");
   const toast = useToast();
   const refresh = useRefreshOrder(order.orderId);
   const [message, setMessage] = useState("");
+  const [deliveryUrl, setDeliveryUrl] = useState("");
   const [files, setFiles] = useState<{ key: number; file: File }[]>([]);
   const [fileError, setFileError] = useState("");
+  const [urlError, setUrlError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const nextKey = useRef(0);
   // File da tai len (gui lai sau loi khong tai lai lan nua)
   const uploaded = useRef(new WeakMap<File, string>());
 
+  const normalizedUrl = deliveryUrl.trim();
+  const hasUrl = normalizedUrl.length > 0;
+  const hasFiles = files.length > 0;
+  const canSubmit = hasUrl || hasFiles;
+
   const send = useMutation({
     meta: { silent: true },
     mutationFn: async () => {
-      const attachments = [];
+      const url = normalizedUrl;
+      if (url && !DELIVERY_URL_RE.test(url)) {
+        throw new Error(t("invalidUrl"));
+      }
+      const attachments: Array<{ fileId?: string; fileUrl?: string }> = [];
       for (const { file } of files) {
         let fileId = uploaded.current.get(file);
         if (!fileId) {
@@ -43,13 +55,18 @@ export function DeliverDialog({ order, open, onOpenChange }: DialogProps) {
         }
         attachments.push({ fileId });
       }
+      if (url) attachments.push({ fileUrl: url });
+      if (attachments.length === 0) throw new Error(t("needDelivery"));
       return orderApi.submitDelivery(order.orderId, { message: message.trim() || null, files: attachments });
     },
     onSuccess: async () => {
       toast.show({ tone: "success", message: t("done") });
       onOpenChange(false);
       setMessage("");
+      setDeliveryUrl("");
       setFiles([]);
+      setFileError("");
+      setUrlError("");
       await refresh();
     },
   });
@@ -61,52 +78,90 @@ export function DeliverDialog({ order, open, onOpenChange }: DialogProps) {
     setFiles((prev) => [...prev, ...picked.filter((f) => f.size && f.size <= MAX_FILE_BYTES).map((file) => ({ key: ++nextKey.current, file }))]);
   };
 
+  const close = (v: boolean) => {
+    if (send.isPending) return;
+    if (!v) setUrlError("");
+    onOpenChange(v);
+  };
+
   return (
     <Modal
       open={open}
-      onOpenChange={(v) => !send.isPending && onOpenChange(v)}
+      onOpenChange={close}
       dismissible={!send.isPending}
       title={t("title")}
       description={t("help")}
       footer={
         <>
-          <Button variant="secondary" disabled={send.isPending} onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-          <Button loading={send.isPending} disabled={files.length === 0} onClick={() => send.mutate()}>{t("submit")}</Button>
+          <Button variant="secondary" disabled={send.isPending} onClick={() => close(false)}>{t("cancel")}</Button>
+          <Button loading={send.isPending} disabled={!canSubmit} onClick={() => {
+            const url = deliveryUrl.trim();
+            if (url && !DELIVERY_URL_RE.test(url)) { setUrlError(t("invalidUrl")); return; }
+            setUrlError("");
+            send.mutate();
+          }}>{t("submit")}</Button>
         </>
       }
     >
       <div className={styles.form}>
-        <Textarea label={t("message")} rows={4} maxLength={5000} value={message} placeholder={t("messagePlaceholder")} onChange={(e) => setMessage(e.target.value)} />
         <div className={styles.fieldGroup}>
-          <span className={styles.fieldLabel}>{t("files")}</span>
-          {files.length > 0 && (
-            <ul className={styles.fileList}>
-              {files.map(({ key, file }) => (
-                <li key={key} className={styles.fileRow}>
-                  <Paperclip size={14} aria-hidden="true" />
-                  <span className={styles.fileName}>{file.name}</span>
-                  <small className={styles.muted}>{formatBytes(file.size)}</small>
-                  <button
-                    type="button"
-                    className={styles.iconBtn}
-                    aria-label={t("removeFile", { p0: file.name })}
-                    disabled={send.isPending}
-                    onClick={() => setFiles((prev) => prev.filter((x) => x.key !== key))}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button type="button" className={styles.drop} disabled={send.isPending} onClick={() => input.current?.click()}>
-            <FileUp size={18} aria-hidden="true" />
-            <span>{t("addFiles")}</span>
-            <small>{t("fileHelp")}</small>
-          </button>
-          <input ref={input} type="file" accept={FILE_TYPES} multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
-          {fileError && <p className={styles.error} role="alert">{fileError}</p>}
+          <div className={styles.choiceHeader}>
+            <span className={styles.fieldLabel}>{t("deliveryContent")}</span>
+            <span className={styles.choiceHint}>{t("deliveryEither")}</span>
+          </div>
+
+          <Input
+            label={t("linkLabel")}
+            type="url"
+            inputMode="url"
+            maxLength={2048}
+            value={deliveryUrl}
+            placeholder={t("linkPlaceholder")}
+            leftIcon={<Link2 size={16} />}
+            disabled={send.isPending}
+            error={urlError || undefined}
+            hint={t("linkHint")}
+            onChange={(e) => { setDeliveryUrl(e.target.value); if (urlError) setUrlError(""); }}
+            onBlur={(e) => { const v = e.target.value.trim(); if (v && !DELIVERY_URL_RE.test(v)) setUrlError(t("invalidUrl")); }}
+          />
+
+          <div className={styles.orDivider} aria-hidden="true">
+            <span>{t("or")}</span>
+          </div>
+
+          <div className={styles.fieldGroup}>
+            <span className={styles.fieldLabel}>{t("files")}</span>
+            {files.length > 0 && (
+              <ul className={styles.fileList}>
+                {files.map(({ key, file }) => (
+                  <li key={key} className={styles.fileRow}>
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span className={styles.fileName}>{file.name}</span>
+                    <small className={styles.muted}>{formatBytes(file.size)}</small>
+                    <button
+                      type="button"
+                      className={styles.iconBtn}
+                      aria-label={t("removeFile", { p0: file.name })}
+                      disabled={send.isPending}
+                      onClick={() => setFiles((prev) => prev.filter((x) => x.key !== key))}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className={styles.drop} disabled={send.isPending} onClick={() => input.current?.click()}>
+              <FileUp size={18} aria-hidden="true" />
+              <span>{t("addFiles")}</span>
+              <small>{t("fileHelp")}</small>
+            </button>
+            <input ref={input} type="file" accept={FILE_TYPES} multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
+            {fileError && <p className={styles.error} role="alert">{fileError}</p>}
+          </div>
         </div>
+
+        <Textarea label={t("message")} rows={4} maxLength={5000} value={message} placeholder={t("messagePlaceholder")} onChange={(e) => setMessage(e.target.value)} hint={t("messageOptional")} />
         {send.isError && <p className={styles.error} role="alert">{send.error instanceof Error && !("code" in send.error) ? send.error.message : orderErrorMessage(send.error)}</p>}
       </div>
     </Modal>

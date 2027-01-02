@@ -89,10 +89,10 @@ function FileRow({ orderId, file }: { orderId: string; file: DeliveryFile }) {
     mutationFn: () => downloadOrderFile(orderId, file.storedFileId!, name),
   });
   if (!file.storedFileId) {
-    const href = /^https?:\/\//i.test(file.fileUrl ?? "") ? file.fileUrl! : undefined;
+    const href = /^https?:\/\/[^\s/?#]\S*$/i.test(file.fileUrl ?? "") ? file.fileUrl! : undefined;
     return (
       <li className={styles.fileRow}>
-        {href ? <a className={styles.fileName} href={href} target="_blank" rel="noopener noreferrer">{name}</a> : <span className={styles.fileName}>{name}</span>}
+        {href ? <a className={styles.fileName} href={href} title={href} target="_blank" rel="noopener noreferrer">{href}</a> : <span className={styles.fileName}>{name}</span>}
       </li>
     );
   }

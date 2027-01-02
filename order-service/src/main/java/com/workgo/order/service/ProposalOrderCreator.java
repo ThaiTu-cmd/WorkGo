@@ -36,6 +36,7 @@ public class ProposalOrderCreator {
     private final ProviderFinancialEligibility providerFinancialEligibility;
     private final OrderRewardQuoteService rewardQuotes;
     private final OrderAgreementVersionRepository agreementVersions;
+    private final OrderNotificationEnqueuer notificationEnqueuer;
 
     public ProposalOrderCreator(OrderRepository orders,
                                 OrderSnapshotRepository snapshots,
@@ -47,7 +48,7 @@ public class ProposalOrderCreator {
                                 ProviderFinancialEligibility providerFinancialEligibility,
                                 OrderRewardQuoteService rewardQuotes) {
         this(orders, snapshots, items, jobClient, statusService, digitalHandler, orderFeeService,
-                providerFinancialEligibility, rewardQuotes, null);
+                providerFinancialEligibility, rewardQuotes, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -60,7 +61,8 @@ public class ProposalOrderCreator {
                                 OrderFeeService orderFeeService,
                                 ProviderFinancialEligibility providerFinancialEligibility,
                                 OrderRewardQuoteService rewardQuotes,
-                                OrderAgreementVersionRepository agreementVersions) {
+                                OrderAgreementVersionRepository agreementVersions,
+                                OrderNotificationEnqueuer notificationEnqueuer) {
         this.orders = orders;
         this.snapshots = snapshots;
         this.items = items;
@@ -71,6 +73,7 @@ public class ProposalOrderCreator {
         this.providerFinancialEligibility = providerFinancialEligibility;
         this.rewardQuotes = rewardQuotes;
         this.agreementVersions = agreementVersions;
+        this.notificationEnqueuer = notificationEnqueuer;
     }
 
     public OrderRewardQuoteService.Quote preview(CreateProposalOrderRequest request){
@@ -166,6 +169,9 @@ public class ProposalOrderCreator {
                     .build());
         }
         statusService.recordCreated(order, request.clientId());
+        if (notificationEnqueuer != null) {
+            notificationEnqueuer.enqueueToProvider(order, "ORDER_CREATED", "created");
+        }
         return result(order, frozen, true);
     }
 

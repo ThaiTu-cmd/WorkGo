@@ -5,6 +5,7 @@ import com.workgo.order.enumeration.*;
 import com.workgo.order.exception.AppException;
 import com.workgo.order.exception.ErrorCode;
 import com.workgo.order.reppository.*;
+import com.workgo.order.reppository.client.IdentityClient;
 import com.workgo.order.reppository.client.OrderNotificationClient;
 import com.workgo.order.utils.TokenUtils;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class LatenessAssessmentService {
     private final OrderDisputeDecisionRepository decisions;
     private final StoredFileRepository storedFiles;
     private final OrderNotificationClient notifications;
+    private final IdentityClient identityClient;
     private final TokenUtils tokenUtils;
     private final Clock clock;
 
@@ -302,10 +304,21 @@ public class LatenessAssessmentService {
         if (state.getVerificationAckAt() != null || state.getVerificationNoticeId() == null) {
             return;
         }
+        // order.providerId is the provider PROFILE id; notifications are keyed
+        // by the user id from the JWT, so resolve before sending.
+        UUID providerUserId;
+        try {
+            var profile = identityClient.getProviderProfile(order.getProviderId());
+            providerUserId = profile == null ? null : profile.getUserId();
+        } catch (RuntimeException ex) {
+            // Leave verification unacked so the scheduled job retries later.
+            return;
+        }
+        if (providerUserId == null) return;
         try {
             var response = notifications.send(new OrderNotificationClient.Notice(
                     state.getVerificationNoticeId().toString(),
-                    order.getProviderId(),
+                    providerUserId,
                     "ORDER_LATENESS_VERIFICATION",
                     "Lateness verification opened",
                     "No official 24h progress response was recorded. Submit your explanation and evidence within 48 hours.",
@@ -317,7 +330,7 @@ public class LatenessAssessmentService {
                     && response.getCode() == 1000
                     && ack != null
                     && ack.id() != null
-                    && order.getProviderId().equals(ack.recipientId())
+                    && providerUserId.equals(ack.recipientId())
                     && "ORDER_LATENESS_VERIFICATION".equals(ack.type())
                     && "ORDER".equals(ack.referenceType())
                     && order.getOrderId().equals(ack.referenceId())) {

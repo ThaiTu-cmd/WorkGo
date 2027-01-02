@@ -49,6 +49,11 @@ public class Message {
 
     private Instant readAt;
 
+    private Instant editedAt;
+
+    /** Thoi diem nguoi gui thu hoi tin nhan cho moi nguoi (content/attachments da bi xoa cung luc). */
+    private Instant recalledAt;
+
     @NotNull
     private UUID clientMessageId;
 

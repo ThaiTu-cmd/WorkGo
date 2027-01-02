@@ -74,7 +74,7 @@ class RealtimeMessageQueueTest {
         var publisher = new RealtimePublisher(template);
         UUID userId = UUID.randomUUID();
         var dto = new MessageDto(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-                "hello", MessageType.TEXT, List.of(), Instant.now(), null);
+                "hello", MessageType.TEXT, List.of(), Instant.now(), null, null, null);
 
         publisher.messageToUser(userId, dto);
         verify(template).convertAndSendToUser(userId.toString(), "/queue/messages", dto);

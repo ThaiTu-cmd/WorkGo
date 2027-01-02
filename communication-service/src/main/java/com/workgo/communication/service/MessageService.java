@@ -2,6 +2,7 @@ package com.workgo.communication.service;
 
 import com.workgo.communication.dto.request.MessageSendReq;
 import com.workgo.communication.dto.response.*;
+import com.workgo.communication.entity.Conversation;
 import com.workgo.communication.entity.MediaAttachment;
 import com.workgo.communication.entity.Message;
 import com.workgo.communication.enumeration.ConversationStatus;
@@ -62,9 +63,17 @@ public class MessageService {
 
     public PageResponse<MessageDto> list(UUID actorId, UUID conversationId, int page, int size, String sort) {
         var paging = PageSupport.request(page, size, sort, "sentAt");
-        conversations.requireParticipant(actorId, conversationId);
+        var room = conversations.requireParticipant(actorId, conversationId);
+        var hidden = conversations.deletedMessageIds(actorId, room);
         var result = messages.findByConversationId(conversationId, paging);
-        return PageSupport.response(result, result.stream().map(mapper::toDto).toList());
+        return PageSupport.response(result, result.stream().filter(m -> !hidden.contains(m.getId())).map(mapper::toDto).toList());
+    }
+
+    /** Noi dung 1 tin nhan cho admin doi chieu khi xu ly bao cao (khong kiem tra thanh vien hoi thoai). */
+    public MessageDto forAdmin(UUID id) {
+        var message = messages.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
+        return mapper.toDto(message);
     }
 
     public MessageDto send(UUID actorId, UUID conversationId, MessageSendReq request) {
@@ -124,6 +133,63 @@ public class MessageService {
             }
         }
         return dto;
+    }
+
+    /** Sua noi dung tin nhan cua chinh minh (khong sua duoc tin da thu hoi). */
+    public MessageDto edit(UUID actorId, UUID messageId, String content) {
+        var message = load(messageId);
+        var room = conversations.requireParticipant(actorId, message.getConversationId());
+        requireOwn(message, actorId);
+        if (message.getRecalledAt() != null) throw new AppException(ErrorCode.INVALID_REQUEST);
+        var trimmed = content == null ? "" : content.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 5000) throw new AppException(ErrorCode.INVALID_REQUEST);
+        message.setContent(trimmed);
+        message.setEditedAt(clock.instant().truncatedTo(ChronoUnit.MILLIS));
+        var dto = mapper.toDto(messages.save(message));
+        publish(dto, room);
+        return dto;
+    }
+
+    /** Thu hoi tin nhan cua chinh minh cho moi nguoi: xoa noi dung + dinh kem, giu bong bong "da thu hoi". */
+    public MessageDto recall(UUID actorId, UUID messageId) {
+        var message = load(messageId);
+        var room = conversations.requireParticipant(actorId, message.getConversationId());
+        requireOwn(message, actorId);
+        if (message.getRecalledAt() == null) {
+            message.setRecalledAt(clock.instant().truncatedTo(ChronoUnit.MILLIS));
+            message.setContent(null);
+            message.setAttachments(List.of());
+            messages.save(message);
+        }
+        var dto = mapper.toDto(message);
+        publish(dto, room);
+        return dto;
+    }
+
+    /** Xoa tin nhan phia nguoi dung hien tai; ben kia van thay. */
+    public MessageDto deleteForMe(UUID actorId, UUID messageId) {
+        var message = load(messageId);
+        conversations.hideMessageFor(actorId, message.getConversationId(), messageId);
+        return mapper.toDto(message);
+    }
+
+    private Message load(UUID id) {
+        return messages.findById(id).orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
+    }
+
+    private void requireOwn(Message message, UUID actorId) {
+        if (!actorId.equals(message.getSenderId())) throw new AppException(ErrorCode.UNAUTHORIZED);
+    }
+
+    private void publish(MessageDto dto, Conversation room) {
+        realtime.message(dto);
+        if (room.getParticipants() != null) {
+            for (var participant : room.getParticipants()) {
+                if (participant != null && participant.getUserId() != null) {
+                    realtime.messageToUser(participant.getUserId(), dto);
+                }
+            }
+        }
     }
 
     private MessageDto replay(Message message, String hash) {

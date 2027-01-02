@@ -18,6 +18,7 @@ import { Button, Card, ErrorState, Skeleton, TextField, font, makeStyles } from 
 
 const maxFileBytes = 50 * 1024 * 1024;
 const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4'];
+const deliveryUrlRe = /^https?:\/\/[^\s/?#]\S*$/i;
 
 export function DigitalDeliveryCard({ order, role, execution }: {
   order: OrderDto;
@@ -41,6 +42,7 @@ export function DigitalDeliveryCard({ order, role, execution }: {
   const queryClient = useQueryClient();
   const once = useSingleFlight();
   const [file, setFile] = useState<DocumentPickerAsset | null>(null);
+  const [deliveryUrl, setDeliveryUrl] = useState('');
   const [message, setMessage] = useState('');
   const [description, setDescription] = useState('');
   const [links, setLinks] = useState('');
@@ -105,18 +107,26 @@ export function DigitalDeliveryCard({ order, role, execution }: {
   const deliver = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
-      if (!file) throw new Error(t('digitalDelivery.choose_file'));
-      if (uploaded.current?.uri !== file.uri) {
-        const body = new FormData();
-        if (file.file) body.append('file', file.file, file.name);
-        else body.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
-        const { result } = await orderApi.uploadFile(orderId, 'DELIVERY', body);
-        uploaded.current = { uri: file.uri, id: result.storedFileId };
+      const url = deliveryUrl.trim();
+      if (url && !deliveryUrlRe.test(url)) throw new Error(t('digitalDelivery.invalid_url'));
+      if (!file && !url) throw new Error(t('digitalDelivery.need_delivery'));
+      const attachments: { fileId?: string; fileUrl?: string }[] = [];
+      if (file) {
+        if (uploaded.current?.uri !== file.uri) {
+          const body = new FormData();
+          if (file.file) body.append('file', file.file, file.name);
+          else body.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+          const { result } = await orderApi.uploadFile(orderId, 'DELIVERY', body);
+          uploaded.current = { uri: file.uri, id: result.storedFileId };
+        }
+        attachments.push({ fileId: uploaded.current.id });
       }
-      return orderApi.submitDelivery(orderId, { message: message.trim(), files: [{ fileId: uploaded.current.id }] });
+      if (url) attachments.push({ fileUrl: url });
+      return orderApi.submitDelivery(orderId, { message: message.trim() || null, files: attachments });
     },
     onSuccess: () => {
       setFile(null);
+      setDeliveryUrl('');
       setMessage('');
       uploaded.current = null;
       void queryClient.invalidateQueries({ queryKey: qk.orders(role) });
@@ -134,7 +144,7 @@ export function DigitalDeliveryCard({ order, role, execution }: {
       downloadController.current = controller;
       try {
         if (!asset.storedFileId) {
-          if (asset.fileUrl?.startsWith('https://')) await Linking.openURL(asset.fileUrl);
+          if (asset.fileUrl && deliveryUrlRe.test(asset.fileUrl)) await Linking.openURL(asset.fileUrl);
           return;
         }
         const destination = Platform.OS === 'web' ? null : await Directory.pickDirectoryAsync();
@@ -184,6 +194,9 @@ export function DigitalDeliveryCard({ order, role, execution }: {
   const revisionAvailable = true; // Unlimited in-scope repairs, including historical limit 0.
   const parsedRepairDeadline = new Date(repairDeadline);
   const validRepairDeadline = Number.isFinite(parsedRepairDeadline.getTime());
+  const trimmedDeliveryUrl = deliveryUrl.trim();
+  const hasValidDeliveryUrl = trimmedDeliveryUrl.length > 0 && deliveryUrlRe.test(trimmedDeliveryUrl);
+  const canSubmitDelivery = !!file || hasValidDeliveryUrl;
   const references = links.split(/\r?\n/).map((link) => link.trim()).filter(Boolean);
   const invalidReference = references.some((link) => !/^https?:\/\/\S+$/i.test(link));
   const storedDescription = brief.data?.description;
@@ -221,9 +234,9 @@ export function DigitalDeliveryCard({ order, role, execution }: {
             <Text style={styles.title}>{t('digitalDelivery.version', { p0: item.versionNo })} · {formatDateTime(item.deliveredAt)}</Text>
             {item.message && <Text style={styles.text}>{item.message}</Text>}
             {item.files.map((asset) => (
-              asset.storedFileId || asset.fileUrl?.startsWith('https://') ? (
+              asset.storedFileId || (asset.fileUrl && deliveryUrlRe.test(asset.fileUrl)) ? (
                 <Button key={asset.deliveryFileId} variant="secondary" disabled={!!downloading || deliver.isPending}
-                  title={t('digitalDelivery.download_file', { p0: asset.fileName })} loading={downloading === asset.deliveryFileId}
+                  title={asset.storedFileId ? t('digitalDelivery.download_file', { p0: asset.fileName }) : asset.fileUrl!} loading={downloading === asset.deliveryFileId}
                   onPress={() => download(asset)} />
               ) : <Text key={asset.deliveryFileId} style={styles.text}>{asset.fileName}</Text>
             ))}
@@ -279,9 +292,13 @@ export function DigitalDeliveryCard({ order, role, execution }: {
       ))}
       {canDeliver && (
         <>
-          <TextField label={t('digitalDelivery.message')} value={message} onChangeText={setMessage} />
+          <Text style={styles.text}>{t('digitalDelivery.delivery_either')}</Text>
+          <TextField label={t('digitalDelivery.link_label')} placeholder="https://..." keyboardType="url" autoCapitalize="none" autoCorrect={false}
+            value={deliveryUrl} onChangeText={setDeliveryUrl}
+            error={trimmedDeliveryUrl && !hasValidDeliveryUrl ? t('digitalDelivery.invalid_url') : undefined} />
           <Button title={file?.name ?? t('digitalDelivery.choose_file')} variant="secondary" disabled={deliver.isPending} onPress={() => void choose()} />
-          <Button title={t('digitalDelivery.submit')} disabled={!file || !!downloading} loading={deliver.isPending}
+          <TextField label={t('digitalDelivery.message')} value={message} onChangeText={setMessage} />
+          <Button title={t('digitalDelivery.submit')} disabled={!canSubmitDelivery || !!downloading} loading={deliver.isPending}
             onPress={() => { setError(null); void once(() => deliver.mutateAsync().catch(() => undefined)); }} />
         </>
       )}

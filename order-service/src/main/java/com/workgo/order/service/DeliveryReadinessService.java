@@ -2,6 +2,7 @@ package com.workgo.order.service;
 import com.workgo.order.entity.*;
 import com.workgo.order.enumeration.*;
 import com.workgo.order.reppository.*;
+import com.workgo.order.utils.DeliveryUrlValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 @Service @RequiredArgsConstructor
@@ -20,7 +21,11 @@ public class DeliveryReadinessService {
         return !after.isEmpty()&&after.stream().allMatch(e->readyFile(o,e.getStoredFileId()));
     }
     private boolean readyDeliveryFile(Order o,DeliveryFile df){
-        if(df==null||df.getStoredFileId()==null)return false;
+        if(df==null)return false;
+        if(df.getStoredFileId()==null){
+            String url=df.getFileUrl();
+            return url!=null&&DeliveryUrlValidator.isValid(url.trim());
+        }
         var f=files.findById(df.getStoredFileId()).orElse(null);
         if(!matchesStoredFile(o,f))return false;
         if(df.getSizeBytes()!=null&&!df.getSizeBytes().equals(f.getSizeBytes()))return false;

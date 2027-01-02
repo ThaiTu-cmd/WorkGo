@@ -5,6 +5,7 @@ import com.workgo.order.entity.OrderStatusHistory;
 import com.workgo.order.entity.OrderCompletedOutbox;
 import com.workgo.order.enumeration.CancellationStatus;
 import com.workgo.order.enumeration.OrderStatus;
+import com.workgo.order.enumeration.OrderPaymentMethod;
 import com.workgo.order.enumeration.PaymentStatus;
 import com.workgo.order.enumeration.RoleName;
 import com.workgo.order.exception.AppException;
@@ -43,6 +44,12 @@ public class OrderStatusService {
     com.workgo.order.reppository.OrderSnapshotRepository rewardSnapshots;
     @org.springframework.beans.factory.annotation.Autowired
     com.workgo.order.reppository.RewardCommitOutboxRepository rewardCommits;
+
+    // Optional like rewardSnapshots above: manually constructed instances in
+    // tests keep working; Spring injects the enqueuer in production.
+    @org.springframework.beans.factory.annotation.Autowired
+    @lombok.experimental.NonFinal
+    OrderNotificationEnqueuer notificationEnqueuer;
 
     @Transactional(propagation = Propagation.MANDATORY )
     public void recordCreated(Order order, UUID clientId){
@@ -103,6 +110,7 @@ public class OrderStatusService {
             recordCashFeeAfterCommit(order.getOrderId());
         }
 
+        notifyStatusTransition(order, fromStatus, toStatus, roleName);
     }
 
     //phan quyet ADMIN: duoc ket thuc tu bat ky trang thai dang lam; tien da chot o payment nen khong goi release / refund cu
@@ -136,6 +144,48 @@ public class OrderStatusService {
         //cash: ADMIN ket luan hoan thanh = du dieu kien ghi phi, PaymentSyncJob goi lai neu loi
         if (toStatus == OrderStatus.COMPLETED && order.getPaymentStatus() == PaymentStatus.CASH_ON_SITE) {
             recordCashFeeAfterCommit(order.getOrderId());
+        }
+
+        notifyStatusTransition(order, fromStatus, toStatus, RoleName.ADMIN);
+    }
+
+    /**
+     * Lifecycle notifications for the other party. COMPLETED is intentionally
+     * skipped: trust-service already sends REVIEW_REMINDER to both parties on
+     * completion. PENDING_PAYMENT (provider accepted) is covered by the
+     * existing ORDER_PROVIDER_ACCEPTED notice.
+     */
+    private void notifyStatusTransition(Order order, OrderStatus fromStatus, OrderStatus toStatus, RoleName roleName) {
+        if (notificationEnqueuer == null) return;
+        try {
+            switch (toStatus) {
+                case CONFIRMED -> {
+                    if (fromStatus == OrderStatus.PENDING_PAYMENT
+                            && order.getPaymentMethod() == OrderPaymentMethod.WALLET) {
+                        notificationEnqueuer.enqueueToProvider(order, "ORDER_PAYMENT_CONFIRMED", "confirmed");
+                    }
+                }
+                case IN_PROGRESS -> {
+                    if (roleName == RoleName.PROVIDER) {
+                        notificationEnqueuer.enqueueToClient(order, "ORDER_IN_PROGRESS", "started:" + order.getStartedAt());
+                    }
+                }
+                case DELIVERED -> notificationEnqueuer.enqueueToClient(order, "ORDER_DELIVERED", "delivered:" + order.getDeliveredAt());
+                case CANCELLED -> {
+                    if (roleName == RoleName.CLIENT) {
+                        notificationEnqueuer.enqueueToProvider(order, "ORDER_CANCELLED", "cancelled");
+                    } else if (roleName == RoleName.PROVIDER) {
+                        notificationEnqueuer.enqueueToClient(order, "ORDER_CANCELLED", "cancelled");
+                    } else {
+                        notificationEnqueuer.enqueueToClient(order, "ORDER_CANCELLED", "cancelled");
+                        notificationEnqueuer.enqueueToProvider(order, "ORDER_CANCELLED", "cancelled");
+                    }
+                }
+                default -> {
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to enqueue status notification for order {} {}->{}", order.getOrderId(), fromStatus, toStatus, ex);
         }
     }
 

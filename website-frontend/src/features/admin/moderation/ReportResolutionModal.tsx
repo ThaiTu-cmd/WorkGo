@@ -33,6 +33,8 @@ export type ReportRow = {
   createdAt?: string | null;
 };
 
+type ReportEvidenceFile = { id: string; originalName?: string | null; size?: number | null };
+
 type ReportAction = "HIDE" | "REMOVE" | "REQUEST_EDIT" | "WARN" | "DISMISS";
 const TARGET_MUTATION_TYPES = new Set(["REVIEW", "SERVICE", "POST", "JOB"]);
 
@@ -64,17 +66,20 @@ export function ReportResolutionModal({ report, onClose }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [targetPreview, setTargetPreview] = useState<string | null>(null);
   const [targetVersion, setTargetVersion] = useState<number | null>(null);
+  const [evidenceFiles, setEvidenceFiles] = useState<ReportEvidenceFile[] | null>(null);
 
   const availableActions = allowedActionsFor(report?.targetType);
   const activeAction: ReportAction = availableActions.includes(action) ? action : availableActions[0];
 
   const loadOriginalTarget = async (target: ReportRow) => {
+    const normalized = target.targetType.toUpperCase();
+    const handled = normalized === "REVIEW" || normalized === "JOB" || normalized === "POST" || normalized === "SERVICE" || normalized === "MESSAGE";
     try {
-      const normalized = target.targetType.toUpperCase();
       let res: unknown = null;
       if (normalized === "REVIEW") res = await adminApi.getModerationReview(target.targetId);
       else if (normalized === "JOB" || normalized === "POST") res = await adminApi.getModerationJob(target.targetId);
       else if (normalized === "SERVICE") res = await adminApi.getModerationService(target.targetId);
+      else if (normalized === "MESSAGE") res = await adminApi.getModerationMessage(target.targetId);
       const result = (res as { result?: Record<string, unknown> } | null)?.result;
       if (result) {
         const ver =
@@ -84,14 +89,32 @@ export function ReportResolutionModal({ report, onClose }: Props) {
               ? result.version
               : null;
         setTargetVersion(ver);
-        setTargetPreview(String(result.title ?? result.comment ?? JSON.stringify(result).slice(0, 400)));
+        if (normalized === "MESSAGE") {
+          const atts = Array.isArray(result.attachments)
+            ? (result.attachments as Array<{ fileName?: unknown }>).map((a) => (typeof a?.fileName === "string" ? a.fileName : "")).filter(Boolean)
+            : [];
+          const parts = [typeof result.content === "string" ? result.content.trim() : "", ...atts].filter(Boolean);
+          setTargetPreview(parts.length ? parts.join("\n") : t("common.missing"));
+        } else {
+          setTargetPreview(String(result.title ?? result.comment ?? JSON.stringify(result).slice(0, 400)));
+        }
       } else {
         setTargetVersion(null);
-        setTargetPreview(t("common.missing"));
+        setTargetPreview(handled ? t("common.missing") : null);
       }
     } catch {
       setTargetVersion(null);
-      setTargetPreview(t("common.missing"));
+      setTargetPreview(handled ? t("common.missing") : null);
+    }
+  };
+
+  const loadEvidenceFiles = async (reportId: string) => {
+    try {
+      const res = await adminApi.listReportEvidence(reportId);
+      const list = (res as { result?: ReportEvidenceFile[] })?.result;
+      setEvidenceFiles(Array.isArray(list) ? list : []);
+    } catch {
+      setEvidenceFiles(null);
     }
   };
 
@@ -117,6 +140,8 @@ export function ReportResolutionModal({ report, onClose }: Props) {
       setActionError(null);
       setSliderOpen(false);
       setTargetVersion(null);
+      setTargetPreview(null);
+      setEvidenceFiles(null);
       onClose();
     },
     onError: (error) => setActionError(apiErrorMessage(error, (key) => tErr(key))),
@@ -136,6 +161,7 @@ export function ReportResolutionModal({ report, onClose }: Props) {
     setActionError(null);
     setTargetPreview(null);
     setTargetVersion(null);
+    setEvidenceFiles(null);
     setNote("");
     onClose();
   };
@@ -163,9 +189,8 @@ export function ReportResolutionModal({ report, onClose }: Props) {
                 setActionError(null);
                 setAction(allowedActionsFor(report.targetType)[0]);
                 setResolveOpen(true);
-                if (TARGET_MUTATION_TYPES.has(report.targetType.toUpperCase())) {
-                  void loadOriginalTarget(report);
-                }
+                void loadOriginalTarget(report);
+                void loadEvidenceFiles(report.reportId);
               }}
             >
               {report.status === "PENDING" ? t("reports.takeAndResolve") : t("reports.resolve")}
@@ -259,6 +284,8 @@ export function ReportResolutionModal({ report, onClose }: Props) {
               </div>
             </div>
 
+            <ReportEvidence report={report} preview={targetPreview} files={evidenceFiles} />
+
             <fieldset style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 8 }}>
               <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>{t("reports.outcome")}</legend>
               {availableActions.map((item) => (
@@ -290,5 +317,65 @@ export function ReportResolutionModal({ report, onClose }: Props) {
         )}
       </AdminModal>
     </>
+  );
+}
+
+/** Dan chung vi pham trong modal xu ly: mo ta cua nguoi bao cao, trich doan noi dung bi bao cao, link/file dinh kem. */
+function ReportEvidence({ report, preview, files }: { report: ReportRow; preview: string | null; files: ReportEvidenceFile[] | null }) {
+  const t = useTranslations("admin");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState(false);
+
+  const download = async (file: ReportEvidenceFile) => {
+    setDownloadingId(file.id);
+    setDownloadError(false);
+    try {
+      const blob = (await adminApi.downloadReportEvidence(file.id)) as unknown as Blob;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.originalName || "evidence";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setDownloadError(true);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const hasAny = Boolean(report.description || report.evidenceUrl || preview || (files && files.length > 0));
+
+  return (
+    <section className={shared.detailsBox} aria-label={t("reports.evidence")}>
+      <div className={shared.stack}>
+        <strong>{t("reports.evidence")}</strong>
+        {report.description && <p className={shared.excerpt}>{report.description}</p>}
+        {preview && (
+          <>
+            <span>{t("reports.excerpt")}: {shortCode("TG", report.targetId)}</span>
+            <p className={shared.excerpt}>{preview}</p>
+          </>
+        )}
+        {report.evidenceUrl && (
+          <a className={shared.inlineLink} href={report.evidenceUrl} target="_blank" rel="noreferrer">
+            {report.evidenceUrl}
+          </a>
+        )}
+        {(files ?? []).map((file) => (
+          <button
+            key={file.id}
+            type="button"
+            className={shared.inlineLink}
+            disabled={downloadingId === file.id}
+            onClick={() => void download(file)}
+          >
+            {t("reports.downloadEvidence", { p0: file.originalName || file.id })}
+          </button>
+        ))}
+        {downloadError && <p className={shared.inlineError} role="alert">{t("reports.evidenceDownloadFailed")}</p>}
+        {!hasAny && <p>{t("reports.evidenceEmpty")}</p>}
+      </div>
+    </section>
   );
 }

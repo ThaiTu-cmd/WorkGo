@@ -198,6 +198,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         if (relative.equals("/communication/admin/notifications/broadcast-jobs")) {
             return (read || HttpMethod.POST.equals(request.getMethod())) && roles.contains("ROLE_SUPER_ADMIN");
         }
+        if (relative.matches("/communication/admin/messages(?:/.*)?")) {
+            return read && (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_SUPER_ADMIN"));
+        }
         if (relative.matches("/communication/admin(?:/.*)?")) return roles.contains("ROLE_ADMIN");
         if (relative.equals("/identity/users/myInfo/posting-eligibility")) return read;
         if (relative.matches("/identity/users/[^/]+/roles(?:/.*)?")

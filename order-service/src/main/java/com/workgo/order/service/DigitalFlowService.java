@@ -18,6 +18,7 @@ import com.workgo.order.reppository.*;
 import com.workgo.order.reppository.client.IdentityClient;
 import com.workgo.order.reppository.client.OrderNotificationClient;
 import com.workgo.order.service.admin.OrderAdminAuditService;
+import com.workgo.order.utils.DeliveryUrlValidator;
 import com.workgo.order.utils.TokenUtils;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -67,6 +68,7 @@ public class DigitalFlowService {
     TrustDisputeGuard trustDisputeGuard;
     DeliveryReadinessService deliveryReadinessService;
     OrderNotificationClient orderNotificationClient;
+    OrderNotificationEnqueuer orderNotificationEnqueuer;
     IdentityClient identityClient;
     OrderAdminAuditService orderAdminAuditService;
     TransactionTemplate transactionTemplate;
@@ -94,6 +96,11 @@ public class DigitalFlowService {
                 || request.getFiles().stream().anyMatch(java.util.Objects::isNull)) {
             throw new AppException(ErrorCode.ORDER_DELIVERY_FILE_REQUIRED);
         }
+        boolean hasPayload = request.getFiles().stream().anyMatch(f ->
+                f.getFileId() != null || (f.getFileUrl() != null && !f.getFileUrl().isBlank()));
+        if (!hasPayload) {
+            throw new AppException(ErrorCode.ORDER_DELIVERY_FILE_REQUIRED);
+        }
 
         Execution execution = loadExecution(orderId);
         DigitalExecution digital = loadDigital(execution.getExecutionId());
@@ -116,21 +123,39 @@ public class DigitalFlowService {
         DeliveryPackage deliveryPackage = DeliveryPackage.builder()
                 .execution(execution)
                 .versionNo(versionNo)
-                .message(request.getMessage())
+                .message(request.getMessage() == null || request.getMessage().isBlank() ? null : request.getMessage().trim())
                 .status(DeliveryPackageStatus.SUBMITTED)
                 .deliveredAt(now)
                 .build();
 
         List<DeliveryFile> files = request.getFiles().stream()
-                .map(file -> orderFileService.loadOwnFile(orderId, file.getFileId(), FileContext.DELIVERY))
-                .map(storedFile -> DeliveryFile.builder()
-                        .deliveryPackage(deliveryPackage)
-                        .storedFileId(storedFile.getStoredFileId())
-                        .fileName(storedFile.getOriginalName())
-                        .mimeType(storedFile.getMimeType())
-                        .sizeBytes(storedFile.getSizeBytes())
-                        .fileHash(storedFile.getSha256())
-                        .build())
+                .map(file -> {
+                    if (file.getFileId() != null) {
+                        StoredFile storedFile = orderFileService.loadOwnFile(orderId, file.getFileId(), FileContext.DELIVERY);
+                        return DeliveryFile.builder()
+                                .deliveryPackage(deliveryPackage)
+                                .storedFileId(storedFile.getStoredFileId())
+                                .fileName(storedFile.getOriginalName())
+                                .mimeType(storedFile.getMimeType())
+                                .sizeBytes(storedFile.getSizeBytes())
+                                .fileHash(storedFile.getSha256())
+                                .build();
+                    }
+                    String url = file.getFileUrl() == null ? "" : file.getFileUrl().trim();
+                    if (!DeliveryUrlValidator.isValid(url)) {
+                        throw new AppException(ErrorCode.INVALID_REQUEST_BODY);
+                    }
+                    String name = url.replaceAll("[?#].*$", "");
+                    int slash = name.lastIndexOf('/');
+                    name = slash >= 0 ? name.substring(slash + 1) : name;
+                    if (name.isBlank()) name = "external-link";
+                    if (name.length() > 255) name = name.substring(0, 255);
+                    return DeliveryFile.builder()
+                            .deliveryPackage(deliveryPackage)
+                            .fileUrl(url)
+                            .fileName(name)
+                            .build();
+                })
                 .toList();
 
         deliveryPackage.setFiles(files);
@@ -158,6 +183,8 @@ public class DigitalFlowService {
         if (replacement) {
             order.setDeliveredAt(now);
             orderRepository.save(order);
+            // Replacement delivery bypasses transition(); notify the client here.
+            orderNotificationEnqueuer.enqueueToClient(order, "ORDER_DELIVERED", "DIGITAL:" + versionNo);
         } else orderStatusService.transition(order, OrderStatus.DELIVERED,
                 tokenUtils.getCurrentProviderId(), RoleName.PROVIDER);
 
@@ -246,6 +273,9 @@ public class DigitalFlowService {
 
         orderStatusService.transition(order, OrderStatus.IN_PROGRESS,
                 tokenUtils.getCurrentUserId(), RoleName.CLIENT);
+
+        orderNotificationEnqueuer.enqueueToProvider(order, "ORDER_REVISION_REQUESTED",
+                revision.getRevisionRequestId().toString());
 
         return revisionResponse(revision, execution);
     }
@@ -503,6 +533,8 @@ public class DigitalFlowService {
         if (revision.getRespondedAt() == null) revision.setRespondedAt(clock.instant());
         revision.setStatus(RevisionStatus.RESPONDED);
         revisionRequestRepository.save(revision);
+        orderNotificationEnqueuer.enqueueToClient(order, "ORDER_REVISION_RESPONDED",
+                revision.getRevisionRequestId().toString());
         return revisionResponse(revision, revision.getDeliveryPackage().getExecution());
     }
 
@@ -525,6 +557,8 @@ public class DigitalFlowService {
         DigitalExecution digital = loadDigital(revision.getDeliveryPackage().getExecution().getExecutionId());
         digital.setDeadlineAt(revision.getAgreedRepairDeadline());
         digitalExecutionRepository.save(digital);
+        orderNotificationEnqueuer.enqueueToProvider(order, "ORDER_REVISION_DEADLINE_AGREED",
+                revision.getRevisionRequestId().toString());
         return revisionResponse(revision, revision.getDeliveryPackage().getExecution());
     }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { AlertCircle, Check, CheckCheck, Download, MessageSquare, Paperclip, Send, X } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, Download, MessageSquare, Paperclip, Pencil, Send, Trash2, Undo2, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,6 +26,8 @@ type ChatMessage = {
   createdAt: string;
   read: boolean;
   seen?: boolean;
+  editedAt?: string | null;
+  recalledAt?: string | null;
   pending?: boolean;
   failed?: boolean;
   clientMessageId?: string;
@@ -143,7 +145,7 @@ export default function OrderChat({ order, role, counterpart }: { order: Order; 
           )}
           <ol ref={listRef} className={styles.thread} aria-live="polite">
             {thread.map((m) => (
-              <Bubble key={m.id} message={m} locale={locale} onError={(e) => setError(errorText(e))} />
+              <Bubble key={m.id} message={m} locale={locale} readOnly={closed} onError={(e) => setError(errorText(e))} />
             ))}
           </ol>
         </>
@@ -207,27 +209,108 @@ export default function OrderChat({ order, role, counterpart }: { order: Order; 
   );
 }
 
-function Bubble({ message: m, locale, onError }: { message: ChatMessage; locale: string; onError: (err: unknown) => void }) {
+function Bubble({ message: m, locale, onError, readOnly = false }: { message: ChatMessage; locale: string; onError: (err: unknown) => void; readOnly?: boolean }) {
   const t = useTranslations("orders.chat");
   const mine = m.senderId === ME;
+  const recalled = Boolean(m.recalledAt);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(m.text);
+  const [confirmAction, setConfirmAction] = useState<"recall" | "delete" | null>(null);
   const resend = useMutation({ meta: { silent: true }, mutationFn: () => messageApi.resendMessage(m) });
+  const edit = useMutation({
+    meta: { silent: true },
+    mutationFn: () => messageApi.editMessage(m.id, draft.trim()),
+    onSuccess: () => setEditing(false),
+    onError,
+  });
+  const recall = useMutation({
+    meta: { silent: true },
+    mutationFn: () => messageApi.recallMessage(m.id),
+    onSuccess: () => setConfirmAction(null),
+    onError,
+  });
+  const del = useMutation({
+    meta: { silent: true },
+    mutationFn: () => messageApi.deleteMessageForMe(m.id),
+    onError,
+  });
+  const busy = edit.isPending || recall.isPending || del.isPending;
+  const canAct = mine && !readOnly && !m.pending && !m.failed && !recalled && !editing;
+  const save = () => {
+    if (draft.trim() && draft.trim() !== m.text && !edit.isPending) edit.mutate();
+  };
   return (
     <li className={clsx(styles.msg, mine ? styles.mine : styles.theirs)}>
       <div className={clsx(styles.bubble, m.failed && styles.failed)}>
-        {m.text && <p className={styles.text}>{m.text}</p>}
-        {(m.attachments ?? []).map((a) => (
-          <AttachmentRow key={a.id} conversationId={m.conversationId} attachment={a} onError={onError} />
-        ))}
+        {recalled ? (
+          <p className={styles.recalledText}>{t("recalled")}</p>
+        ) : editing ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <textarea
+              autoFocus
+              aria-label={t("edit")}
+              className={styles.editInput}
+              rows={2}
+              maxLength={5000}
+              value={draft}
+              disabled={edit.isPending}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  save();
+                }
+              }}
+            />
+            <div className={styles.editActions}>
+              <button type="button" className={styles.editBtn} disabled={edit.isPending} onClick={() => { setEditing(false); setDraft(m.text); }}>{t("cancelEdit")}</button>
+              <button type="submit" className={styles.editBtn} disabled={edit.isPending || !draft.trim() || draft.trim() === m.text}>{t("saveEdit")}</button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {m.text && <p className={styles.text}>{m.text}</p>}
+            {(m.attachments ?? []).map((a) => (
+              <AttachmentRow key={a.id} conversationId={m.conversationId} attachment={a} onError={onError} />
+            ))}
+          </>
+        )}
       </div>
       <span className={styles.meta}>
         {formatDateTime(m.createdAt, locale)}
         {mine && !m.failed && (m.pending ? ` · ${t("sending")}` : m.seen ? <CheckCheck size={12} aria-label={t("seen")} /> : <Check size={12} aria-label={t("sent")} />)}
+        {m.editedAt && !recalled && <span>({t("edited")})</span>}
         {m.failed && (
           <>
             <AlertCircle size={12} aria-hidden="true" /> {t("failed")}
             <button type="button" className={styles.linkBtn} disabled={resend.isPending} onClick={() => resend.mutate()}>{t("resend")}</button>
           </>
         )}
+        {canAct && confirmAction ? (
+          <>
+            <span>{confirmAction === "recall" ? t("recallConfirm") : t("deleteConfirm")}</span>
+            <button
+              type="button"
+              className={styles.linkBtn}
+              disabled={busy}
+              onClick={() => (confirmAction === "recall" ? recall.mutate() : del.mutate())}
+            >
+              {t("confirmAction")}
+            </button>
+            <button type="button" className={styles.linkBtn} disabled={busy} onClick={() => setConfirmAction(null)}>{t("cancelEdit")}</button>
+          </>
+        ) : canAct ? (
+          <>
+            <button type="button" className={styles.msgAction} disabled={busy} onClick={() => { setDraft(m.text); setEditing(true); }} aria-label={t("edit")} title={t("edit")}><Pencil size={13} aria-hidden="true" /></button>
+            <button type="button" className={styles.msgAction} disabled={busy} onClick={() => setConfirmAction("recall")} aria-label={t("recall")} title={t("recall")}><Undo2 size={13} aria-hidden="true" /></button>
+            <button type="button" className={styles.msgAction} disabled={busy} onClick={() => setConfirmAction("delete")} aria-label={t("deleteForMe")} title={t("deleteForMe")}><Trash2 size={13} aria-hidden="true" /></button>
+          </>
+        ) : null}
       </span>
     </li>
   );

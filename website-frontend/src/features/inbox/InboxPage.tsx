@@ -13,7 +13,8 @@ import { messageApi, messageErrorMessage } from "@/marketplace/api/messageApi";
 import { useMessages } from "@/marketplace/hooks/useMessages";
 import ConversationList from "./ConversationList";
 import ThreadPane from "./ThreadPane";
-import type { ChatMessage, ChatTarget, ConversationRow, MessageStore } from "./types";
+import { useConversationRows } from "./useConversationRows";
+import type { ChatTarget, MessageStore } from "./types";
 import styles from "./Inbox.module.css";
 
 /** /inbox: tin nhan giua khach va nguoi ban. `?c=<id>` la cuoc tro chuyen dang mo. */
@@ -64,16 +65,7 @@ function InboxContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rows = useMemo<ConversationRow[]>(() => {
-    const lastById = new Map<string, ChatMessage>();
-    for (const m of store.messages) {
-      const prev = lastById.get(m.conversationId);
-      if (!prev || prev.createdAt <= m.createdAt) lastById.set(m.conversationId, m);
-    }
-    return store.conversations
-      .map((c) => ({ ...c, name: c.participantName || t("userFallback", { p0: c.participantId.slice(0, 6) }), last: lastById.get(c.id) ?? null }))
-      .sort((a, b) => (b.last?.createdAt ?? b.lastMessageAt ?? "").localeCompare(a.last?.createdAt ?? a.lastMessageAt ?? ""));
-  }, [store.conversations, store.messages, t]);
+  const rows = useConversationRows(store);
 
   const active = rows.find((c) => c.id === activeId) ?? null;
   const thread = useMemo(

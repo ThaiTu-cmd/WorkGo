@@ -27,7 +27,8 @@ import styles from "./Notifications.module.css";
 const ICONS: Record<string, LucideIcon> = {
   ORDER: Package, DELIVERY: Package, PAYMENT: Wallet, PAYOUT: Wallet,
   JOB: Briefcase, POST: Briefcase, APPLICATION: Briefcase, PROPOSAL: Briefcase,
-  SERVICE: Layers, REVIEW: Star, DISPUTE: Scale, REPORT: ShieldAlert, SANCTION: ShieldAlert, PROVIDER: BadgeCheck,
+  SERVICE: Layers, REVIEW: Star, DISPUTE: Scale, REPORT: ShieldAlert, SANCTION: ShieldAlert,
+  SECURITY_SUPPORT: ShieldAlert, PROVIDER: BadgeCheck,
 };
 
 const VN_TZ = "Asia/Ho_Chi_Minh";

@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { MessagesSquare, Search } from "lucide-react";
+import { ExternalLink, MessagesSquare, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDate } from "@/lib/format";
+import { localizedPagePath } from "@/lib/routes";
 import { ME, messageApi } from "@/marketplace/api/messageApi";
 import { avatarColor, contextTitle, initialOf, type ConversationRow, type MessageStore } from "./types";
 import styles from "./Inbox.module.css";
@@ -23,14 +25,18 @@ function listTime(iso: string, locale: string) {
     : formatDate(iso, locale);
 }
 
-export default function ConversationList({ rows, store, activeId, onSelect, titleRef }: {
+export default function ConversationList({ rows, store, activeId, onSelect, titleRef, compact = false, onClose }: {
   rows: ConversationRow[];
   store: MessageStore;
   activeId: string | null;
   onSelect: (id: string) => void;
-  titleRef: Ref<HTMLHeadingElement>;
+  titleRef?: Ref<HTMLHeadingElement>;
+  /** Bong bong chat: bo tieu de lon, them nut mo trang day du + dong panel. */
+  compact?: boolean;
+  onClose?: () => void;
 }) {
   const t = useTranslations("inbox");
+  const bubbleT = useTranslations("chatBubble");
   const locale = useLocale();
   const [query, setQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -45,9 +51,23 @@ export default function ConversationList({ rows, store, activeId, onSelect, titl
   const loading = store.status === "idle" || store.status === "loading";
 
   return (
-    <aside className={styles.listPane} aria-label={t("listLabel")}>
-      <div className={styles.listHead}>
-        <h1 className={styles.listTitle} ref={titleRef} tabIndex={-1}>{t("title")}</h1>
+    <aside className={clsx(styles.listPane, compact && styles.compactList)} aria-label={t("listLabel")}>
+      <div className={clsx(styles.listHead, compact && styles.compactHead)}>
+        {compact ? (
+          <div className={styles.headRow}>
+            <h2 className={styles.headTitle}>{t("title")}</h2>
+            <div className={styles.headActions}>
+              <Button asChild variant="ghost" size="sm">
+                <Link href={localizedPagePath(locale, "messages")} aria-label={bubbleT("openFullPage")} title={bubbleT("openFullPage")}><ExternalLink size={18} /></Link>
+              </Button>
+              {onClose && (
+                <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={bubbleT("close")} title={bubbleT("close")}><X size={18} /></Button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <h1 className={styles.listTitle} ref={titleRef} tabIndex={-1}>{t("title")}</h1>
+        )}
         <Input type="search" leftIcon={<Search size={16} />} placeholder={t("search")} aria-label={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className={styles.filters} role="group" aria-label={t("filter")}>
           <button type="button" className={styles.chip} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>{t("all")}</button>
@@ -76,7 +96,9 @@ export default function ConversationList({ rows, store, activeId, onSelect, titl
           {visible.map((c) => {
             const last = c.last;
             const preview = last
-              ? `${last.senderId === ME ? `${t("you")} ` : ""}${last.text || (last.attachments?.length ? t("attachment") : "")}`
+              ? last.recalledAt
+                ? t("recalled")
+                : `${last.senderId === ME ? `${t("you")} ` : ""}${last.text || (last.attachments?.length ? t("attachment") : "")}`
               : c.hasMessages ? "" : t("noMessagesYet");
             const time = last?.createdAt ?? c.lastMessageAt;
             return (

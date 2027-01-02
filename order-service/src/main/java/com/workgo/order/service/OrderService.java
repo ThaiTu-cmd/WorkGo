@@ -93,6 +93,7 @@ public class OrderService {
     OrderInputService orderInputService;
     OrderAgreementService orderAgreementService;
     OrderInputSupportService orderInputSupportService;
+    OrderNotificationEnqueuer orderNotificationEnqueuer;
     java.time.Clock clock;
     OrderRewardQuoteService rewardQuotes;
 
@@ -262,6 +263,10 @@ public class OrderService {
             }
             orderStatusService.transition(order, OrderStatus.CONFIRMED, null, RoleName.SYSTEM);
         }
+
+        // Notify the provider about the new order (PENDING_PROVIDER for WALLET,
+        // already CONFIRMED for CASH). Same transaction: rolls back with the order.
+        orderNotificationEnqueuer.enqueueToProvider(order, "ORDER_CREATED", "created");
 
         return orderMapper.toOrderResponse(order);
     }

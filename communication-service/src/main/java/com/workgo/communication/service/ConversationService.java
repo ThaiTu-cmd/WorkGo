@@ -80,6 +80,32 @@ public class ConversationService {
         return room;
     }
 
+    /** Danh sach tin da xoa phia minh cua actor trong phong nay (rong neu chua xoa). */
+    public java.util.Set<UUID> deletedMessageIds(UUID actorId, Conversation room) {
+        return room.getParticipants().stream()
+                .filter(p -> actorId.equals(p.getUserId()))
+                .findFirst()
+                .map(p -> p.getDeletedMessageIds() == null ? java.util.Set.<UUID>of() : new java.util.LinkedHashSet<>(p.getDeletedMessageIds()))
+                .orElseGet(java.util.Set::of);
+    }
+
+    /** Xoa tin nhan phia nguoi dung hien tai; nguoi con lai van thay binh thuong. */
+    public void hideMessageFor(UUID actorId, UUID conversationId, UUID messageId) {
+        transactions.execute(() -> {
+            var room = requireParticipant(actorId, conversationId);
+            var participant = room.getParticipants().stream()
+                    .filter(p -> actorId.equals(p.getUserId()))
+                    .findFirst()
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_CONVERSATION_PARTICIPANT));
+            if (participant.getDeletedMessageIds() == null) participant.setDeletedMessageIds(new java.util.ArrayList<>());
+            if (!participant.getDeletedMessageIds().contains(messageId)) {
+                participant.getDeletedMessageIds().add(messageId);
+                conversations.save(room);
+            }
+            return null;
+        });
+    }
+
     private void verifyContext(Conversation room, UUID actorId) {
         if (normalize(room.getContextType()) == ContextType.GENERAL) return;
         if (contexts == null) throw new DataAccessResourceFailureException("Context owner unavailable");

@@ -8,5 +8,5 @@ import java.util.UUID;
 
 public record MessageDto(UUID id, UUID conversationId, UUID senderId, String content,
                          MessageType messageType, List<MediaAttachmentDto> attachments,
-                         Instant sentAt, Instant readAt) {
+                         Instant sentAt, Instant readAt, Instant editedAt, Instant recalledAt) {
 }

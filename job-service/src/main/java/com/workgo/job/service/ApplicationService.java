@@ -31,6 +31,7 @@ public class ApplicationService {
     private final ProviderRestrictionRepository restrictions;
     private final JobAccess access;
     private final TokenUtils token;
+    private final JobNotificationService notifications;
 
     @Transactional
     public ApplicationDto apply(UUID id, ApplicationCreateReq req) {
@@ -51,6 +52,10 @@ public class ApplicationService {
             if (constraint(ex, "uq_app_job_provider")) throw new AlreadyAppliedException();
             throw ex;
         }
+        notifications.notifyUserAfterCommit(job.getClientId(), "APPLICATION_NEW",
+                "New application received",
+                "A provider applied to your job. Review the application and proposal in the job page.",
+                "JOB", job.getJobId(), app.getApplicationId().toString());
         return mapper.toDto(app, publicProfile(profile), List.of());
     }
 

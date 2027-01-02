@@ -57,6 +57,7 @@ app:
     catalog: ${CATALOG_SERVICE_URL:http://localhost:8082/catalog}
     order: ${ORDER_SERVICE_URL:http://localhost:8083/order}
     payment: ${PAYMENT_SERVICE_URL:http://localhost:8084/payment}
+    communication: ${COMMUNICATION_SERVICE_URL:http://localhost:8086/communication}
 
 ---
 # Preserve schema validation profile in the single application config file.

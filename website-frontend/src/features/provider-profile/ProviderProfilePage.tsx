@@ -16,7 +16,8 @@ import { EmptyState } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import RequireAuth from "@/components/layout/RequireAuth";
-import { handOffChat, useSiteNav } from "@/components/layout/SiteNav";
+import { useSiteNav } from "@/components/layout/SiteNav";
+import { useChatBubble } from "@/features/chat-bubble/ChatBubble";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { formatDate } from "@/lib/format";
 import { localizedPagePath } from "@/lib/routes";
@@ -85,7 +86,8 @@ function ProfileContent({ provider, isOwn }: { provider: ProviderProfile; isOwn:
   const locale = useLocale();
   const toast = useToast();
   const session = useSession();
-  const { navigate, openAuth } = useSiteNav();
+  const { openAuth } = useSiteNav();
+  const { openChatWith } = useChatBubble();
   const update = useUpdateProfile();
   const reputation = useReputation(provider.providerId ?? undefined);
   const [tab, setTab] = useState<Tab>("about");
@@ -97,8 +99,7 @@ function ProfileContent({ provider, isOwn }: { provider: ProviderProfile; isOwn:
 
   const contact = () => {
     if (!session.signedIn) return openAuth("login");
-    handOffChat({ participantId: provider.userId ?? undefined, providerId: pid, participantName: provider.name, participantRole: "PROVIDER" });
-    navigate("messages");
+    openChatWith({ participantId: provider.userId ?? undefined, providerId: pid, participantName: provider.name, participantRole: "PROVIDER" });
   };
 
   const toggleAccepting = () =>

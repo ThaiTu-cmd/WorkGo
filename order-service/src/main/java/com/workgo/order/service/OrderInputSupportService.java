@@ -142,6 +142,43 @@ public class OrderInputSupportService {
         row.setNextAttemptAt(clock.instant().plusSeconds(Math.min(3600,60L*row.getAttempts())));
         notices.save(row);
     }
+
+    /** Backend fallback text for lifecycle notification types; the web bell localizes these by key. */
+    static String[] noticeText(String type) {
+        return switch (type) {
+            case "ORDER_PROVIDER_ACCEPTED" -> new String[]{
+                    "Provider accepted your order",
+                    "Your order is accepted. Complete payment in the app."};
+            case "ORDER_CREATED" -> new String[]{
+                    "New order received",
+                    "A customer created an order with you. Open Orders to review the details and next steps."};
+            case "ORDER_PAYMENT_CONFIRMED" -> new String[]{
+                    "Payment confirmed",
+                    "The customer paid for your order. You can start work now."};
+            case "ORDER_CANCELLED" -> new String[]{
+                    "Order cancelled",
+                    "This order was cancelled. Open Orders for details."};
+            case "ORDER_DELIVERED" -> new String[]{
+                    "Order delivered",
+                    "The provider delivered the order. Please review it before the deadline."};
+            case "ORDER_IN_PROGRESS" -> new String[]{
+                    "Order started",
+                    "The provider started working on your order."};
+            case "ORDER_REVISION_REQUESTED" -> new String[]{
+                    "Revision requested",
+                    "The customer requested a revision. Open the order to review the details."};
+            case "ORDER_REVISION_RESPONDED" -> new String[]{
+                    "Revision response received",
+                    "The provider responded to your revision request. Open the order to review it."};
+            case "ORDER_REVISION_DEADLINE_AGREED" -> new String[]{
+                    "Repair deadline agreed",
+                    "The customer agreed to the proposed repair deadline."};
+            default -> new String[]{
+                    "Order inputs required",
+                    "Please provide or confirm the agreed inputs. Contact support if you need help."};
+        };
+    }
+
     @Transactional(readOnly=true) @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public Page<SupportItem> queue(int page,int size) {
         return orders.findByInputSupportReasonIsNotNullAndOrderStatus(OrderStatus.CONFIRMED,

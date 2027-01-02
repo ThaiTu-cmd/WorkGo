@@ -169,6 +169,8 @@ export function toMessage(dto, me) {
     createdAt: dto.sentAt,
     read: mine || Boolean(dto.readAt),
     seen: mine ? Boolean(dto.readAt) : undefined,
+    editedAt: dto.editedAt || null,
+    recalledAt: dto.recalledAt || null,
   };
 }
 
@@ -658,6 +660,36 @@ export const messageApi = {
     return messageApi.sendMessage(message.conversationId, message.text, {
       attachments: message.attachments || [], clientMessageId: message.clientMessageId,
     });
+  },
+
+  // Sua noi dung tin nhan cua minh; server copy (kem editedAt) thay the ban hien tai.
+  async editMessage(messageId, text) {
+    const me = state.userId;
+    const res = await axiosClient.put(`${BASE}/messages/${encodeURIComponent(messageId)}`, { content: text });
+    if (me === state.userId && res?.result) {
+      patch({ messages: mergeMessages(state.messages, [toMessage(res.result, me)]) });
+    }
+    return res?.result;
+  },
+
+  // Thu hoi tin nhan cua minh cho moi nguoi; bong bong tro thanh "da thu hoi" o ca hai phia.
+  async recallMessage(messageId) {
+    const me = state.userId;
+    const res = await axiosClient.post(`${BASE}/messages/${encodeURIComponent(messageId)}/recall`, {});
+    if (me === state.userId && res?.result) {
+      patch({ messages: mergeMessages(state.messages, [toMessage(res.result, me)]) });
+    }
+    return res?.result;
+  },
+
+  // Xoa tin nhan phia minh; ben kia van thay binh thuong.
+  async deleteMessageForMe(messageId) {
+    const me = state.userId;
+    const res = await axiosClient.delete(`${BASE}/messages/${encodeURIComponent(messageId)}`);
+    if (me === state.userId) {
+      patch({ messages: state.messages.filter((m) => m.id !== messageId) });
+    }
+    return res?.result;
   },
 
   // The backend marks one message at a time; mark every loaded unread one.

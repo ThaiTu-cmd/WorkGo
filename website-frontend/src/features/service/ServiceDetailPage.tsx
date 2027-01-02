@@ -19,7 +19,8 @@ import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import PrivateAttachments from "@/components/common/PrivateAttachments";
-import { handOffChat, useSiteNav } from "@/components/layout/SiteNav";
+import { useSiteNav } from "@/components/layout/SiteNav";
+import { useChatBubble } from "@/features/chat-bubble/ChatBubble";
 import { ApiErrorState } from "@/lib/api/ApiErrorState";
 import { classifyApiError } from "@/lib/api/errors";
 import { formatDateTime, formatRating, formatVnd } from "@/lib/format";
@@ -71,6 +72,7 @@ function ServiceDetailView({ service }: { service: ServiceDetailData }) {
   const toast = useToast();
   const session = useSession();
   const { navigate, openAuth } = useSiteNav();
+  const { openChatWith } = useChatBubble();
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -90,13 +92,13 @@ function ServiceDetailView({ service }: { service: ServiceDetailData }) {
 
   const contact = () => {
     if (!service.providerId) return;
-    handOffChat({
+    if (!session.signedIn) return openAuth("login");
+    openChatWith({
       providerId: service.providerId,
       participantName: service.provider.name,
       participantRole: "PROVIDER",
       context: { type: "service", id: service.serviceId, title: service.title },
     });
-    navigate("messages");
   };
 
   const share = async () => {

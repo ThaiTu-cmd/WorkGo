@@ -59,7 +59,7 @@ export const orderApi = {
 
   getDeliveries: (orderId: string) => http.get<ApiResponse<OrderDelivery[]>>(`/order/orders/digital/${orderId}/submissions`),
 
-  submitDelivery: (orderId: string, body: { message?: string; files: { fileId: string }[] }) =>
+  submitDelivery: (orderId: string, body: { message?: string | null; files: { fileId?: string; fileUrl?: string }[] }) =>
     http.post<ApiResponse<OrderDelivery>>(`/order/orders/digital/${orderId}/submissions`, body),
 
   submitRequirements: (orderId: string, values: { description: string; references: string[] }) =>

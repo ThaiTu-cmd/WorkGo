@@ -37,6 +37,7 @@ public class ProposalService {
     private final JobAccess access;
     private final TokenUtils token;
     private final PlatformTransactionManager transactions;
+    private final JobNotificationService notifications;
 
     public ProposalDto get(UUID id) {
         var proposal=proposals.findById(id).orElseThrow(()->new AppException(ErrorCode.PROPOSAL_NOT_FOUND));
@@ -97,6 +98,10 @@ public class ProposalService {
             if (ApplicationService.constraint(ex, "uq_proposal_pending")) throw new AppException(ErrorCode.PROPOSAL_ALREADY_PENDING);
             throw ex;
         }
+        notifications.notifyUserAfterCommit(job.getClientId(), "PROPOSAL_SUBMITTED",
+                "New proposal received",
+                "A provider sent a proposal for your job. Review the price, terms and timeline.",
+                "JOB", jobId, proposal.getProposalId().toString());
         return mapper.toDto(proposal);
     }
 
@@ -142,9 +147,15 @@ public class ProposalService {
         // Preserve terminal historical versions and withdrawn applications; only reject active competitors.
         for (Proposal other : proposals.findByJob_JobId(source.job().getJobId()))
             if (!id.equals(other.getProposalId()) && other.getStatus() == ProposalStatus.PENDING) other.setStatus(ProposalStatus.REJECTED);
-        for (Application other : applications.findAllByJob_JobId(source.job().getJobId()))
-            if (!source.app().getApplicationId().equals(other.getApplicationId()) && other.getStatus() == ApplicationStatus.PENDING)
+        for (Application other : applications.findAllByJob_JobId(source.job().getJobId())) {
+            if (!source.app().getApplicationId().equals(other.getApplicationId()) && other.getStatus() == ApplicationStatus.PENDING) {
                 other.setStatus(ApplicationStatus.REJECTED);
+                notifications.notifyProviderAfterCommit(other.getProviderId(), "APPLICATION_REJECTED",
+                        "Application update",
+                        "The client selected another provider for this job.",
+                        "JOB", source.job().getJobId(), other.getApplicationId().toString());
+            }
+        }
         ProposalOrderOutbox event = new ProposalOrderOutbox();
         event.setProposalId(id);
         try { event.setPayload(json.writeValueAsString(orderRequest(p))); }
@@ -179,6 +190,10 @@ public class ProposalService {
             throw new AppException(ErrorCode.PROPOSAL_EXPIRED);
         source.proposal().setStatus(ProposalStatus.REJECTED);
         proposals.flush();
+        notifications.notifyProviderAfterCommit(source.app().getProviderId(), "PROPOSAL_REJECTED",
+                "Proposal not selected",
+                "The client did not accept your proposal for this job.",
+                "JOB", source.job().getJobId(), id.toString());
         return mapper.toDto(source.proposal());
     }
 
